@@ -1,0 +1,2090 @@
+{
+  "normalPool": [
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Normal",
+      "focusWord": "occupation",
+      "focusPhonetic": "/ˌɑːkjuˈpeɪʃn/",
+      "focusMeaningVi": "nghề nghiệp",
+      "exampleEn": "What is your job or occupation?",
+      "passage": "Job /dʒɑːb/ Occupation /ˌɑːkjuˈpeɪʃn/ Công việc Nghề nghiệp",
+      "clueSubstring": "Occupation /ˌɑːkjuˈpeɪʃn/ Công việc Nghề nghiệp",
+      "question": "Từ 'occupation' trong đoạn văn có nghĩa là gì?",
+      "options": [
+        "Nghề nghiệp",
+        "Sở thích",
+        "Học tập",
+        "Gia đình"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào đoạn từ vựng trong tài liệu, 'Occupation' có nghĩa là nghề nghiệp.",
+      "id": "clockwork_normal_1"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2 - Listening Normal",
+      "focusWord": "greeting",
+      "focusPhonetic": "/ˈɡriːtɪŋ/",
+      "focusMeaningVi": "lời chào",
+      "exampleEn": "Greetings are important in Western culture.",
+      "audioText": "Hi, nice to meet you.",
+      "voiceName": "Kore",
+      "question": "Câu chào hỏi trong đoạn âm thanh phù hợp với hoàn cảnh nào?",
+      "options": [
+        "Hoàn cảnh trang trọng",
+        "Khi đi mua sắm",
+        "Khi gọi món ở nhà hàng",
+        "Khi đặt vé máy bay"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu 'Hi, nice to meet you' là mẫu câu chào hỏi trong phần Formal situation.",
+      "id": "clockwork_normal_2"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Check-in Basic",
+      "focusWord": "reservation",
+      "focusPhonetic": "/ˌrezərˈveɪʃn/",
+      "focusMeaningVi": "sự đặt chỗ trước",
+      "exampleEn": "I made a reservation at the hotel.",
+      "passage": "John: Hi. I want to check in and I made a reservation.",
+      "clueSubstring": "I made a reservation",
+      "question": "John đã làm gì trước khi đến khách sạn?",
+      "options": [
+        "Đặt phòng trước",
+        "Hủy phòng",
+        "Gọi món ăn",
+        "Thuê xe hơi"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong đoạn hội thoại, John nói 'I made a reservation', nghĩa là anh ấy đã đặt phòng trước.",
+      "id": "clockwork_normal_9"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Fast Food Listen",
+      "focusWord": "order",
+      "focusPhonetic": "/ˈɔːrdər/",
+      "focusMeaningVi": "gọi món",
+      "exampleEn": "May I take your order?",
+      "audioText": "May I take your order?",
+      "voiceName": "Puck",
+      "question": "Người bán hàng đang nói gì?",
+      "options": [
+        "Tôi có thể lấy order của bạn không?",
+        "Bạn muốn tính tiền chưa?",
+        "Bạn có cần giúp gì không?",
+        "Đồ ăn đã sẵn sàng chưa?"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu 'May I take your order?' có nghĩa là 'Tôi có thể lấy order của bạn không?' khi gọi món.",
+      "id": "clockwork_normal_10"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Basic",
+      "focusWord": "vocabulary",
+      "focusPhonetic": "/vəˈkæbjʊləri/",
+      "focusMeaningVi": "từ vựng",
+      "exampleEn": "The book helps you master TOEIC vocabulary.",
+      "passage": "Nhiều người học tiếng Anh luôn có cảm giác bức bối khi mà từ vựng đã học thuộc nhưng rồi hay quên, từ tiếng Anh cứ như mắc kẹt trong đầu mỗi khi cần dùng.",
+      "clueSubstring": "từ vựng",
+      "question": "Người học tiếng Anh thường cảm thấy thế nào về từ vựng đã học?",
+      "options": [
+        "Luôn nhớ rất lâu và dùng thành thạo",
+        "Đã học thuộc nhưng rồi hay quên",
+        "Không bao giờ quên và dùng đúng bối cảnh",
+        "Chỉ quên khi giao tiếp với người nước ngoài"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Dựa vào đoạn văn: 'từ vựng đã học thuộc nhưng rồi hay quên'.",
+      "id": "clockwork_normal_17"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2 - Listening Basic",
+      "focusWord": "interview",
+      "focusPhonetic": "/ˈɪntəvjuː/",
+      "focusMeaningVi": "phỏng vấn",
+      "exampleEn": "He is preparing for a job interview.",
+      "audioText": "He is preparing for a job interview.",
+      "voiceName": "Puck",
+      "question": "Câu phát âm vừa rồi đề cập đến việc gì?",
+      "options": [
+        "Chuẩn bị cho một buổi phỏng vấn việc làm",
+        "Tham gia một kỳ thi tiếng Anh",
+        "Viết một bức thư điện tử",
+        "Gặp gỡ một người bạn mới"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đọc câu 'He is preparing for a job interview.', nghĩa là anh ấy đang chuẩn bị cho một buổi phỏng vấn việc làm.",
+      "id": "clockwork_normal_18"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Đọc và nghe",
+      "focusWord": "familiar",
+      "focusPhonetic": "/fəˈmɪliər/",
+      "focusMeaningVi": "quen thuộc",
+      "exampleEn": "This familiar theme will occur in all seven sections of the TOEIC test.",
+      "passage": "This familiar theme will occur in all seven sections of the TOEIC test. It is generally about office situations such as meetings, conferences, office equipment, policies and procedures.",
+      "clueSubstring": "This familiar theme will occur in all seven sections",
+      "question": "Chủ đề quen thuộc này sẽ xuất hiện ở bao nhiêu phần của bài thi TOEIC?",
+      "options": [
+        "Tất cả bảy phần",
+        "Chỉ năm phần",
+        "Tất cả sáu phần",
+        "Chỉ ba phần"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào đoạn văn: 'This familiar theme will occur in all seven sections of the TOEIC test.' - Chủ đề quen thuộc này sẽ xuất hiện ở tất cả bảy phần của bài thi TOEIC.",
+      "id": "clockwork_normal_25"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Nghe và Dịch",
+      "focusWord": "equipment",
+      "focusPhonetic": "/ɪˈkwɪpmənt/",
+      "focusMeaningVi": "trang thiết bị",
+      "exampleEn": "It is generally about office situations such as office equipment.",
+      "audioText": "Office equipment includes photocopiers and fax machines.",
+      "voiceName": "Puck",
+      "question": "Thiết bị văn phòng được nhắc đến trong đoạn audio bao gồm những gì?",
+      "options": [
+        "Máy phô-tô và máy fax",
+        "Bút và giấy viết",
+        "Bàn và ghế làm việc",
+        "Máy in và máy chiếu"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đề cập đến 'photocopiers and fax machines' (máy phô-tô và máy fax).",
+      "id": "clockwork_normal_26"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Introduction",
+      "focusWord": "Corporate",
+      "focusPhonetic": "/'kɔ:rpərət/",
+      "focusMeaningVi": "Thuộc tập đoàn, thuộc doanh nghiệp",
+      "exampleEn": "The terms are related to corporate business rather than small entrepreneurial businesses.",
+      "passage": "This theme is anything but 'general'. As in finance, there are a lot of specific terms that need to be learned. The terms are related to 'corporate' business rather than small entrepreneurial businesses.",
+      "clueSubstring": "The terms are related to 'corporate' business rather than small entrepreneurial businesses.",
+      "question": "Các thuật ngữ trong bài liên quan chủ yếu đến loại hình kinh doanh nào?",
+      "options": [
+        "Kinh doanh hộ gia đình nhỏ",
+        "Kinh doanh của tập đoàn lớn",
+        "Cửa hàng bán lẻ địa phương",
+        "Các tiệm tạp hóa nhỏ lẻ"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Bài đọc nêu rõ: 'The terms are related to 'corporate' business rather than small entrepreneurial businesses.'",
+      "id": "clockwork_normal_33"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2 - Listening Practice",
+      "focusWord": "Announcement",
+      "focusPhonetic": "/ə'naʊnsmənt/",
+      "focusMeaningVi": "Thông báo",
+      "exampleEn": "I have an important announcement to make.",
+      "audioText": "Attention everybody. I have an important announcement to make.",
+      "voiceName": "Puck",
+      "question": "Người nói chuẩn bị làm gì?",
+      "options": [
+        "Đưa ra một thông báo quan trọng",
+        "Bắt đầu một cuộc họp mới",
+        "Khen ngợi đội ngũ bán hàng",
+        "Kết thúc buổi hội thảo"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu thoại trong bài nghe: 'I have an important announcement to make.'",
+      "id": "clockwork_normal_34"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1",
+      "focusWord": "maintenance",
+      "focusPhonetic": "/'meintənəns/",
+      "focusMeaningVi": "sự bảo trì, duy trì",
+      "exampleEn": "Call the maintenance hotline for assistance.",
+      "passage": "Thank you for calling the Big Apple Computers Maintenance Hotline.",
+      "clueSubstring": "Maintenance Hotline",
+      "question": "Đường dây nóng trong bài gọi là gì?",
+      "options": [
+        "Big Apple Computers Maintenance Hotline",
+        "Apple Service Hotline",
+        "Big Apple Support Line",
+        "Computer Repair Hotline"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào câu 'Thank you for calling the Big Apple Computers Maintenance Hotline.' trong bài đọc.",
+      "id": "clockwork_normal_41"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1",
+      "focusWord": "operator",
+      "focusPhonetic": "/'ɒpəreɪtər/",
+      "focusMeaningVi": "tổng đài viên",
+      "exampleEn": "All of our operators are busy at the moment.",
+      "audioText": "All of our operators are busy at the moment.",
+      "voiceName": "Puck",
+      "question": "Các tổng đài viên hiện đang ở trạng thái nào?",
+      "options": [
+        "Đang rảnh rỗi",
+        "Đang bận",
+        "Đang nghỉ ngơi",
+        "Đã ra về"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nghe có nghĩa là: 'Tất cả các tổng đài viên của chúng tôi hiện đang bận.'",
+      "id": "clockwork_normal_42"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Theme 5 Introduction",
+      "focusWord": "cover",
+      "focusPhonetic": "/'kʌvər/",
+      "focusMeaningVi": "bao gồm, phủ lên",
+      "exampleEn": "This theme covers a lot of areas such as music, film, and theatre.",
+      "passage": "This theme covers a lot of areas such as music, film, theatre, art, television, museums and media such as newspapers and magazines.",
+      "clueSubstring": "This theme covers a lot of areas such as music, film, theatre",
+      "question": "Chủ đề này bao gồm những lĩnh vực nào?",
+      "options": [
+        "Âm nhạc, phim ảnh, rạp hát, nghệ thuật, truyền hình, bảo tàng và truyền thông",
+        "Chỉ âm nhạc và phim ảnh",
+        "Chỉ bảo tàng và truyền thông",
+        "Thể thao và giải trí ngoài trời"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ: 'This theme covers a lot of areas such as music, film, theatre, art, television, museums and media...'",
+      "id": "clockwork_normal_49"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Vocabulary Check",
+      "focusWord": "concert",
+      "focusPhonetic": "/'kɒnsərt/",
+      "focusMeaningVi": "buổi hoà nhạc",
+      "exampleEn": "Some specific vocabulary would be popular, concert, symphony.",
+      "audioText": "Some specific vocabulary would be popular, concert, symphony.",
+      "voiceName": "Puck",
+      "question": "Từ nào được nghe trong đoạn audio chỉ một buổi biểu diễn âm nhạc?",
+      "options": [
+        "Symphony",
+        "Concert",
+        "Theatre",
+        "Museum"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Từ 'concert' có nghĩa là buổi hoà nhạc, xuất hiện trong danh sách từ vựng cụ thể.",
+      "id": "clockwork_normal_50"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Normal",
+      "focusWord": "purchase",
+      "focusPhonetic": "/'p3:rtJəs/",
+      "focusMeaningVi": "sự mua hàng, hàng hóa đã mua",
+      "exampleEn": "This theme is very common and deals with the local ordering and purchasing of office supplies.",
+      "passage": "This theme is very common and deals with the local ordering and purchasing of office supplies, doing shopping for the office, shipping and transportation of purchases, invoices, billing, credit terms, discounts.",
+      "clueSubstring": "purchasing of office supplies",
+      "question": "Chủ đề này đề cập đến việc đặt hàng và mua sắm cái gì ở địa phương?",
+      "options": [
+        "Đồ dùng văn phòng",
+        "Nguyên liệu thô",
+        "Thiết bị điện tử",
+        "Đồ gốm sứ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong đoạn văn nêu rõ: 'deals with the local ordering and purchasing of office supplies'.",
+      "id": "clockwork_normal_57"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Listening Normal",
+      "focusWord": "toner",
+      "focusPhonetic": "/'toʊnər/",
+      "focusMeaningVi": "hộp mực in",
+      "exampleEn": "According to our record, your last photocopy toner order with us was 3 months ago.",
+      "audioText": "According to our record, your last photocopy toner order with us was 3 months ago.",
+      "voiceName": "Kore",
+      "question": "Đơn hàng hộp mực in gần đây nhất của khách hàng là từ bao lâu trước?",
+      "options": [
+        "1 tháng trước",
+        "2 tháng trước",
+        "3 tháng trước",
+        "4 tháng trước"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Trong đoạn audio, nhân viên nói rõ: 'your last photocopy toner order with us was 3 months ago'.",
+      "id": "clockwork_normal_58"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Basic",
+      "focusWord": "faithfully",
+      "focusPhonetic": "/'feɪθfəli/",
+      "focusMeaningVi": "Một cách chân thành, tận tình",
+      "exampleEn": "We faithfully serve in the Boston area every day.",
+      "passage": "Thank you for calling Alessandro's. We faithfully serve in the Boston area every day including holidays and weekends.",
+      "clueSubstring": "We faithfully serve in the Boston area",
+      "question": "Nhà hàng phục vụ tại khu vực nào mỗi ngày?",
+      "options": [
+        "Boston area",
+        "New York area",
+        "Chicago area",
+        "London area"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào đoạn văn, nhà hàng phục vụ tại 'Boston area'.",
+      "id": "clockwork_normal_65"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2 - Listening Basic",
+      "focusWord": "recommend",
+      "focusPhonetic": "/ˌrekə'mend/",
+      "focusMeaningVi": "Giới thiệu, đề xuất, gợi ý",
+      "exampleEn": "I can recommend a fresh garden salad.",
+      "audioText": "I can recommend a fresh garden salad with your choice of dressing.",
+      "voiceName": "Puck",
+      "question": "Người nói đề xuất món gì để bắt đầu?",
+      "options": [
+        "A fresh garden salad",
+        "A bowl of soup",
+        "Grilled chicken",
+        "Chocolate cake"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đề cập đến 'a fresh garden salad'.",
+      "id": "clockwork_normal_66"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Normal Reading",
+      "focusWord": "lexicon",
+      "focusPhonetic": "/'leksikon/",
+      "focusMeaningVi": "Từ vựng, vốn từ",
+      "exampleEn": "Lexicon is very important for this theme.",
+      "passage": "Lexicon is very important for this theme as the student will hear many words related directly to finance, banking, accounting, invoicing, investments, stocks and taxes.",
+      "clueSubstring": "Lexicon is very important for this theme",
+      "question": "Theo đoạn văn, từ vựng (lexicon) quan trọng vì chuyên đề này liên quan đến điều gì?",
+      "options": [
+        "Tài chính, ngân hàng, kế toán và thuế",
+        "Thể thao và giải trí",
+        "Lịch sử và địa lý",
+        "Khoa học và vũ trụ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ lexicon quan trọng vì liên quan trực tiếp đến finance, banking, accounting, invoicing, investments, stocks and taxes.",
+      "id": "clockwork_normal_73"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Normal Listening",
+      "focusWord": "calculate",
+      "focusPhonetic": "/'kaelkjulet/",
+      "focusMeaningVi": "Tính toán",
+      "exampleEn": "Students may have to make calculations to arrive at the correct answer.",
+      "audioText": "Students may have to make calculations to arrive at the correct answer.",
+      "voiceName": "Puck",
+      "question": "Học sinh có thể phải làm gì để tìm ra câu trả lời đúng trong một số câu hỏi?",
+      "options": [
+        "Tính toán",
+        "Vẽ tranh",
+        "Hát",
+        "Chạy bộ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe nhắc đến việc học sinh phải 'make calculations' (tính toán) để ra đáp án đúng.",
+      "id": "clockwork_normal_74"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Normal Reading 1",
+      "focusWord": "Competitor",
+      "focusPhonetic": "/kəm'petɪtər/",
+      "focusMeaningVi": "Đối thủ cạnh tranh",
+      "exampleEn": "Our biggest competitors still outperform us every year.",
+      "passage": "We all see that our products are of a higher quality than others in the market. However, our biggest competitors still outperform us every year.",
+      "clueSubstring": "competitors",
+      "question": "Từ 'competitors' trong đoạn văn có nghĩa là gì?",
+      "options": [
+        "Đối thủ cạnh tranh",
+        "Khách hàng tiềm năng",
+        "Nhà cung cấp",
+        "Đồng nghiệp"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong bài học, 'competitor' được định nghĩa là đối thủ cạnh tranh trong kinh doanh.",
+      "id": "clockwork_normal_81"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Normal Listening 1",
+      "focusWord": "Marketing strategy",
+      "focusPhonetic": "/'mɑːrkɪtɪŋ 'strætədʒi/",
+      "focusMeaningVi": "Chiến lược tiếp thị",
+      "exampleEn": "For the last few years, our marketing campaigns have been focusing on prices.",
+      "audioText": "For the last few years, our marketing campaigns have been focusing on prices.",
+      "voiceName": "Puck",
+      "question": "Các chiến dịch tiếp thị trong vài năm qua tập trung vào yếu tố nào?",
+      "options": [
+        "Chất lượng sản phẩm",
+        "Giá cả",
+        "Dịch vụ chăm sóc",
+        "Địa điểm cửa hàng"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio đề cập rằng 'our marketing campaigns have been focusing on prices'.",
+      "id": "clockwork_normal_82"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Normal Reading 1",
+      "focusWord": "intellect",
+      "focusPhonetic": "/ˈɪntəlekt/",
+      "focusMeaningVi": "trí tuệ, khả năng tư duy",
+      "exampleEn": "Investing in your intellect is the greatest asset.",
+      "passage": "Trí tuệ & Giáo dục là tài sản lớn nhất! Hãy đầu tư làm giàu nó mỗi ngày.",
+      "clueSubstring": "Trí tuệ & Giáo dục là tài sản lớn nhất",
+      "question": "Theo đoạn văn, đâu là tài sản lớn nhất của con người?",
+      "options": [
+        "Ngôi nhà và tài khoản ngân hàng",
+        "Trí tuệ và giáo dục",
+        "Thể lực và cơ bắp",
+        "Năng khiếu thể thao"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn khẳng định 'Trí tuệ & Giáo dục là tài sản lớn nhất!'.",
+      "id": "clockwork_normal_89"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Normal Listening 1",
+      "focusWord": "passion",
+      "focusPhonetic": "/ˈpæʃn/",
+      "focusMeaningVi": "niềm đam mê",
+      "exampleEn": "We love sports, but we have a passion for intellect.",
+      "audioText": "We love sports, but we have a passion for intellect.",
+      "voiceName": "Puck",
+      "question": "Bạn nghe thấy từ nào chỉ sự yêu thích mãnh liệt đối với trí tuệ trong câu?",
+      "options": [
+        "practice",
+        "passion",
+        "patient",
+        "pattern"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio đọc rõ ràng từ 'passion' trong cụm 'passion for intellect'.",
+      "id": "clockwork_normal_90"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1",
+      "focusWord": "maintain",
+      "focusPhonetic": "/mein'tein/",
+      "focusMeaningVi": "duy trì",
+      "exampleEn": "The importance of maintaining good health has long been emphasized.",
+      "passage": "The importance of maintaining good health has long been emphasized by health and fitness experts.",
+      "clueSubstring": "maintaining good health",
+      "question": "Theo đoạn văn, điều gì đã được các chuyên gia y tế và sức khỏe nhấn mạnh từ lâu?",
+      "options": [
+        "Tầm quan trọng của việc duy trì sức khỏe tốt",
+        "Lợi ích của việc tập thể dục vào buổi sáng",
+        "Sự cần thiết của một chế độ ăn kiêng nghiêm ngặt",
+        "Phương pháp giảm cân nhanh trong 40 ngày"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào câu: 'The importance of maintaining good health has long been emphasized by health and fitness experts.'",
+      "id": "clockwork_normal_97"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1",
+      "focusWord": "combine",
+      "focusPhonetic": "/kam'bain/",
+      "focusMeaningVi": "kết hợp",
+      "exampleEn": "Our program combines nutrition and diet with regular exercise.",
+      "audioText": "Our program combines nutrition and diet with regular exercise.",
+      "voiceName": "Puck",
+      "question": "Chương trình của họ kết hợp những yếu tố nào?",
+      "options": [
+        "Dinh dưỡng, chế độ ăn và luyện tập đều đặn",
+        "Thuốc bổ và các bài tập yoga",
+        "Nghỉ dưỡng và chế độ ăn kiêng",
+        "Chạy bộ và kiểm tra sức khỏe định kỳ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nói rằng chương trình kết hợp dinh dưỡng, chế độ ăn và tập thể dục đều đặn ('combines nutrition and diet with regular exercise').",
+      "id": "clockwork_normal_98"
+    }
+  ],
+  "parryPool": [
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3 - Reading Parry",
+      "focusWord": "colleague",
+      "focusPhonetic": "/ˈkɑːliːɡ/",
+      "focusMeaningVi": "đồng nghiệp",
+      "exampleEn": "I like my lecturers, the studying environment and my colleagues.",
+      "passage": "Classmate /ˈklæsmeɪt/ Bạn cùng lớp Colleague /ˈkɑːliːɡ/ Co-worker Đồng nghiệp",
+      "clueSubstring": "Colleague /ˈkɑːliːɡ/ Co-worker Đồng nghiệp",
+      "question": "Từ đồng nghĩa với 'colleague' được nhắc đến trong tài liệu là gì?",
+      "options": [
+        "Co-worker",
+        "Employer",
+        "Employee",
+        "Classmate"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tài liệu liệt kê 'Colleague' đi cùng với từ đồng nghĩa là 'Co-worker'.",
+      "id": "clockwork_parry_3"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4 - Listening Parry",
+      "focusWord": "major",
+      "focusPhonetic": "/ˈmeɪdʒər/",
+      "focusMeaningVi": "chuyên ngành",
+      "exampleEn": "My major is economics.",
+      "audioText": "What is your major?",
+      "voiceName": "Puck",
+      "question": "Câu hỏi trong audio dùng để làm gì?",
+      "options": [
+        "Hỏi về chuyên ngành học",
+        "Hỏi về mức lương",
+        "Hỏi về tên tuổi",
+        "Hỏi về địa chỉ nhà"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "'What is your major?' là câu hỏi về chuyên ngành được học tại trường đại học.",
+      "id": "clockwork_parry_4"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Restaurant Parry",
+      "focusWord": "bill",
+      "focusPhonetic": "/bɪl/",
+      "focusMeaningVi": "hóa đơn",
+      "exampleEn": "Could I have the bill, please?",
+      "passage": "Andy: Excuse me. Can I have my bill? Waiter: Sure. Here you go. The total comes to $23.",
+      "clueSubstring": "Can I have my bill?",
+      "question": "Andy yêu cầu nhân viên phục vụ điều gì?",
+      "options": [
+        "Tính tiền",
+        "Đổi món ăn",
+        "Thêm nước ngọt",
+        "Gọi món tráng miệng"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cụm từ 'Can I have my bill?' dùng để yêu cầu tính tiền/hóa đơn tại nhà hàng.",
+      "id": "clockwork_parry_11"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Street Parry",
+      "focusWord": "corner",
+      "focusPhonetic": "/ˈkɔːrnər/",
+      "focusMeaningVi": "góc đường",
+      "exampleEn": "It is just around the corner.",
+      "audioText": "It is just right around the corner.",
+      "voiceName": "Kore",
+      "question": "Người chỉ đường đang ám chỉ vị trí nào?",
+      "options": [
+        "Ở ngay góc đường",
+        "Ở rất xa đây",
+        "Bên kia cây cầu",
+        "Ở tòa nhà bên cạnh"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cụm từ 'right around the corner' có nghĩa là ở ngay góc đường, rất gần.",
+      "id": "clockwork_parry_12"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3 - Reading Parry",
+      "focusWord": "toeic",
+      "focusPhonetic": "/ˈtoʊɪk/",
+      "focusMeaningVi": "bài thi TOEIC",
+      "exampleEn": "The book covers 13 TOEIC topics.",
+      "passage": "Nội dung cốt lõi của các bài học tiếng Anh trong sách này là chương trình luyện thi TOEIC theo chuyên đề nội dung.",
+      "clueSubstring": "luyện thi TOEIC",
+      "question": "Nội dung cốt lõi của các bài học tiếng Anh trong sách là gì?",
+      "options": [
+        "Luyện thi IELTS tổng quát",
+        "Chương trình luyện thi TOEIC theo chuyên đề",
+        "Học từ vựng tiếng Anh giao tiếp trẻ em",
+        "Nghiên cứu văn hóa phương Đông"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu văn khẳng định nội dung cốt lõi là chương trình luyện thi TOEIC theo chuyên đề nội dung.",
+      "id": "clockwork_parry_19"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4 - Listening Parry",
+      "focusWord": "smartcom",
+      "focusPhonetic": "/ˈsmɑːrtkɑːm/",
+      "focusMeaningVi": "Smartcom (tên trung tâm)",
+      "exampleEn": "He works at Smartcom Training Center.",
+      "audioText": "He works at Smartcom Training Center.",
+      "voiceName": "Kore",
+      "question": "Nhân vật làm việc ở đâu theo câu trên?",
+      "options": [
+        "Smartcom Training Center",
+        "Harvard Business School",
+        "MCBooks Publishing",
+        "Jerusalem University"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nói rõ: 'He works at Smartcom Training Center.'",
+      "id": "clockwork_parry_20"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Cấu trúc và cụm từ cần nhớ",
+      "focusWord": "collocations",
+      "focusPhonetic": "/ˌkɒləˈkeɪʃnz/",
+      "focusMeaningVi": "các cách kết hợp từ",
+      "exampleEn": "It is helpful to understand collocations such as to hold a meeting.",
+      "passage": "It is helpful to understand collocations such as 'to hold a meeting' or 'to downsize a department'.",
+      "clueSubstring": "to hold a meeting",
+      "question": "Cụm từ 'to hold a meeting' có nghĩa là gì?",
+      "options": [
+        "Tổ chức một buổi họp",
+        "Hủy bỏ cuộc họp",
+        "Tham gia hội nghị",
+        "Trì hoãn cuộc họp"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong phần cấu trúc và cụm từ cần nhớ, 'hold a meeting' được dịch là 'tổ chức một buổi họp'.",
+      "id": "clockwork_parry_27"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Giới thiệu chung về chuyên đề",
+      "focusWord": "terminate",
+      "focusPhonetic": "/ˈtɜːrmɪneɪt/",
+      "focusMeaningVi": "chấm dứt, kết thúc",
+      "exampleEn": "All of which mean to terminate someone's employment.",
+      "audioText": "To sack or fire someone means to terminate their employment.",
+      "voiceName": "Kore",
+      "question": "Hành động 'sa thải' (sack or fire someone) đồng nghĩa với việc gì?",
+      "options": [
+        "Chấm dứt việc làm của họ",
+        "Tăng lương cho nhân viên",
+        "Thăng chức trong công ty",
+        "Ký hợp đồng lao động mới"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio và tài liệu giải thích các cụm từ sa thải đều có nghĩa là 'terminate (end) someone's employment' (chấm dứt việc làm của ai đó).",
+      "id": "clockwork_parry_28"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 1 - Vocabulary",
+      "focusWord": "Negotiation",
+      "focusPhonetic": "/nɪˌɡoʊʃiˈeɪʃən/",
+      "focusMeaningVi": "Cuộc đàm phán",
+      "exampleEn": "This theme will introduce negotiations, mergers, acquisitions.",
+      "passage": "This theme will introduce negotiations, mergers, acquisitions, legal contracts, guarantees and warranties, marketing strategies.",
+      "clueSubstring": "This theme will introduce negotiations, mergers, acquisitions",
+      "question": "Chuyên đề này sẽ giới thiệu nội dung nào đầu tiên trong danh sách?",
+      "options": [
+        "Chiến lược marketing",
+        "Các cuộc đàm phán",
+        "Hợp đồng pháp lý",
+        "Bảo hành sản phẩm"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Từ khóa 'negotiations' đứng đầu tiên trong chuỗi liệt kê các nội dung giới thiệu.",
+      "id": "clockwork_parry_35"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Listening Practice",
+      "focusWord": "Goal",
+      "focusPhonetic": "/ɡoʊl/",
+      "focusMeaningVi": "Mục tiêu",
+      "exampleEn": "We are hoping that by December of this year, we will be able to reach the goal.",
+      "audioText": "We are hoping that we will be able to reach the goal by December.",
+      "voiceName": "Charon",
+      "question": "Công ty hy vọng đạt được mục tiêu vào thời gian nào?",
+      "options": [
+        "Tháng sáu",
+        "Tháng chín",
+        "Tháng mười hai",
+        "Tháng giêng năm sau"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Audio đề cập đến mốc thời gian 'by December'.",
+      "id": "clockwork_parry_36"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2",
+      "focusWord": "technician",
+      "focusPhonetic": "/tek'nɪʃn/",
+      "focusMeaningVi": "kỹ thuật viên",
+      "exampleEn": "The technicians will be here tomorrow.",
+      "passage": "Tomorrow morning, the technicians will be here to replace the entire computer system.",
+      "clueSubstring": "technicians",
+      "question": "Ai sẽ đến vào sáng mai để thay thế hệ thống máy tính?",
+      "options": [
+        "Khách hàng",
+        "Các kỹ thuật viên",
+        "Nhân viên bảo vệ",
+        "Quản lý văn phòng"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Thông tin nằm ở đoạn: 'Tomorrow morning, the technicians will be here...'",
+      "id": "clockwork_parry_43"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2",
+      "focusWord": "failure",
+      "focusPhonetic": "/'feɪljər/",
+      "focusMeaningVi": "sự hỏng hóc, sự cố",
+      "exampleEn": "In case of a central computer failure, back up your files.",
+      "audioText": "In case of a central computer failure, you are asked to back up those files.",
+      "voiceName": "Kore",
+      "question": "Bạn nên làm gì trong trường hợp máy tính trung tâm gặp sự cố?",
+      "options": [
+        "Xóa tất cả các file",
+        "Tắt nguồn máy tính",
+        "Sao lưu các file đó",
+        "Gọi cho quản lý"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Cụm từ 'back up those files' có nghĩa là sao lưu các file đó.",
+      "id": "clockwork_parry_44"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Quick Reflex",
+      "focusWord": "obtain",
+      "focusPhonetic": "/əb'teɪn/",
+      "focusMeaningVi": "kiếm được, có được",
+      "exampleEn": "Conversations are about situations such as obtaining tickets for an event.",
+      "passage": "Conversations are about situations such as obtaining tickets for an event, listening to times and days of performances.",
+      "clueSubstring": "obtaining tickets for an event",
+      "question": "Cụm từ 'obtaining tickets' trong đoạn văn có nghĩa là gì?",
+      "options": [
+        "Mua hoặc có được vé",
+        "Bán vé sự kiện",
+        "Kiểm tra vé",
+        "Hủy vé"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Obtain có nghĩa là kiếm được, có được; obtaining tickets nghĩa là có được hoặc mua vé cho sự kiện.",
+      "id": "clockwork_parry_51"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Audio Reflex",
+      "focusWord": "critic",
+      "focusPhonetic": "/'krɪtɪk/",
+      "focusMeaningVi": "nhà phê bình",
+      "exampleEn": "A critic writes a review about the new film.",
+      "audioText": "Some specific vocabulary would be critic, review, lead role.",
+      "voiceName": "Charon",
+      "question": "Ai là người viết bài đánh giá hoặc phê bình phim ảnh, nghệ thuật?",
+      "options": [
+        "Producer",
+        "Director",
+        "Critic",
+        "Composer"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Critic dịch là nhà phê bình, chuyên gia đưa ra đánh giá (review).",
+      "id": "clockwork_parry_52"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Reading Parry",
+      "focusWord": "invoice",
+      "focusPhonetic": "/'ɪnvɔɪs/",
+      "focusMeaningVi": "hóa đơn",
+      "exampleEn": "Shipping and transportation of purchases, invoices, billing, credit terms, discounts.",
+      "passage": "This theme is very common and deals with the local ordering and purchasing of office supplies, doing shopping for the office, shipping and transportation of purchases, invoices, billing, credit terms, discounts.",
+      "clueSubstring": "invoices",
+      "question": "Từ nào sau đây đồng nghĩa với hóa đơn trong đoạn văn?",
+      "options": [
+        "invoice",
+        "discount",
+        "shipping",
+        "supplier"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Invoice nghĩa là hóa đơn, được liệt kê ngay trong đoạn mở đầu chuyên đề.",
+      "id": "clockwork_parry_59"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Listening Parry",
+      "focusWord": "discount",
+      "focusPhonetic": "/'dɪskaʊnt/",
+      "focusMeaningVi": "việc chiết khấu, giảm giá",
+      "exampleEn": "We are having a big sale on almost every kind of office supplies.",
+      "audioText": "We are having a big sale on almost every kind of office supplies.",
+      "voiceName": "Puck",
+      "question": "Cửa hàng đang có chương trình gì đối với thiết bị văn phòng?",
+      "options": [
+        "Ngừng kinh doanh",
+        "Giảm giá lớn",
+        "Tăng giá bán",
+        "Thu hồi sản phẩm"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nói 'we are having a big sale' thể hiện cửa hàng đang có đợt giảm giá lớn.",
+      "id": "clockwork_parry_60"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3 - Reading Parry",
+      "focusWord": "reservation",
+      "focusPhonetic": "/ˌrezər'veɪʃn/",
+      "focusMeaningVi": "Sự đặt bàn, đặt chỗ trước",
+      "exampleEn": "We only accept reservations for parties of 15 people or more.",
+      "passage": "Please be informed that we only accept reservations for parties of 15 people or more.",
+      "clueSubstring": "accept reservations for parties of 15 people",
+      "question": "Nhà hàng chỉ chấp nhận đặt bàn cho nhóm từ bao nhiêu người?",
+      "options": [
+        "10 people or more",
+        "15 people or more",
+        "20 people or more",
+        "5 people or more"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn quy định rõ 'for parties of 15 people or more'.",
+      "id": "clockwork_parry_67"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4 - Listening Parry",
+      "focusWord": "purchase",
+      "focusPhonetic": "/'pɜːrtʃəs/",
+      "focusMeaningVi": "Thu mua",
+      "exampleEn": "All of our garden vegetables are purchased fresh.",
+      "audioText": "All of our garden vegetables are purchased fresh from local farmers.",
+      "voiceName": "Kore",
+      "question": "Rau củ quả được mua từ ai?",
+      "options": [
+        "Local farmers",
+        "Supermarkets",
+        "Foreign importers",
+        "Online stores"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nêu rõ rau củ được mua từ 'local farmers'.",
+      "id": "clockwork_parry_68"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Parry Reading",
+      "focusWord": "differentiate",
+      "focusPhonetic": "/difə'renʃieit/",
+      "focusMeaningVi": "Phân biệt sự khác nhau",
+      "exampleEn": "Students must be able to differentiate between numbers such as seventy and seventeen.",
+      "passage": "Numbers play a significant role and students must be able to differentiate between numbers such as 'seventy' and 'seventeen' because on the recordings it can be quite difficult to hear the difference.",
+      "clueSubstring": "differentiate between numbers such as 'seventy' and 'seventeen'",
+      "question": "Người học cần phân biệt rõ hai con số nào trong phần nghe?",
+      "options": [
+        "Seventy và seventeen",
+        "Twelve và twenty",
+        "Fifteen và fifty",
+        "Thirty và thirteen"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn yêu cầu phân biệt giữa hai số 'seventy' và 'seventeen'.",
+      "id": "clockwork_parry_75"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Parry Listening",
+      "focusWord": "conversational",
+      "focusPhonetic": "/,ka:nver'seiʃənl/",
+      "focusMeaningVi": "Thuộc về hội thoại",
+      "exampleEn": "Conversational rate of speech can be as high as 300 words per minute.",
+      "audioText": "Conversational rate of speech can be as high as 300 words per minute.",
+      "voiceName": "Charon",
+      "question": "Tốc độ hội thoại có thể cao tới bao nhiêu từ mỗi phút?",
+      "options": [
+        "300 từ mỗi phút",
+        "100 từ mỗi phút",
+        "500 từ mỗi phút",
+        "150 từ mỗi phút"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe khẳng định tốc độ hội thoại có thể lên tới 250 hoặc 300 từ mỗi phút.",
+      "id": "clockwork_parry_76"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Parry Reading 1",
+      "focusWord": "Warranty",
+      "focusPhonetic": "/'wɔːrənti/",
+      "focusMeaningVi": "Việc bảo hành",
+      "exampleEn": "Key lexicon for this theme will include words related to research and development such as warranty.",
+      "passage": "Key lexicon for this theme will include words related to research and development such as: upgrade, warranty, customer feedback questionnaire, and competitor.",
+      "clueSubstring": "warranty",
+      "question": "Từ 'warranty' thuộc nhóm từ vựng liên quan đến lĩnh vực nào?",
+      "options": [
+        "Nghiên cứu và phát triển",
+        "Quản lý nhân sự",
+        "Tuyển dụng",
+        "Kế toán tài chính"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Warranty nằm trong danh mục từ vựng về nghiên cứu và phát triển (research and development).",
+      "id": "clockwork_parry_83"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Parry Listening 1",
+      "focusWord": "Unique",
+      "focusPhonetic": "/ju'ni:k/",
+      "focusMeaningVi": "Độc đáo, duy nhất",
+      "exampleEn": "We also have to offer them something that makes us unique.",
+      "audioText": "We also have to offer them something that makes us unique.",
+      "voiceName": "Kore",
+      "question": "Công ty cần mang lại cho khách hàng điều gì?",
+      "options": [
+        "Sự giảm giá lớn",
+        "Điều gì đó khiến họ trở nên độc đáo",
+        "Nhiều sản phẩm lỗi thời",
+        "Hợp đồng dài hạn"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nói khẳng định: 'We also have to offer them something that makes us unique.'",
+      "id": "clockwork_parry_84"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Parry Reading 1",
+      "focusWord": "retention",
+      "focusPhonetic": "/rɪˈtenʃn/",
+      "focusMeaningVi": "sự ghi nhớ, khả năng tiếp thu",
+      "exampleEn": "Teaching others yields a ninety percent retention rate.",
+      "passage": "Average Retention Rates: Teach Others 90%",
+      "clueSubstring": "Teach Others 90%",
+      "question": "Tỷ lệ tiếp thu kiến thức trung bình đạt được khi dạy lại cho người khác là bao nhiêu?",
+      "options": [
+        "50 percent",
+        "75 percent",
+        "90 percent",
+        "20 percent"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Tháp học tập chỉ rõ phương pháp 'Teach Others' đạt mức giữ lại kiến thức cao nhất là 90%.",
+      "id": "clockwork_parry_91"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Parry Listening 1",
+      "focusWord": "active",
+      "focusPhonetic": "/ˈæktɪv/",
+      "focusMeaningVi": "chủ động",
+      "exampleEn": "Participatory teaching methods create active learning.",
+      "audioText": "Participatory teaching methods create active learning.",
+      "voiceName": "Kore",
+      "question": "Phương pháp dạy học có sự tham gia được gọi là gì trong audio?",
+      "options": [
+        "passive learning",
+        "active learning",
+        "traditional learning",
+        "abstract learning"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio nhắc đến 'active learning' (học tập chủ động) từ phương pháp tương tác.",
+      "id": "clockwork_parry_92"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2",
+      "focusWord": "guarantee",
+      "focusPhonetic": "/,.gaeran'ti:/",
+      "focusMeaningVi": "sự đảm bảo, cam kết",
+      "exampleEn": "We are committed to providing you with fast results: it's our 40-day guarantee.",
+      "passage": "We are committed to providing you with fast results: it's our 40-day guarantee.",
+      "clueSubstring": "40-day guarantee",
+      "question": "Cam kết kết quả nhanh chóng trong chương trình kéo dài bao nhiêu ngày?",
+      "options": [
+        "40 ngày",
+        "30 ngày",
+        "60 ngày",
+        "90 ngày"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cụm '40-day guarantee' xuất hiện trực tiếp ở cuối đoạn văn.",
+      "id": "clockwork_parry_99"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2",
+      "focusWord": "trainer",
+      "focusPhonetic": "/'treinor/",
+      "focusMeaningVi": "huấn luyện viên",
+      "exampleEn": "Our trainers will provide you with a nutrition and exercise plan.",
+      "audioText": "Our trainers will provide you with a nutrition and exercise plan.",
+      "voiceName": "Kore",
+      "question": "Ai sẽ cung cấp cho bạn kế hoạch dinh dưỡng và tập luyện?",
+      "options": [
+        "Các huấn luyện viên của chúng tôi",
+        "Bác sĩ chuyên khoa dinh dưỡng",
+        "Nhà trường và giáo viên thể chất",
+        "Chuyên gia y tế quốc tế"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu audio nhắc rõ 'Our trainers will provide you with a nutrition and exercise plan'.",
+      "id": "clockwork_parry_100"
+    }
+  ],
+  "heavyPool": [
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5 - Writing Heavy",
+      "focusWord": "family",
+      "focusPhonetic": "/ˈfæməli/",
+      "focusMeaningVi": "gia đình",
+      "exampleEn": "There are 4 people in my family.",
+      "promptVi": "Hãy viết một câu giới thiệu về số lượng thành viên trong gia đình bạn dựa trên mẫu câu của bài học.",
+      "targetKeywords": [
+        "people",
+        "family",
+        "there"
+      ],
+      "sampleAnswer": "There are 4 people in my family.",
+      "id": "clockwork_heavy_5"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6 - Writing Heavy",
+      "focusWord": "hobby",
+      "focusPhonetic": "/ˈhɒbi/",
+      "focusMeaningVi": "sở thích",
+      "exampleEn": "I really like to go shopping.",
+      "promptVi": "Hãy viết một câu nói về sở thích cá nhân của bạn bằng tiếng Anh.",
+      "targetKeywords": [
+        "hobby",
+        "like",
+        "reading"
+      ],
+      "sampleAnswer": "My hobby is reading books in my free time.",
+      "id": "clockwork_heavy_6"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Restaurant Writing",
+      "focusWord": "recommend",
+      "focusPhonetic": "/ˌrekəˈmend/",
+      "focusMeaningVi": "giới thiệu, gợi ý",
+      "exampleEn": "Can you recommend a good dish?",
+      "promptVi": "Hãy viết một câu tiếng Anh gọi món nước và khoai tây chiên tại nhà hàng.",
+      "targetKeywords": [
+        "order",
+        "coke",
+        "fries"
+      ],
+      "sampleAnswer": "I would like to order a coke and some fries.",
+      "id": "clockwork_heavy_13"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Shopping Writing",
+      "focusWord": "fitting room",
+      "focusPhonetic": "/ˈfɪtɪŋ ruːm/",
+      "focusMeaningVi": "phòng thử đồ",
+      "exampleEn": "Where is the fitting room?",
+      "promptVi": "Hãy viết một câu tiếng Anh hỏi nhân viên cửa hàng xem có phòng thử đồ hay không.",
+      "targetKeywords": [
+        "where",
+        "dressing",
+        "room"
+      ],
+      "sampleAnswer": "Excuse me, where is the dressing room?",
+      "id": "clockwork_heavy_14"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5 - Writing Heavy 1",
+      "focusWord": "method",
+      "focusPhonetic": "/ˈmɛθəd/",
+      "focusMeaningVi": "phương pháp",
+      "exampleEn": "This is an effective learning method.",
+      "promptVi": "Hãy viết một câu tiếng Anh áp dụng từ vựng để nói về phương pháp học tập hiệu quả dựa trên nội dung bài học.",
+      "targetKeywords": [
+        "method",
+        "effective",
+        "learning"
+      ],
+      "sampleAnswer": "This book introduces an effective learning method for English vocabulary.",
+      "id": "clockwork_heavy_21"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6 - Writing Heavy 2",
+      "focusWord": "memory",
+      "focusPhonetic": "/ˈmɛməri/",
+      "focusMeaningVi": "trí nhớ",
+      "exampleEn": "He wants to improve his memory.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện việc huấn luyện trí nhớ từ vựng.",
+      "targetKeywords": [
+        "memory",
+        "vocabulary",
+        "improve"
+      ],
+      "sampleAnswer": "You can train your memory to learn English vocabulary faster.",
+      "id": "clockwork_heavy_22"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Thực hành viết câu",
+      "focusWord": "department",
+      "focusPhonetic": "/dɪˈpɑːrtmənt/",
+      "focusMeaningVi": "phòng ban",
+      "exampleEn": "To downsize a department is mentioned in the text.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng từ 'department' để nói về việc cắt giảm nhân sự phòng ban.",
+      "targetKeywords": [
+        "downsize",
+        "department",
+        "company"
+      ],
+      "sampleAnswer": "The company decided to downsize the marketing department to reduce operational costs.",
+      "id": "clockwork_heavy_29"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Thực hành viết câu",
+      "focusWord": "procedure",
+      "focusPhonetic": "/prəˈsiːdʒər/",
+      "focusMeaningVi": "quy trình",
+      "exampleEn": "Office situations include policies and procedures.",
+      "promptVi": "Hãy viết một câu tiếng Anh hoàn chỉnh áp dụng từ 'procedure' liên quan đến nội quy văn phòng.",
+      "targetKeywords": [
+        "follow",
+        "procedure",
+        "office"
+      ],
+      "sampleAnswer": "All employees must strictly follow the new safety procedure in the office.",
+      "id": "clockwork_heavy_30"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Practice",
+      "focusWord": "Strategy",
+      "focusPhonetic": "/ˈstrætədʒi/",
+      "focusMeaningVi": "Chiến lược",
+      "exampleEn": "We need to improve our marketing strategies this year.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về việc cải thiện chiến lược marketing của công ty.",
+      "targetKeywords": [
+        "improve",
+        "marketing",
+        "strategy"
+      ],
+      "sampleAnswer": "Our company needs to improve its marketing strategy to increase sales.",
+      "id": "clockwork_heavy_37"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Practice",
+      "focusWord": "Contract",
+      "focusPhonetic": "/ˈkɑːntrækt/",
+      "focusMeaningVi": "Hợp đồng",
+      "exampleEn": "I have a few questions I need to ask before I sign this contract.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện rằng bạn cần đọc kỹ hợp đồng trước khi ký.",
+      "targetKeywords": [
+        "read",
+        "contract",
+        "sign"
+      ],
+      "sampleAnswer": "You should read the legal contract carefully before you sign it.",
+      "id": "clockwork_heavy_38"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3",
+      "focusWord": "replace",
+      "focusPhonetic": "/rɪ'pleɪs/",
+      "focusMeaningVi": "thay thế",
+      "exampleEn": "We need to replace the old computer system.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng từ 'replace' để nói về việc thay thế hệ thống máy tính cũ.",
+      "targetKeywords": [
+        "replace",
+        "system",
+        "computer"
+      ],
+      "sampleAnswer": "The technicians will replace the entire computer system tomorrow morning.",
+      "id": "clockwork_heavy_45"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3",
+      "focusWord": "preserve",
+      "focusPhonetic": "/prɪ'zɜːv/",
+      "focusMeaningVi": "bảo toàn, giữ gìn",
+      "exampleEn": "We must attempt to do both in order to preserve the integrity of all data.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng từ 'preserve' để nói về việc bảo toàn dữ liệu quan trọng.",
+      "targetKeywords": [
+        "preserve",
+        "data",
+        "integrity"
+      ],
+      "sampleAnswer": "It is essential to preserve the integrity of all important data.",
+      "id": "clockwork_heavy_46"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Sentence Application",
+      "focusWord": "recommend",
+      "focusPhonetic": "/ˌrekə'mend/",
+      "focusMeaningVi": "giới thiệu, gợi ý",
+      "exampleEn": "Can you recommend a good film to watch tonight?",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng từ 'recommend' để gợi ý một bộ phim hay cho bạn bè.",
+      "targetKeywords": [
+        "recommend",
+        "film",
+        "watch"
+      ],
+      "sampleAnswer": "I highly recommend you watch this amazing film tonight.",
+      "id": "clockwork_heavy_53"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Sentence Application",
+      "focusWord": "audience",
+      "focusPhonetic": "/'ɔːdiəns/",
+      "focusMeaningVi": "khán giả",
+      "exampleEn": "The audience gave the performers a standing ovation.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về phản ứng của khán giả (audience) trong một buổi biểu diễn.",
+      "targetKeywords": [
+        "audience",
+        "clapped",
+        "performance"
+      ],
+      "sampleAnswer": "The audience cheered loudly after the wonderful performance.",
+      "id": "clockwork_heavy_54"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Heavy 1",
+      "focusWord": "raw materials",
+      "focusPhonetic": "/rɔː mə'tɪəriəlz/",
+      "focusMeaningVi": "nguyên liệu thô",
+      "exampleEn": "Purchasing on a larger scale occurs in companies that need significant amounts of raw materials.",
+      "promptVi": "Hãy viết 1 câu tiếng Anh nói về việc công ty mua sắm nguyên liệu thô với số lượng lớn.",
+      "targetKeywords": [
+        "purchasing",
+        "large",
+        "materials"
+      ],
+      "sampleAnswer": "Our company is purchasing raw materials on a large scale for production.",
+      "id": "clockwork_heavy_61"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Heavy 2",
+      "focusWord": "logistics",
+      "focusPhonetic": "/ləʊ'dʒɪstɪks/",
+      "focusMeaningVi": "hậu cần",
+      "exampleEn": "Vocabulary such as waybill, bill of lading, logistics, container may be encountered.",
+      "promptVi": "Hãy viết 1 câu tiếng Anh có sử dụng từ logistics và liên quan đến việc vận chuyển hàng hóa.",
+      "targetKeywords": [
+        "logistics",
+        "transportation",
+        "goods"
+      ],
+      "sampleAnswer": "Logistics plays an important role in the safe transportation of goods.",
+      "id": "clockwork_heavy_62"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5 - Writing Heavy 1",
+      "focusWord": "recommend",
+      "focusPhonetic": "/ˌrekə'mend/",
+      "focusMeaningVi": "Giới thiệu, đề xuất",
+      "exampleEn": "I can recommend a fresh garden salad.",
+      "promptVi": "Hãy viết một câu tiếng Anh giới thiệu món salad tươi.",
+      "targetKeywords": [
+        "recommend",
+        "fresh",
+        "salad"
+      ],
+      "sampleAnswer": "I can recommend a fresh garden salad for you.",
+      "id": "clockwork_heavy_69"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6 - Writing Heavy 2",
+      "focusWord": "reservation",
+      "focusPhonetic": "/ˌrezər'veɪʃn/",
+      "focusMeaningVi": "Sự đặt bàn trước",
+      "exampleEn": "To make a reservation, you need to leave your name.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về việc cần để lại tên để đặt bàn.",
+      "targetKeywords": [
+        "reservation",
+        "leave",
+        "name"
+      ],
+      "sampleAnswer": "To make a reservation, you need to leave your name.",
+      "id": "clockwork_heavy_70"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Heavy Writing 1",
+      "focusWord": "invest",
+      "focusPhonetic": "/in'vest/",
+      "focusMeaningVi": "Đầu tư",
+      "exampleEn": "He decided to invest his money in stocks.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng các từ chỉ hoạt động tài chính trong bài học.",
+      "targetKeywords": [
+        "invest",
+        "stocks",
+        "profit"
+      ],
+      "sampleAnswer": "Many people invest in stocks to get a high profit.",
+      "id": "clockwork_heavy_77"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Heavy Writing 2",
+      "focusWord": "balance",
+      "focusPhonetic": "/'bæləns/",
+      "focusMeaningVi": "Số dư tài khoản",
+      "exampleEn": "She checked her bank account balance this morning.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về việc kiểm tra số dư tài khoản hoặc nộp hóa đơn.",
+      "targetKeywords": [
+        "balance",
+        "account",
+        "submit"
+      ],
+      "sampleAnswer": "The accountant needs to check the account balance and submit the report.",
+      "id": "clockwork_heavy_78"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Heavy Writing 1",
+      "focusWord": "Expand",
+      "focusPhonetic": "/ik'spænd/",
+      "focusMeaningVi": "Mở rộng",
+      "exampleEn": "Now we are planning to expand nationwide.",
+      "promptVi": "Viết một câu tiếng Anh hoàn chỉnh sử dụng cấu trúc 'plan to do sth' với từ 'expand' để nói về kế hoạch mở rộng kinh doanh.",
+      "targetKeywords": [
+        "plan",
+        "expand",
+        "business"
+      ],
+      "sampleAnswer": "Our company plans to expand our business nationwide by the end of the year.",
+      "id": "clockwork_heavy_85"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Heavy Writing 2",
+      "focusWord": "Attract",
+      "focusPhonetic": "/ə'trækt/",
+      "focusMeaningVi": "Thu hút",
+      "exampleEn": "The very first thing we have to do to attract new customers is to convince them.",
+      "promptVi": "Viết một câu tiếng Anh áp dụng cụm từ 'attract new customers' để diễn đạt việc thu hút khách hàng mới.",
+      "targetKeywords": [
+        "attract",
+        "customers",
+        "quality"
+      ],
+      "sampleAnswer": "We need to offer better services to attract new customers.",
+      "id": "clockwork_heavy_86"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Heavy Writing 1",
+      "focusWord": "invest",
+      "focusPhonetic": "/ɪnˈvest/",
+      "focusMeaningVi": "đầu tư",
+      "exampleEn": "You should invest in your intellect every single day.",
+      "promptVi": "Viết một câu tiếng Anh khuyên mọi người nên đầu tư vào trí tuệ của bản thân.",
+      "targetKeywords": [
+        "invest",
+        "intellect",
+        "every day"
+      ],
+      "sampleAnswer": "We need to invest in our intellect every day to become successful.",
+      "id": "clockwork_heavy_93"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Heavy Writing 2",
+      "focusWord": "knowledge",
+      "focusPhonetic": "/ˈnɒlɪdʒ/",
+      "focusMeaningVi": "kiến thức",
+      "exampleEn": "Teaching others helps you master the knowledge completely.",
+      "promptVi": "Viết một câu tiếng Anh nói về việc dạy lại cho người khác để nắm vững kiến thức.",
+      "targetKeywords": [
+        "teach",
+        "master",
+        "knowledge"
+      ],
+      "sampleAnswer": "When you teach others, you can truly master the knowledge.",
+      "id": "clockwork_heavy_94"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3",
+      "focusWord": "play an important part in",
+      "focusPhonetic": "/plei ən im'pɔ:tənt pa:t in/",
+      "focusMeaningVi": "đóng vai trò quan trọng trong",
+      "exampleEn": "Exercise and diet play an important part in our daily lives.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng cấu trúc cho sẵn để nói rằng việc tập thể dục đóng vai trò quan trọng trong cuộc sống hàng ngày.",
+      "targetKeywords": [
+        "exercise",
+        "play",
+        "part"
+      ],
+      "sampleAnswer": "Exercise plays an important part in our daily lives.",
+      "id": "clockwork_heavy_101"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3",
+      "focusWord": "be committed to",
+      "focusPhonetic": "/bi: kə'mitid tu:/",
+      "focusMeaningVi": "cam kết làm gì",
+      "exampleEn": "We are committed to providing you with fast results.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện sự cam kết cung cấp kết quả nhanh chóng cho khách hàng.",
+      "targetKeywords": [
+        "committed",
+        "providing",
+        "results"
+      ],
+      "sampleAnswer": "We are committed to providing fast results.",
+      "id": "clockwork_heavy_102"
+    }
+  ],
+  "dodgePool": [
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7 - Reading Dodge",
+      "focusWord": "nationality",
+      "focusPhonetic": "/ˌnæʃəˈnæləti/",
+      "focusMeaningVi": "quốc tịch",
+      "exampleEn": "What is your nationality?",
+      "passage": "What’s your nationality? /ˌnæʃəˈnæləti/ (Quốc tịch của bạn là gì?) I’m a Vietnamese person I take/hold/have French nationality",
+      "clueSubstring": "I take/hold/have French nationality",
+      "question": "Cấu trúc nào được sử dụng để nói về việc sở hữu quốc tịch Pháp trong bài?",
+      "options": [
+        "take/hold/have French nationality",
+        "make/do/get French nationality",
+        "be/get/become French nationality",
+        "give/take/bring French nationality"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong phần cách hỏi quốc tịch, tài liệu sử dụng cấu trúc 'I take/hold/have French nationality'.",
+      "id": "clockwork_dodge_7"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8 - Reading Dodge",
+      "focusWord": "salary",
+      "focusPhonetic": "/ˈsæləri/",
+      "focusMeaningVi": "lương",
+      "exampleEn": "Could I know how much is your salary?",
+      "passage": "“Could I know/ask how much is your salary/pay?” “Is it comfortable/ convenient for you to tell me your salary/pay?”",
+      "clueSubstring": "Could I know/ask how much is your salary/pay?",
+      "question": "Tại sao tài liệu khuyên nên dùng câu 'Could I know how much is your salary?' thay vì hỏi trực tiếp?",
+      "options": [
+        "Vì hỏi trực tiếp có thể bị coi là bất lịch sự ở một số nền văn hóa",
+        "Vì câu này ngắn gọn hơn",
+        "Vì người nước ngoài không hiểu từ salary",
+        "Vì đây là cấu trúc bắt buộc trong phỏng vấn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tài liệu lưu ý rằng ở nhiều nước hỏi lương trực tiếp có thể bất lịch sự nên cần khéo léo thay thế bằng câu hỏi gián tiếp.",
+      "id": "clockwork_dodge_8"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Hotel Grammar Trap",
+      "focusWord": "complaint",
+      "focusPhonetic": "/kəmˈpleɪnt/",
+      "focusMeaningVi": "lời phàn nàn",
+      "exampleEn": "We will note your complaint.",
+      "passage": "Jessica: Yes. But there are a few things I am not happy with. The breakfast doesn’t have many dishes to choose and the porter is too busy.",
+      "clueSubstring": "a few things I am not happy with",
+      "question": "Lý do chính khiến Jessica không hài lòng về khách sạn là gì?",
+      "options": [
+        "Đồ ăn sáng ít món và nhân viên khuân vác quá bận rộn",
+        "Phòng ngủ số 402 quá nhỏ và đắt tiền",
+        "Khách sạn không có thẻ phòng và chìa khóa",
+        "Nhân viên lễ tân không cho phép cô ấy check-out"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Jessica phàn nàn rằng 'The breakfast doesn’t have many dishes to choose and the porter is too busy' (bữa sáng ít món và nhân viên khuân vác bận rộn).",
+      "id": "clockwork_dodge_15"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Direction Trap",
+      "focusWord": "intersection",
+      "focusPhonetic": "/ˌɪntərˈsekʃn/",
+      "focusMeaningVi": "ngã ba/ngã tư",
+      "exampleEn": "Turn left at the intersection.",
+      "passage": "Local: Yes. Go down this street. When you reach a 'T', turn right. At the next stop sign, turn left.",
+      "clueSubstring": "When you reach a 'T', turn right",
+      "question": "Ký hiệu 'T' trong đoạn chỉ đường được hiểu là gì theo tài liệu?",
+      "options": [
+        "Ngã ba, giống chữ T",
+        "Đường cao tốc",
+        "Trạm dừng xe buýt",
+        "Đèn giao thông thứ ba"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong bài học, 'A T' được định nghĩa là ngã ba, giống hình chữ T.",
+      "id": "clockwork_dodge_16"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7 - Reading Dodge 1",
+      "focusWord": "fluent",
+      "focusPhonetic": "/ˈfluːənt/",
+      "focusMeaningVi": "trôi chảy",
+      "exampleEn": "She speaks English fluently.",
+      "passage": "Thấy Yakir nói tiếng Anh thành thạo như một người bản ngữ, khó tìm thấy một dấu hiệu nào cho thấy tiếng Anh chỉ là ngoại ngữ của Yakir, tôi tò mò hỏi về việc học tiếng Anh của Yakir.",
+      "clueSubstring": "Yakir nói tiếng Anh thành thạo như một người bản ngữ",
+      "question": "Điều gì khiến tác giả cảm thấy tò mò khi trò chuyện với Yakir?",
+      "options": [
+        "Yakir chỉ có một cánh tay trái sau khi làm nhiệm vụ",
+        "Yakir nói tiếng Anh thành thạo như người bản ngữ dù đó là ngoại ngữ",
+        "Yakir là một nhà khoa học máy tính kiêm tổng giám đốc điều hành",
+        "Yakir sinh ra ở Jerusalem và phục vụ trong quân đội Israel"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Tác giả tò mò về việc học tiếng Anh sau khi thấy Yakir nói tiếng Anh thành thạo như người bản ngữ dù tiếng Anh chỉ là ngoại ngữ của anh ấy.",
+      "id": "clockwork_dodge_23"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8 - Reading Dodge 2",
+      "focusWord": "integration",
+      "focusPhonetic": "/ˌɪntɪˈɡreɪʃn/",
+      "focusMeaningVi": "sự hội nhập",
+      "exampleEn": "International integration is essential.",
+      "passage": "Ngay ở Việt Nam, giao tiếp quốc tế bằng tiếng Anh dần trở thành hơi thở của cuộc sống, khi mà chúng ta hội nhập ngày càng sâu rộng vào nền kinh tế toàn cầu.",
+      "clueSubstring": "hội nhập ngày càng sâu rộng vào nền kinh tế toàn cầu",
+      "question": "Theo đoạn văn, lý do khiến tiếng Anh trở thành 'hơi thở của cuộc sống' ở Việt Nam là gì?",
+      "options": [
+        "Do người học luôn có cảm giác bức bối khi học từ vựng",
+        "Do các tác giả viết sách hướng dẫn học tiếng Anh thương mại",
+        "Do sự hội nhập ngày càng sâu rộng vào nền kinh tế toàn cầu",
+        "Do số lượng từ vựng tiếng Anh tăng lên gấp đôi mỗi hai năm"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn nêu rõ giao tiếp tiếng Anh trở thành hơi thở cuộc sống khi chúng ta hội nhập ngày càng sâu rộng vào nền kinh tế toàn cầu.",
+      "id": "clockwork_dodge_24"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phân tích chuyên sâu",
+      "focusWord": "comprehend",
+      "focusPhonetic": "/ˌkɒmprɪˈhend/",
+      "focusMeaningVi": "hiểu",
+      "exampleEn": "These would tend to be more formal and thus less difficult to comprehend than face-to-face conversations.",
+      "passage": "The office theme also uses verbal announcements and written memos to communicate important news to the employees, these would tend to be more formal and thus less difficult to comprehend than face-to-face conversations.",
+      "clueSubstring": "less difficult to comprehend than face-to-face conversations",
+      "question": "Theo đoạn văn, các thông báo bằng lời và thông báo nội bộ bằng văn bản có đặc điểm gì so với các cuộc hội thoại trực tiếp?",
+      "options": [
+        "Trang trọng hơn và do đó ít khó hiểu hơn",
+        "Thân mật hơn và khó hiểu hơn",
+        "Phức tạp hơn và nhiều tiếng lóng hơn",
+        "Ngắn gọn hơn nhưng khó nắm bắt hơn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ các thông báo này 'tend to be more formal and thus less difficult to comprehend than face-to-face conversations' (có xu hướng trang trọng hơn và do đó ít khó hiểu hơn so với các cuộc hội thoại trực tiếp).",
+      "id": "clockwork_dodge_31"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phân tích chuyên sâu",
+      "focusWord": "synonyms",
+      "focusPhonetic": "/ˈsɪnənɪmz/",
+      "focusMeaningVi": "những từ đồng nghĩa",
+      "exampleEn": "Single words and their synonyms are not enough to do well on the TOEIC test.",
+      "passage": "To repeat an earlier point, single words and their synonyms are not enough to do well on the TOEIC test, this is particularly the case in conversations of an informal nature where the chance of hearing 'common' or idiomatic language increases.",
+      "clueSubstring": "single words and their synonyms are not enough to do well on the TOEIC test",
+      "question": "Tác giả nhấn mạnh điều gì về việc chỉ học các từ đơn lẻ và từ đồng nghĩa của chúng?",
+      "options": [
+        "Chúng không đủ để làm tốt bài thi TOEIC, nhất là trong các hội thoại thân mật",
+        "Chúng là phương pháp duy nhất và tối ưu nhất để đạt điểm cao",
+        "Chúng giúp người học dễ dàng hiểu hết tiếng lóng trong văn phòng",
+        "Chúng hoàn toàn thay thế được việc học các thành ngữ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tác giả khẳng định 'single words and their synonyms are not enough to do well on the TOEIC test', đặc biệt trong các cuộc hội thoại mang tính thân mật (informal nature) có chứa ngôn ngữ thông dụng hoặc thành ngữ.",
+      "id": "clockwork_dodge_32"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 1 - Advanced Reading",
+      "focusWord": "Subsidiary",
+      "focusPhonetic": "/səbˈsɪdiəri/",
+      "focusMeaningVi": "Chi nhánh",
+      "exampleEn": "Other common general nouns: subsidiary, headquarters, chief executive officer.",
+      "passage": "Other common general nouns: subsidiary, headquarters, chief executive officer, chief financial officer, chairman, board of directors, mutual funds, bonds, stock options.",
+      "clueSubstring": "subsidiary, headquarters, chief executive officer",
+      "question": "Từ 'subsidiary' trong ngữ cảnh bài đọc thuộc nhóm từ loại nào và mang nghĩa gì?",
+      "options": [
+        "Động từ chỉ hành động thành lập công ty",
+        "Tính từ mô tả quy mô công ty mẹ",
+        "Danh từ chỉ công ty con hoặc chi nhánh",
+        "Trạng từ chỉ vị trí của trụ sở chính"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Trong bài, 'subsidiary' nằm trong danh sách các danh từ chung (general nouns) chỉ chi nhánh/công ty con.",
+      "id": "clockwork_dodge_39"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 2 - Advanced Grammar",
+      "focusWord": "Need",
+      "focusPhonetic": "/ni:d/",
+      "focusMeaningVi": "Cần phải",
+      "exampleEn": "As in finance, there are a lot of specific terms that need to be learned.",
+      "passage": "As in finance, there are a lot of specific terms that need to be learned. The terms are related to 'corporate' business rather than small entrepreneurial businesses.",
+      "clueSubstring": "there are a lot of specific terms that need to be learned",
+      "question": "Cấu trúc 'need to be learned' trong đoạn văn tương đương với cấu trúc nào sau đây?",
+      "options": [
+        "need learning",
+        "need learning sth",
+        "need to learn",
+        "need learn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Theo phần ngữ pháp trong bài: 'Need doing sth = need to be pp/done', do đó 'need to be learned' tương đương với 'need learning'.",
+      "id": "clockwork_dodge_40"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4",
+      "focusWord": "integrity",
+      "focusPhonetic": "/ɪn'tegrəti/",
+      "focusMeaningVi": "sự nguyên vẹn, tính toàn vẹn",
+      "exampleEn": "We must preserve the integrity of the data.",
+      "passage": "It is essential that each and every one of you attempt to do both in order to preserve the integrity of all data.",
+      "clueSubstring": "preserve the integrity of all data",
+      "question": "Mục đích của việc thực hiện cả hai hành động (chuyển dữ liệu và sao lưu) là gì theo đoạn văn?",
+      "options": [
+        "Để làm cho máy tính chạy nhanh hơn",
+        "Để bảo toàn sự nguyên vẹn của tất cả dữ liệu",
+        "Để tiết kiệm thời gian cho các kỹ thuật viên",
+        "Để tạo ra các thư mục mới trên màn hình"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Bài đọc nêu rõ: 'attempt to do both in order to preserve the integrity of all data'.",
+      "id": "clockwork_dodge_47"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4",
+      "focusWord": "procedure",
+      "focusPhonetic": "/prə'siːdʒər/",
+      "focusMeaningVi": "thủ tục, quy trình",
+      "exampleEn": "You must strictly follow the following procedures.",
+      "passage": "Therefore, you are required to strictly follow the following procedures. First of all, you must locate your important data in your computer and then transfer them to the central computer.",
+      "clueSubstring": "strictly follow the following procedures",
+      "question": "Hành động đầu tiên mà nhân viên bắt buộc phải làm theo quy trình là gì?",
+      "options": [
+        "Sao lưu dữ liệu sang ổ cứng ngoài",
+        "Liên lạc ngay với tổng đài viên",
+        "Xác định vị trí dữ liệu quan trọng và chuyển chúng đến máy tính trung tâm",
+        "Tạo một thư mục mới trên màn hình nền"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Bước đầu tiên được nêu sau cụm từ 'First of all' là xác định dữ liệu quan trọng và chuyển tới máy tính trung tâm.",
+      "id": "clockwork_dodge_48"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Grammar Trap",
+      "focusWord": "whether",
+      "focusPhonetic": "/'weðər/",
+      "focusMeaningVi": "liệu rằng",
+      "exampleEn": "We need to check whether there are special prices for children.",
+      "passage": "Students will also read and hear advertisements/promotions for different kinds of entertainment events and will need to listen carefully for the cost of tickets and how they can be obtained and whether there are special prices for children.",
+      "clueSubstring": "whether there are special prices for children",
+      "question": "Từ 'whether' trong đoạn văn được dùng để làm gì?",
+      "options": [
+        "Biểu thị sự lựa chọn hoặc nghi vấn (liệu rằng)",
+        "Chỉ nguyên nhân kết quả",
+        "Chỉ thời gian xảy ra hành động",
+        "Nhấn mạnh một mệnh lệnh"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Whether được dùng trong câu phụ thuộc để diễn tả ý nghĩa 'liệu rằng' (có hay không).",
+      "id": "clockwork_dodge_55"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Advanced Vocabulary Trap",
+      "focusWord": "matinee",
+      "focusPhonetic": "/'mætəˌneɪ/",
+      "focusMeaningVi": "một buổi diễn ban ngày",
+      "exampleEn": "There are special performances at a special date and time such as a matinee.",
+      "passage": "and whether there are special prices for children or if there are special performances at a special date and time such as a matinee.",
+      "clueSubstring": "special performances at a special date and time such as a matinee",
+      "question": "Từ 'matinee' trong ngữ cảnh nghệ thuật biểu diễn chỉ điều gì?",
+      "options": [
+        "Buổi biểu diễn diễn ra vào ban ngày (thường là buổi chiều)",
+        "Buổi dạ tiệc tối muộn",
+        "Buổi tổng duyệt trước khi công diễn",
+        "Buổi biểu diễn ngoài trời"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Matinee là thuật ngữ chỉ suất chiếu hoặc buổi biểu diễn vào ban ngày, thường là buổi chiều.",
+      "id": "clockwork_dodge_56"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Reading Dodge 1",
+      "focusWord": "exclude",
+      "focusPhonetic": "/ɪk'skluːd/",
+      "focusMeaningVi": "loại trừ",
+      "exampleEn": "The only items which are excluded are china and pottery.",
+      "passage": "Attention A&p supermarket shoppers! Please take advantage of our 10th birthday specials. For the next 45 minutes all items in the supermarket will be greatly reduced in price. This special deal is valid only for today and tomorrow. This means you can save up to 30 percent on all items in-store. The only items which are excluded are china and pottery.",
+      "clueSubstring": "The only items which are excluded are china and pottery.",
+      "question": "Theo đoạn văn, mặt hàng nào không được áp dụng chương trình giảm giá?",
+      "options": [
+        "Tất cả các mặt hàng trong siêu thị",
+        "Đồ sứ và đồ gốm",
+        "Quà tặng và hoa",
+        "Sách và báo"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu 'The only items which are excluded are china and pottery' chỉ ra đồ sứ và đồ gốm là những thứ bị loại trừ khỏi giảm giá.",
+      "id": "clockwork_dodge_63"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Reading Dodge 2",
+      "focusWord": "comparable",
+      "focusPhonetic": "/'kɒmpərəbl/",
+      "focusMeaningVi": "có thể so sánh được, tương đương",
+      "exampleEn": "We do, however, currently have another photocopier model that is comparable to the original one.",
+      "passage": "We do, however, currently have another photocopier model that is comparable to the original one that you had requested. We are willing to loan you this model while you are waiting for the other shipment.",
+      "clueSubstring": "comparable to the original one",
+      "question": "Công ty OfficeMax đề xuất giải pháp gì khi mẫu máy phô-tô khách yêu cầu tạm hết hàng?",
+      "options": [
+        "Hoàn lại toàn bộ tiền cho khách hàng ngay lập tức",
+        "Bán rẻ hơn một chiếc máy fax khác",
+        "Cho khách hàng mượn một mẫu máy phô-tô tương đương trong lúc chờ đợi",
+        "Hủy hoàn toàn đơn đặt hàng của khách"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn khẳng định họ có mẫu máy phô-tô tương đương và sẵn sàng cho mượn trong lúc chờ lô hàng chính.",
+      "id": "clockwork_dodge_64"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7 - Reading Dodge 1",
+      "focusWord": "additional",
+      "focusPhonetic": "/ə'dɪʃənl/",
+      "focusMeaningVi": "Thêm, phụ thêm",
+      "exampleEn": "You can enjoy concerts at no additional charge.",
+      "passage": "Every other weekend, we have special concerts that you can all enjoy at no additional charge. Please be informed that we only accept reservations for parties of 15 people or more.",
+      "clueSubstring": "at no additional charge",
+      "question": "Cụm từ 'at no additional charge' trong ngữ cảnh bài đọc mang ý nghĩa gì?",
+      "options": [
+        "Phải trả thêm tiền vé",
+        "Không mất thêm phí",
+        "Miễn phí hoàn toàn tiền đồ ăn",
+        "Giảm giá 50%"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "'At no additional charge' đồng nghĩa với việc không phải trả thêm phí phụ thu cho các buổi hòa nhạc.",
+      "id": "clockwork_dodge_71"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8 - Reading Dodge 2",
+      "focusWord": "totally",
+      "focusPhonetic": "/'toʊtəli/",
+      "focusMeaningVi": "Hoàn toàn",
+      "exampleEn": "It's totally up to you as to which one to choose.",
+      "passage": "We have all the main kinds of salad dressing, so it's totally up to you as to which one to choose. You might be glad to know that all of our garden vegetables are purchased fresh from local farmers.",
+      "clueSubstring": "it's totally up to you",
+      "question": "Câu 'it's totally up to you' ngụ ý điều gì về việc chọn nước sốt?",
+      "options": [
+        "Nhà hàng sẽ tự quyết định nước sốt cho khách",
+        "Khách hàng hoàn toàn tự do lựa chọn theo ý mình",
+        "Chỉ có một loại nước sốt duy nhất",
+        "Khách hàng không được chọn nước sốt"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Cụm từ 'totally up to you' thể hiện sự hoàn toàn tùy thuộc vào quyết định của khách hàng.",
+      "id": "clockwork_dodge_72"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Dodge Reading 1",
+      "focusWord": "average",
+      "focusPhonetic": "/'ævərɪdʒ/",
+      "focusMeaningVi": "Đạt trung bình là",
+      "exampleEn": "The rate of speech averages just over 200 words per minute.",
+      "passage": "Although conversational rate of speech can be as high as 250 or even 300 words per minute, students will need to get used to listening to tape scripts in which the rate of speech averages just over 200 words per minute.",
+      "clueSubstring": "averages just over 200 words per minute",
+      "question": "Tốc độ phát biểu trung bình trong các đoạn băng ghi âm mà học viên cần làm quen là bao nhiêu?",
+      "options": [
+        "Ngay trên 200 từ một phút",
+        "Đúng 300 từ một phút",
+        "Dưới 100 từ một phút",
+        "Khoảng 250 từ một phút"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bài đọc chỉ rõ tốc độ trung bình của băng ghi âm là 'just over 200 words per minute', bẫy người đọc nhầm với tốc độ hội thoại tối đa 300 từ.",
+      "id": "clockwork_dodge_79"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Dodge Reading 2",
+      "focusWord": "statement",
+      "focusPhonetic": "/'steitmənt/",
+      "focusMeaningVi": "Báo cáo",
+      "exampleEn": "The financial statement must be analyzed.",
+      "passage": "Conversations will often be between a supervisor or manager and an employee in which a report of facts and figures needs to be analyzed or made. Sometimes the conversation will be about customer service such as solving a problem with a customer's account.",
+      "clueSubstring": "a report of facts and figures needs to be analyzed",
+      "question": "Theo bài đọc, các cuộc hội thoại trong phần nghe thường diễn ra giữa ai và thường xoay quanh nội dung gì?",
+      "options": [
+        "Giữa quản lý/giám sát và nhân viên, bàn về báo cáo dữ liệu hoặc dịch vụ khách hàng",
+        "Giữa hai đồng nghiệp ngang cấp bàn về kế hoạch đi du lịch",
+        "Giữa giáo viên và học sinh bàn về bài tập về nhà",
+        "Giữa khách hàng và nhân viên bán vé máy bay"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn chỉ rõ hội thoại diễn ra giữa supervisor/manager và employee về việc phân tích facts and figures hoặc customer service.",
+      "id": "clockwork_dodge_80"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Dodge Reading 1",
+      "focusWord": "Corporate Development",
+      "focusPhonetic": "/'kɔːrpərət dɪ'veləpmənt/",
+      "focusMeaningVi": "Phát triển sản phẩm trong doanh nghiệp",
+      "exampleEn": "Note that Corporate Development also applies to companies that supply a service.",
+      "passage": "Note that Corporate Development also applies to companies that supply a 'service' instead of a manufactured product.",
+      "clueSubstring": "applies to companies that supply a 'service' instead of a manufactured product",
+      "question": "Phát biểu nào sau đây ĐÚNG về khái niệm 'Corporate Development' theo đoạn văn?",
+      "options": [
+        "Chỉ áp dụng độc quyền cho các công ty sản xuất sản phẩm vật lý.",
+        "Không áp dụng cho các doanh nghiệp cung cấp dịch vụ.",
+        "Cũng áp dụng đối với các công ty cung cấp dịch vụ thay vì chỉ sản phẩm sản xuất.",
+        "Hoàn toàn không liên quan gì đến các công ty dịch vụ."
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn lưu ý rõ: 'Corporate Development also applies to companies that supply a 'service' instead of a manufactured product'.",
+      "id": "clockwork_dodge_87"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Dodge Reading 2",
+      "focusWord": "Procedure",
+      "focusPhonetic": "/prə'siːdʒər/",
+      "focusMeaningVi": "Quy trình",
+      "exampleEn": "Key lexicon for this theme will include component, procedure, and requirement.",
+      "passage": "Key lexicon for this theme will include words related to research and development such as: (nouns) advertising campaign, component, procedure, requirement, schedule, upgrade, warranty, customer feedback questionnaire, competitor.",
+      "clueSubstring": "procedure",
+      "question": "Dựa vào đoạn văn, từ loại và ngữ cảnh của từ 'procedure' trong chủ đề này là gì?",
+      "options": [
+        "Là một động từ chỉ hành động sửa đổi sản phẩm.",
+        "Là một danh từ thuộc nhóm từ vựng về nghiên cứu và phát triển.",
+        "Là một tính từ mô tả chất lượng sản phẩm.",
+        "Là một trạng từ chỉ thời gian lịch trình."
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Bài đọc liệt kê '(nouns) advertising campaign, component, procedure...', xác định 'procedure' là danh từ trong từ vựng R&D.",
+      "id": "clockwork_dodge_88"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Dodge Reading 1",
+      "focusWord": "critical",
+      "focusPhonetic": "/ˈkrɪtɪkl/",
+      "focusMeaningVi": "phản biện, chỉ trích",
+      "exampleEn": "Critical thinking is activated when you intend to teach.",
+      "passage": "Vì khi bộ não nhận thức rằng sẽ phải giảng lại những kiến thức mà nó đang tiếp thu thì tư duy phản biện sẽ lập tức được kích hoạt.",
+      "clueSubstring": "tư duy phản biện sẽ lập tức được kích hoạt",
+      "question": "Theo văn bản, yếu tố nào được kích hoạt ngay khi bộ não nhận thức được rằng nó phải giảng lại kiến thức?",
+      "options": [
+        "Trí nhớ tạm thời",
+        "Tư duy phản biện",
+        "Khả năng ngoại ngữ",
+        "Cảm xúc tiêu cực"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu văn gốc chỉ rõ 'tư duy phản biện sẽ lập tức được kích hoạt' khi chuẩn bị giảng lại.",
+      "id": "clockwork_dodge_95"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Dodge Reading 2",
+      "focusWord": "retention",
+      "focusPhonetic": "/rɪˈtenʃn/",
+      "focusMeaningVi": "khả năng lưu giữ thông tin",
+      "exampleEn": "Passive methods result in lower retention rates compared to active ones.",
+      "passage": "ở cách tiếp cận thứ nhất (phần học thụ động)... kết quả tiếp thu trung bình chỉ đạt 30% lượng kiến thức được giảng dạy.",
+      "clueSubstring": "kết quả tiếp thu trung bình chỉ đạt 30%",
+      "question": "Mức độ tiếp thu trung bình tối đa ở phương pháp tiếp cận thứ nhất (thụ động, có sự hỗ trợ hình ảnh/âm thanh) là bao nhiêu phần trăm?",
+      "options": [
+        "90 percent",
+        "50 percent",
+        "30 percent",
+        "10 percent"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn nêu rõ ở cách tiếp cận thứ nhất dù có âm thanh hình ảnh tích cực đến đâu thì kết quả tiếp thu trung bình cũng chỉ đạt 30%.",
+      "id": "clockwork_dodge_96"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4",
+      "focusWord": "tailor",
+      "focusPhonetic": "/'teilər/",
+      "focusMeaningVi": "thiết kế, điều chỉnh riêng",
+      "exampleEn": "Our trainers will provide you with a plan tailored personally for you.",
+      "passage": "So, unlike other weight loss programs, our trainers will provide you with a nutrition and exercise plan tailored personally for you.",
+      "clueSubstring": "tailored personally for you",
+      "question": "Cụm từ 'tailored personally for you' trong ngữ cảnh bài đọc mang ý nghĩa gì?",
+      "options": [
+        "Được thiết kế và điều chỉnh dành riêng cho cá nhân bạn",
+        "Được may đo quần áo theo số đo cơ thể bạn",
+        "Được mua sẵn ngoài cửa hàng theo sở thích chung",
+        "Được áp dụng chung cho tất cả mọi người tham gia"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Từ 'tailor' nghĩa gốc là may đo, trong ngữ cảnh này dùng để chỉ kế hoạch được thiết kế riêng biệt cho từng cá nhân.",
+      "id": "clockwork_dodge_103"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4",
+      "focusWord": "unlike",
+      "focusPhonetic": "/ʌn'laik/",
+      "focusMeaningVi": "không giống như",
+      "exampleEn": "Unlike other weight loss programs, our trainers will provide a personalized plan.",
+      "passage": "No two people are alike. So, unlike other weight loss programs, our trainers will provide you with a nutrition and exercise plan tailored personally for you.",
+      "clueSubstring": "unlike other weight loss programs",
+      "question": "Tại sao chương trình này lại khác biệt so với các chương trình giảm cân khác?",
+      "options": [
+        "Vì nó cung cấp kế hoạch dinh dưỡng và tập luyện thiết kế riêng cho từng người",
+        "Vì nó áp dụng một phương pháp chung cho mọi người",
+        "Vì nó không yêu cầu người tham gia phải tập thể dục",
+        "Vì nó chỉ kéo dài trong vòng 1 tuần duy nhất"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ vì không ai giống ai ('No two people are alike') nên chương trình khác biệt nhờ kế hoạch thiết kế riêng cho từng người.",
+      "id": "clockwork_dodge_104"
+    }
+  ]
+}
