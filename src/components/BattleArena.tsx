@@ -11,6 +11,8 @@ import {
   GraduationCap,
   Headphones,
   Loader2,
+  Mic,
+  MicOff,
   PenTool,
   RotateCcw,
   Shield,
@@ -75,8 +77,8 @@ type CombatPhase =
   | 'PLAYER_SELECT'
   | 'PLAYER_CHALLENGE'
   | 'ENEMY_DEFENSE'
+  | 'SPEAKING_ULTIMATE'
   | 'TURN_FEEDBACK';
-
 const clientTtsCache = new Map<string, string>();
 
 export const BattleArena: React.FC<BattleArenaProps> = ({
@@ -94,8 +96,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   );
 
   const isTutorial = encounter.kind === 'tutorial';
-  const parryLimit = encounter.parryTimeSec ?? 15;
-  const dodgeLimit = encounter.dodgeTimeSec ?? 10;
+  const isSlimeBoss = encounter.sprite === 'slime_king';
+  const isChronosBoss = encounter.sprite === 'chronos';
+  const isDragonBoss = encounter.sprite === 'obsidian_dragon';
+
+  const parryLimit = Math.max(
+    7,
+    (encounter.parryTimeSec ?? 15) + stats.perks.parryTimeBonusSec - (isChronosBoss ? 2 : 0)
+  );
+  const dodgeLimit = Math.max(
+    6,
+    (encounter.dodgeTimeSec ?? 10) - (isChronosBoss ? 2 : 0)
+  );
+
+  // Boss mechanics state
+  const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
+  const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
+  // Speaking Ultimate (Web Speech API)
+  const [ultimateCharge, setUltimateCharge] = useState(0);
+  const [ultimateSentence, setUltimateSentence] = useState('');
+  const [isListeningMic, setIsListeningMic] = useState(false);
+  const [spokenTranscript, setSpokenTranscript] = useState('');
+  const [micError, setMicError] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
 
   const [heroHp, setHeroHp] = useState(stats.maxHp);
   const [enemyHp, setEnemyHp] = useState(encounter.maxHp);
@@ -208,6 +231,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setAudioError(null);
     setAudioPlayedOnce(false);
     setTurnFeedback(null);
+    setSlimeMudTaps(isSlimeBoss ? 2 : 0);
   };
 
   const finalizeBattle = (
@@ -289,7 +313,119 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
     setPhase('PLAYER_CHALLENGE');
   };
+  const computeSpeechMatch = (target: string, spoken: string) => {
+    const clean = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9\s']/g, '')
+        .split(/\s+/)
+        .filter(Boolean);
+    const targetWords = clean(target);
+    const spokenSet = new Set(clean(spoken));
+    if (targetWords.length === 0) return 0;
+    const matched = targetWords.filter((w) => spokenSet.has(w)).length;
+    return matched / targetWords.length;
+  };
 
+  const handleStartSpeakingUltimate = () => {
+    if (phase !== 'PLAYER_SELECT' || ultimateCharge < 100 || outcome) return;
+    sfx.heavyCharge(hero.soundEnabled);
+    resetChallengeInputs();
+    const allPool = [...encounter.normalPool, ...encounter.heavyPool];
+    const picked = allPool[Math.floor(Math.random() * allPool.length)];
+    const sentence =
+      picked?.exampleEn && picked.exampleEn.trim().length > 5
+        ? picked.exampleEn
+        : 'Knowledge is power and I will defeat this monster.';
+    setUltimateSentence(sentence);
+    setSpokenTranscript('');
+    setMicError(null);
+    setPhase('SPEAKING_ULTIMATE');
+  };
+
+  const handleToggleMic = () => {
+    if (isListeningMic && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListeningMic(false);
+      return;
+    }
+
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setMicError('Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng Chrome, Edge hoặc Cốc Cốc.');
+      return;
+    }
+
+    setMicError(null);
+    setSpokenTranscript('');
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-US';
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+    recognitionRef.current = recognition;
+
+    let finalTranscript = '';
+
+    recognition.onstart = () => setIsListeningMic(true);
+    recognition.onresult = (event: any) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const text = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += text + ' ';
+        } else {
+          interim += text;
+        }
+      }
+      setSpokenTranscript((finalTranscript + interim).trim());
+    };
+    recognition.onerror = (event: any) => {
+      setIsListeningMic(false);
+      setMicError(`Lỗi Mic (${event.error}). Hãy cấp quyền Microphone cho trình duyệt.`);
+    };
+    recognition.onend = () => {
+      setIsListeningMic(false);
+      const spoken = finalTranscript.trim();
+      if (!spoken) return;
+
+      const ratio = computeSpeechMatch(ultimateSentence, spoken);
+      const success = ratio >= 0.55;
+      setUltimateCharge(0);
+
+      if (success) {
+        const ultDmg = Math.max(25, Math.round(stats.atk * 2.6));
+        if (isDragonBoss && dragonShield > 0) {
+          setDragonShield(0);
+        }
+        const nextEnemyHp = Math.max(0, enemyHp - ultDmg);
+        setEnemyHp(nextEnemyHp);
+        triggerAnim('hero', 'lunge');
+        triggerAnim('enemy', 'shake');
+        pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!`, 'crit');
+        sfx.critSpell(hero.soundEnabled);
+
+        setTurnFeedback({
+          correct: true,
+          headline: `TUYỆT KỸ NÓI THÀNH CÔNG! (Khớp ${Math.round(ratio * 100)}%)`,
+          detailVi: `Bạn đọc: "${spoken}" — Gây ${ultDmg} sát thương Chí Mạng!`,
+        });
+        setNextPhaseAfterFeedback('ENEMY');
+        setPhase('TURN_FEEDBACK');
+
+        if (nextEnemyHp <= 0) {
+          setTimeout(() => finalizeBattle(true, turnResults), 900);
+        }
+      } else {
+        setMicError(
+          `Mới khớp ${Math.round(ratio * 100)}% ("${spoken}"). Hãy đọc rõ hơn và thử lại!`
+        );
+        setUltimateCharge(100);
+      }
+    };
+
+    recognition.start();
+  };
   // Start Enemy Defense turn (Parry or Dodge with countdown timer)
   const startEnemyDefensePhase = (kind: DefenseKind) => {
     resetChallengeInputs();
@@ -349,12 +485,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (params.baseMultiplier > 0) {
       const stanceMult = isHeavy ? 1.75 : 1.0;
       const critMult = rolledCrit ? 1.45 : 1.0;
-      const dmg = Math.max(
+      const skillClassMult =
+        activeChallenge.skill === 'reading'
+          ? 1 + stats.perks.readingDmgBonus
+          : activeChallenge.skill === 'listening'
+            ? 1 + stats.perks.listeningDmgBonus
+            : 1;
+      let dmg = Math.max(
         10,
-        Math.round(stats.atk * stanceMult * params.baseMultiplier * critMult)
+        Math.round(stats.atk * stanceMult * params.baseMultiplier * critMult * skillClassMult)
       );
 
       // In Tutorial, keep dummy alive at >= 1 HP until Step 4 (Dodge) finishes
+      let shieldNote = '';
+      if (isDragonBoss && dragonShield > 0) {
+        if (isHeavy) {
+          setDragonShield((s) => Math.max(0, s - 1));
+          shieldNote = ' · PHÁ 1 KHIÊN!';
+        } else {
+          dmg = Math.max(5, Math.round(dmg * 0.5));
+          shieldNote = ' (Khiên giảm 50%)';
+        }
+      }
       const rawNextHp = Math.max(0, enemyHp - dmg);
       nextEnemyHp = isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
       setEnemyHp(nextEnemyHp);
@@ -395,6 +547,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     setDodgeCritBuff(false);
     setComboStreak(nextStreak);
+    if (params.correct) {
+      setUltimateCharge((prev) => Math.min(100, prev + 34));
+    }
 
     const updatedHistory: BattleTurnRecord[] = [
       ...turnResults,
@@ -459,7 +614,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       } else {
         // Parry Success! Block 100% damage + Counter-strike!
-        const counterDmg = Math.max(12, Math.round(stats.atk * 0.8));
+        const counterDmg = Math.max(
+          12,
+          Math.round(stats.atk * 0.8 * (1 + stats.perks.listeningDmgBonus))
+        );
         const rawNext = Math.max(0, enemyHp - counterDmg);
         nextEnemyHp = isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNext) : rawNext;
         setEnemyHp(nextEnemyHp);
@@ -501,7 +659,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     setComboStreak(nextStreak);
-
+    if (success) {
+      setUltimateCharge((prev) => Math.min(100, prev + 34));
+    }
     const updatedHistory: BattleTurnRecord[] = [
       ...turnResults,
       {
@@ -607,10 +767,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   };
 
   // Play Gemini TTS Audio
+  // Play English Audio (Gemini TTS with instant Browser Web Speech fallback)
   const handlePlayListeningAudio = async (useSlow: boolean) => {
     if (!activeChallenge || activeChallenge.skill !== 'listening') return;
     setAudioError(null);
     setSlowMode(useSlow);
+
+    const speakWithBrowser = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        setAudioError('Trình duyệt không hỗ trợ đọc âm thanh.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(activeChallenge.audioText);
+      utterance.lang = 'en-US';
+      const speedRate = useSlow
+      ? isChronosBoss ? 0.95 : 0.75
+      : isChronosBoss ? 1.25 : 1.0;
+      utterance.rate = speedRate;
+
+      const voices = window.speechSynthesis.getVoices();
+      const enVoice =
+        voices.find((v) => v.lang.startsWith('en-US')) ??
+        voices.find((v) => v.lang.startsWith('en'));
+      if (enVoice) utterance.voice = enVoice;
+
+      utterance.onstart = () => {
+        setIsPlayingAudio(true);
+        setAudioPlayedOnce(true);
+      };
+      utterance.onend = () => setIsPlayingAudio(false);
+      utterance.onerror = () => setIsPlayingAudio(false);
+      window.speechSynthesis.speak(utterance);
+    };
 
     const voiceName = activeChallenge.voiceName || 'Kore';
     const cacheKey = `${voiceName}::${activeChallenge.audioText}`;
@@ -625,15 +814,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           body: JSON.stringify({
             text: activeChallenge.audioText,
             voiceName,
-            style:
-              encounter.kind === 'boss'
-                ? 'Dramatic, articulate fantasy RPG character speaking clear English'
-                : 'Clear, natural English speaker for language learners',
           }),
         });
         const data = await res.json();
         if (!res.ok || !data.audioBase64) {
-          throw new Error(data.error || 'Không thể tải giọng đọc tiếng Anh.');
+          throw new Error('fallback');
         }
         base64 = data.audioBase64 as string;
         clientTtsCache.set(cacheKey, base64);
@@ -643,7 +828,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         audioRef.current.pause();
       }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
-      audio.playbackRate = useSlow ? 0.75 : 1.0;
+      audio.playbackRate = useSlow
+      ? isChronosBoss ? 0.95 : 0.75
+      : isChronosBoss ? 1.25 : 1.0;
       audioRef.current = audio;
 
       audio.onplay = () => {
@@ -651,15 +838,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setAudioPlayedOnce(true);
       };
       audio.onended = () => setIsPlayingAudio(false);
-      audio.onerror = () => {
-        setIsPlayingAudio(false);
-        setAudioError('Trình duyệt không thể phát âm thanh. Hãy nhấn thử lại.');
-      };
+      audio.onerror = () => speakWithBrowser();
 
       await audio.play();
-    } catch (err: unknown) {
-      setAudioError(err instanceof Error ? err.message : 'Lỗi kết nối giọng đọc AI.');
-      setIsPlayingAudio(false);
+    } catch {
+      // Tự động chuyển sang giọng đọc tiếng Anh của trình duyệt nếu API lỗi
+      speakWithBrowser();
     } finally {
       setAudioLoading(false);
     }
@@ -791,6 +975,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       // Decide enemy's telegraphed intent for next round
       const nextRound = roundNumber + 1;
       setRoundNumber(nextRound);
+      if (isDragonBoss && nextRound % 3 === 0) {
+        setDragonShield((s) => Math.min(2, s + 1));
+        pushBanner('enemy', '+1 KHIÊN HẮC DIỆN!', 'parry');
+      }
       const heavyChance =
         encounter.kind === 'boss' ? 0.52 : encounter.kind === 'elite' ? 0.45 : 0.35;
       // Guarantee Dodge appears regularly on every 2nd/3rd round
@@ -893,6 +1081,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <span>ATK {stats.atk}</span>
               <span>DEF {stats.def}</span>
               <span>Chuỗi: {comboStreak}</span>
+              {stats.heroClass && (
+                <span style={{ color: stats.heroClass.accentColor }} className="font-semibold">
+                  {stats.heroClass.nameVi}
+                </span>
+              )}
+              <span className={ultimateCharge >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+                Nộ: {ultimateCharge}%
+              </span>
               {dodgeCritBuff && (
                 <span className="text-emerald-400 font-semibold">
                   +15% Chí Mạng (Né đòn)
@@ -915,6 +1111,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 style={{ transform: `scaleX(${enemyHpPct / 100})` }}
               />
             </div>
+            {(isSlimeBoss || isChronosBoss || isDragonBoss) && (
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                {isSlimeBoss && (
+                  <span className="text-lime-400">🧪 Nội tại Boss: Bùn Độc Che Chữ</span>
+                )}
+                {isChronosBoss && (
+                  <span className="text-amber-300">⏳ Nội tại Boss: Tua nhanh Audio 1.25x & -2s Đỡ đòn</span>
+                )}
+                {isDragonBoss && (
+                  <span className="text-rose-300">
+                    🛡️ Khiên Hắc Diện: {dragonShield}/2 {dragonShield > 0 ? '(Giảm 50% Đánh Thường)' : '(Đã vỡ!)'}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="flex items-center justify-between text-[11px] font-mono-num">
               <span
                 className={
@@ -1037,6 +1248,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-5 sm:p-6 space-y-5">
         {/* === PHASE A: PLAYER ATTACK CHOICE (NORMAL vs HEAVY) === */}
+        {!isTutorial && (
+              <button
+                type="button"
+                disabled={ultimateCharge < 100}
+                onClick={handleStartSpeakingUltimate}
+                className={`w-full text-left p-4 border-2 transition-all flex flex-wrap items-center justify-between gap-3 ${
+                  ultimateCharge >= 100
+                    ? 'bg-gradient-to-r from-amber-950/70 via-rose-950/70 to-purple-950/70 border-amber-400 hover:border-amber-300 cursor-pointer shadow-[0_0_20px_rgba(251,191,36,0.25)]'
+                    : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-pixel text-sm text-amber-300">
+                    <Mic className="w-4 h-4 shrink-0" />
+                    <span>TUYỆT KỸ NÓI (SPEAKING ULTIMATE)</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-300">
+                    {ultimateCharge >= 100
+                      ? 'Thanh Nộ đã đầy! Bấm vào đây và đọc to câu tiếng Anh để tung đòn 2.6x ATK Chí Mạng.'
+                      : `Trả lời đúng để tích Nộ (${ultimateCharge}/100%).`}
+                  </p>
+                </div>
+                <span className="font-mono-num text-xs font-bold px-3 py-1 bg-[#121624] border border-amber-500/50 text-amber-300">
+                  {ultimateCharge}% / 100%
+                </span>
+              </button>
+            )}
         {phase === 'PLAYER_SELECT' && !outcome && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-3">
@@ -1110,7 +1348,73 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
           </div>
         )}
+        {/* === PHASE ULTIMATE: SPEAKING CHALLENGE === */}
+        {phase === 'SPEAKING_ULTIMATE' && !outcome && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b border-amber-500/40 pb-3">
+              <div className="flex items-center gap-2 font-pixel text-sm text-amber-300">
+                <Mic className="w-4 h-4" />
+                <span>TUYỆT KỸ NGÔN TỪ · ĐỌC TO CÂU TIẾNG ANH</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (recognitionRef.current) recognitionRef.current.stop();
+                  setIsListeningMic(false);
+                  setPhase('PLAYER_SELECT');
+                }}
+                className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+              >
+                Quay lại
+              </button>
+            </div>
 
+            <div className="bg-[#121624] border-2 border-amber-400/60 p-5 text-center space-y-3">
+              <div className="text-xs text-amber-400 uppercase tracking-wider">
+                Đọc to và rõ câu sau bằng tiếng Anh:
+              </div>
+              <p className="text-lg sm:text-xl font-bold text-white leading-relaxed">
+                &ldquo;{ultimateSentence}&rdquo;
+              </p>
+              {spokenTranscript && (
+                <p className="text-sm text-sky-300">
+                  Mic nghe được: <span className="italic">&ldquo;{spokenTranscript}&rdquo;</span>
+                </p>
+              )}
+            </div>
+
+            {micError && (
+              <div className="p-3 bg-rose-950/60 border border-rose-500/60 text-rose-200 text-xs sm:text-sm flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{micError}</span>
+              </div>
+            )}
+
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={handleToggleMic}
+                className={`pixel-btn inline-flex items-center gap-2.5 px-6 py-3 text-sm font-bold cursor-pointer ${
+                  isListeningMic
+                    ? 'bg-rose-500 hover:bg-rose-400 text-white animate-pulse'
+                    : 'bg-amber-500 hover:bg-amber-400 text-[#121624]'
+                }`}
+              >
+                {isListeningMic ? (
+                  <>
+                    <MicOff className="w-4 h-4" />
+                    <span>Đang nghe... (Bấm để dừng & chấm)</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-4 h-4" />
+                    <span>Bật Mic & Đọc Tuyệt Kỹ</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
         {/* === PHASE B & C: ACTIVE CHALLENGE (PLAYER ATTACK OR TIMED ENEMY DEFENSE) === */}
         {(phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE' || phase === 'TURN_FEEDBACK') &&
           activeChallenge && (
@@ -1233,12 +1537,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         </button>
                       )}
                     </div>
-                    <p className="text-slate-100 text-base leading-relaxed">
-                      {renderHighlightedPassage(
-                        activeChallenge.passage,
-                        activeChallenge.clueSubstring
+                    <div className="relative">
+                      <p
+                        className={`text-slate-100 text-base leading-relaxed transition-all duration-200 ${
+                          isSlimeBoss && slimeMudTaps > 0 && phase !== 'TURN_FEEDBACK'
+                            ? 'blur-[5px] select-none opacity-65'
+                            : ''
+                        }`}
+                      >
+                        {renderHighlightedPassage(
+                          activeChallenge.passage,
+                          activeChallenge.clueSubstring
+                        )}
+                      </p>
+                      {isSlimeBoss && slimeMudTaps > 0 && phase !== 'TURN_FEEDBACK' && (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              sfx.click(hero.soundEnabled);
+                              setSlimeMudTaps((t) => Math.max(0, t - 1));
+                            }}
+                            className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                          >
+                            🧪 Bùn Slime che chữ! Bấm để lau ({slimeMudTaps} lần)
+                          </button>
+                        </div>
                       )}
-                    </p>
+                    </div>
                   </div>
 
                   <div className="text-sm sm:text-base font-semibold text-white">

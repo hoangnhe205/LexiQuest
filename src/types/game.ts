@@ -14,6 +14,25 @@ export type Rarity = 'common' | 'rare' | 'epic';
 
 export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
+export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
+
+export interface HeroClassDefinition {
+  id: HeroClassId;
+  nameVi: string;
+  titleEn: string;
+  descriptionVi: string;
+  accentColor: string;
+  bonusHp: number;
+  bonusAtk: number;
+  bonusDef: number;
+  listeningDmgBonus: number;
+  readingDmgBonus: number;
+  writingCritBonus: number;
+  parryTimeBonusSec: number;
+  extraGoldPercent: number;
+  extraXpPercent: number;
+}
+
 export type SpriteType =
   | 'training_dummy'
   | 'slime'
@@ -201,6 +220,7 @@ export interface SkillTelemetry {
 }
 
 export interface HeroSaveState {
+  heroClass?: HeroClassId;
   level: number;
   xp: number;
   xpToNext: number;

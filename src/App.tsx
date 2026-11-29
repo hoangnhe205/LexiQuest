@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { CampForgeView } from './components/CampForgeView';
+import { ClassSelectModal } from './components/ClassSelectModal';
 import { LexiconView } from './components/LexiconView';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -17,10 +18,16 @@ import type {
   EncounterNode,
   GameView,
   GearItem,
+  HeroClassId,
   HeroSaveState,
 } from './types/game';
 import { sfx } from './utils/sound';
-import { buildShadowMimicEncounter, getUpgradeCost } from './utils/stats';
+import {
+  buildShadowMimicEncounter,
+  computeHeroStats,
+  getUpgradeCost,
+  HERO_CLASSES,
+} from './utils/stats';
 
 const STORAGE_KEY = 'lexiquest_save_v2';
 
@@ -62,6 +69,7 @@ export default function App() {
   const [selectedChapter, setSelectedChapter] = useState<ChapterId>('meadow');
   const [activeEncounter, setActiveEncounter] = useState<EncounterNode | null>(null);
   const [battleSessionKey, setBattleSessionKey] = useState(0);
+  const [showClassModal, setShowClassModal] = useState(false);
 
   useEffect(() => {
     try {
@@ -70,6 +78,12 @@ export default function App() {
       // Ignore storage quota issues cleanly
     }
   }, [hero]);
+
+  const handleSelectClass = (classId: HeroClassId) => {
+    sfx.levelUp(hero.soundEnabled);
+    setHero((prev) => ({ ...prev, heroClass: classId }));
+    setShowClassModal(false);
+  };
 
   const startEncounter = (encounter: EncounterNode) => {
     sfx.click(hero.soundEnabled);
@@ -112,8 +126,11 @@ export default function App() {
   const handleBattleComplete = (payload: BattleCompletionPayload) => {
     setHasSavedProgress(true);
     setHero((prev) => {
+      const stats = computeHeroStats(prev);
+      const bonusXp = Math.round(payload.xpGained * stats.perks.extraXpPercent);
+
       let nextLevel = prev.level;
-      let nextXp = prev.xp + payload.xpGained;
+      let nextXp = prev.xp + payload.xpGained + bonusXp;
       let nextXpToNext = prev.xpToNext;
       let leveledUp = false;
 
@@ -420,6 +437,31 @@ export default function App() {
           />
         )}
       </main>
+
+      {view === 'MAP' && hero.heroClass && (
+        <div className="fixed bottom-4 right-4 z-40">
+          <button
+            onClick={() => {
+              sfx.click(hero.soundEnabled);
+              setShowClassModal(true);
+            }}
+            className="flex items-center gap-2 rounded-full border border-slate-600 bg-[#181d2f]/95 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-amber-400"
+          >
+            <span>Hệ phái:</span>
+            <span style={{ color: HERO_CLASSES[hero.heroClass].accentColor }}>
+              {HERO_CLASSES[hero.heroClass].nameVi}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {view === 'MAP' && (!hero.heroClass || showClassModal) && (
+        <ClassSelectModal
+          currentClass={hero.heroClass}
+          onSelect={handleSelectClass}
+          onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
+        />
+      )}
     </div>
   );
 }

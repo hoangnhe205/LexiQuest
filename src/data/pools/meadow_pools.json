@@ -1,0 +1,1610 @@
+{
+  "normalPool": [
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "husband",
+      "focusPhonetic": "/ˈhʌzbənd/",
+      "focusMeaningVi": "chồng",
+      "exampleEn": "Ivan is Anne’s husband and Karen and Jack’s father.",
+      "passage": "Ivan is Anne’s husband and Karen and Jack’s father. Anne is Ivan’s wife and Karen and Jack’s mother.",
+      "clueSubstring": "Ivan is Anne’s husband",
+      "question": "Trong đoạn văn, Ivan có mối quan hệ như thế nào với Anne?",
+      "options": [
+        "Là chồng của Anne",
+        "Là anh trai của Anne",
+        "Là con trai của Anne",
+        "Là bố của Anne"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn ghi rõ: 'Ivan is Anne’s husband', nghĩa là Ivan là chồng của Anne.",
+      "id": "meadow_normal_1"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "birthday",
+      "focusPhonetic": "/ˈbɜːrθdeɪ/",
+      "focusMeaningVi": "ngày sinh nhật",
+      "exampleEn": "Happy Birthday!",
+      "audioText": "Happy Birthday to you!",
+      "voiceName": "Puck",
+      "question": "Người nói đang chúc mừng dịp gì?",
+      "options": [
+        "Đám cưới",
+        "Sinh nhật",
+        "Năm mới",
+        "Giáng sinh"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu 'Happy Birthday to you!' dùng để chúc mừng sinh nhật.",
+      "id": "meadow_normal_2"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Basics",
+      "focusWord": "wardrobe",
+      "focusPhonetic": "/ˈwɔːdrəʊb/",
+      "focusMeaningVi": "tủ quần áo",
+      "exampleEn": "There are two wardrobes in my bedroom.",
+      "passage": "In the bedroom and bathroom. A Bedroom: bed, bedside lamp, alarm clock, pyjamas, dressing table, comb, chest of drawers, mirror, wardrobe, bedside table, hairbrush.",
+      "clueSubstring": "wardrobe",
+      "question": "Từ nào sau đây chỉ tủ quần áo trong phòng ngủ?",
+      "options": [
+        "wardrobe",
+        "mirror",
+        "comb",
+        "alarm clock"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Wardrobe có nghĩa là tủ quần áo, được liệt kê trong phần phòng ngủ.",
+      "id": "meadow_normal_9"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Listening Basics",
+      "focusWord": "fridge",
+      "focusPhonetic": "/frɪdʒ/",
+      "focusMeaningVi": "tủ lạnh",
+      "exampleEn": "Put the milk in the fridge.",
+      "audioText": "She goes downstairs to the kitchen for breakfast.",
+      "voiceName": "Puck",
+      "question": "Người nói đề cập đến việc đi xuống phòng nào để ăn sáng?",
+      "options": [
+        "kitchen",
+        "bathroom",
+        "bedroom",
+        "living room"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe có nhắc đến 'kitchen' (phòng bếp) nơi để ăn sáng.",
+      "id": "meadow_normal_10"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "library",
+      "focusPhonetic": "/ˈlaIbr@ri/",
+      "focusMeaningVi": "thư viện",
+      "exampleEn": "You can read books and newspapers in the library.",
+      "passage": "A Bank - you can change money here or get money from a cash machine. Post office - you can post letters and parcels here. Library /ˈlaIbr@ri/ - you can read books and newspapers here. Town hall - local government officers work here.",
+      "clueSubstring": "Library /ˈlaIbr@ri/ - you can read books and newspapers here.",
+      "question": "Bạn có thể làm gì ở thư viện theo đoạn văn?",
+      "options": [
+        "Đọc sách và báo",
+        "Mua sắm quần áo",
+        "Gửi bưu kiện",
+        "Thay đổi tiền"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ 'Library... you can read books and newspapers here'.",
+      "id": "meadow_normal_17"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "passport",
+      "focusPhonetic": "/ˈpɑːspɔːt/",
+      "focusMeaningVi": "hộ chiếu",
+      "exampleEn": "I went through customs but nobody checked my passport.",
+      "audioText": "I went through customs but nobody checked my passport.",
+      "voiceName": "Puck",
+      "question": "Ai không kiểm tra hộ chiếu của nhân vật trong câu?",
+      "options": [
+        "Hải quan (customs)",
+        "Cảnh sát",
+        "Bạn bè",
+        "Gia đình"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nói gốc là 'I went through customs but nobody checked my passport'.",
+      "id": "meadow_normal_18"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1 - Reading Basic",
+      "focusWord": "come back",
+      "focusPhonetic": "/kʌm bæk/",
+      "focusMeaningVi": "trở lại, quay lại",
+      "exampleEn": "She went away for three days. She came back yesterday.",
+      "passage": "Come back means 'return to this place here'. She went away for three days. She came back yesterday. (She is here again.) Come back is often used with from.",
+      "clueSubstring": "She came back yesterday.",
+      "question": "Cô ấy đã đi đâu trong ba ngày và khi nào cô ấy quay lại?",
+      "options": [
+        "Cô ấy đi vắng 3 ngày và quay lại ngày hôm qua.",
+        "Cô ấy đi vắng 3 ngày và quay lại ngày mai.",
+        "Cô ấy đi vắng 2 ngày và quay lại hôm qua.",
+        "Cô ấy không bao giờ quay lại."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào đoạn văn: 'She went away for three days. She came back yesterday.'",
+      "id": "meadow_normal_25"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2 - Listening Basic",
+      "focusWord": "take",
+      "focusPhonetic": "/teɪk/",
+      "focusMeaningVi": "mất (thời gian)",
+      "exampleEn": "It takes Alan 20 minutes to get to work.",
+      "audioText": "It takes me 30 minutes to get to school.",
+      "voiceName": "Puck",
+      "question": "Người nói mất bao nhiêu thời gian để đến trường?",
+      "options": [
+        "20 phút",
+        "30 phút",
+        "45 phút",
+        "15 phút"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio nói rõ: 'It takes me 30 minutes to get to school.'",
+      "id": "meadow_normal_26"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "belong",
+      "focusPhonetic": "/bɪˈlɒŋ/",
+      "focusMeaningVi": "thuộc về",
+      "exampleEn": "This book belongs to Sarah Smith.",
+      "passage": "Some verbs are used with different particles and prepositions. I listen to the radio in bed in the morning. This book belongs to Sarah Smith.",
+      "clueSubstring": "This book belongs to Sarah Smith.",
+      "question": "Cuốn sách này thuộc về ai theo đoạn văn?",
+      "options": [
+        "Sarah Smith",
+        "Lauren",
+        "Damian",
+        "Arthur"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Dựa vào câu 'This book belongs to Sarah Smith.', đáp án đúng là Sarah Smith.",
+      "id": "meadow_normal_33"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "apologise",
+      "focusPhonetic": "/əˈpɒlədʒaɪz/",
+      "focusMeaningVi": "xin lỗi",
+      "exampleEn": "Damian apologised for being late.",
+      "audioText": "Damian apologised for being late.",
+      "voiceName": "Puck",
+      "question": "Damian đã xin lỗi vì điều gì trong câu vừa nghe?",
+      "options": [
+        "Đến muộn",
+        "Quên mang sách",
+        "Làm vỡ cốc",
+        "Nói chuyện to"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đọc 'Damian apologised for being late.' (Damian đã xin lỗi vì đến muộn).",
+      "id": "meadow_normal_34"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "come round",
+      "focusPhonetic": "kʌm raʊnd",
+      "focusMeaningVi": "ghé thăm nhà ai đó",
+      "exampleEn": "Do you want to come round this afternoon for a coffee?",
+      "passage": "Meaning: come round can mean come to someones house or flat. Example: Do you want to come round this afternoon for a coffee?",
+      "clueSubstring": "come to someones house or flat",
+      "question": "Cụm từ 'come round' có nghĩa là gì trong ngữ cảnh này?",
+      "options": [
+        "Đến nhà hoặc căn hộ của ai đó",
+        "Gặp gỡ lần đầu tiên",
+        "Được nhắc đến trong cuộc trò chuyện",
+        "Rời khỏi nhà ngay lập tức"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong tài liệu, 'come round' có nghĩa là 'come to someone's house or flat' (đến nhà hoặc căn hộ của ai đó).",
+      "id": "meadow_normal_41"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "come across",
+      "focusPhonetic": "kʌm əˈkrɒs",
+      "focusMeaningVi": "tình cờ gặp",
+      "exampleEn": "I come across lots of new words when I read English books.",
+      "audioText": "I come across lots of new words when I read English books.",
+      "voiceName": "Puck",
+      "question": "Người nói vừa nhắc đến việc tình cờ gặp cái gì khi đọc sách?",
+      "options": [
+        "Nhiều từ mới",
+        "Nhiều người bạn cũ",
+        "Nhiều cuốn sách hay",
+        "Nhiều câu hỏi khó"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đọc câu: 'I come across lots of new words when I read English books' (Tôi tình cờ gặp rất nhiều từ mới khi đọc sách tiếng Anh).",
+      "id": "meadow_normal_42"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Recognition",
+      "focusWord": "headache",
+      "focusPhonetic": "/ˈhɛdeɪk/",
+      "focusMeaningVi": "đau đầu",
+      "exampleEn": "She went home early because she had a bad headache.",
+      "passage": "One person acts out a health problem. The other person guesses what it is. Use the health problems below or use your own ideas: a headache, a toothache, a cold.",
+      "clueSubstring": "a headache",
+      "question": "Theo đoạn văn, 'a headache' nằm trong nhóm từ chỉ gì?",
+      "options": [
+        "Vấn đề sức khỏe",
+        "Mẹo giữ gìn sức khỏe",
+        "Các môn học ở trường",
+        "Đồ dùng học tập"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn liệt kê 'a headache' như một ví dụ về 'a health problem' (vấn đề sức khỏe) để diễn tả và đoán.",
+      "id": "meadow_normal_49"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Audio Check",
+      "focusWord": "toothache",
+      "focusPhonetic": "/ˈtuːθeɪk/",
+      "focusMeaningVi": "đau răng",
+      "exampleEn": "He needs to see a dentist because of his severe toothache.",
+      "audioText": "I have a terrible toothache today.",
+      "voiceName": "Puck",
+      "question": "Người nói đang gặp phải vấn đề sức khỏe nào?",
+      "options": [
+        "Đau răng",
+        "Đau đầu",
+        "Đau lưng",
+        "Đau tai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe được là 'I have a terrible toothache today', nghĩa là tôi bị đau răng dữ dội hôm nay.",
+      "id": "meadow_normal_50"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "reservation",
+      "focusPhonetic": "/ˌrezərˈvāSHən/",
+      "focusMeaningVi": "sự đặt chỗ trước",
+      "exampleEn": "I have a reservation under the name Maria Carter.",
+      "passage": "A: My name is Maria Carter and I have a reservation. B: Is that M-A-R-Y C-A-R-T-E-R? A: No, Maria. M-A-R-I-A.",
+      "clueSubstring": "I have a reservation",
+      "question": "Nhân vật Maria Carter đến khách sạn để làm gì?",
+      "options": [
+        "Nhận phòng đã đặt trước",
+        "Xin việc làm",
+        "Tìm lại đồ thất lạc",
+        "Gửi tin nhắn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong đoạn hội thoại, Maria Carter nói 'I have a reservation', nghĩa là cô ấy có đặt phòng trước.",
+      "id": "meadow_normal_57"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "message",
+      "focusPhonetic": "/ˈmesij/",
+      "focusMeaningVi": "tin nhắn",
+      "exampleEn": "Can I take a message?",
+      "audioText": "Can I take a message?",
+      "voiceName": "Puck",
+      "question": "Người nghe trong đoạn audio đang đề nghị điều gì?",
+      "options": [
+        "Nhận tin nhắn giúp",
+        "Đọc số điện thoại",
+        "Đánh vần tên họ",
+        "Gọi lại sau"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu 'Can I take a message?' có nghĩa là 'Tôi có thể nhận tin nhắn giúp bạn được không?'.",
+      "id": "meadow_normal_58"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "stereo",
+      "focusPhonetic": "/ˈstɛri.oʊ/",
+      "focusMeaningVi": "dàn âm thanh",
+      "exampleEn": "Would it be okay for me to borrow your stereo on Sunday?",
+      "passage": "A: Hi, Bob. What's up? B: Oh, nothing much. But I have a favor to ask. Would it be okay for me to borrow your stereo on Sunday?",
+      "clueSubstring": "borrow your stereo on Sunday",
+      "question": "Bob muốn mượn vật gì của A vào Chủ Nhật?",
+      "options": [
+        "Xe hơi",
+        "Dàn âm thanh",
+        "Máy ảnh",
+        "Điện thoại"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Trong đoạn hội thoại, Bob hỏi mượn 'stereo' (dàn âm thanh) của A vào ngày Chủ Nhật.",
+      "id": "meadow_normal_65"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "airport",
+      "focusPhonetic": "/ˈɛrˌpɔrt/",
+      "focusMeaningVi": "sân bay",
+      "exampleEn": "I have to drive my dad to the airport.",
+      "audioText": "I have to drive my dad to the airport.",
+      "voiceName": "Puck",
+      "question": "Rita phải đưa bố cô ấy đi đâu?",
+      "options": [
+        "Đến sân bay",
+        "Đến nhà ga",
+        "Đến văn phòng",
+        "Đến bệnh viện"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu audio nói rõ là 'I have to drive my dad to the airport' (Tôi phải lái xe đưa bố tôi ra sân bay).",
+      "id": "meadow_normal_66"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "hometown",
+      "focusPhonetic": "/ˈhoʊmˌtaʊn/",
+      "focusMeaningVi": "Quê hương",
+      "exampleEn": "My hometown is Binh Dinh, which is known for its stunning beaches.",
+      "passage": "My hometown is City/Town/Region, which is known for famous landmarks/industry/cultural aspects.",
+      "clueSubstring": "My hometown is",
+      "question": "Cụm từ nào trong đoạn văn dùng để chỉ quê hương?",
+      "options": [
+        "My hometown is",
+        "My family is",
+        "My house is",
+        "My school is"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong bài học, cấu trúc 'My hometown is' được dùng để giới thiệu quê hương của bản thân.",
+      "id": "meadow_normal_73"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "greeting",
+      "focusPhonetic": "/ˈɡriːtɪŋ/",
+      "focusMeaningVi": "Lời chào",
+      "exampleEn": "Hi everyone, good morning/ afternoon/ evening!",
+      "audioText": "Hi everyone, good morning!",
+      "voiceName": "Puck",
+      "question": "Người nói vừa chào vào thời điểm nào trong câu?",
+      "options": [
+        "Buổi chiều",
+        "Buổi sáng",
+        "Buổi tối",
+        "Ban đêm"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nghe được là 'Hi everyone, good morning!', trong đó 'good morning' có nghĩa là chào buổi sáng.",
+      "id": "meadow_normal_74"
+    }
+  ],
+  "parryPool": [
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Fast Reflex Reading",
+      "focusWord": "bride",
+      "focusPhonetic": "/braɪd/",
+      "focusMeaningVi": "cô dâu",
+      "exampleEn": "The bride wore a beautiful white dress.",
+      "passage": "The wedding includes the bride and the groom standing at the altar.",
+      "clueSubstring": "the bride and the groom",
+      "question": "Từ 'bride' trong đoạn văn chỉ đối tượng nào?",
+      "options": [
+        "Chú rể",
+        "Phù dâu",
+        "Cô dâu",
+        "Mẹ cô dâu"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "'Bride' là từ chỉ người phụ nữ trong ngày cưới, tức cô dâu.",
+      "id": "meadow_parry_3"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Fast Reflex Listening",
+      "focusWord": "cold",
+      "focusPhonetic": "/kəʊld/",
+      "focusMeaningVi": "bị cảm lạnh",
+      "exampleEn": "I’ve got a cold.",
+      "audioText": "I am going to bed with a hot drink because I have a cold.",
+      "voiceName": "Kore",
+      "question": "Người nói định làm gì vì bị cảm lạnh?",
+      "options": [
+        "Đi ra ngoài chơi",
+        "Đi ngủ với một đồ uống nóng",
+        "Đi làm việc",
+        "Đi bơi"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Người nói chia sẻ: 'I am going to bed with a hot drink'.",
+      "id": "meadow_parry_4"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Quick Reflex Reading",
+      "focusWord": "curtains",
+      "focusPhonetic": "/ˈkɜːtənz/",
+      "focusMeaningVi": "rèm cửa",
+      "exampleEn": "Can you close the curtains, please?",
+      "passage": "It’s getting dark. Can you close the curtains, please? OK. And I’ll switch the light on.",
+      "clueSubstring": "close the curtains",
+      "question": "Hành động nào được thực hiện với 'curtains' khi trời tối?",
+      "options": [
+        "close them",
+        "wash them",
+        "buy them",
+        "paint them"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn sử dụng cụm từ 'close the curtains' (đóng rèm cửa) khi trời tối.",
+      "id": "meadow_parry_11"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2 - Quick Reflex Listening",
+      "focusWord": "waiter",
+      "focusPhonetic": "/ˈweɪtə(r)/",
+      "focusMeaningVi": "nam bồi bàn",
+      "exampleEn": "I work as a waiter in a restaurant.",
+      "audioText": "I am a waiter. I work in a restaurant.",
+      "voiceName": "Charon",
+      "question": "Người nói làm nghề gì và làm việc ở đâu?",
+      "options": [
+        "Wait-person in a restaurant",
+        "Teacher in a school",
+        "Doctor in a hospital",
+        "Driver on a bus"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Người nói giới thiệu 'I am a waiter. I work in a restaurant.'",
+      "id": "meadow_parry_12"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Reflex Reading",
+      "focusWord": "hurricane",
+      "focusPhonetic": "/ˈhʌrɪkən/",
+      "focusMeaningVi": "bão lớn",
+      "exampleEn": "A hurricane is a very strong wind.",
+      "passage": "A hurricane is a very strong wind. A storm is when there is a strong wind and rain together.",
+      "clueSubstring": "A hurricane is a very strong wind.",
+      "question": "Hurricane được định nghĩa là gì?",
+      "options": [
+        "Một cơn gió rất mạnh",
+        "Mưa và gió cùng lúc",
+        "Sấm sét và mưa",
+        "Thời tiết khô hạn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn định nghĩa 'A hurricane is a very strong wind'.",
+      "id": "meadow_parry_19"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Reflex Listening",
+      "focusWord": "umbrella",
+      "focusPhonetic": "/ʌmˈbrelə/",
+      "focusMeaningVi": "cái ô, cái dù",
+      "exampleEn": "Carry an umbrella when you go sightseeing there.",
+      "audioText": "Carry an umbrella when you go sightseeing there.",
+      "voiceName": "Charon",
+      "question": "Bạn nên mang theo cái gì khi đi ngắm cảnh ở nơi rất ẩm ướt?",
+      "options": [
+        "Một chiếc ô",
+        "Bản đồ",
+        "Hộ chiếu",
+        "Tiền mặt"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe được khuyên 'Carry an umbrella when you go sightseeing there'.",
+      "id": "meadow_parry_20"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3 - Reading Reflex",
+      "focusWord": "take off",
+      "focusPhonetic": "/teɪk ɒf/",
+      "focusMeaningVi": "cất cánh (máy bay), cởi (quần áo)",
+      "exampleEn": "Our plane takes off at 12.30.",
+      "passage": "Our plane takes off at 12.30. She took off her shoes.",
+      "clueSubstring": "Our plane takes off at 12.30.",
+      "question": "Máy bay cất cánh lúc mấy giờ?",
+      "options": [
+        "11:30",
+        "12:00",
+        "12:30",
+        "13:00"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Câu văn đề cập trực tiếp: 'Our plane takes off at 12.30.'",
+      "id": "meadow_parry_27"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4 - Listening Reflex",
+      "focusWord": "bring back",
+      "focusPhonetic": "/brɪŋ bæk/",
+      "focusMeaningVi": "mang trả lại",
+      "exampleEn": "I’ll bring it back on Friday.",
+      "audioText": "Please take the book and bring it back tomorrow.",
+      "voiceName": "Kore",
+      "question": "Khi nào cuốn sách sẽ được mang trả lại theo audio?",
+      "options": [
+        "Hôm nay",
+        "Ngày mai",
+        "Ngày kia",
+        "Thứ Sáu"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio yêu cầu mang trả lại vào ngày mai ('bring it back tomorrow').",
+      "id": "meadow_parry_28"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Reflex Reading",
+      "focusWord": "look after",
+      "focusPhonetic": "/lʊk ˈɑːftə(r)/",
+      "focusMeaningVi": "chăm sóc",
+      "exampleEn": "Parents look after their children.",
+      "passage": "Some verbs have different meanings when they are used with different prepositions, for example, look. Parents look after their children. [they take care of them]",
+      "clueSubstring": "Parents look after their children.",
+      "question": "Cụm từ 'look after' trong đoạn văn tương đương với nghĩa nào?",
+      "options": [
+        "Take care of",
+        "Look for",
+        "Look at",
+        "Look forward to"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn chú thích rõ 'look after' nghĩa là '[they take care of them]'.",
+      "id": "meadow_parry_35"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Reflex Listening",
+      "focusWord": "proud",
+      "focusPhonetic": "/praʊd/",
+      "focusMeaningVi": "tự hào",
+      "exampleEn": "Lucy is proud of winning a medal.",
+      "audioText": "Lucy is proud of winning a medal.",
+      "voiceName": "Kore",
+      "question": "Lucy cảm thấy thế nào về việc giành được huy chương?",
+      "options": [
+        "Tự hào",
+        "Buồn bã",
+        "Sợ hãi",
+        "Mệt mỏi"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nói 'Lucy is proud of winning a medal.', nghĩa là Lucy tự hào.",
+      "id": "meadow_parry_36"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Reflex",
+      "focusWord": "come up",
+      "focusPhonetic": "kʌm ʌp",
+      "focusMeaningVi": "được đề cập, xuất hiện",
+      "exampleEn": "When new words come up in class, the teacher tells us the meaning.",
+      "passage": "Meaning: come up can mean be mentioned or occur in conversation. Example: When new words come up in class, the teacher tells us the meaning.",
+      "clueSubstring": "be mentioned or occur in conversation",
+      "question": "'come up' đồng nghĩa với từ nào sau đây?",
+      "options": [
+        "be mentioned",
+        "go away",
+        "take off",
+        "put on"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Theo định nghĩa trong bài, 'come up' có nghĩa là 'be mentioned or occur in conversation'.",
+      "id": "meadow_parry_43"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Fast Audio",
+      "focusWord": "take",
+      "focusPhonetic": "teɪk",
+      "focusMeaningVi": "mất thời gian",
+      "exampleEn": "It takes me 10 minutes to get to university.",
+      "audioText": "It takes me 10 minutes to get to university.",
+      "voiceName": "Kore",
+      "question": "Mất bao nhiêu thời gian để đến trường đại học theo đoạn audio?",
+      "options": [
+        "10 phút",
+        "20 phút",
+        "30 phút",
+        "1 giờ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio câu: 'It takes me 10 minutes to get to university' (Mất 10 phút để tôi đến trường đại học).",
+      "id": "meadow_parry_44"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflex Reading",
+      "focusWord": "stomachache",
+      "focusPhonetic": "/ˈstʌməkˌeɪk/",
+      "focusMeaningVi": "đau bụng",
+      "exampleEn": "Eating too many green apples gave him a stomachache.",
+      "passage": "Work in pairs. Take turns. One person acts out a health problem. The other person guesses what it is. Use a stomachache or a backache.",
+      "clueSubstring": "a stomachache",
+      "question": "Hành động nào được thực hiện theo cặp trong đoạn văn?",
+      "options": [
+        "Diễn tả vấn đề sức khỏe và đoán",
+        "Thi chạy đua và đo thời gian",
+        "Viết câu chuyện trinh thám",
+        "Làm bài kiểm tra từ vựng"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ: 'One person acts out a health problem. The other person guesses what it is.'",
+      "id": "meadow_parry_51"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflex Audio",
+      "focusWord": "sore throat",
+      "focusPhonetic": "/sɔːr θroʊt/",
+      "focusMeaningVi": "đau họng",
+      "exampleEn": "Drinking warm honey water helps soothe a sore throat.",
+      "audioText": "Do you have a sore throat?",
+      "voiceName": "Kore",
+      "question": "Câu hỏi trong đoạn audio có nghĩa là gì?",
+      "options": [
+        "Bạn bị đau họng phải không?",
+        "Bạn có bị sốt không?",
+        "Bạn có muốn uống nước không?",
+        "Cổ họng bạn có khỏe không?"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cụm từ 'sore throat' dịch là đau họng, 'Do you have a sore throat?' nghĩa là bạn bị đau họng phải không.",
+      "id": "meadow_parry_52"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Parry",
+      "focusWord": "curly",
+      "focusPhonetic": "/ˈkərlē/",
+      "focusMeaningVi": "xoăn",
+      "exampleEn": "She's got short curly hair.",
+      "passage": "She likes to wear it really short. B: Yeah? And is it straight or curly? A: Curly. Really curly.",
+      "clueSubstring": "Curly. Really curly.",
+      "question": "Kiểu tóc được miêu tả trong đoạn văn là gì?",
+      "options": [
+        "Tóc xoăn",
+        "Tóc thẳng",
+        "Tóc dài",
+        "Tóc vàng"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Từ 'curly' trong bài có nghĩa là tóc xoăn.",
+      "id": "meadow_parry_59"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Quick Parry",
+      "focusWord": "sneakers",
+      "focusPhonetic": "/ˈsnēkərz/",
+      "focusMeaningVi": "giày thể thao",
+      "exampleEn": "He's wearing a dark suit and a tie and sneakers.",
+      "audioText": "He's wearing a dark suit and sneakers.",
+      "voiceName": "Kore",
+      "question": "Nhân vật nam đang mang loại giày nào?",
+      "options": [
+        "Giày thể thao",
+        "Giày cao gót",
+        "Giày bốt",
+        "Giày sandal"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Từ 'sneakers' có nghĩa là giày thể thao.",
+      "id": "meadow_parry_60"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Reflex Reading",
+      "focusWord": "briefcase",
+      "focusPhonetic": "/ˈbrifˌkeɪs/",
+      "focusMeaningVi": "cặp tài liệu",
+      "exampleEn": "Yes, it's black leather, with the initials PWD on it.",
+      "passage": "A: Hello. City Taxi. B: Yes, I left a briefcase in a taxi coming back from the airport. A: Can you describe it? B: Yes, it's black leather, with the initials PWD on it.",
+      "clueSubstring": "black leather, with the initials PWD on it",
+      "question": "Cặp tài liệu bị bỏ quên ở hãng taxi nào và có chữ viết tắt gì?",
+      "options": [
+        "City Taxi, chữ PWD",
+        "Metro Taxi, chữ ABC",
+        "Town Taxi, chữ PWD",
+        "City Taxi, chữ XYZ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Khách gọi cho 'City Taxi' và mô tả chiếc cặp 'black leather, with the initials PWD on it'.",
+      "id": "meadow_parry_67"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Quick Reflex Listening",
+      "focusWord": "ankle",
+      "focusPhonetic": "/ˈæŋkəl/",
+      "focusMeaningVi": "mắt cá chân",
+      "exampleEn": "I slipped and twisted my ankle as we were going down a steep path.",
+      "audioText": "I slipped and twisted my ankle as we were going down a steep path.",
+      "voiceName": "Charon",
+      "question": "Người nói đã bị thương ở bộ phận nào?",
+      "options": [
+        "Cổ tay",
+        "Mắt cá chân",
+        "Đầu gối",
+        "Lưng"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio đề cập 'twisted my ankle' (trật mắt cá chân) khi đi xuống đường dốc.",
+      "id": "meadow_parry_68"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Reflex",
+      "focusWord": "siblings",
+      "focusPhonetic": "/ˈsɪblɪŋz/",
+      "focusMeaningVi": "Anh chị em ruột",
+      "exampleEn": "I have a big family with three siblings.",
+      "passage": "I have a small/big family with Number siblings/children.",
+      "clueSubstring": "siblings",
+      "question": "Từ 'siblings' trong đoạn mẫu chỉ đối tượng nào?",
+      "options": [
+        "Anh chị em ruột",
+        "Đồng nghiệp",
+        "Bạn bè",
+        "Hàng xóm"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Theo từ vựng trong bài, 'siblings' có nghĩa là anh chị em ruột.",
+      "id": "meadow_parry_75"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Fast Audio",
+      "focusWord": "profession",
+      "focusPhonetic": "/prəˈfɛʃən/",
+      "focusMeaningVi": "Nghề nghiệp",
+      "exampleEn": "I work as a Software Engineer at Google.",
+      "audioText": "I work as a Graphic Designer.",
+      "voiceName": "Kore",
+      "question": "Người nói làm nghề gì?",
+      "options": [
+        "Nhà thiết kế đồ họa",
+        "Lập trình viên",
+        "Giáo viên",
+        "Bác sĩ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nói 'I work as a Graphic Designer', nghĩa là nhà thiết kế đồ họa.",
+      "id": "meadow_parry_76"
+    }
+  ],
+  "heavyPool": [
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Master Writing 1",
+      "focusWord": "headache",
+      "focusPhonetic": "/ˈhedeɪk/",
+      "focusMeaningVi": "đau đầu",
+      "exampleEn": "Have you got an aspirin? I’ve got a headache.",
+      "promptVi": "Hãy viết một câu tiếng Anh sử dụng từ 'headache' để nói rằng bạn cần uống thuốc.",
+      "targetKeywords": [
+        "headache",
+        "aspirin",
+        "have"
+      ],
+      "sampleAnswer": "I have a headache so I need an aspirin.",
+      "id": "meadow_heavy_5"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Master Writing 2",
+      "focusWord": "married",
+      "focusPhonetic": "/ˈmærid/",
+      "focusMeaningVi": "đã kết hôn",
+      "exampleEn": "They got married in 2001.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói rằng họ đã kết hôn vào năm ngoái.",
+      "targetKeywords": [
+        "married",
+        "got",
+        "year"
+      ],
+      "sampleAnswer": "They got married last year.",
+      "id": "meadow_heavy_6"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Application",
+      "focusWord": "alarm clock",
+      "focusPhonetic": "/əˈlɑːm klɒk/",
+      "focusMeaningVi": "đồng hồ báo thức",
+      "exampleEn": "My alarm clock rings at 6 AM every day.",
+      "promptVi": "Viết một câu tiếng Anh hoàn chỉnh mô tả việc đồng hồ báo thức của bạn kêu vào buổi sáng.",
+      "targetKeywords": [
+        "alarm",
+        "clock",
+        "rings"
+      ],
+      "sampleAnswer": "My alarm clock rings loudly every morning.",
+      "id": "meadow_heavy_13"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3 - Writing Application",
+      "focusWord": "online shopping",
+      "focusPhonetic": "/ˈɒnlaɪn ˈʃɒpɪŋ/",
+      "focusMeaningVi": "mua sắm trực tuyến",
+      "exampleEn": "Lisa likes to shop online because it is quick.",
+      "promptVi": "Viết một câu tiếng Anh nêu lý do tại sao bạn thích hoặc không thích mua sắm trực tuyến.",
+      "targetKeywords": [
+        "shop",
+        "online",
+        "because"
+      ],
+      "sampleAnswer": "I like to shop online because it is very convenient.",
+      "id": "meadow_heavy_14"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Practice",
+      "focusWord": "rob",
+      "focusPhonetic": "/rɒb/",
+      "focusMeaningVi": "cướp, trấn lột",
+      "exampleEn": "The bank was robbed yesterday.",
+      "promptVi": "Hãy viết một câu tiếng Anh mô tả việc ngân hàng đã bị cướp vào ngày hôm qua bằng cách sử dụng từ cho sẵn.",
+      "targetKeywords": [
+        "bank",
+        "robbed",
+        "yesterday"
+      ],
+      "sampleAnswer": "The bank was robbed yesterday.",
+      "id": "meadow_heavy_21"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Advanced Writing",
+      "focusWord": "weather",
+      "focusPhonetic": "/ˈweðə/",
+      "focusMeaningVi": "thời tiết",
+      "exampleEn": "What’s the weather like in your country in June?",
+      "promptVi": "Hãy viết một câu tiếng Anh hỏi về thời tiết ở đất nước của bạn vào tháng Sáu.",
+      "targetKeywords": [
+        "weather",
+        "country",
+        "June"
+      ],
+      "sampleAnswer": "What is the weather like in your country in June?",
+      "id": "meadow_heavy_22"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5 - Writing Application",
+      "focusWord": "get",
+      "focusPhonetic": "/ɡet/",
+      "focusMeaningVi": "trở nên, trở thành (thay đổi trạng thái)",
+      "exampleEn": "It’s getting dark.",
+      "promptVi": "Hãy viết một câu tiếng Anh diễn tả thời tiết đang trở nên tối hoặc trời đang mưa (sử dụng từ get).",
+      "targetKeywords": [
+        "getting",
+        "dark",
+        "rain"
+      ],
+      "sampleAnswer": "It is getting dark outside.",
+      "id": "meadow_heavy_29"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6 - Writing Application",
+      "focusWord": "take",
+      "focusPhonetic": "/teɪk/",
+      "focusMeaningVi": "mất bao nhiêu thời gian để làm gì",
+      "exampleEn": "It takes Alan 20 minutes to get to work.",
+      "promptVi": "Viết một câu tiếng Anh nói rằng mất 15 phút để bạn đi đến trường bằng xe buýt.",
+      "targetKeywords": [
+        "takes",
+        "minutes",
+        "bus"
+      ],
+      "sampleAnswer": "It takes me 15 minutes to get to school by bus.",
+      "id": "meadow_heavy_30"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Practice A",
+      "focusWord": "good at",
+      "focusPhonetic": "/ɡʊd æt/",
+      "focusMeaningVi": "giỏi về cái gì",
+      "exampleEn": "I’m good at geography but bad at maths.",
+      "promptVi": "Viết một câu tiếng Anh nói rằng bạn rất giỏi môn toán.",
+      "targetKeywords": [
+        "good",
+        "at",
+        "maths"
+      ],
+      "sampleAnswer": "I am very good at maths.",
+      "id": "meadow_heavy_37"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Writing Practice B",
+      "focusWord": "afraid of",
+      "focusPhonetic": "/əˈfreɪd əv/",
+      "focusMeaningVi": "sợ cái gì",
+      "exampleEn": "He is afraid of mice.",
+      "promptVi": "Viết một câu tiếng Anh thể hiện rằng bạn sợ chuột.",
+      "targetKeywords": [
+        "afraid",
+        "of",
+        "mice"
+      ],
+      "sampleAnswer": "I am afraid of mice.",
+      "id": "meadow_heavy_38"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Practice",
+      "focusWord": "take",
+      "focusPhonetic": "teɪk",
+      "focusMeaningVi": "mang theo",
+      "exampleEn": "I take my notebook and pen.",
+      "promptVi": "Hãy viết một câu tiếng Anh áp dụng cấu trúc mang theo ô tô hoặc xe bus (dùng từ take), ví dụ như đi đến đâu đó bằng phương tiện gì.",
+      "targetKeywords": [
+        "take",
+        "bus",
+        "train"
+      ],
+      "sampleAnswer": "He takes the bus to work every day.",
+      "id": "meadow_heavy_45"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Advanced Writing",
+      "focusWord": "bring",
+      "focusPhonetic": "brɪŋ",
+      "focusMeaningVi": "mang lại, mang đến",
+      "exampleEn": "Come to my house and bring your guitar.",
+      "promptVi": "Viết một câu tiếng Anh sử dụng từ bring để yêu cầu ai đó mang thứ gì đến bữa tiệc.",
+      "targetKeywords": [
+        "bring",
+        "food",
+        "party"
+      ],
+      "sampleAnswer": "Everybody is going to bring food to the party.",
+      "id": "meadow_heavy_46"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Heavy Construction 1",
+      "focusWord": "health",
+      "focusPhonetic": "/hɛlθ/",
+      "focusMeaningVi": "sức khỏe",
+      "exampleEn": "Good health is more valuable than money.",
+      "promptVi": "Hãy viết một câu tiếng Anh đưa ra lời khuyên để giữ gìn sức khỏe dựa trên bài học.",
+      "targetKeywords": [
+        "stay",
+        "healthy",
+        "tips"
+      ],
+      "sampleAnswer": "Here are five tips to stay healthy.",
+      "id": "meadow_heavy_53"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Heavy Construction 2",
+      "focusWord": "pairs",
+      "focusPhonetic": "/pɛrz/",
+      "focusMeaningVi": "cặp, đôi",
+      "exampleEn": "The teacher told us to work in pairs.",
+      "promptVi": "Hãy viết một câu tiếng Anh diễn tả hành động làm việc theo cặp để đoán bệnh.",
+      "targetKeywords": [
+        "work",
+        "pairs",
+        "problem"
+      ],
+      "sampleAnswer": "Work in pairs to act out a health problem.",
+      "id": "meadow_heavy_54"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Heavy Writing",
+      "focusWord": "salesperson",
+      "focusPhonetic": "/ˈsālzˌpərsən/",
+      "focusMeaningVi": "nhân viên bán hàng",
+      "exampleEn": "I'm a salesperson and I sell computers.",
+      "promptVi": "Viết một câu tiếng Anh giới thiệu bạn là nhân viên bán hàng và thích công việc đó.",
+      "targetKeywords": [
+        "salesperson",
+        "sell",
+        "job"
+      ],
+      "sampleAnswer": "I am a salesperson and I really like my job.",
+      "id": "meadow_heavy_61"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Heavy Writing",
+      "focusWord": "reservation",
+      "focusPhonetic": "/ˌrezərˈvāSHən/",
+      "focusMeaningVi": "sự đặt chỗ",
+      "exampleEn": "My name is Maria Carter and I have a reservation.",
+      "promptVi": "Viết một câu tiếng Anh nói rằng bạn có một sự đặt chỗ ở khách sạn.",
+      "targetKeywords": [
+        "have",
+        "reservation",
+        "hotel"
+      ],
+      "sampleAnswer": "I have a reservation at the hotel.",
+      "id": "meadow_heavy_62"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Challenge",
+      "focusWord": "direction",
+      "focusPhonetic": "/dɪˈrɛkʃən/",
+      "focusMeaningVi": "hướng đi",
+      "exampleEn": "Go straight for two blocks and then turn left.",
+      "promptVi": "Hãy viết một câu hướng dẫn đường đi bằng tiếng Anh sử dụng các từ khóa cho sẵn.",
+      "targetKeywords": [
+        "straight",
+        "blocks",
+        "left"
+      ],
+      "sampleAnswer": "Go straight for two blocks and then turn left.",
+      "id": "meadow_heavy_69"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Writing Challenge",
+      "focusWord": "apologize",
+      "focusPhonetic": "/əˈpɑləˌdʒaɪz/",
+      "focusMeaningVi": "xin lỗi",
+      "exampleEn": "I want to call and apologize to you.",
+      "promptVi": "Viết một câu tiếng Anh diễn đạt việc bạn muốn xin lỗi vì đến muộn cuộc hẹn.",
+      "targetKeywords": [
+        "sorry",
+        "late",
+        "apologize"
+      ],
+      "sampleAnswer": "I am so sorry and I want to apologize for being late.",
+      "id": "meadow_heavy_70"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Practice 1",
+      "focusWord": "introduce",
+      "focusPhonetic": "/ˌɪntrəˈduːs/",
+      "focusMeaningVi": "Giới thiệu",
+      "exampleEn": "Let me introduce myself, my name is Nam.",
+      "promptVi": "Hãy viết một câu tiếng Anh giới thiệu tên và nghề nghiệp của bạn dựa trên bài học.",
+      "targetKeywords": [
+        "name",
+        "work",
+        "as"
+      ],
+      "sampleAnswer": "My name is Nam and I work as a teacher.",
+      "id": "meadow_heavy_77"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Writing Practice 2",
+      "focusWord": "passionate",
+      "focusPhonetic": "/ˈpæʃənɪt/",
+      "focusMeaningVi": "Đam mê",
+      "exampleEn": "I'm passionate about content writing.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện sở thích hoặc niềm đam mê của bạn.",
+      "targetKeywords": [
+        "passionate",
+        "about",
+        "enjoy"
+      ],
+      "sampleAnswer": "I am passionate about reading books and traveling.",
+      "id": "meadow_heavy_78"
+    }
+  ],
+  "dodgePool": [
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Grammar Trap Reading",
+      "focusWord": "trousers",
+      "focusPhonetic": "/ˈtraʊzərz/",
+      "focusMeaningVi": "quần dài",
+      "exampleEn": "My suit is new but these trousers are old.",
+      "passage": "These words are always plural in English. They need a plural verb. My suit is new but these trousers are old.",
+      "clueSubstring": "these trousers are old",
+      "question": "Tại sao từ 'trousers' trong đoạn văn lại đi kèm với động từ 'are' thay vì 'is'?",
+      "options": [
+        "Vì nó là danh từ số ít ở thể đặc biệt",
+        "Vì nó là danh từ luôn luôn ở dạng số nhiều trong tiếng Anh",
+        "Vì nó đứng sau đại từ chỉ định số nhiều",
+        "Vì nó là danh từ không đếm được"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Tài liệu chỉ rõ các từ như trousers, jeans luôn là số nhiều và cần động từ số nhiều.",
+      "id": "meadow_dodge_7"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Advanced Comprehension",
+      "focusWord": "widowed",
+      "focusPhonetic": "/ˈwɪdəd/",
+      "focusMeaningVi": "góa vợ / góa chồng",
+      "exampleEn": "If your husband or wife dies, you are widowed.",
+      "passage": "If you do not have a partner, you are single. If you have a husband or wife, you are married. If your husband or wife dies, you are widowed.",
+      "clueSubstring": "If your husband or wife dies, you are widowed",
+      "question": "Theo đoạn văn, trạng thái 'widowed' xảy ra trong trường hợp nào?",
+      "options": [
+        "Khi ly hôn hợp pháp",
+        "Khi chưa từng kết hôn với ai",
+        "Khi vợ hoặc chồng qua đời",
+        "Khi đi nghỉ tuần trăng mật"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn nêu rõ: 'If your husband or wife dies, you are widowed'.",
+      "id": "meadow_dodge_8"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Advanced Grammar & Vocabulary",
+      "focusWord": "furniture",
+      "focusPhonetic": "/ˈfɜːnɪtʃə(r)/",
+      "focusMeaningVi": "đồ đạc trong nhà",
+      "exampleEn": "The furniture in my room is white.",
+      "passage": "Common mistakes: The furniture in my room is white [NOT The furniture in my room are white].",
+      "clueSubstring": "The furniture in my room is white",
+      "question": "Tại sao câu 'The furniture in my room is white' đúng về mặt ngữ pháp?",
+      "options": [
+        "Furniture là danh từ không đếm được nên dùng động từ số ít is",
+        "Furniture là danh từ số nhiều nên dùng is",
+        "Furniture là danh từ đếm được",
+        "Room là chủ ngữ chính quyết định động từ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Furniture là danh từ không đếm được trong tiếng Anh, luôn đi với động từ số ít (is) và không có dạng số nhiều (furnitures).",
+      "id": "meadow_dodge_15"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4 - Advanced Grammar & Vocabulary",
+      "focusWord": "homework",
+      "focusPhonetic": "/ˈhəʊmwɜːk/",
+      "focusMeaningVi": "bài tập về nhà",
+      "exampleEn": "After school, students do homework.",
+      "passage": "Common mistakes: After school, students do homework [NOT make homework or do homeworks].",
+      "clueSubstring": "do homework",
+      "question": "Cụm động từ nào đi đúng với 'homework' dựa trên phần lưu ý lỗi sai phổ biến?",
+      "options": [
+        "do homework",
+        "make homework",
+        "do homeworks",
+        "make homeworks"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Ta luôn dùng 'do homework' chứ không dùng 'make homework' hay thêm 's' vào homework.",
+      "id": "meadow_dodge_16"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Grammar Trap",
+      "focusWord": "nature",
+      "focusPhonetic": "/ˈneɪtʃə/",
+      "focusMeaningVi": "tự nhiên",
+      "exampleEn": "I love nature.",
+      "passage": "Common mistakes: I love nature [NOT I like the nature]. I like walking in the countryside [NOT I like walking in the nature]. ‘Nature’ is not a place.",
+      "clueSubstring": "I love nature [NOT I like the nature].",
+      "question": "Câu nào sau đây sử dụng từ 'nature' đúng ngữ pháp theo bài học?",
+      "options": [
+        "I love nature.",
+        "I love the nature.",
+        "I like walking in the nature.",
+        "Nature is a beautiful place."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Lỗi phổ biến trong bài học chỉ ra rằng ta nói 'I love nature' chứ không dùng 'the nature', và 'nature' không phải là một địa điểm.",
+      "id": "meadow_dodge_23"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Vocabulary Trap",
+      "focusWord": "steals",
+      "focusPhonetic": "/stiːlz/",
+      "focusMeaningVi": "trộm cắp",
+      "exampleEn": "A thief steals something.",
+      "passage": "Common mistakes: A thief steals something (steal / stole / stolen). Somebody stole my bicycle. [NOT Somebody robbed my bicycle.]",
+      "clueSubstring": "A thief steals something (steal / stole / stolen). Somebody stole my bicycle.",
+      "question": "Khi nói ai đó lấy trộm chiếc xe đạp của tôi, cấu trúc nào là chính xác?",
+      "options": [
+        "Somebody stole my bicycle.",
+        "Somebody robbed my bicycle.",
+        "Somebody stolen my bicycle.",
+        "Somebody is stolen my bicycle."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bài học lưu ý 'A thief steals something' và 'Somebody stole my bicycle' (không dùng robbed cho đồ vật bị lấy trộm).",
+      "id": "meadow_dodge_24"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7 - Reading Boss",
+      "focusWord": "come from",
+      "focusPhonetic": "/kʌm frɒm/",
+      "focusMeaningVi": "đến từ (quốc gia/nơi chốn)",
+      "exampleEn": "I come from Poland.",
+      "passage": "Common mistakes: I come from Poland [NOT I’m coming from Poland]. We say 'I come from Poland' or 'I'm from Poland'.",
+      "clueSubstring": "I come from Poland [NOT I’m coming from Poland].",
+      "question": "Câu nào sau đây viết ĐÚNG ngữ pháp theo tài liệu bài học?",
+      "options": [
+        "I'm coming from Poland.",
+        "I come from Poland.",
+        "I coming from Poland.",
+        "I is come from Poland."
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Phần lỗi sai thường gặp (Common mistakes) lưu ý dùng 'I come from Poland', không dùng 'I'm coming from Poland'.",
+      "id": "meadow_dodge_31"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8 - Reading Boss",
+      "focusWord": "get home",
+      "focusPhonetic": "/ɡet həʊm/",
+      "focusMeaningVi": "về đến nhà",
+      "exampleEn": "When I get home, I have my lunch.",
+      "passage": "Common mistakes: When I get home, I have my lunch [NOT When I get to home]. I get there at 6 o’clock [NOT I get to there].",
+      "clueSubstring": "When I get home, I have my lunch [NOT When I get to home].",
+      "question": "Cấu trúc nào chính xác khi nói về việc về đến nhà?",
+      "options": [
+        "get to home",
+        "get home",
+        "getting to home",
+        "got to home"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Tài liệu chỉ rõ lỗi sai phổ biến là 'get to home' và hình thức đúng là 'get home'.",
+      "id": "meadow_dodge_32"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Advanced Grammar Trap",
+      "focusWord": "used to",
+      "focusPhonetic": "/juːst tuː/",
+      "focusMeaningVi": "quen với",
+      "exampleEn": "I’m used to getting up early.",
+      "passage": "Prepositions are followed by a noun: Artur is good at tennis or by the -ing form of the verb: Artur is good at playing the piano. Note: You are used to what you know well: I’m used to getting up early, I always do.",
+      "clueSubstring": "I’m used to getting up early",
+      "question": "Tại sao sau cụm từ 'used to' trong ngữ cảnh này lại dùng động từ thêm đuôi '-ing' (getting)?",
+      "options": [
+        "Vì 'to' ở đây đóng vai trò là một giới từ đi kèm với 'used to', và theo sau giới từ phải là danh từ hoặc V-ing.",
+        "Vì đây là thì hiện tại tiếp diễn.",
+        "Vì 'used to' luôn phải đi với V-ing trong mọi trường hợp.",
+        "Vì chủ ngữ số nhiều."
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong cấu trúc 'be used to' (quen với), từ 'to' là một giới từ, do đó động từ theo sau nó phải ở dạng V-ing, khác với cấu trúc 'used to do something' (thói quen trong quá khứ).",
+      "id": "meadow_dodge_39"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Advanced Vocabulary Trap",
+      "focusWord": "happy about",
+      "focusPhonetic": "/ˈhæpi əˈbaʊt/",
+      "focusMeaningVi": "vui vẻ về điều gì",
+      "exampleEn": "She’s a lovely person and I’m really happy about her success.",
+      "passage": "Common mistakes: She’s a lovely person and I’m really happy about her success [NOT happy for her success].",
+      "clueSubstring": "happy about her success",
+      "question": "Theo phần lưu ý về lỗi sai phổ biến (Common mistakes), giới từ nào đi liền sau tính từ 'happy' khi nói về thành công của ai đó?",
+      "options": [
+        "about",
+        "for",
+        "with",
+        "at"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tài liệu lưu ý rõ ràng: 'happy about her success [NOT happy for her success]'.",
+      "id": "meadow_dodge_40"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Grammar Trap",
+      "focusWord": "fast",
+      "focusPhonetic": "fɑːst",
+      "focusMeaningVi": "nhanh (trạng từ/tính từ)",
+      "exampleEn": "He drives fast.",
+      "passage": "Suddenly means very quickly, when you are not expecting it. Quickly is similar to fast when fast is an adverb, not when it is an adjective. [NOT fastly]",
+      "clueSubstring": "NOT fastly",
+      "question": "Theo tài liệu, dạng trạng từ sai phổ biến nào bị cấm sử dụng trong tiếng Anh?",
+      "options": [
+        "fastly",
+        "quickly",
+        "suddenly",
+        "slowly"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tài liệu ghi chú rõ: '[NOT fastly]' khi đề cập đến trạng từ chỉ tốc độ 'fast'.",
+      "id": "meadow_dodge_47"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Boss Challenge",
+      "focusWord": "weather",
+      "focusPhonetic": "ˈweðə",
+      "focusMeaningVi": "thời tiết",
+      "exampleEn": "The east of the country usually has better weather than the west.",
+      "passage": "The east of the country usually has better weather than the west. [NOT a better weather]",
+      "clueSubstring": "NOT a better weather",
+      "question": "Lỗi ngữ pháp nào được cảnh báo đối với từ 'weather' trong đoạn văn?",
+      "options": [
+        "Không dùng mạo từ 'a' trước weather ([NOT a better weather])",
+        "Phải thêm 's' thành weathers",
+        "Phải dùng 'an' thay vì 'a'",
+        "Không được dùng ở dạng so sánh hơn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Tài liệu lưu ý rằng 'weather' là danh từ không đếm được nên không dùng 'a' (chú thích [NOT a better weather]).",
+      "id": "meadow_dodge_48"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Challenge 1",
+      "focusWord": "sore knee",
+      "focusPhonetic": "/sɔːr niː/",
+      "focusMeaningVi": "đau đầu gối",
+      "exampleEn": "He hurt himself playing football and now has a sore knee.",
+      "passage": "Work in pairs. Take turns. One person acts out a health problem. The other person guesses what it is. Use the health problems below or use your own ideas: a headache, a toothache, a cold, an earache, the flu, a sore throat, a backache, a sore knee, a stomachache.",
+      "clueSubstring": "a sore knee",
+      "question": "Cụm từ nào KHÔNG xuất hiện trong danh sách các vấn đề sức khỏe của đoạn văn?",
+      "options": [
+        "a broken arm",
+        "a sore knee",
+        "a backache",
+        "a stomachache"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Danh sách trong đoạn văn có a sore knee, a backache, a stomachache nhưng không có a broken arm.",
+      "id": "meadow_dodge_55"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Challenge 2",
+      "focusWord": "tips",
+      "focusPhonetic": "/tɪps/",
+      "focusMeaningVi": "mẹo, lời khuyên",
+      "exampleEn": "She shared some useful tips for studying English.",
+      "passage": "Work in pairs. List five tips to stay healthy. Share them with another pair. Unit 24 97",
+      "clueSubstring": "five tips to stay healthy",
+      "question": "Sau khi liệt kê năm mẹo giữ gìn sức khỏe, các cặp học sinh phải làm gì tiếp theo theo đoạn văn?",
+      "options": [
+        "Chia sẻ chúng với một cặp khác",
+        "Viết một bài luận dài về y học",
+        "Đi gặp bác sĩ để kiểm tra",
+        "Biểu diễn kịch câm một mình"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn hướng dẫn rõ ràng: 'List five tips to stay healthy. Share them with another pair.'",
+      "id": "meadow_dodge_56"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Boss Dodge",
+      "focusWord": "graduate",
+      "focusPhonetic": "/ˈgrajəˌwāt/",
+      "focusMeaningVi": "tốt nghiệp",
+      "exampleEn": "I graduated from college last month.",
+      "passage": "A: Are you still at school, Bob? B: No, I graduated from college last month. A: Congratulations! And what are you doing now? B: Nothing much. I'm tired. I'm taking a long vacation.",
+      "clueSubstring": "I graduated from college last month.",
+      "question": "Theo đoạn hội thoại, tình trạng hiện tại của Bob sau khi tốt nghiệp là gì?",
+      "options": [
+        "Đang đi nghỉ mát dài ngày vì mệt mỏi",
+        "Đang làm việc tại một ngân hàng lớn",
+        "Đang tìm kiếm một công việc mới ngay lập tức",
+        "Vẫn đang tiếp tục học lên cao học"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bob nói 'I'm tired. I'm taking a long vacation' (Tôi đang mệt. Tôi đang có một kỳ nghỉ dài ngày) sau khi được hỏi về việc làm sau tốt nghiệp.",
+      "id": "meadow_dodge_63"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Boss Dodge",
+      "focusWord": "bored",
+      "focusPhonetic": "/bôrd/",
+      "focusMeaningVi": "chán nản",
+      "exampleEn": "It's boring. I do the same thing every day.",
+      "passage": "A: So how do you like your job, Bill? B: Well, it was okay at first, but now, after two years, I don't like it. A: Oh, why's that? B: It's boring. I do the same thing every day. I'm really sick of it. A: So why don't you change jobs? B: I'm well-paid. I like the money!",
+      "clueSubstring": "It's boring. I do the same thing every day.",
+      "question": "Lý do chính khiến Bill vẫn giữ công việc dù anh ấy cảm thấy chán nản là gì?",
+      "options": [
+        "Vì anh ấy được trả lương rất cao",
+        "Vì anh ấy yêu thích việc làm cùng đồng nghiệp",
+        "Vì khoảng cách từ nhà đến chỗ làm rất gần",
+        "Vì anh ấy chưa tìm được trường học phù hợp"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bill chia sẻ 'I'm well-paid. I like the money!' (Tôi được trả lương hậu hớn. Tôi thích tiền!) giải thích lý do không đổi việc mặc dù chán.",
+      "id": "meadow_dodge_64"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Advanced Grammar Dodge",
+      "focusWord": "polluted",
+      "focusPhonetic": "/pəˈlutɪd/",
+      "focusMeaningVi": "bị ô nhiễm",
+      "exampleEn": "The trouble is it's getting very polluted, so it's not as nice as it used to be.",
+      "passage": "A: What's your city like? B: Well, the good thing is there are a lot of things to do here. There are good theaters and restaurants. The trouble is it's getting very polluted, so it's not as nice as it used to be.",
+      "clueSubstring": "it's getting very polluted, so it's not as nice as it used to be",
+      "question": "Theo đoạn văn, tại sao thành phố này không còn đẹp như trước?",
+      "options": [
+        "Vì nó quá yên tĩnh và nhàm chán",
+        "Vì nó ngày càng trở nên ô nhiễm",
+        "Vì không có nhà hát hay nhà hàng nào tốt",
+        "Vì hệ thống giao thông quá đắt đỏ"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Bẫy câu hỏi chi tiết về nguyên nhân thành phố kém đẹp đi: 'it's getting very polluted, so it's not as nice as it used to be'.",
+      "id": "meadow_dodge_71"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Advanced Vocabulary Dodge",
+      "focusWord": "easygoing",
+      "focusPhonetic": "/ˈiziˌgoʊɪŋ/",
+      "focusMeaningVi": "dễ tính, thoải mái",
+      "exampleEn": "Mr. Grant is really funny, isn't he? He loves telling jokes. And he's so easygoing.",
+      "passage": "A: Mr. Grant is really funny, isn't he? He loves telling jokes. And he's so easygoing. B: I know. Then there's Mrs. Grant. She never seems to smile. I wonder why she's so serious all the time.",
+      "clueSubstring": "Mr. Grant is really funny, isn't he? He loves telling jokes. And he's so easygoing.",
+      "question": "Đặc điểm tính cách nào của ông Grant được nhắc đến bên cạnh tính hài hước?",
+      "options": [
+        "Rất nghiêm túc và ít nói",
+        "Dễ tính và thoải mái",
+        "Nhút nhát và hay quên",
+        "Chăm chỉ và làm việc đến tối muộn"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu hỏi kiểm tra từ vựng nâng cao 'easygoing' (dễ tính, thoải mái) trái ngược hoàn hảo với tính cách nghiêm túc ('serious') của vợ ông ấy.",
+      "id": "meadow_dodge_72"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Advanced Grammar Trap",
+      "focusWord": "graduated",
+      "focusPhonetic": "/ˈɡrædʒuˌeɪtɪd/",
+      "focusMeaningVi": "Tốt nghiệp",
+      "exampleEn": "I graduated from University of Economics with a degree in Finance.",
+      "passage": "I graduated from University Name with a degree in Your Major.",
+      "clueSubstring": "graduated from",
+      "question": "Giới từ nào đi kèm chính xác với động từ 'graduated' trong mẫu câu chỉ trình độ học vấn?",
+      "options": [
+        "from",
+        "at",
+        "in",
+        "with"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Cấu trúc chuẩn trong bài là 'graduated from [University Name]' để chỉ việc tốt nghiệp từ trường đại học nào.",
+      "id": "meadow_dodge_79"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Advanced Vocabulary Trap",
+      "focusWord": "extroverted",
+      "focusPhonetic": "/ˈɛkstrəˌvɜrtɪd/",
+      "focusMeaningVi": "Hướng ngoại",
+      "exampleEn": "I consider myself to be an extroverted person.",
+      "passage": "I consider myself to be Personality Trait and Personality Trait. I'm an extroverted person who enjoys activities.",
+      "clueSubstring": "extroverted",
+      "question": "Từ trái nghĩa với 'extroverted' (hướng ngoại) được đề cập trong phần từ vựng tính cách là gì?",
+      "options": [
+        "Introverted",
+        "Friendly",
+        "Outgoing",
+        "Cheerful"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Trong danh sách từ vựng tính cách của bài, 'introverted' (hướng nội) là từ trái nghĩa với 'extroverted' (hướng ngoại).",
+      "id": "meadow_dodge_80"
+    }
+  ]
+}

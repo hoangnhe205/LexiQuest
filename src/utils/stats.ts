@@ -5,13 +5,67 @@ import type {
   GearItem,
   GearPerk,
   GearSlot,
+  HeroClassDefinition,
+  HeroClassId,
   HeroSaveState,
 } from '../types/game';
+
+export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
+  reflex_blade: {
+    id: 'reflex_blade',
+    nameVi: 'Kiếm Sĩ Phản Xạ',
+    titleEn: 'Reflex Blade',
+    descriptionVi: '+20% sát thương Nghe & Parry, thêm +2 giây thời gian đỡ đòn (Parry), +15 HP & +2 DEF.',
+    accentColor: '#38bdf8',
+    bonusHp: 15,
+    bonusAtk: 2,
+    bonusDef: 2,
+    listeningDmgBonus: 0.2,
+    readingDmgBonus: 0,
+    writingCritBonus: 0,
+    parryTimeBonusSec: 2,
+    extraGoldPercent: 0,
+    extraXpPercent: 0,
+  },
+  wordweaver: {
+    id: 'wordweaver',
+    nameVi: 'Pháp Sư Ngôn Từ',
+    titleEn: 'Wordweaver',
+    descriptionVi: '+25% sát thương Viết câu & Trọng Kích (Heavy Attack), +5 ATK cơ bản.',
+    accentColor: '#f43f5e',
+    bonusHp: 0,
+    bonusAtk: 5,
+    bonusDef: 0,
+    listeningDmgBonus: 0,
+    readingDmgBonus: 0,
+    writingCritBonus: 0.25,
+    parryTimeBonusSec: 0,
+    extraGoldPercent: 0,
+    extraXpPercent: 0,
+  },
+  lore_scholar: {
+    id: 'lore_scholar',
+    nameVi: 'Học Giả Cổ Ngữ',
+    titleEn: 'Lore Scholar',
+    descriptionVi: '+20% sát thương Đọc hiểu, +15% Vàng & XP sau mỗi trận thắng, +10 HP.',
+    accentColor: '#10b981',
+    bonusHp: 10,
+    bonusAtk: 1,
+    bonusDef: 1,
+    listeningDmgBonus: 0,
+    readingDmgBonus: 0.2,
+    writingCritBonus: 0,
+    parryTimeBonusSec: 0,
+    extraGoldPercent: 0.15,
+    extraXpPercent: 0.15,
+  },
+};
 
 export interface ComputedHeroStats {
   maxHp: number;
   atk: number;
   def: number;
+  heroClass: HeroClassDefinition | null;
   perks: {
     slowAudioFree: boolean;
     highlightReadingClue: boolean;
@@ -19,6 +73,10 @@ export interface ComputedHeroStats {
     mistakeShieldPercent: number;
     comboHeal: number;
     extraGoldPercent: number;
+    listeningDmgBonus: number;
+    readingDmgBonus: number;
+    parryTimeBonusSec: number;
+    extraXpPercent: number;
   };
   equippedItems: Record<GearSlot, GearItem | null>;
 }
@@ -50,17 +108,23 @@ export function computeHeroStats(hero: HeroSaveState): ComputedHeroStats {
     relic: null,
   };
 
-  let bonusAtk = 0;
-  let bonusHp = 0;
-  let bonusDef = 0;
+  const heroClass = hero.heroClass ? HERO_CLASSES[hero.heroClass] : null;
 
-  const perks: Required<GearPerk> = {
+  let bonusAtk = heroClass?.bonusAtk ?? 0;
+  let bonusHp = heroClass?.bonusHp ?? 0;
+  let bonusDef = heroClass?.bonusDef ?? 0;
+
+  const perks = {
     slowAudioFree: false,
     highlightReadingClue: false,
-    writingCritBonus: 0,
+    writingCritBonus: heroClass?.writingCritBonus ?? 0,
     mistakeShieldPercent: 0,
     comboHeal: 0,
-    extraGoldPercent: 0,
+    extraGoldPercent: heroClass?.extraGoldPercent ?? 0,
+    listeningDmgBonus: heroClass?.listeningDmgBonus ?? 0,
+    readingDmgBonus: heroClass?.readingDmgBonus ?? 0,
+    parryTimeBonusSec: heroClass?.parryTimeBonusSec ?? 0,
+    extraXpPercent: heroClass?.extraXpPercent ?? 0,
   };
 
   for (const slot of slots) {
@@ -98,6 +162,7 @@ export function computeHeroStats(hero: HeroSaveState): ComputedHeroStats {
     maxHp: hero.baseMaxHp + (hero.level - 1) * 14 + bonusHp,
     atk: hero.baseAtk + (hero.level - 1) * 4 + bonusAtk,
     def: hero.baseDef + (hero.level - 1) * 2 + bonusDef,
+    heroClass,
     perks,
     equippedItems,
   };
@@ -123,7 +188,6 @@ export function buildShadowMimicEncounter(cursedQueue: CursedWord[]): EncounterN
     phaseLabel: `Thanh tẩy Mảnh Nguyền ${idx + 1}/${selected.length}: "${c.word}"`,
   }));
 
-  // Ensure Parry/Dodge pools always have fast-reflex multiple-choice challenges
   const fallbackDefense: Challenge = {
     id: `shadow-def-fallback`,
     skill: 'reading',

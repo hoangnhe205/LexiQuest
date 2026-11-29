@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
+import { GoogleGenAI, Type } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,17 +18,29 @@ function createAiClient() {
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY chưa được cấu hình trên máy chủ.');
   }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
+  return new GoogleGenAI({ apiKey });
 }
 
-// Simple bounded in-memory TTS cache to avoid redundant API calls on replays
+// Đóng gói raw PCM (24kHz, 16-bit, mono) từ Gemini TTS thành file WAV chuẩn để trình duyệt phát
+function pcmBase64ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
+  const pcmData = Buffer.from(pcmBase64, 'base64');
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmData.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // Mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmData.length, 40);
+  return Buffer.concat([header, pcmData]).toString('base64');
+}
+
 const ttsCache = new Map<string, string>();
 const MAX_TTS_CACHE = 80;
 
@@ -36,7 +48,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-// 1. AI Spell-Forging: Evaluate player-written English sentences in Writing & Boss battles
+// 1. AI Spell-Forging: Chấm câu Viết
 app.post('/api/combat/evaluate-writing', async (req, res) => {
   try {
     const {
@@ -87,24 +99,17 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
     ].join('\n');
 
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-2.5-flash',
       contents: evalPrompt,
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
           properties: {
             score: { type: Type.INTEGER },
             verdict: { type: Type.STRING },
-            usedKeywords: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            grammarIssues: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
+            usedKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+            grammarIssues: { type: Type.ARRAY, items: { type: Type.STRING } },
             feedbackVi: { type: Type.STRING },
             correctedSentence: { type: Type.STRING },
             bonusNote: { type: Type.STRING },
@@ -155,14 +160,10 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
   }
 });
 
-// 2. Listening Echoes TTS: Natural English spoken WAV audio via gemini-3.8-flash-lite-tts
+// 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts
 app.post('/api/audio/tts', async (req, res) => {
   try {
-    const {
-      text,
-      voiceName = 'Kore',
-      style = 'Clear, natural English speaker for language learners',
-    } = req.body ?? {};
+    const { text, voiceName = 'Kore' } = req.body ?? {};
 
     if (typeof text !== 'string' || text.trim().length < 2) {
       return res.status(400).json({ error: 'Văn bản đọc không hợp lệ.' });
@@ -181,20 +182,8 @@ app.post('/api/audio/tts', async (req, res) => {
     const ai = createAiClient();
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3.8-flash-lite-tts',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            {
-              text: cleanText,
-              speechMetadata: {
-                style: String(style).slice(0, 120),
-              },
-            },
-          ],
-        },
-      ],
+      model: 'gemini-2.5-flash-preview-tts',
+      contents: `Read this English sentence clearly and naturally: ${cleanText}`,
       config: {
         responseModalities: ['AUDIO'],
         speechConfig: {
@@ -205,20 +194,24 @@ app.post('/api/audio/tts', async (req, res) => {
       },
     });
 
-    const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
-    if (!base64Audio) {
+    const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    const rawAudio = inlineData?.data;
+    if (!rawAudio) {
       return res.status(502).json({
         error: 'Gemini TTS không trả về dữ liệu âm thanh. Vui lòng thử lại.',
       });
     }
 
+    const mime = inlineData?.mimeType ?? '';
+    const wavBase64 = mime.includes('wav') ? rawAudio : pcmBase64ToWavBase64(rawAudio);
+
     if (ttsCache.size >= MAX_TTS_CACHE) {
       const firstKey = ttsCache.keys().next().value;
       if (firstKey) ttsCache.delete(firstKey);
     }
-    ttsCache.set(cacheKey, base64Audio);
+    ttsCache.set(cacheKey, wavBase64);
 
-    return res.json({ audioBase64: base64Audio, mimeType: 'audio/wav', cached: false });
+    return res.json({ audioBase64: wavBase64, mimeType: 'audio/wav', cached: false });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Lỗi tạo âm thanh TTS.';
     console.error('[tts error]', message);
@@ -228,7 +221,7 @@ app.post('/api/audio/tts', async (req, res) => {
   }
 });
 
-// 3. Adaptive Farm Encounter Generator: Endless personalized monster quests
+// 3. Adaptive Farm Encounter Generator
 app.post('/api/quest/generate-farm', async (req, res) => {
   try {
     const {
@@ -286,10 +279,9 @@ app.post('/api/quest/generate-farm', async (req, res) => {
     };
 
     const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model: 'gemini-2.5-flash',
       contents: genPrompt,
       config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,

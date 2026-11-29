@@ -7,7 +7,7 @@ import type {
 import { CITADEL_ENCOUNTERS } from './chapters/citadelEncounters';
 import { CLOCKWORK_ENCOUNTERS } from './chapters/clockworkEncounters';
 import { MEADOW_ENCOUNTERS } from './chapters/meadowEncounters';
-
+import { buildExpandedChapter } from './campaignExpander';
 export { TUTORIAL_ENCOUNTER } from './tutorialData';
 
 export const ARTWORK = {
@@ -25,7 +25,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     nameVi: 'Chương 1: Thảo Nguyên Thì Thầm',
     nameEn: 'Whispering Meadow',
     cefrLevel: 'A1 – A2',
-    themeVi: '6 ải · Giao tiếp đời sống, chỉ đường, hiện tại đơn/tiếp diễn & cấu trúc cơ bản',
+    themeVi: '36 ải · Giao tiếp đời sống, chỉ đường, hiện tại đơn/tiếp diễn & cấu trúc cơ bản',
     themeEn: 'Daily life, directions, present tenses & core foundations',
     backdropUrl: ARTWORK.meadowBackdrop,
     accentColor: '#10b981',
@@ -213,10 +213,24 @@ export const GEAR_CATALOG: GearItem[] = [
 ];
 
 // Full 18-stage campaign across 3 chapters (6 stages/map, 8 questions/stage = 144 campaign questions + 8 tutorial questions)
+const EXPANDED_MEADOW = buildExpandedChapter('meadow', MEADOW_ENCOUNTERS, 36);
+const EXPANDED_CLOCKWORK = buildExpandedChapter(
+  'clockwork',
+  CLOCKWORK_ENCOUNTERS,
+  36,
+  EXPANDED_MEADOW[EXPANDED_MEADOW.length - 1].id
+);
+const EXPANDED_CITADEL = buildExpandedChapter(
+  'citadel',
+  CITADEL_ENCOUNTERS,
+  36,
+  EXPANDED_CLOCKWORK[EXPANDED_CLOCKWORK.length - 1].id
+);
+
 export const ENCOUNTERS: EncounterNode[] = [
-  ...MEADOW_ENCOUNTERS,
-  ...CLOCKWORK_ENCOUNTERS,
-  ...CITADEL_ENCOUNTERS,
+  ...EXPANDED_MEADOW,
+  ...EXPANDED_CLOCKWORK,
+  ...EXPANDED_CITADEL,
 ];
 
 export const INITIAL_HERO_STATE: HeroSaveState = {

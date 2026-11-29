@@ -1,0 +1,970 @@
+{
+  "normalPool": [
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "attention to detail",
+      "focusPhonetic": "/əˈtɛn.ʃən tuː ˈdiː.teɪl/",
+      "focusMeaningVi": "sự chú ý đến từng chi tiết",
+      "exampleEn": "I believe my strongest trait is my attention to detail.",
+      "passage": "I believe my strongest trait is my attention to detail. This trait has helped me tremendously in this field of work.",
+      "clueSubstring": "attention to detail",
+      "question": "Điểm mạnh nào được nhắc đến trong đoạn văn?",
+      "options": [
+        "Sự chú ý đến từng chi tiết",
+        "Kỹ năng quản lý thời gian",
+        "Khả năng hướng ngoại",
+        "Tinh thần chấp nhận rủi ro"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu văn gốc nêu rõ 'my strongest trait is my attention to detail'.",
+      "id": "citadel_normal_1"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Listening",
+      "focusWord": "procrastinate",
+      "focusPhonetic": "/proʊˈkræs.tə.neɪt/",
+      "focusMeaningVi": "trì hoãn",
+      "exampleEn": "In college I found that I procrastinated a lot.",
+      "audioText": "In college I found that I procrastinated a lot.",
+      "voiceName": "Puck",
+      "question": "Người nói nhận ra điều gì về bản thân khi còn học đại học?",
+      "options": [
+        "Hay trì hoãn công việc",
+        "Học rất giỏi toán",
+        "Không thích giao tiếp",
+        "Luôn hoàn thành sớm"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio đọc 'In college I found that I procrastinated a lot', nghĩa là hay trì hoãn.",
+      "id": "citadel_normal_2"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "internship",
+      "focusPhonetic": "/ˈɪn.tɜːn.ʃɪp/",
+      "focusMeaningVi": "kỳ thực tập",
+      "exampleEn": "I did two internships during my college years.",
+      "passage": "Yes. I did two internships. The first internship was for Johnson and Johnson. I worked in the distribution team, and my second internship was for Starbucks.",
+      "clueSubstring": "I did two internships",
+      "question": "Ứng viên đã tham gia bao nhiêu kỳ thực tập?",
+      "options": [
+        "Một kỳ thực tập",
+        "Hai kỳ thực tập",
+        "Ba kỳ thực tập",
+        "Không có kỳ thực tập nào"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Trong đoạn văn, ứng viên trả lời 'Yes. I did two internships.', nghĩa là đã tham gia hai kỳ thực tập.",
+      "id": "citadel_normal_9"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Listening",
+      "focusWord": "auditing",
+      "focusPhonetic": "/ˈɔː.dɪ.tɪŋ/",
+      "focusMeaningVi": "kiểm toán",
+      "exampleEn": "I would love to learn more about auditing.",
+      "audioText": "I would love to learn more about auditing.",
+      "voiceName": "Puck",
+      "question": "Người nói muốn tìm hiểu thêm về lĩnh vực nào?",
+      "options": [
+        "Marketing",
+        "Kiểm toán",
+        "Lập trình",
+        "Thiết kế web"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nói 'I would love to learn more about auditing' thể hiện mong muốn tìm hiểu thêm về kiểm toán.",
+      "id": "citadel_normal_10"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Normal Reading",
+      "focusWord": "guarantee",
+      "focusPhonetic": "/ˌɡærənˈtiː/",
+      "focusMeaningVi": "sự bảo đảm, cam đoan",
+      "exampleEn": "It also comes with a money back guarantee for any reason.",
+      "passage": "This stapler is the newest model with easier to use features such as quick loading and safety protection. It also comes with a money back guarantee for any reason if you are not satisfied.",
+      "clueSubstring": "money back guarantee",
+      "question": "Dập ghim này đi kèm với điều gì nếu khách hàng không hài lòng?",
+      "options": [
+        "Sự bảo đảm hoàn tiền",
+        "Giảm giá trực tiếp 50%",
+        "Miễn phí vận chuyển trọn đời",
+        "Tặng kèm một dập ghim khác"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn có nhắc đến: 'It also comes with a money back guarantee for any reason if you are not satisfied.'",
+      "id": "citadel_normal_17"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Normal Listening",
+      "focusWord": "economy",
+      "focusPhonetic": "/ɪˈkɑːnəmi/",
+      "focusMeaningVi": "nền kinh tế",
+      "exampleEn": "Because of the slow economy it's taking a little longer.",
+      "audioText": "Because of the slow economy it's taking a little longer than I expected.",
+      "voiceName": "Puck",
+      "question": "Tại sao việc tìm việc lại kéo dài hơn mong đợi?",
+      "options": [
+        "Vì nền kinh tế trì trệ",
+        "Vì công ty không tuyển dụng",
+        "Vì ứng viên chưa có bằng cấp",
+        "Vì thời tiết quá xấu"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe được là 'Because of the slow economy it's taking a little longer than I expected.'",
+      "id": "citadel_normal_18"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "relocate",
+      "focusPhonetic": "/ˌriː.ləʊˈkeɪt/",
+      "focusMeaningVi": "chuyển nơi ở",
+      "exampleEn": "I love change and I'd definitely be willing to relocate.",
+      "passage": "Are you willing to relocate? I love change and I'd definitely be willing to relocate.",
+      "clueSubstring": "Are you willing to relocate?",
+      "question": "Câu hỏi phỏng vấn đề cập đến việc gì?",
+      "options": [
+        "Sẵn sàng chuyển nơi ở",
+        "Sẵn sàng đi công tác",
+        "Sẵn sàng làm tăng ca",
+        "Sẵn sàng từ chức"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu hỏi 'Are you willing to relocate?' có nghĩa là anh/chị có sẵn sàng chuyển nơi ở không.",
+      "id": "citadel_normal_25"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "salary",
+      "focusPhonetic": "/ˈsæl.ər.i/",
+      "focusMeaningVi": "tiền lương",
+      "exampleEn": "What kind of salary are you looking for?",
+      "audioText": "What kind of salary are you looking for?",
+      "voiceName": "Puck",
+      "question": "Người phỏng vấn đang hỏi về vấn đề gì?",
+      "options": [
+        "Mức lương mong muốn",
+        "Thời gian làm việc",
+        "Kinh nghiệm làm việc",
+        "Địa điểm làm việc"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio hỏi 'What kind of salary are you looking for?' nghĩa là bạn đang tìm kiếm mức lương khoảng bao nhiêu.",
+      "id": "citadel_normal_26"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "administration",
+      "focusPhonetic": "/ədˌmɪn.əˈstreɪ.ʃən/",
+      "focusMeaningVi": "sự quản lý, việc điều hành",
+      "exampleEn": "Actual administration time may run 10 minutes longer.",
+      "passage": "Actual administration time, including set-up and collection of materials at the end of the test, may run 10 minutes longer.",
+      "clueSubstring": "administration time",
+      "question": "Thời gian thực tế bao gồm việc chuẩn bị và thu thập tài liệu có thể kéo dài thêm bao lâu?",
+      "options": [
+        "5 phút",
+        "10 phút",
+        "15 phút",
+        "20 phút"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Dựa vào đoạn văn: 'Actual administration time... may run 10 minutes longer.', đáp án đúng là 10 phút.",
+      "id": "citadel_normal_33"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 2: Basic Listening",
+      "focusWord": "photocopy",
+      "focusPhonetic": "/ˈfoʊ.t̬oʊˌkɑː.pi/",
+      "focusMeaningVi": "sao chụp, phô tô",
+      "exampleEn": "Teachers should photocopy test sheets for themselves.",
+      "audioText": "Teachers should photocopy test sheets for themselves and all of their students.",
+      "voiceName": "Kore",
+      "question": "Giáo viên nên làm gì với các tờ đề kiểm tra trước khi học sinh đến?",
+      "options": [
+        "Phát trực tiếp",
+        "Phô tô cho bản thân và học sinh",
+        "Cất đi",
+        "Gửi qua email"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio đề cập rằng giáo viên nên phô tô các tờ đề cho chính họ và tất cả học sinh.",
+      "id": "citadel_normal_34"
+    },
+    {
+      "skill": "reading",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Reading",
+      "focusWord": "lifeguard",
+      "focusPhonetic": "/ˈlaɪf.ɡɑːrd/",
+      "focusMeaningVi": "nhân viên cứu hộ",
+      "exampleEn": "She has been a lifeguard every summer for the last 10 years.",
+      "passage": "Is this the first time you've applied for a job as a lifeguard, Sally? Actually, I've been a lifeguard every summer for the last 10 years.",
+      "clueSubstring": "lifeguard",
+      "question": "Sally đã làm nghề cứu hộ trong bao lâu?",
+      "options": [
+        "5 năm",
+        "10 năm",
+        "2 năm",
+        "Không làm bao giờ"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Trong đoạn văn, Sally trả lời rằng cô ấy đã làm nhân viên cứu hộ mỗi mùa hè trong 10 năm qua.",
+      "id": "citadel_normal_41"
+    },
+    {
+      "skill": "listening",
+      "tier": "normal",
+      "phaseLabel": "Phase 1: Basic Listening",
+      "focusWord": "sunshine",
+      "focusPhonetic": "/ˈsʌn.ʃaɪn/",
+      "focusMeaningVi": "ánh nắng mặt trời",
+      "exampleEn": "The sun is shining, and there's a nice breeze.",
+      "audioText": "The sun is shining, and there's a nice breeze.",
+      "voiceName": "Puck",
+      "question": "Thời tiết được mô tả như thế nào?",
+      "options": [
+        "Trời đang mưa và lạnh",
+        "Trời nắng và có gió nhẹ dễ chịu",
+        "Trời có bão lớn",
+        "Trời âm u và có tuyết"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu nghe được nói rõ ràng 'The sun is shining, and there's a nice breeze' (Trời đang nắng và có một cơn gió nhẹ).",
+      "id": "citadel_normal_42"
+    }
+  ],
+  "parryPool": [
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflexes",
+      "focusWord": "efficient",
+      "focusPhonetic": "/ɪˈfɪʃ.ənt/",
+      "focusMeaningVi": "hiệu quả",
+      "exampleEn": "I work well under pressure because I use the pressure to help me work more efficiently.",
+      "passage": "I work well under pressure because I use the pressure to help me work more efficiently.",
+      "clueSubstring": "work more efficiently",
+      "question": "Tại sao người nói lại làm việc tốt dưới áp lực?",
+      "options": [
+        "Vì họ dùng áp lực để làm việc hiệu quả hơn",
+        "Vì họ không bao giờ cảm thấy lo lắng",
+        "Vì họ luôn có sự giám sát của quản lý",
+        "Vì công việc đó rất dễ dàng"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn khẳng định họ dùng áp lực để làm việc hiệu quả hơn.",
+      "id": "citadel_parry_3"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflexes",
+      "focusWord": "organized",
+      "focusPhonetic": "/ˈɔːr.ɡə.naɪzd/",
+      "focusMeaningVi": "có tổ chức",
+      "exampleEn": "I'm a very organized person.",
+      "audioText": "I'm a very organized person.",
+      "voiceName": "Kore",
+      "question": "Người nói tự nhận xét mình là người như thế nào?",
+      "options": [
+        "Rất có tổ chức",
+        "Hơi bừa bộn",
+        "Hay quên lịch trình",
+        "Thiếu kỷ luật"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Audio nói 'I'm a very organized person' nghĩa là tôi là một người rất có tổ chức.",
+      "id": "citadel_parry_4"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Reflex Reading",
+      "focusWord": "accomplishment",
+      "focusPhonetic": "/əˈkʌm.plɪʃ.mənt/",
+      "focusMeaningVi": "thành tựu",
+      "exampleEn": "Closing a deal worth $17 million was my greatest accomplishment.",
+      "passage": "The most memorable accomplishment I had as a sales associate for a software company was closing a deal worth $17 million.",
+      "clueSubstring": "closing a deal worth $17 million",
+      "question": "Thành tựu đáng nhớ nhất của cộng tác viên bán hàng là gì?",
+      "options": [
+        "Hoàn thành một cuộc kiểm toán một mình",
+        "Viết tài liệu cho công ty ABC",
+        "Chốt một hợp đồng trị giá 17 triệu đô la",
+        "Quản lý 50 máy tính"
+      ],
+      "correctIndex": 2,
+      "explanationVi": "Đoạn văn nêu rõ thành tựu đáng nhớ nhất là 'closing a deal worth $17 million'.",
+      "id": "citadel_parry_11"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Reflex Listening",
+      "focusWord": "proactive",
+      "focusPhonetic": "/ˌprəʊˈæk.tɪv/",
+      "focusMeaningVi": "chủ động",
+      "exampleEn": "I heard that I need to be proactive.",
+      "audioText": "I heard that I need to be proactive.",
+      "voiceName": "Kore",
+      "question": "Người quản lý đã nhận xét rằng người nói cần phải như thế nào?",
+      "options": [
+        "Chủ động hơn",
+        "Đúng giờ hơn",
+        "Sáng tạo hơn",
+        "Cẩn thận hơn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu nghe được 'I heard that I need to be proactive' dịch là 'Tôi nghe nói rằng tôi cần phải chủ động'.",
+      "id": "citadel_parry_12"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Parry Reading",
+      "focusWord": "investigate",
+      "focusPhonetic": "/ɪnˈvestɪɡeɪt/",
+      "focusMeaningVi": "nghiên cứu, tìm hiểu",
+      "exampleEn": "I would investigate the assignment deeper.",
+      "passage": "I would investigate the assignment deeper by searching for more information, asking coworkers or other managers.",
+      "clueSubstring": "investigate the assignment deeper",
+      "question": "Khi không hiểu công việc được giao, nhân viên sẽ làm gì trước tiên?",
+      "options": [
+        "Nghiên cứu sâu hơn về công việc",
+        "Xin nghỉ việc ngay lập tức",
+        "Chờ sếp quay lại mà không làm gì",
+        "Từ chối thực hiện nhiệm vụ"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ hành động 'investigate the assignment deeper by searching for more information'.",
+      "id": "citadel_parry_19"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Parry Listening",
+      "focusWord": "supervisor",
+      "focusPhonetic": "/ˈsuːpərvaɪzər/",
+      "focusMeaningVi": "cấp trên, người giám sát",
+      "exampleEn": "I will tell my supervisor an alternative way.",
+      "audioText": "I will tell my supervisor an alternative way and explain the benefits.",
+      "voiceName": "Charon",
+      "question": "Người nói sẽ làm gì với cấp trên khi có phương án khác?",
+      "options": [
+        "Nói về phương án thay thế và giải thích lợi ích",
+        "Tự ý làm mà không báo cáo",
+        "Làm theo đúng ý cấp trên từ đầu",
+        "Bỏ việc ngay lập tức"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu tiếng Anh yêu cầu chú ý cụm 'tell my supervisor an alternative way and explain the benefits'.",
+      "id": "citadel_parry_20"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Reflex",
+      "focusWord": "references",
+      "focusPhonetic": "/ˈref.ər.ən.sɪz/",
+      "focusMeaningVi": "những người giới thiệu",
+      "exampleEn": "May I contact your references?",
+      "passage": "May I contact your references? Sure. After the interview, I can email or fax you a list of references.",
+      "clueSubstring": "May I contact your references?",
+      "question": "Ứng viên có thể gửi danh sách references bằng cách nào?",
+      "options": [
+        "Email hoặc fax",
+        "Chỉ qua điện thoại",
+        "Trực tiếp tại văn phòng",
+        "Qua bưu điện"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn nêu rõ: 'I can email or fax you a list of references'.",
+      "id": "citadel_parry_27"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Audio Reflex",
+      "focusWord": "start",
+      "focusPhonetic": "/stɑːt/",
+      "focusMeaningVi": "bắt đầu",
+      "exampleEn": "When will you be able to start?",
+      "audioText": "When will you be able to start?",
+      "voiceName": "Kore",
+      "question": "Câu hỏi trong đoạn audio hướng về nội dung gì?",
+      "options": [
+        "Thời gian có thể bắt đầu làm việc",
+        "Thời gian kết thúc hợp đồng",
+        "Thời gian nghỉ phép",
+        "Thời gian phỏng vấn vòng hai"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "'When will you be able to start?' hỏi về thời điểm ứng viên có thể bắt đầu đi làm.",
+      "id": "citadel_parry_28"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 3: Quick Reflex Reading",
+      "focusWord": "instruction",
+      "focusPhonetic": "/ɪnˈstrʌk.ʃən/",
+      "focusMeaningVi": "lời hướng dẫn",
+      "exampleEn": "Teachers then read aloud the instructions for the first section.",
+      "passage": "Teachers then read aloud the instructions for the first section and play the CD.",
+      "clueSubstring": "read aloud the instructions",
+      "question": "Giáo viên làm gì trước khi phát CD cho phần đầu tiên?",
+      "options": [
+        "Đọc to các hướng dẫn",
+        "Thu lại bài kiểm tra",
+        "Chấm điểm",
+        "Chia nhóm học sinh"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Câu văn nói rõ giáo viên đọc to hướng dẫn trước khi phát CD.",
+      "id": "citadel_parry_35"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 4: Quick Reflex Listening",
+      "focusWord": "collect",
+      "focusPhonetic": "/kəˈlekt/",
+      "focusMeaningVi": "thu thập, thu gom",
+      "exampleEn": "Teachers collect the test sheets from the class.",
+      "audioText": "When the test is finished, teachers collect the test sheets from the class.",
+      "voiceName": "Puck",
+      "question": "Khi bài kiểm tra kết thúc, giáo viên sẽ làm gì?",
+      "options": [
+        "Phát đề mới",
+        "Thu các tờ kiểm tra",
+        "Nghỉ giải lao",
+        "Bật nhạc"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Audio khẳng định giáo viên thu các tờ kiểm tra khi kết thúc bài.",
+      "id": "citadel_parry_36"
+    },
+    {
+      "skill": "reading",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflex",
+      "focusWord": "convenient",
+      "focusPhonetic": "/kənˈviː.ni.ənt/",
+      "focusMeaningVi": "tiện lợi, thuận tiện",
+      "exampleEn": "The food isn't great, but it's so close and convenient.",
+      "passage": "My wife and I both work a lot, so we never have time to cook. We're lucky that Uncle Bob's is around the corner from us. The food isn't great, but it's so close and convenient.",
+      "clueSubstring": "convenient",
+      "question": "Tại sao họ thích quán Uncle Bob's dù đồ ăn không quá ngon?",
+      "options": [
+        "Vì nó rất rẻ và phục vụ nhanh",
+        "Vì nó ở ngay góc đường, rất gần và tiện lợi",
+        "Vì nhân viên ở đó cực kỳ thân thiện",
+        "Vì không gian quán vô cùng lãng mạn"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn nêu rõ 'The food isn't great, but it's so close and convenient' (Đồ ăn không tuyệt nhưng nó rất gần và tiện lợi).",
+      "id": "citadel_parry_43"
+    },
+    {
+      "skill": "listening",
+      "tier": "parry",
+      "phaseLabel": "Phase 2: Quick Reflex",
+      "focusWord": "battery",
+      "focusPhonetic": "/ˈbæt.ɚ.i/",
+      "focusMeaningVi": "pin",
+      "exampleEn": "I think the batteries are dead. Why don't you try replacing them?",
+      "audioText": "I think the batteries are dead. Why don't you try replacing them?",
+      "voiceName": "Kore",
+      "question": "Người nói đề xuất giải pháp gì cho chiếc đèn pin không hoạt động?",
+      "options": [
+        "Mua một cái mới hoàn toàn",
+        "Thay pin mới vào",
+        "Sạc pin qua đêm",
+        "Đem ra tiệm sửa chữa"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Câu 'Why don't you try replacing them?' ám chỉ việc thay những viên pin đã hỏng.",
+      "id": "citadel_parry_44"
+    }
+  ],
+  "heavyPool": [
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Deep Writing",
+      "focusWord": "strengths",
+      "focusPhonetic": "/strɛŋkθs/",
+      "focusMeaningVi": "điểm mạnh",
+      "exampleEn": "My short-term goal is to find a position where I can use the knowledge and strengths that I have.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về điểm mạnh của bạn trong công việc.",
+      "targetKeywords": [
+        "strength",
+        "detail",
+        "work"
+      ],
+      "sampleAnswer": "My greatest strength is my attention to detail.",
+      "id": "citadel_heavy_5"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Deep Writing",
+      "focusWord": "deadline",
+      "focusPhonetic": "/ˈdɛd.laɪn/",
+      "focusMeaningVi": "thời hạn cuối",
+      "exampleEn": "Success means to produce high quality work before the deadline.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện cách bạn quản lý thời gian để hoàn thành công việc đúng hạn.",
+      "targetKeywords": [
+        "manage",
+        "time",
+        "deadline"
+      ],
+      "sampleAnswer": "I manage my time well and have never missed a deadline.",
+      "id": "citadel_heavy_6"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Hard Writing",
+      "focusWord": "management",
+      "focusPhonetic": "/ˈmæn.ɪdʒ.mənt/",
+      "focusMeaningVi": "sự quản lý",
+      "exampleEn": "My management philosophy is to provide a productive environment.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về phương châm quản lý của bạn, sử dụng các từ khóa cho sẵn.",
+      "targetKeywords": [
+        "management",
+        "philosophy",
+        "environment"
+      ],
+      "sampleAnswer": "My management philosophy is to provide an environment that leads to productive employees.",
+      "id": "citadel_heavy_13"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Hard Writing",
+      "focusWord": "internship",
+      "focusPhonetic": "/ˈɪn.tɜːn.ʃɪp/",
+      "focusMeaningVi": "kỳ thực tập",
+      "exampleEn": "I learned a lot about tax services during my internship.",
+      "promptVi": "Hãy viết một câu tiếng Anh mô tả những gì bạn học được từ kỳ thực tập, sử dụng các từ khóa bên dưới.",
+      "targetKeywords": [
+        "internship",
+        "pressure",
+        "efficient"
+      ],
+      "sampleAnswer": "During my internship, I learned to deal with time pressure and how to prioritize work to be more efficient.",
+      "id": "citadel_heavy_14"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Heavy Writing",
+      "focusWord": "disagreement",
+      "focusPhonetic": "/ˌdɪsəˈɡriːmənt/",
+      "focusMeaningVi": "sự bất đồng",
+      "exampleEn": "I had a disagreement with my boss on how to do an assignment.",
+      "promptVi": "Hãy viết một câu tiếng Anh kể về việc bạn giải quyết bất đồng với sếp bằng cách thảo luận ưu nhược điểm.",
+      "targetKeywords": [
+        "disagreement",
+        "discussion",
+        "manager"
+      ],
+      "sampleAnswer": "I resolved a disagreement with my manager by having a discussion on the pros and cons of both methods.",
+      "id": "citadel_heavy_21"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Heavy Writing",
+      "focusWord": "productive",
+      "focusPhonetic": "/prəˈdʌktɪv/",
+      "focusMeaningVi": "có năng suất, hiệu quả",
+      "exampleEn": "I always try to be productive even if there isn't much work to do.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói rằng bạn luôn cố gắng làm việc hiệu quả và tìm kiếm các khu vực có thể cải thiện trong văn phòng.",
+      "targetKeywords": [
+        "productive",
+        "improvement",
+        "office"
+      ],
+      "sampleAnswer": "I always try to be productive and use my time to find areas of improvement within the office.",
+      "id": "citadel_heavy_22"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Writing Practice",
+      "focusWord": "experience",
+      "focusPhonetic": "/ɪkˈspɪə.ri.əns/",
+      "focusMeaningVi": "kinh nghiệm",
+      "exampleEn": "I have three more years of experience.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói rằng bạn có hai năm kinh nghiệm và sẵn sàng bắt đầu công việc.",
+      "targetKeywords": [
+        "experience",
+        "start",
+        "ready"
+      ],
+      "sampleAnswer": "I have two years of experience and I am ready to start.",
+      "id": "citadel_heavy_29"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Advanced Writing",
+      "focusWord": "position",
+      "focusPhonetic": "/pəˈzɪʃ.ən/",
+      "focusMeaningVi": "vị trí công việc",
+      "exampleEn": "I'm very excited about this position.",
+      "promptVi": "Hãy viết một câu tiếng Anh thể hiện bạn rất hào hứng với vị trí này và tự tin có thể làm tốt.",
+      "targetKeywords": [
+        "excited",
+        "position",
+        "confident"
+      ],
+      "sampleAnswer": "I am very excited about this position and I am confident that I can do very well.",
+      "id": "citadel_heavy_30"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 5: Advanced Writing A",
+      "focusWord": "assessment",
+      "focusPhonetic": "/əˈses.mənt/",
+      "focusMeaningVi": "sự đánh giá",
+      "exampleEn": "A wide variety of assessments will give teachers a more thorough picture.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói rằng các hoạt động đánh giá đa dạng sẽ cung cấp cho giáo viên bức tranh toàn diện hơn về học sinh.",
+      "targetKeywords": [
+        "variety",
+        "assessments",
+        "thorough"
+      ],
+      "sampleAnswer": "A wide variety of assessments will give teachers a more thorough picture of their students.",
+      "id": "citadel_heavy_37"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 6: Advanced Writing B",
+      "focusWord": "conjunction",
+      "focusPhonetic": "/kənˈdʒʌŋk.ʃən/",
+      "focusMeaningVi": "sự kết hợp",
+      "exampleEn": "It is most beneficial to use the test results in conjunction with other types of assessment.",
+      "promptVi": "Hãy viết một câu tiếng Anh khuyên rằng nên sử dụng kết quả kiểm tra kết hợp với các hình thức đánh giá khác.",
+      "targetKeywords": [
+        "beneficial",
+        "results",
+        "conjunction"
+      ],
+      "sampleAnswer": "It is most beneficial to use the test results in conjunction with other types of assessment.",
+      "id": "citadel_heavy_38"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Deep Mastery",
+      "focusWord": "vacation",
+      "focusPhonetic": "/veɪˈkeɪ.ʃən/",
+      "focusMeaningVi": "kì nghỉ",
+      "exampleEn": "Since tourists usually don't mind spending money when they're on vacation, we decided that low prices weren't that important.",
+      "promptVi": "Hãy viết một câu tiếng Anh nói về việc bạn đã đi trượt tuyết cùng bạn bè ở Canada trong kỳ nghỉ đông.",
+      "targetKeywords": [
+        "skiing",
+        "friends",
+        "Canada"
+      ],
+      "sampleAnswer": "I went skiing with my friends up in Canada during my winter break.",
+      "id": "citadel_heavy_45"
+    },
+    {
+      "skill": "writing",
+      "tier": "heavy",
+      "phaseLabel": "Phase 3: Deep Mastery",
+      "focusWord": "restaurant",
+      "focusPhonetic": "/ˈres.tə.rɑːnt/",
+      "focusMeaningVi": "nhà hàng",
+      "exampleEn": "I love this Mexican restaurant called 'Burrito King.'",
+      "promptVi": "Hãy viết một câu tiếng Anh mô tả việc bạn thích một nhà hàng Mexico phục vụ những chiếc burrito cay.",
+      "targetKeywords": [
+        "Mexican",
+        "restaurant",
+        "spicy"
+      ],
+      "sampleAnswer": "I love this Mexican restaurant because they make really spicy burritos.",
+      "id": "citadel_heavy_46"
+    }
+  ],
+  "dodgePool": [
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Trap",
+      "focusWord": "anticipate",
+      "focusPhonetic": "/ænˈtɪs.ə.peɪt/",
+      "focusMeaningVi": "lường trước, dự đoán",
+      "exampleEn": "I'm very observant and aware of what's going on, so I'm stronger at anticipating problems.",
+      "passage": "I'm very observant and aware of what's going on, so I'm stronger at anticipating problems. In this profession, it's very important to anticipate a problem and fix it before it becomes a real problem.",
+      "clueSubstring": "anticipating problems",
+      "question": "Theo đoạn văn, tại sao việc lường trước vấn đề lại quan trọng trong nghề nghiệp này?",
+      "options": [
+        "Để sửa chữa nó trước khi nó trở thành một vấn đề thực sự",
+        "Để tránh phải làm việc với đồng nghiệp khác",
+        "Vì nó giúp giảm số lượng cuộc họp trong tuần",
+        "Vì khách hàng luôn yêu cầu điều đó"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bẫy đọc hiểu: Đoạn văn nhấn mạnh việc 'fix it before it becomes a real problem' (sửa chữa nó trước khi thành vấn đề thực sự).",
+      "id": "citadel_dodge_7"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Trap",
+      "focusWord": "procrastinated",
+      "focusPhonetic": "/proʊˈkræs.tə.neɪ.tɪd/",
+      "focusMeaningVi": "đã trì hoãn",
+      "exampleEn": "This might be bad, but in college I found that I procrastinated a lot.",
+      "passage": "This might be bad, but in college I found that I procrastinated a lot. I realized this problem, and I'm working on it by finishing my work ahead of schedule.",
+      "clueSubstring": "finishing my work ahead of schedule",
+      "question": "Người nói đang khắc phục điểm yếu hay trì hoãn của mình bằng cách nào?",
+      "options": [
+        "Hoàn thành công việc trước tiến độ",
+        "Làm việc nhiều giờ hơn vào ban đêm",
+        "Nhờ đồng nghiệp làm thay phần việc",
+        "Bỏ học đại học để tập trung làm việc"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Bẫy suy luận: Câu trả lời nằm ở cụm từ 'finishing my work ahead of schedule' (hoàn thành công việc trước thời hạn/tiến độ).",
+      "id": "citadel_dodge_8"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Battle Reading",
+      "focusWord": "disorganized",
+      "focusPhonetic": "/dɪsˈɔː.ɡə.naɪzd/",
+      "focusMeaningVi": "không có tổ chức",
+      "exampleEn": "I had one manager that was very disorganized.",
+      "passage": "I had one manager that was very disorganized. Whenever I ask a question, he would look around his desk for a couple minutes looking for information to give to me. I like to be organized so this trait really bothered me.",
+      "clueSubstring": "Whenever I ask a question, he would look around his desk for a couple minutes looking for information",
+      "question": "Hành động nào của người quản lý cho thấy ông ấy là người 'disorganized'?",
+      "options": [
+        "Ông ấy luôn đóng kín cửa văn phòng và khó chịu khi bị hỏi.",
+        "Ông ấy tìm kiếm thông tin xung quanh bàn làm việc trong vài phút khi được hỏi.",
+        "Ông ấy không bao giờ đưa ra hướng dẫn cho các dự án mới.",
+        "Ông ấy chỉ trích nhân viên của mình mỗi ngày qua ngày khác."
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn giải thích sự thiếu tổ chức (disorganized) bằng hành động lục tìm thông tin xung quanh bàn làm việc mỗi khi nhân viên đặt câu hỏi.",
+      "id": "citadel_dodge_15"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Battle Reading",
+      "focusWord": "proactive",
+      "focusPhonetic": "/ˌprəʊˈæk.tɪv/",
+      "focusMeaningVi": "chủ động",
+      "exampleEn": "I heard that I need to be proactive.",
+      "passage": "I heard that I need to be proactive. I always perform at an exceptional level, but I didn't volunteer for additional work. I wasn't accustomed to it so I'm glad that I received this criticism. I now practice keeping an eye out for additional projects I can take on.",
+      "clueSubstring": "I always perform at an exceptional level, but I didn't volunteer for additional work.",
+      "question": "Tại sao ứng viên được góp ý là cần phải 'proactive' dù làm việc rất xuất sắc?",
+      "options": [
+        "Vì anh ấy thường xuyên đi làm muộn và không nộp báo cáo đúng hạn.",
+        "Vì anh ấy không tự nguyện nhận thêm công việc ngoài nhiệm vụ chính.",
+        "Vì anh ấy từ chối giao tiếp với người quản lý trực tiếp.",
+        "Vì anh ấy không có kinh nghiệm làm việc với máy tính."
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Nguyên nhân được nêu rõ trong bài là 'I always perform at an exceptional level, but I didn't volunteer for additional work'.",
+      "id": "citadel_dodge_16"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Dodge Reading",
+      "focusWord": "illegal",
+      "focusPhonetic": "/ɪˈliːɡl/",
+      "focusMeaningVi": "bất hợp pháp",
+      "exampleEn": "If it's illegal, I would not do the work and tell my manager.",
+      "passage": "I wouldn't jump to any conclusions. I would rather question my manager to verify if it is illegal or not. If I'm not convinced through facts, then I would investigate through other means. If I find it is illegal, I will not continue with the work and inform Human Resources of this incident.",
+      "clueSubstring": "inform Human Resources of this incident",
+      "question": "Hành động nào KHÔNG được đề cập khi phát hiện công việc là bất hợp pháp?",
+      "options": [
+        "Báo cáo sự việc với bộ phận Nhân sự",
+        "Tiếp tục thực hiện công việc cho xong",
+        "Xác minh thông tin với quản lý",
+        "Không đưa ra kết luận vội vã"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn nêu rõ 'If I find it is illegal, I will not continue with the work', do đó việc tiếp tục làm là sai.",
+      "id": "citadel_dodge_23"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Dodge Reading",
+      "focusWord": "rejuvenated",
+      "focusPhonetic": "/rɪˈdʒuːvəneɪtɪd/",
+      "focusMeaningVi": "được hồi sức, trẻ lại tinh thần",
+      "exampleEn": "After a good work out, I really feel mentally rejuvenated.",
+      "passage": "When I feel burned out, I go to the gym and work out. This actually helps me because it moves the focus from my mind to my body. After a good work out, I really feel mentally rejuvenated.",
+      "clueSubstring": "moves the focus from my mind to my body",
+      "question": "Việc tập thể hình giúp ích gì cho người nói khi bị kiệt sức (burned out)?",
+      "options": [
+        "Chuyển sự tập trung từ tâm trí sang cơ thể",
+        "Giúp tăng cường sức khỏe cơ bắp để làm việc nhiều hơn",
+        "Giúp họ quên đi các đồng nghiệp",
+        "Giúp họ hoàn thành hạn chót nhanh hơn"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn giải thích: 'it moves the focus from my mind to my body', giúp tinh thần sảng khoái hơn.",
+      "id": "citadel_dodge_24"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Boss Reading Trap",
+      "focusWord": "organizational",
+      "focusPhonetic": "/ˌɔː.ɡən.aɪˈzeɪ.shən.əl/",
+      "focusMeaningVi": "thuộc về tổ chức",
+      "exampleEn": "One final trait that I have that would be perfect for this position is my organizational skills.",
+      "passage": "One final trait that I have that would be perfect for this position is my organizational skills. I'm very detailed and plan very well.",
+      "clueSubstring": "organizational skills",
+      "question": "Đặc điểm nào được ứng viên nhấn mạnh là phù hợp hoàn hảo với vị trí công việc?",
+      "options": [
+        "Kỹ năng tổ chức và chú trọng tiểu tiết",
+        "Kỹ năng ngoại ngữ lưu loát",
+        "Khả năng di chuyển linh hoạt",
+        "Kinh nghiệm làm việc lâu năm"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Ứng viên nêu rõ kỹ năng tổ chức (organizational skills) và tính cẩn thận chi tiết (detailed).",
+      "id": "citadel_dodge_31"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Boss Grammar Trap",
+      "focusWord": "relocate",
+      "focusPhonetic": "/ˌriː.ləʊˈkeɪt/",
+      "focusMeaningVi": "chuyển chỗ ở",
+      "exampleEn": "I love change and I'd definitely be willing to relocate.",
+      "passage": "I guess it would depend on the location and the pay. If everything is the same, I would rather stay here because this is where I grew up. But I would be willing to consider it.",
+      "clueSubstring": "I would rather stay here",
+      "question": "Tại sao ứng viên ban đầu muốn ở lại địa phương hiện tại khi được hỏi về việc chuyển nơi ở?",
+      "options": [
+        "Vì đó là nơi người ấy lớn lên",
+        "Vì công ty hiện tại trả lương cao hơn",
+        "Vì không thích đi du lịch xa",
+        "Vì gia đình không cho phép"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Đoạn văn giải thích rõ lý do: 'because this is where I grew up'.",
+      "id": "citadel_dodge_32"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 7: Expert Trap Reading A",
+      "focusWord": "exception",
+      "focusPhonetic": "/ɪkˈsep.ʃən/",
+      "focusMeaningVi": "ngoại lệ",
+      "exampleEn": "No part of this publication may be reproduced without the prior written permission, with the sole exception of photocopying carried out under the conditions described below.",
+      "passage": "No part of this publication may be reproduced, stored in a retrieval system, or transmitted, in any form or by any means... without the prior written permission of Oxford University Press, with the sole exception of photocopying carried out under the conditions described below.",
+      "clueSubstring": "with the sole exception of photocopying",
+      "question": "Đâu là ngoại lệ duy nhất cho phép sao chép một phần ấn phẩm này mà không cần xin phép bằng văn bản trước?",
+      "options": [
+        "Sao chép kỹ thuật số",
+        "Việc phô tô được thực hiện theo các điều kiện được mô tả bên dưới",
+        "In ấn số lượng lớn cho thương mại",
+        "Bất kỳ hình thức sao chép nào"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Đoạn văn nêu rõ ngoại lệ duy nhất là việc phô tô được thực hiện theo các điều kiện được mô tả bên dưới.",
+      "id": "citadel_dodge_39"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 8: Expert Trap Reading B",
+      "focusWord": "subsequent",
+      "focusPhonetic": "/ˈsʌb.sɪ.kwənt/",
+      "focusMeaningVi": "đến sau, tiếp theo",
+      "exampleEn": "This book is sold subject to the condition that it shall not be resold without a similar condition being imposed on the subsequent purchaser.",
+      "passage": "This book is sold subject to the condition that it shall not, by way of trade or otherwise, be lent, resold, hired out, or otherwise circulated without the publisher's prior consent... and without a similar condition being imposed on the subsequent purchaser.",
+      "clueSubstring": "imposed on the subsequent purchaser",
+      "question": "Theo điều kiện bán sách, điều gì phải được áp dụng đối với người mua tiếp theo?",
+      "options": [
+        "Một điều kiện tương tự về việc hạn chế bán lại",
+        "Một khoản phí phụ thu",
+        "Yêu cầu đăng ký tài khoản",
+        "Quyền lợi mượn sách miễn phí"
+      ],
+      "correctIndex": 0,
+      "explanationVi": "Nội dung bẫy từ vựng yêu cầu người mua tiếp theo phải tuân theo điều kiện tương tự về việc không cho mượn hoặc bán lại trái phép.",
+      "id": "citadel_dodge_40"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Battle",
+      "focusWord": "atmosphere",
+      "focusPhonetic": "/ˈæt.məs.fɪr/",
+      "focusMeaningVi": "bầu không khí",
+      "exampleEn": "The Blue Room is very disappointing. I mean, the musicians who play there are pretty good, but the atmosphere is terrible.",
+      "passage": "The Blue Room is very disappointing. I mean, the musicians who play there are pretty good, but the atmosphere is terrible. The place is too small, and the tables and chairs are uncomfortable. Also, the cooks make a lot of noise in the kitchen, so it's really hard to hear the music.",
+      "clueSubstring": "atmosphere",
+      "question": "Theo đoạn văn, lý do chính khiến The Blue Room gây thất vọng là gì?",
+      "options": [
+        "Các nhạc công chơi nhạc rất tệ hại và không chuyên nghiệp",
+        "Bầu không khí tồi tệ, không gian quá nhỏ, ghế ngồi không thoải mái và tiếng ồn từ nhà bếp",
+        "Đồ ăn phục vụ quá chậm và giá cả vô cùng đắt đỏ",
+        "Quán nằm ở vị trí quá xa trung tâm thành phố"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Bài đọc chỉ ra các điểm trừ cụ thể: bầu không khí tồi tệ, diện tích nhỏ, ghế ngồi không thoải mái và tiếng ồn từ nhà bếp át tiếng nhạc.",
+      "id": "citadel_dodge_47"
+    },
+    {
+      "skill": "reading",
+      "tier": "dodge",
+      "phaseLabel": "Phase 4: Boss Battle",
+      "focusWord": "disappointing",
+      "focusPhonetic": "/ˌdɪs.əˈpɔɪn.tɪŋ/",
+      "focusMeaningVi": "làm thất vọng",
+      "exampleEn": "My birthday was really disappointing this year.",
+      "passage": "My birthday was really disappointing this year. Well, I was on a business trip in another city, and I didn't know anyone. So I just sat in the hotel room by myself and felt really lonely.",
+      "clueSubstring": "disappointing",
+      "question": "Tại sao ngày sinh nhật của nhân vật lại trở nên đáng thất vọng?",
+      "options": [
+        "Vì anh ấy không nhận được món quà nào từ bạn gái",
+        "Vì anh ấy phải đi công tác ở thành phố khác, không quen ai và phải ngồi cô đơn trong phòng khách sạn",
+        "Vì anh ấy bị ốm nặng đúng vào ngày hôm đó",
+        "Vì bữa tiệc bị hủy do trời mưa lớn"
+      ],
+      "correctIndex": 1,
+      "explanationVi": "Nguyên nhân được giải thích trực tiếp trong bài là do đang đi công tác ở thành phố khác, không quen biết ai nên phải ngồi một mình trong phòng khách sạn.",
+      "id": "citadel_dodge_48"
+    }
+  ]
+}
