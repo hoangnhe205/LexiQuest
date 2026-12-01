@@ -1,3 +1,7 @@
+import type { SrsState } from '../utils/srs';
+
+import type { DailyQuestState } from '../utils/dailyQuests';
+
 export type SkillType = 'listening' | 'reading' | 'writing';
 
 export type EncounterKind = 'tutorial' | 'normal' | 'elite' | 'boss' | 'shadow_mimic';
@@ -181,6 +185,7 @@ export interface LexiconEntry {
   correctCount: number;
   wrongCount: number;
   lastSeenAt: number;
+  srs?: SrsState;
 }
 
 export interface CursedWord {
@@ -238,6 +243,7 @@ export interface HeroSaveState {
   cursedQueue: CursedWord[];
   telemetry: SkillTelemetry;
   soundEnabled: boolean;
+  dailyState?: DailyQuestState;
 }
 
 export interface WritingEvalResult {

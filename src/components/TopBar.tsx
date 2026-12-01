@@ -1,10 +1,15 @@
 import React from 'react';
+import { Cloud, Flame } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
   activeView: GameView;
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
+  onOpenCloudSync: () => void;
+  streakCount: number;
+  claimableQuests: number;
+  onOpenDailyQuests: () => void;
 }
 
 const NAV_ITEMS: { view: GameView; label: string }[] = [
@@ -18,11 +23,14 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
   onQuickBattle,
+  onOpenCloudSync,
+  streakCount,
+  claimableQuests,
+  onOpenDailyQuests
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-element brand wordmark */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 sm:gap-8">
         <button
           type="button"
           onClick={() => onNavigate('MAP')}
@@ -31,7 +39,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           LexiQuest
         </button>
 
-        {/* Zone 2: 4 concise single-line text navigation links */}
         <nav
           aria-label="Điều hướng chính"
           className="flex items-center gap-4 sm:gap-7 overflow-x-auto"
@@ -61,8 +68,31 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action */}
-        <div className="shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+         type="button"
+         onClick={onOpenDailyQuests}
+         title="Nhiệm vụ ngày & Chuỗi lửa"
+         className="pixel-btn relative inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+       >
+         <Flame className="w-4 h-4 text-orange-400" />
+         <span>{streakCount}</span>
+         {claimableQuests > 0 && (
+           <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
+             {claimableQuests}
+           </span>
+         )}
+       </button>
+          <button
+            type="button"
+            onClick={onOpenCloudSync}
+            title="Đồng bộ tiến độ Cloud"
+            className="pixel-btn inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-300 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+          >
+            <Cloud className="w-4 h-4" />
+            <span className="hidden sm:inline">Cloud</span>
+          </button>
+
           <button
             type="button"
             onClick={onQuickBattle}

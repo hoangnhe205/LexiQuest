@@ -2,7 +2,14 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-
+import {
+  countClaimableDailyQuests,
+  ensureDailyState,
+  type DailyQuestDef,
+} from './utils/dailyQuests';
+import { DailyQuestsModal } from './components/DailyQuestsModal';
+import { CloudSyncModal } from './components/CloudSyncModal';
+import { calculateNextSrs, type SrsRating } from './utils/srs';
 import { useEffect, useState } from 'react';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
@@ -70,6 +77,53 @@ export default function App() {
   const [activeEncounter, setActiveEncounter] = useState<EncounterNode | null>(null);
   const [battleSessionKey, setBattleSessionKey] = useState(0);
   const [showClassModal, setShowClassModal] = useState(false);
+  const [cloudModalOpen, setCloudModalOpen] = useState(false);
+const [dailyModalOpen, setDailyModalOpen] = useState(false);
+
+const handleClaimDailyQuest = (quest: DailyQuestDef) => {
+  setHero((prev) => {
+    const daily = ensureDailyState(prev);
+    if (daily.claimedIds.includes(quest.id)) return prev;
+    return {
+      ...prev,
+      gold: prev.gold + quest.rewardGold,
+      runeShards: prev.runeShards + quest.rewardShards,
+      hintScrolls: prev.hintScrolls + quest.rewardScrolls,
+      dailyState: {
+        ...daily,
+        claimedIds: [...daily.claimedIds, quest.id],
+      },
+    };
+  });
+};
+
+const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
+    setHero((prev) => {
+      const entry = prev.lexicon[wordKey];
+      if (!entry) return prev;
+      const daily = ensureDailyState(prev);
+      const nextSrs = calculateNextSrs(entry.srs, rating);
+      const rewardGold = rating === 'again' ? 0 : 5;
+      const rewardXp = rating === 'good' || rating === 'easy' ? 8 : 0;
+      return {
+        ...prev,
+        gold: prev.gold + rewardGold,
+        xp: prev.xp + rewardXp,
+        dailyState: {
+          ...daily,
+          srsReviewedToday: daily.srsReviewedToday + 1,
+        },
+        lexicon: {
+          ...prev.lexicon,
+          [wordKey]: {
+            ...entry,
+            srs: nextSrs,
+            lastSeenAt: Date.now(),
+          },
+        },
+      };
+    });
+  };
 
   useEffect(() => {
     try {
@@ -379,6 +433,10 @@ export default function App() {
           setView(next);
         }}
         onQuickBattle={handleQuickBattle}
+        onOpenCloudSync={() => setCloudModalOpen(true)}
+        streakCount={hero.telemetry.currentStreak}
+        claimableQuests={countClaimableDailyQuests(hero)}
+        onOpenDailyQuests={() => setDailyModalOpen(true)}
       />
 
       <main className="flex-1 pb-12">
@@ -426,7 +484,11 @@ export default function App() {
         )}
 
         {view === 'LEXICON' && (
-          <LexiconView hero={hero} onHuntShadowMimic={handleHuntShadowMimic} />
+          <LexiconView
+          hero={hero}
+          onHuntShadowMimic={handleHuntShadowMimic}
+         onReviewSrsWord={handleReviewSrsWord}
+/>
         )}
 
         {view === 'ANALYTICS' && (
@@ -434,6 +496,7 @@ export default function App() {
             hero={hero}
             onHuntShadowMimic={handleHuntShadowMimic}
             onResetSave={handleResetSave}
+            
           />
         )}
       </main>
@@ -462,6 +525,17 @@ export default function App() {
           onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
         />
       )}
+      {cloudModalOpen && (
+        <CloudSyncModal
+          hero={hero}
+          onLoadHero={(loaded) => {
+            setHero(loaded);
+            setCloudModalOpen(false);
+          }}
+          onClose={() => setCloudModalOpen(false)}
+        />
+      )}
     </div>
-  );
-}
+     );
+    }
+    
