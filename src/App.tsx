@@ -7,6 +7,8 @@ import {
   ensureDailyState,
   type DailyQuestDef,
 } from './utils/dailyQuests';
+import { EndlessTowerModal } from './components/EndlessTowerModal';
+import { buildTowerEncounter } from './utils/endlessTower';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
@@ -78,7 +80,16 @@ export default function App() {
   const [battleSessionKey, setBattleSessionKey] = useState(0);
   const [showClassModal, setShowClassModal] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
-const [dailyModalOpen, setDailyModalOpen] = useState(false);
+  const [dailyModalOpen, setDailyModalOpen] = useState(false);
+  const [towerModalOpen, setTowerModalOpen] = useState(false);
+
+const handleStartTowerFloor = (floor: number) => {
+  const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
+  setActiveEncounter(towerNode);
+  setBattleSessionKey((k) => k + 1);
+  setTowerModalOpen(false);
+  setView('BATTLE');
+};
 
 const handleClaimDailyQuest = (quest: DailyQuestDef) => {
   setHero((prev) => {
@@ -331,6 +342,10 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
         lexicon: nextLexicon,
         cursedQueue: nextCursed,
         telemetry: nextTelemetry,
+        towerBestFloor:
+          payload.victory && activeEncounter?.id.startsWith('tower_floor_')
+            ? Math.max(prev.towerBestFloor ?? 0, activeEncounter.stageNumber ?? 1)
+            : prev.towerBestFloor,
       };
     });
   };
@@ -436,6 +451,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
         onOpenCloudSync={() => setCloudModalOpen(true)}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={countClaimableDailyQuests(hero)}
+        onOpenTower={() => setTowerModalOpen(true)}
         onOpenDailyQuests={() => setDailyModalOpen(true)}
       />
 
@@ -535,7 +551,23 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
           onClose={() => setCloudModalOpen(false)}
         />
       )}
+      {dailyModalOpen && (
+        <DailyQuestsModal
+          hero={hero}
+          onClaimQuest={handleClaimDailyQuest}
+          onClose={() => setDailyModalOpen(false)}
+        />
+      )}
+
+      {towerModalOpen && (
+        <EndlessTowerModal
+          hero={hero}
+          onStartFloor={handleStartTowerFloor}
+          onClose={() => setTowerModalOpen(false)}
+        />
+      )}
     </div>
-     );
-    }
+  );
+}
+    
     

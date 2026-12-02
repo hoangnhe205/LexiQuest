@@ -244,6 +244,7 @@ export interface HeroSaveState {
   telemetry: SkillTelemetry;
   soundEnabled: boolean;
   dailyState?: DailyQuestState;
+  towerBestFloor?: number;
 }
 
 export interface WritingEvalResult {

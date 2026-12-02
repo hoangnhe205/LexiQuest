@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, Flame } from 'lucide-react';
+import { Cloud, Flame, Trophy } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -10,6 +10,7 @@ interface TopBarProps {
   streakCount: number;
   claimableQuests: number;
   onOpenDailyQuests: () => void;
+  onOpenTower: () => void;
 }
 
 const NAV_ITEMS: { view: GameView; label: string }[] = [
@@ -26,7 +27,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCloudSync,
   streakCount,
   claimableQuests,
-  onOpenDailyQuests
+  onOpenDailyQuests,
+  onOpenTower,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
@@ -70,19 +72,30 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           <button
-         type="button"
-         onClick={onOpenDailyQuests}
-         title="Nhiệm vụ ngày & Chuỗi lửa"
-         className="pixel-btn relative inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
-       >
-         <Flame className="w-4 h-4 text-orange-400" />
-         <span>{streakCount}</span>
-         {claimableQuests > 0 && (
-           <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
-             {claimableQuests}
-           </span>
-         )}
-       </button>
+            type="button"
+            onClick={onOpenTower}
+            title="Tháp Vô Tận & Bảng Xếp Hạng"
+            className="pixel-btn inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-amber-300 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+          >
+            <Trophy className="w-4 h-4" />
+            <span className="hidden sm:inline">Tháp</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenDailyQuests}
+            title="Nhiệm vụ ngày & Chuỗi lửa"
+            className="pixel-btn relative inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+          >
+            <Flame className="w-4 h-4 text-orange-400" />
+            <span>{streakCount}</span>
+            {claimableQuests > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
+                {claimableQuests}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={onOpenCloudSync}
