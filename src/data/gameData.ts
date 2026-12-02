@@ -36,7 +36,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     nameVi: 'Chương 2: Chợ Đồng Hồ Cổ',
     nameEn: 'Clockwork Market',
     cefrLevel: 'A2 – B1',
-    themeVi: '6 ải · Công việc, giao dịch, quá khứ đơn/hoàn thành & cụm động từ (phrasal verbs)',
+    themeVi: '36 ải · Công việc, giao dịch, quá khứ đơn/hoàn thành & cụm động từ (phrasal verbs)',
     themeEn: 'Work, shopping, past tenses & everyday phrasal verbs',
     backdropUrl: ARTWORK.clockworkBackdrop,
     accentColor: '#f59e0b',
@@ -47,7 +47,7 @@ export const CHAPTERS: ChapterDefinition[] = [
     nameVi: 'Chương 3: Thành Trì Hắc Diện Thạch',
     nameEn: 'Obsidian Citadel',
     cefrLevel: 'B1 – B2',
-    themeVi: '6 ải · Lập luận, câu điều kiện, đảo ngữ, thành ngữ học thuật & viết câu phức',
+    themeVi: '36 ải · Lập luận, câu điều kiện, đảo ngữ, thành ngữ học thuật & viết câu phức',
     themeEn: 'Conditionals, inversion, academic idioms & persuasive writing',
     backdropUrl: ARTWORK.citadelBackdrop,
     accentColor: '#f43f5e',
@@ -55,12 +55,13 @@ export const CHAPTERS: ChapterDefinition[] = [
 ];
 
 export const GEAR_CATALOG: GearItem[] = [
-  // Starter & Common Gear
+  // Bộ Lữ Hành Học Giả (Common)
   {
     id: 'weapon_wooden_quill',
     nameVi: 'Kiếm Bút Chì Gỗ',
     slot: 'weapon',
     rarity: 'common',
+    setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 8,
     baseHp: 0,
@@ -73,6 +74,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Mũ Trùm Lữ Hành',
     slot: 'helm',
     rarity: 'common',
+    setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 0,
     baseHp: 14,
@@ -85,6 +87,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Áo Vải Học Giả',
     slot: 'armor',
     rarity: 'common',
+    setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 0,
     baseHp: 18,
@@ -97,6 +100,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'La Bàn Từ Vựng',
     slot: 'relic',
     rarity: 'common',
+    setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 3,
     baseHp: 10,
@@ -105,12 +109,13 @@ export const GEAR_CATALOG: GearItem[] = [
     perk: { extraGoldPercent: 0.18 },
   },
 
-  // Rare Gear
+  // Bộ Thời Không Mực Bạc (Rare)
   {
     id: 'weapon_silver_fountain',
     nameVi: 'Trường Kiếm Mực Bạc',
     slot: 'weapon',
     rarity: 'rare',
+    setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 16,
     baseHp: 6,
@@ -123,6 +128,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Kính Tinh Thính Đồng Hồ',
     slot: 'helm',
     rarity: 'rare',
+    setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 4,
     baseHp: 24,
@@ -135,6 +141,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Áo Choàng Soi Ngữ Cảnh',
     slot: 'armor',
     rarity: 'rare',
+    setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 2,
     baseHp: 32,
@@ -147,6 +154,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Lăng Kính Hồi Ức',
     slot: 'relic',
     rarity: 'rare',
+    setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 6,
     baseHp: 20,
@@ -155,12 +163,13 @@ export const GEAR_CATALOG: GearItem[] = [
     perk: { comboHeal: 12, extraGoldPercent: 0.2 },
   },
 
-  // Epic Gear
+  // Bộ Long Ngữ Hắc Diện (Epic)
   {
     id: 'weapon_golden_quillblade',
     nameVi: 'Thánh Kiếm Bút Lông Vàng',
     slot: 'weapon',
     rarity: 'epic',
+    setId: 'obsidian',
     upgradeLevel: 0,
     baseAtk: 26,
     baseHp: 12,
@@ -175,6 +184,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Thị Kính Thời Gian Chronos',
     slot: 'helm',
     rarity: 'epic',
+    setId: 'obsidian',
     upgradeLevel: 0,
     baseAtk: 8,
     baseHp: 36,
@@ -189,6 +199,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Giáp Hộ Mệnh Hắc Diện',
     slot: 'armor',
     rarity: 'epic',
+    setId: 'obsidian',
     upgradeLevel: 0,
     baseAtk: 5,
     baseHp: 50,
@@ -203,6 +214,7 @@ export const GEAR_CATALOG: GearItem[] = [
     nameVi: 'Cổ Thư Long Ngữ',
     slot: 'relic',
     rarity: 'epic',
+    setId: 'obsidian',
     upgradeLevel: 0,
     baseAtk: 12,
     baseHp: 30,
@@ -212,7 +224,6 @@ export const GEAR_CATALOG: GearItem[] = [
   },
 ];
 
-// Full 18-stage campaign across 3 chapters (6 stages/map, 8 questions/stage = 144 campaign questions + 8 tutorial questions)
 const EXPANDED_MEADOW = buildExpandedChapter('meadow', MEADOW_ENCOUNTERS, 36);
 const EXPANDED_CLOCKWORK = buildExpandedChapter(
   'clockwork',
@@ -270,4 +281,9 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
     writingHistory: [],
   },
   soundEnabled: true,
+  bgmEnabled: true,
+  bgmVolume: 0.35,
+  unlockedSkills: {},
+  towerRunAugments: [],
+  towerCurrentFloor: 0,
 };

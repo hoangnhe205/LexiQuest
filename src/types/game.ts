@@ -1,5 +1,4 @@
 import type { SrsState } from '../utils/srs';
-
 import type { DailyQuestState } from '../utils/dailyQuests';
 
 export type SkillType = 'listening' | 'reading' | 'writing';
@@ -13,6 +12,8 @@ export type DefenseKind = 'parry' | 'dodge';
 export type ChallengeTier = 'normal' | 'heavy' | 'parry' | 'dodge';
 
 export type GearSlot = 'weapon' | 'helm' | 'armor' | 'relic';
+
+export type GearSetId = 'scholar' | 'clockwork' | 'obsidian';
 
 export type Rarity = 'common' | 'rare' | 'epic';
 
@@ -35,6 +36,89 @@ export interface HeroClassDefinition {
   parryTimeBonusSec: number;
   extraGoldPercent: number;
   extraXpPercent: number;
+}
+
+export interface GearSetBonusTier {
+  piecesRequired: 2 | 4;
+  labelVi: string;
+  bonusHp?: number;
+  bonusAtk?: number;
+  bonusDef?: number;
+  listeningDmgBonus?: number;
+  readingDmgBonus?: number;
+  writingCritBonus?: number;
+  speakingDmgBonus?: number;
+  critDamageBonus?: number;
+  parryTimeBonusSec?: number;
+  dodgeTimeBonusSec?: number;
+  mistakeShieldPercent?: number;
+  comboHeal?: number;
+  extraGoldPercent?: number;
+  extraXpPercent?: number;
+  purifyGoldBonus?: number;
+}
+
+export interface GearSetDefinition {
+  id: GearSetId;
+  nameVi: string;
+  accentColor: string;
+  bonuses: GearSetBonusTier[];
+}
+
+export interface ActiveGearSetBonus {
+  set: GearSetDefinition;
+  equippedCount: number;
+  unlockedTiers: GearSetBonusTier[];
+}
+
+export interface SkillNodeDefinition {
+  id: string;
+  branch: HeroClassId;
+  tier: 1 | 2 | 3;
+  nameVi: string;
+  descriptionVi: string;
+  maxRank: number;
+  requiresId?: string;
+  effectsPerRank: {
+    bonusHp?: number;
+    bonusAtk?: number;
+    bonusDef?: number;
+    listeningDmgBonus?: number;
+    readingDmgBonus?: number;
+    writingCritBonus?: number;
+    speakingDmgBonus?: number;
+    critDamageBonus?: number;
+    parryTimeBonusSec?: number;
+    dodgeTimeBonusSec?: number;
+    mistakeShieldPercent?: number;
+    comboHeal?: number;
+    extraGoldPercent?: number;
+    extraXpPercent?: number;
+  };
+}
+
+export interface TowerAugmentDefinition {
+  id: string;
+  nameVi: string;
+  rarity: Rarity;
+  tagVi: string;
+  descriptionVi: string;
+  effects: {
+    bonusHp?: number;
+    bonusAtkPercent?: number;
+    firstListenDmgBonus?: number;
+    connectorHealPercent?: number;
+    parryCounterBonus?: number;
+    parryTimeBonusSec?: number;
+    dodgeTimeBonusSec?: number;
+    comboDmgPerStack?: number;
+    mistakeShieldDelta?: number; // âm = nhận thêm sát thương (glass cannon)
+    writingAutoCritThreshold?: number;
+    writingCritBonus?: number;
+    extraGoldPercent?: number;
+    floorClearHeal?: number;
+    speakingDmgBonus?: number;
+  };
 }
 
 export type SpriteType =
@@ -72,6 +156,7 @@ export interface GearItem {
   nameVi: string;
   slot: GearSlot;
   rarity: Rarity;
+  setId?: GearSetId;
   upgradeLevel: number;
   baseAtk: number;
   baseHp: number;
@@ -243,8 +328,13 @@ export interface HeroSaveState {
   cursedQueue: CursedWord[];
   telemetry: SkillTelemetry;
   soundEnabled: boolean;
+  bgmEnabled?: boolean;
+  bgmVolume?: number;
+  unlockedSkills?: Record<string, number>;
   dailyState?: DailyQuestState;
   towerBestFloor?: number;
+  towerRunAugments?: string[];
+  towerCurrentFloor?: number;
 }
 
 export interface WritingEvalResult {

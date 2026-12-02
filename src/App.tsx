@@ -2,21 +2,15 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import {
-  countClaimableDailyQuests,
-  ensureDailyState,
-  type DailyQuestDef,
-} from './utils/dailyQuests';
-import { EndlessTowerModal } from './components/EndlessTowerModal';
-import { buildTowerEncounter } from './utils/endlessTower';
-import { DailyQuestsModal } from './components/DailyQuestsModal';
-import { CloudSyncModal } from './components/CloudSyncModal';
-import { calculateNextSrs, type SrsRating } from './utils/srs';
 import { useEffect, useState } from 'react';
+import { Music, Volume2, VolumeX } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
+import { CloudSyncModal } from './components/CloudSyncModal';
+import { DailyQuestsModal } from './components/DailyQuestsModal';
+import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { LexiconView } from './components/LexiconView';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -30,10 +24,19 @@ import type {
   HeroClassId,
   HeroSaveState,
 } from './types/game';
-import { sfx } from './utils/sound';
+import {
+  countClaimableDailyQuests,
+  ensureDailyState,
+  type DailyQuestDef,
+} from './utils/dailyQuests';
+import { buildTowerEncounter } from './utils/endlessTower';
+import { bgm, sfx, type BgmTheme } from './utils/sound';
+import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
   buildShadowMimicEncounter,
+  canUnlockSkill,
   computeHeroStats,
+  getAvailableSkillPoints,
   getUpgradeCost,
   HERO_CLASSES,
 } from './utils/stats';
@@ -57,6 +60,11 @@ function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
           ...INITIAL_HERO_STATE.telemetry,
           ...(parsed.telemetry ?? {}),
         },
+        unlockedSkills: parsed.unlockedSkills ?? {},
+        towerRunAugments: parsed.towerRunAugments ?? [],
+        towerCurrentFloor: parsed.towerCurrentFloor ?? 0,
+        bgmEnabled: parsed.bgmEnabled ?? true,
+        bgmVolume: parsed.bgmVolume ?? 0.35,
       },
       hasSaved: true,
     };
@@ -77,38 +85,105 @@ export default function App() {
   const [view, setView] = useState<GameView>('TITLE');
   const [selectedChapter, setSelectedChapter] = useState<ChapterId>('meadow');
   const [activeEncounter, setActiveEncounter] = useState<EncounterNode | null>(null);
+  const [towerStartHp, setTowerStartHp] = useState<number | undefined>(undefined);
   const [battleSessionKey, setBattleSessionKey] = useState(0);
   const [showClassModal, setShowClassModal] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [towerModalOpen, setTowerModalOpen] = useState(false);
 
-const handleStartTowerFloor = (floor: number) => {
-  const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
-  setActiveEncounter(towerNode);
-  setBattleSessionKey((k) => k + 1);
-  setTowerModalOpen(false);
-  setView('BATTLE');
-};
+  const currentBgmTheme: BgmTheme =
+    view === 'BATTLE' && activeEncounter
+      ? activeEncounter.id.startsWith('tower_floor_')
+        ? 'tower'
+        : activeEncounter.chapterId
+      : selectedChapter;
 
-const handleClaimDailyQuest = (quest: DailyQuestDef) => {
-  setHero((prev) => {
-    const daily = ensureDailyState(prev);
-    if (daily.claimedIds.includes(quest.id)) return prev;
-    return {
-      ...prev,
-      gold: prev.gold + quest.rewardGold,
-      runeShards: prev.runeShards + quest.rewardShards,
-      hintScrolls: prev.hintScrolls + quest.rewardScrolls,
-      dailyState: {
-        ...daily,
-        claimedIds: [...daily.claimedIds, quest.id],
-      },
+  const isBgmEnabled = hero.bgmEnabled ?? true;
+  const currentBgmVolume = hero.bgmVolume ?? 0.35;
+
+  // Đồng bộ nhạc nền Chiptune theo chương / Tháp Vô Tận
+  useEffect(() => {
+    const shouldPlay = isBgmEnabled && view !== 'TITLE';
+    bgm.play(currentBgmTheme, shouldPlay, currentBgmVolume);
+  }, [currentBgmTheme, isBgmEnabled, currentBgmVolume, view]);
+
+  // Mở khóa AudioContext sau thao tác click đầu tiên của người chơi
+  useEffect(() => {
+    const unlock = () => {
+      if ((hero.bgmEnabled ?? true) && view !== 'TITLE') {
+        bgm.play(currentBgmTheme, true, hero.bgmVolume ?? 0.35);
+      }
     };
-  });
-};
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, [currentBgmTheme, hero.bgmEnabled, hero.bgmVolume, view]);
 
-const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
+  useEffect(() => {
+    return () => bgm.stop();
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(hero));
+    } catch {
+      // Ignore storage quota issues cleanly
+    }
+  }, [hero]);
+
+  const handleStartTowerFloor = (floor: number, resetRun = false) => {
+    sfx.click(hero.soundEnabled);
+    if (resetRun) {
+      setHero((prev) => ({
+        ...prev,
+        towerRunAugments: [],
+        towerCurrentFloor: 0,
+      }));
+    }
+    setTowerStartHp(undefined);
+    const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
+    setActiveEncounter(towerNode);
+    setBattleSessionKey((k) => k + 1);
+    setTowerModalOpen(false);
+    setView('BATTLE');
+  };
+
+  const handleAdvanceTowerFloor = (
+    nextFloor: number,
+    pickedAugmentId: string,
+    carriedHp: number
+  ) => {
+    sfx.augmentPick(hero.soundEnabled);
+    setHero((prev) => ({
+      ...prev,
+      towerRunAugments: [...(prev.towerRunAugments ?? []), pickedAugmentId],
+      towerCurrentFloor: nextFloor - 1,
+    }));
+    setTowerStartHp(carriedHp);
+    const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
+    setActiveEncounter(towerNode);
+    setBattleSessionKey((k) => k + 1);
+    setView('BATTLE');
+  };
+
+  const handleClaimDailyQuest = (quest: DailyQuestDef) => {
+    setHero((prev) => {
+      const daily = ensureDailyState(prev);
+      if (daily.claimedIds.includes(quest.id)) return prev;
+      return {
+        ...prev,
+        gold: prev.gold + quest.rewardGold,
+        runeShards: prev.runeShards + quest.rewardShards,
+        hintScrolls: prev.hintScrolls + quest.rewardScrolls,
+        dailyState: {
+          ...daily,
+          claimedIds: [...daily.claimedIds, quest.id],
+        },
+      };
+    });
+  };
+
+  const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
     setHero((prev) => {
       const entry = prev.lexicon[wordKey];
       if (!entry) return prev;
@@ -136,13 +211,28 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
     });
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(hero));
-    } catch {
-      // Ignore storage quota issues cleanly
-    }
-  }, [hero]);
+  const handleUnlockSkill = (skillId: string) => {
+    setHero((prev) => {
+      if (!canUnlockSkill(prev, skillId)) return prev;
+      sfx.skillUnlock(prev.soundEnabled);
+      const current = prev.unlockedSkills?.[skillId] ?? 0;
+      return {
+        ...prev,
+        unlockedSkills: {
+          ...(prev.unlockedSkills ?? {}),
+          [skillId]: current + 1,
+        },
+      };
+    });
+  };
+
+  const handleResetSkills = () => {
+    sfx.click(hero.soundEnabled);
+    setHero((prev) => ({
+      ...prev,
+      unlockedSkills: {},
+    }));
+  };
 
   const handleSelectClass = (classId: HeroClassId) => {
     sfx.levelUp(hero.soundEnabled);
@@ -152,6 +242,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
 
   const startEncounter = (encounter: EncounterNode) => {
     sfx.click(hero.soundEnabled);
+    setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
     setView('BATTLE');
@@ -191,7 +282,11 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
   const handleBattleComplete = (payload: BattleCompletionPayload) => {
     setHasSavedProgress(true);
     setHero((prev) => {
-      const stats = computeHeroStats(prev);
+      const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+      const stats = computeHeroStats(
+        prev,
+        isTowerBattle ? prev.towerRunAugments ?? [] : []
+      );
       const bonusXp = Math.round(payload.xpGained * stats.perks.extraXpPercent);
 
       let nextLevel = prev.level;
@@ -226,6 +321,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
       const nextCleared =
         payload.victory &&
         !isTutorialBattle &&
+        !isTowerBattle &&
         !payload.encounter.isAiGenerated &&
         payload.encounter.kind !== 'shadow_mimic' &&
         !prev.clearedNodeIds.includes(payload.encounter.id)
@@ -244,14 +340,14 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
         writing: { ...prev.telemetry.writing },
         writingHistory: [...prev.telemetry.writingHistory],
         battlesWon: prev.telemetry.battlesWon + (payload.victory ? 1 : 0),
-        purifiedCount: prev.telemetry.purifiedCount + payload.purifiedWordIds.length,
+        purifiedCount:
+          prev.telemetry.purifiedCount + payload.purifiedWordIds.length,
       };
 
       for (const turn of payload.turnResults) {
         const ch = turn.challenge;
         const wordKey = ch.focusWord.toLowerCase();
 
-        // Skill telemetry
         if (ch.skill === 'listening') {
           nextTelemetry.listening.total += 1;
           if (turn.correct) nextTelemetry.listening.correct += 1;
@@ -276,7 +372,6 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
           }
         }
 
-        // Combat mechanic telemetry (Parry / Dodge / Heavy)
         if (turn.actionType === 'parry') {
           nextTelemetry.parryTotal += 1;
           if (turn.correct) nextTelemetry.parrySuccess += 1;
@@ -324,10 +419,13 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
           correctCount: (existingLex?.correctCount ?? 0) + (turn.correct ? 1 : 0),
           wrongCount: (existingLex?.wrongCount ?? 0) + (turn.correct ? 0 : 1),
           lastSeenAt: Date.now(),
+          srs: existingLex?.srs,
         };
       }
 
       nextTelemetry.writingHistory = nextTelemetry.writingHistory.slice(0, 20);
+
+      const floorNum = payload.encounter.stageNumber ?? 1;
 
       return {
         ...prev,
@@ -336,16 +434,24 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
         xpToNext: nextXpToNext,
         gold: prev.gold + payload.goldGained,
         runeShards: prev.runeShards + payload.shardsGained + extraShardsFromDup,
-        tutorialCompleted: prev.tutorialCompleted || (isTutorialBattle && payload.victory),
+        tutorialCompleted:
+          prev.tutorialCompleted || (isTutorialBattle && payload.victory),
         inventory: nextInventory,
         clearedNodeIds: nextCleared,
         lexicon: nextLexicon,
         cursedQueue: nextCursed,
         telemetry: nextTelemetry,
         towerBestFloor:
-          payload.victory && activeEncounter?.id.startsWith('tower_floor_')
-            ? Math.max(prev.towerBestFloor ?? 0, activeEncounter.stageNumber ?? 1)
+          payload.victory && isTowerBattle
+            ? Math.max(prev.towerBestFloor ?? 0, floorNum)
             : prev.towerBestFloor,
+        towerCurrentFloor: isTowerBattle
+          ? payload.victory
+            ? floorNum
+            : 0
+          : prev.towerCurrentFloor,
+        towerRunAugments:
+          isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
       };
     });
   };
@@ -412,6 +518,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
     setHasSavedProgress(false);
     setSelectedChapter('meadow');
     setActiveEncounter(null);
+    setTowerStartHp(undefined);
     setView('MAP');
   };
 
@@ -439,6 +546,8 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
     );
   }
 
+  const availableSkillPts = getAvailableSkillPoints(hero);
+
   return (
     <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col">
       <TopBar
@@ -455,7 +564,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
         onOpenDailyQuests={() => setDailyModalOpen(true)}
       />
 
-      <main className="flex-1 pb-12">
+      <main className="flex-1 pb-16">
         {view === 'MAP' && (
           <WorldMapView
             hero={hero}
@@ -480,7 +589,10 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
             key={battleSessionKey}
             hero={hero}
             encounter={activeEncounter}
+            activeTowerAugments={hero.towerRunAugments ?? []}
+            initialHeroHp={towerStartHp}
             onComplete={handleBattleComplete}
+            onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
@@ -496,15 +608,17 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
             onEquip={handleEquipItem}
             onUpgrade={handleUpgradeItem}
             onCraft={handleCraftBlueprint}
+            onUnlockSkill={handleUnlockSkill}
+            onResetSkills={handleResetSkills}
           />
         )}
 
         {view === 'LEXICON' && (
           <LexiconView
-          hero={hero}
-          onHuntShadowMimic={handleHuntShadowMimic}
-         onReviewSrsWord={handleReviewSrsWord}
-/>
+            hero={hero}
+            onHuntShadowMimic={handleHuntShadowMimic}
+            onReviewSrsWord={handleReviewSrsWord}
+          />
         )}
 
         {view === 'ANALYTICS' && (
@@ -512,19 +626,84 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
             hero={hero}
             onHuntShadowMimic={handleHuntShadowMimic}
             onResetSave={handleResetSave}
-            
           />
         )}
       </main>
 
+      {/* Floating Chiptune BGM & SFX Audio Bar (Bottom-Left) */}
+      <div className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-slate-600/80 bg-[#181d2f]/95 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
+        <button
+          type="button"
+          onClick={() =>
+            setHero((prev) => ({ ...prev, bgmEnabled: !(prev.bgmEnabled ?? true) }))
+          }
+          title={isBgmEnabled ? 'Tắt nhạc nền Chiptune' : 'Bật nhạc nền Chiptune'}
+          className={`flex items-center gap-1 font-semibold cursor-pointer ${
+            isBgmEnabled ? 'text-amber-300' : 'text-slate-500'
+          }`}
+        >
+          <Music className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">BGM</span>
+        </button>
+
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          aria-label="Âm lượng nhạc nền"
+          value={isBgmEnabled ? currentBgmVolume : 0}
+          onChange={(e) => {
+            const val = Number(e.target.value);
+            setHero((prev) => ({
+              ...prev,
+              bgmEnabled: val > 0,
+              bgmVolume: val,
+            }));
+          }}
+          className="w-16 sm:w-20 accent-amber-400 cursor-pointer"
+        />
+
+        <button
+          type="button"
+          onClick={() =>
+            setHero((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+          }
+          title={hero.soundEnabled ? 'Tắt hiệu ứng SFX' : 'Bật hiệu ứng SFX'}
+          className={`pl-1.5 border-l border-slate-600 cursor-pointer ${
+            hero.soundEnabled ? 'text-sky-300' : 'text-slate-500'
+          }`}
+        >
+          {hero.soundEnabled ? (
+            <Volume2 className="w-3.5 h-3.5" />
+          ) : (
+            <VolumeX className="w-3.5 h-3.5" />
+          )}
+        </button>
+      </div>
+
+      {/* Floating Class & Skill Points Shortcut (Bottom-Right) */}
       {view === 'MAP' && hero.heroClass && (
-        <div className="fixed bottom-4 right-4 z-40">
+        <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2">
+          {availableSkillPts > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click(hero.soundEnabled);
+                setView('FORGE');
+              }}
+              className="rounded-full border border-emerald-400 bg-emerald-950/90 px-3 py-2 text-xs font-bold text-emerald-300 shadow-lg hover:bg-emerald-900 cursor-pointer"
+            >
+              +{availableSkillPts} Điểm Kỹ Năng
+            </button>
+          )}
           <button
+            type="button"
             onClick={() => {
               sfx.click(hero.soundEnabled);
               setShowClassModal(true);
             }}
-            className="flex items-center gap-2 rounded-full border border-slate-600 bg-[#181d2f]/95 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-amber-400"
+            className="flex items-center gap-2 rounded-full border border-slate-600 bg-[#181d2f]/95 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-amber-400 cursor-pointer"
           >
             <span>Hệ phái:</span>
             <span style={{ color: HERO_CLASSES[hero.heroClass].accentColor }}>
@@ -541,6 +720,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
           onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
         />
       )}
+
       {cloudModalOpen && (
         <CloudSyncModal
           hero={hero}
@@ -551,6 +731,7 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
           onClose={() => setCloudModalOpen(false)}
         />
       )}
+
       {dailyModalOpen && (
         <DailyQuestsModal
           hero={hero}
@@ -569,5 +750,3 @@ const handleReviewSrsWord = (wordKey: string, rating: SrsRating) => {
     </div>
   );
 }
-    
-    

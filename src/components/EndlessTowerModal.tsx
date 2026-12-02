@@ -1,15 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Crown, Loader2, Swords, Trophy, X } from 'lucide-react';
+import { Crown, Loader2, RotateCcw, Sparkles, Swords, Trophy, X } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import {
   fetchTowerLeaderboard,
   submitTowerScore,
+  TOWER_AUGMENTS,
   type LeaderboardEntry,
 } from '../utils/endlessTower';
 
 interface EndlessTowerModalProps {
   hero: HeroSaveState;
-  onStartFloor: (floor: number) => void;
+  onStartFloor: (floor: number, resetRun?: boolean) => void;
   onClose: () => void;
 }
 
@@ -21,7 +22,13 @@ export const EndlessTowerModal: React.FC<EndlessTowerModalProps> = ({
   onClose,
 }) => {
   const bestFloor = hero.towerBestFloor ?? 0;
-  const nextFloor = bestFloor + 1;
+  const activeRunFloor = hero.towerCurrentFloor ?? 0;
+  const activeAugmentIds = hero.towerRunAugments ?? [];
+  const activeAugments = activeAugmentIds
+    .map((id) => TOWER_AUGMENTS.find((a) => a.id === id))
+    .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+  const nextRunFloor = activeRunFloor > 0 ? activeRunFloor + 1 : 1;
 
   const [playerName, setPlayerName] = useState(
     () => localStorage.getItem(PLAYER_NAME_KEY) || ''
@@ -70,31 +77,94 @@ export const EndlessTowerModal: React.FC<EndlessTowerModalProps> = ({
           <Trophy className="w-6 h-6 text-amber-400" />
           <div>
             <h2 className="font-pixel text-base text-white">
-              Tháp Vô Tận & Bảng Xếp Hạng
+              Tháp Vô Tận · Roguelike & BXH
             </h2>
             <p className="text-xs text-slate-400">
-              Quái mạnh dần mỗi tầng · Cứ 5 tầng gặp Boss · Lưu kỷ lục lên Supabase
+              Qua mỗi tầng chọn 1 trong 3 Lõi Nâng Cấp · Cứ 5 tầng gặp Boss · Thua sẽ reset Lõi
             </p>
           </div>
         </div>
 
-        {/* Play Card */}
-        <div className="p-4 bg-[#121624] border border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="text-xs text-slate-400">Kỷ lục hiện tại của bạn</div>
-            <div className="font-pixel text-lg text-amber-400">
-              Tầng {bestFloor}
+        {/* Play & Active Run Card */}
+        <div className="p-4 bg-[#121624] border border-amber-500/50 space-y-3.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-xs text-slate-400">
+                Kỷ lục cao nhất ·{' '}
+                <strong className="text-amber-300 font-mono-num">
+                  Tầng {bestFloor}
+                </strong>
+              </div>
+              <div className="font-pixel text-base text-white">
+                {activeRunFloor > 0
+                  ? `Đang leo dở · Đã qua Tầng ${activeRunFloor}`
+                  : 'Sẵn sàng lượt leo mới'}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onStartFloor(nextRunFloor, activeRunFloor === 0)}
+                className="pixel-btn inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold cursor-pointer"
+              >
+                <Swords className="w-4 h-4" />
+                <span>
+                  {activeRunFloor > 0
+                    ? `Tiếp tục Tầng ${nextRunFloor}`
+                    : 'Leo từ Tầng 1 (Tích Lõi)'}
+                </span>
+              </button>
+
+              {activeRunFloor > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onStartFloor(1, true)}
+                  className="pixel-btn inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-slate-200 text-xs font-semibold cursor-pointer"
+                  title="Bắt đầu lại từ Tầng 1 với bộ Lõi mới"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Leo lại T1</span>
+                </button>
+              )}
+
+              {activeRunFloor === 0 && bestFloor >= 1 && (
+                <button
+                  type="button"
+                  onClick={() => onStartFloor(bestFloor + 1, true)}
+                  className="pixel-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-200 text-xs font-semibold cursor-pointer"
+                >
+                  <span>Nhảy Tầng {bestFloor + 1}</span>
+                </button>
+              )}
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onStartFloor(nextFloor)}
-            className="pixel-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
-          >
-            <Swords className="w-4 h-4" />
-            <span>Khiêu chiến Tầng {nextFloor}</span>
-          </button>
+          {activeAugments.length > 0 && (
+            <div className="border-t border-[#2c3654] pt-3 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Lõi Nâng Cấp đang kích hoạt ({activeAugments.length}):</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {activeAugments.map((aug) => (
+                  <span
+                    key={aug.id}
+                    title={aug.descriptionVi}
+                    className={`px-2 py-1 text-[11px] font-semibold border ${
+                      aug.rarity === 'epic'
+                        ? 'bg-rose-950/60 border-rose-400/60 text-rose-200'
+                        : aug.rarity === 'rare'
+                          ? 'bg-sky-950/60 border-sky-400/60 text-sky-200'
+                          : 'bg-[#1c2236] border-[#414d70] text-slate-200'
+                    }`}
+                  >
+                    {aug.nameVi}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Submit Score */}
@@ -166,7 +236,11 @@ export const EndlessTowerModal: React.FC<EndlessTowerModalProps> = ({
                               : 'text-slate-500'
                       }`}
                     >
-                      {idx === 0 ? <Crown className="w-4 h-4 inline" /> : `#${idx + 1}`}
+                      {idx === 0 ? (
+                        <Crown className="w-4 h-4 inline" />
+                      ) : (
+                        `#${idx + 1}`
+                      )}
                     </span>
                     <span className="text-white font-semibold">{row.player_name}</span>
                     <span className="text-slate-500">Lv.{row.hero_level}</span>

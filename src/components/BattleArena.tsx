@@ -15,7 +15,6 @@ import {
   MicOff,
   PenTool,
   RotateCcw,
-  Shield,
   ShieldAlert,
   Sparkles,
   Swords,
@@ -32,9 +31,16 @@ import type {
   EncounterNode,
   GearItem,
   HeroSaveState,
+  TowerAugmentDefinition,
   WritingEvalResult,
 } from '../types/game';
-import { sfx } from '../utils/sound';
+import {
+  getTowerAugmentEffects,
+  hasEnglishConnector,
+  rollTowerAugmentChoices,
+  TOWER_AUGMENTS,
+} from '../utils/endlessTower';
+import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
 import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
 
@@ -60,7 +66,14 @@ export interface BattleCompletionPayload {
 interface BattleArenaProps {
   hero: HeroSaveState;
   encounter: EncounterNode;
+  activeTowerAugments?: string[];
+  initialHeroHp?: number;
   onComplete: (payload: BattleCompletionPayload) => void;
+  onAdvanceTowerFloor?: (
+    nextFloor: number,
+    pickedAugmentId: string,
+    carriedHp: number
+  ) => void;
   onEquipItemImmediately: (item: GearItem) => void;
   onRetreat: () => void;
   onReplay: () => void;
@@ -79,17 +92,39 @@ type CombatPhase =
   | 'ENEMY_DEFENSE'
   | 'SPEAKING_ULTIMATE'
   | 'TURN_FEEDBACK';
+
 const clientTtsCache = new Map<string, string>();
 
 export const BattleArena: React.FC<BattleArenaProps> = ({
   hero,
   encounter,
+  activeTowerAugments = [],
+  initialHeroHp,
   onComplete,
+  onAdvanceTowerFloor,
   onEquipItemImmediately,
   onRetreat,
   onReplay,
 }) => {
-  const stats = useMemo(() => computeHeroStats(hero), [hero]);
+  const isTower = encounter.id.startsWith('tower_floor_');
+  const towerAugIds = isTower ? activeTowerAugments : [];
+
+  const stats = useMemo(
+    () => computeHeroStats(hero, towerAugIds),
+    [hero, towerAugIds]
+  );
+  const towerAug = useMemo(
+    () => getTowerAugmentEffects(towerAugIds),
+    [towerAugIds]
+  );
+  const ownedAugments = useMemo(
+    () =>
+      towerAugIds
+        .map((id) => TOWER_AUGMENTS.find((a) => a.id === id))
+        .filter((a): a is TowerAugmentDefinition => Boolean(a)),
+    [towerAugIds]
+  );
+
   const chapter = useMemo(
     () => CHAPTERS.find((c) => c.id === encounter.chapterId) ?? CHAPTERS[0],
     [encounter.chapterId]
@@ -102,16 +137,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const parryLimit = Math.max(
     7,
-    (encounter.parryTimeSec ?? 15) + stats.perks.parryTimeBonusSec - (isChronosBoss ? 2 : 0)
+    (encounter.parryTimeSec ?? 15) +
+      stats.perks.parryTimeBonusSec -
+      (isChronosBoss ? 2 : 0)
   );
   const dodgeLimit = Math.max(
     6,
-    (encounter.dodgeTimeSec ?? 10) - (isChronosBoss ? 2 : 0)
+    (encounter.dodgeTimeSec ?? 10) +
+      stats.perks.dodgeTimeBonusSec -
+      (isChronosBoss ? 2 : 0)
   );
 
   // Boss mechanics state
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
+
   // Speaking Ultimate (Web Speech API)
   const [ultimateCharge, setUltimateCharge] = useState(0);
   const [ultimateSentence, setUltimateSentence] = useState('');
@@ -120,10 +160,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
 
-  const [heroHp, setHeroHp] = useState(stats.maxHp);
+  const startingHp =
+    initialHeroHp !== undefined
+      ? Math.max(1, Math.min(stats.maxHp, initialHeroHp))
+      : stats.maxHp;
+
+  const [heroHp, setHeroHp] = useState(startingHp);
   const [enemyHp, setEnemyHp] = useState(encounter.maxHp);
   const [comboStreak, setComboStreak] = useState(0);
   const [dodgeCritBuff, setDodgeCritBuff] = useState(false);
+
+  // Screen shake & Juice
+  const [screenShake, setScreenShake] = useState<'crit' | 'heavy' | null>(null);
+  const [finalRemainingHp, setFinalRemainingHp] = useState(startingHp);
+
+  // Tower Post-Victory Augment Picker
+  const [augmentChoices, setAugmentChoices] = useState<TowerAugmentDefinition[]>([]);
+  const [selectedAugmentId, setSelectedAugmentId] = useState<string | null>(null);
 
   // Tutorial step index (0..3)
   const [tutorialStepIdx, setTutorialStepIdx] = useState(0);
@@ -134,7 +187,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [nextEnemyIntent, setNextEnemyIntent] = useState<DefenseKind>('parry');
   const [activeDefense, setActiveDefense] = useState<DefenseKind>('parry');
   const [activeChallenge, setActiveChallenge] = useState<Challenge | null>(null);
-  const [nextPhaseAfterFeedback, setNextPhaseAfterFeedback] = useState<'ENEMY' | 'PLAYER'>('ENEMY');
+  const [nextPhaseAfterFeedback, setNextPhaseAfterFeedback] = useState<'ENEMY' | 'PLAYER'>(
+    'ENEMY'
+  );
 
   const [poolCursor, setPoolCursor] = useState({
     normal: 0,
@@ -167,6 +222,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [slowMode, setSlowMode] = useState(false);
   const [audioPlayedOnce, setAudioPlayedOnce] = useState(false);
+  const [audioPlayCount, setAudioPlayCount] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Turn resolution feedback
@@ -185,17 +241,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const activeTutorialGuide =
     isTutorial && encounter.tutorialSteps
-      ? encounter.tutorialSteps[Math.min(tutorialStepIdx, encounter.tutorialSteps.length - 1)]
+      ? encounter.tutorialSteps[
+          Math.min(tutorialStepIdx, encounter.tutorialSteps.length - 1)
+        ]
       : null;
 
   useEffect(() => {
     return () => {
+      bgm.duck(false);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
       }
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
     };
   }, []);
+
+  const triggerScreenShake = (kind: 'crit' | 'heavy') => {
+    setScreenShake(kind);
+    window.setTimeout(() => setScreenShake(null), 420);
+  };
 
   const pushBanner = (
     side: 'hero' | 'enemy',
@@ -220,6 +291,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   };
 
   const resetChallengeInputs = () => {
+    bgm.duck(false);
     if (audioRef.current) {
       audioRef.current.pause();
       setIsPlayingAudio(false);
@@ -230,21 +302,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setWritingError(null);
     setAudioError(null);
     setAudioPlayedOnce(false);
+    setAudioPlayCount(0);
     setTurnFeedback(null);
     setSlimeMudTaps(isSlimeBoss ? 2 : 0);
   };
 
   const finalizeBattle = (
     victory: boolean,
-    finalTurnResults: BattleTurnRecord[]
+    finalTurnResults: BattleTurnRecord[],
+    remainingHp: number
   ) => {
-    const goldMult = 1 + stats.perks.extraGoldPercent;
-    const xpGained = victory ? encounter.rewardXp : Math.round(encounter.rewardXp * 0.45);
+    bgm.duck(false);
+    setFinalRemainingHp(remainingHp);
+
+    const goldMult =
+      1 +
+      stats.perks.extraGoldPercent +
+      (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
+    const xpGained = victory
+      ? encounter.rewardXp
+      : Math.round(encounter.rewardXp * 0.45);
     const goldGained = victory ? Math.round(encounter.rewardGold * goldMult) : 0;
     const shardsGained = victory ? encounter.rewardShards : 0;
 
     let droppedItem: GearItem | null = null;
-    if (victory && encounter.lootPoolIds.length > 0) {
+    if (victory && encounter.lootPoolIds.length > 0 && !isTower) {
       const dropChance =
         encounter.kind === 'boss' || encounter.kind === 'elite' || isTutorial
           ? 1
@@ -270,6 +352,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : [];
 
     if (victory) {
+      if (isTower) {
+        setAugmentChoices(rollTowerAugmentChoices(towerAugIds, 3));
+        setSelectedAugmentId(null);
+      }
       if (encounter.kind === 'shadow_mimic') {
         sfx.purify(hero.soundEnabled);
       } else {
@@ -313,6 +399,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
     setPhase('PLAYER_CHALLENGE');
   };
+
   const computeSpeechMatch = (target: string, spoken: string) => {
     const clean = (s: string) =>
       s
@@ -347,13 +434,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (isListeningMic && recognitionRef.current) {
       recognitionRef.current.stop();
       setIsListeningMic(false);
+      bgm.duck(false);
       return;
     }
 
     const SpeechRec =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRec) {
-      setMicError('Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng Chrome, Edge hoặc Cốc Cốc.');
+      setMicError(
+        'Trình duyệt không hỗ trợ nhận diện giọng nói. Hãy dùng Chrome, Edge hoặc Cốc Cốc.'
+      );
       return;
     }
 
@@ -367,7 +457,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     let finalTranscript = '';
 
-    recognition.onstart = () => setIsListeningMic(true);
+    recognition.onstart = () => {
+      setIsListeningMic(true);
+      bgm.duck(true);
+    };
     recognition.onresult = (event: any) => {
       let interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -382,10 +475,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     };
     recognition.onerror = (event: any) => {
       setIsListeningMic(false);
-      setMicError(`Lỗi Mic (${event.error}). Hãy cấp quyền Microphone cho trình duyệt.`);
+      bgm.duck(false);
+      setMicError(
+        `Lỗi Mic (${event.error}). Hãy cấp quyền Microphone cho trình duyệt.`
+      );
     };
     recognition.onend = () => {
       setIsListeningMic(false);
+      bgm.duck(false);
       const spoken = finalTranscript.trim();
       if (!spoken) return;
 
@@ -394,7 +491,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setUltimateCharge(0);
 
       if (success) {
-        const ultDmg = Math.max(25, Math.round(stats.atk * 2.6));
+        const ultDmg = Math.max(
+          25,
+          Math.round(stats.atk * 2.6 * (1 + stats.perks.speakingDmgBonus))
+        );
         if (isDragonBoss && dragonShield > 0) {
           setDragonShield(0);
         }
@@ -402,6 +502,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setEnemyHp(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
+        triggerScreenShake('crit');
         pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!`, 'crit');
         sfx.critSpell(hero.soundEnabled);
 
@@ -414,7 +515,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setPhase('TURN_FEEDBACK');
 
         if (nextEnemyHp <= 0) {
-          setTimeout(() => finalizeBattle(true, turnResults), 900);
+          setTimeout(() => finalizeBattle(true, turnResults, heroHp), 900);
         }
       } else {
         setMicError(
@@ -426,6 +527,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     recognition.start();
   };
+
   // Start Enemy Defense turn (Parry or Dodge with countdown timer)
   const startEnemyDefensePhase = (kind: DefenseKind) => {
     resetChallengeInputs();
@@ -466,6 +568,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     writtenSentence?: string;
     transcript?: string;
     forceCrit?: boolean;
+    connectorHealTriggered?: boolean;
   }) => {
     if (!activeChallenge) return;
 
@@ -481,22 +584,46 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
     const nextStreak = params.correct ? comboStreak + 1 : 0;
+    let extraHeadlineNotes = '';
 
     if (params.baseMultiplier > 0) {
       const stanceMult = isHeavy ? 1.75 : 1.0;
-      const critMult = rolledCrit ? 1.45 : 1.0;
+      const critMult = rolledCrit ? 1.45 + stats.perks.critDamageBonus : 1.0;
       const skillClassMult =
         activeChallenge.skill === 'reading'
           ? 1 + stats.perks.readingDmgBonus
           : activeChallenge.skill === 'listening'
             ? 1 + stats.perks.listeningDmgBonus
             : 1;
+
+      // Tower Augment: Thính Giác Tuyệt Đối (nghe 1 lần không bấm lại)
+      const firstListenTriggered =
+        activeChallenge.skill === 'listening' &&
+        audioPlayCount <= 1 &&
+        towerAug.firstListenDmgBonus > 0;
+      const firstListenMult = firstListenTriggered
+        ? 1 + towerAug.firstListenDmgBonus
+        : 1;
+
+      // Tower Augment: Lửa Liên Hoàn (combo stacks)
+      const comboMult =
+        towerAug.comboDmgPerStack > 0
+          ? 1 + Math.min(5, comboStreak) * towerAug.comboDmgPerStack
+          : 1;
+
       let dmg = Math.max(
         10,
-        Math.round(stats.atk * stanceMult * params.baseMultiplier * critMult * skillClassMult)
+        Math.round(
+          stats.atk *
+            stanceMult *
+            params.baseMultiplier *
+            critMult *
+            skillClassMult *
+            firstListenMult *
+            comboMult
+        )
       );
 
-      // In Tutorial, keep dummy alive at >= 1 HP until Step 4 (Dodge) finishes
       let shieldNote = '';
       if (isDragonBoss && dragonShield > 0) {
         if (isHeavy) {
@@ -507,17 +634,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           shieldNote = ' (Khiên giảm 50%)';
         }
       }
+
+      if (firstListenTriggered) {
+        extraHeadlineNotes += ' · Thính Giác Tuyệt Đối (+50%)';
+      }
+      if (shieldNote) {
+        extraHeadlineNotes += shieldNote;
+      }
+
       const rawNextHp = Math.max(0, enemyHp - dmg);
-      nextEnemyHp = isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
+      nextEnemyHp =
+        isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
       setEnemyHp(nextEnemyHp);
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
+      if (rolledCrit || isHeavy) {
+        triggerScreenShake('crit');
+      }
       pushBanner(
         'enemy',
         rolledCrit
-          ? `-${dmg} ${isHeavy ? 'TRỌNG KÍCH CHÍ MẠNG!' : 'CHÍ MẠNG!'}`
-          : `-${dmg} ${isHeavy ? 'TRỌNG KÍCH' : 'ĐÁNH THƯỜNG'}`,
+          ? `-${dmg} ${isHeavy ? 'TRỌNG KÍCH CHÍ MẠNG!' : 'CHÍ MẠNG!'}${shieldNote}`
+          : `-${dmg} ${isHeavy ? 'TRỌNG KÍCH' : 'ĐÁNH THƯỜNG'}${shieldNote}`,
         rolledCrit ? 'crit' : 'hit'
       );
 
@@ -527,8 +666,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sfx.slash(hero.soundEnabled);
       }
     } else {
-      // Missed player attack -> light counter chip from enemy
-      const chipDmg = Math.max(5, Math.round(encounter.atk * 0.45 * (1 - stats.perks.mistakeShieldPercent)));
+      const chipDmg = Math.max(
+        5,
+        Math.round(encounter.atk * 0.45 * (1 - stats.perks.mistakeShieldPercent))
+      );
       nextHeroHp = Math.max(isTutorial ? 20 : 0, heroHp - chipDmg);
       setHeroHp(nextHeroHp);
       triggerAnim('hero', 'shake');
@@ -536,6 +677,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       sfx.monsterHit(hero.soundEnabled);
     }
 
+    // Combo heal perk
     if (params.correct && stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
       const healed = Math.min(stats.maxHp - nextHeroHp, stats.perks.comboHeal);
       if (healed > 0) {
@@ -545,10 +687,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
+    // Tower Augment: Huyết Mạch Liên Từ
+    if (params.connectorHealTriggered && params.baseMultiplier > 0) {
+      const vampHeal = Math.min(
+        stats.maxHp - nextHeroHp,
+        Math.max(8, Math.round(stats.maxHp * towerAug.connectorHealPercent))
+      );
+      if (vampHeal > 0) {
+        nextHeroHp += vampHeal;
+        setHeroHp(nextHeroHp);
+        pushBanner('hero', `+${vampHeal} HP Huyết Mạch Liên Từ!`, 'heal');
+        extraHeadlineNotes += ` · Hồi +${vampHeal} HP (Liên từ)`;
+      }
+    }
+
     setDodgeCritBuff(false);
     setComboStreak(nextStreak);
     if (params.correct) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
+      if (nextStreak >= 2) {
+        sfx.comboUp(hero.soundEnabled, nextStreak);
+      }
     }
 
     const updatedHistory: BattleTurnRecord[] = [
@@ -565,9 +724,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     setTurnFeedback({
       correct: params.correct,
-      headline: rolledCrit
-        ? `${params.headline} · CHÍ MẠNG!`
-        : params.headline,
+      headline: `${
+        rolledCrit ? `${params.headline} · CHÍ MẠNG!` : params.headline
+      }${extraHeadlineNotes}`,
       detailVi: params.detailVi,
       correctedSentence: params.correctedSentence,
       bonusNote: params.bonusNote,
@@ -577,9 +736,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextEnemyHp <= 0) {
-      setTimeout(() => finalizeBattle(true, updatedHistory), 900);
+      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), 900);
     } else if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, updatedHistory), 900);
+      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), 900);
     }
   };
 
@@ -600,7 +759,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     if (success) {
       if (isDodge) {
-        // Perfect Dodge! Evade 100% heavy attack + grant +15% crit buff!
         setDodgeCritBuff(true);
         triggerAnim('hero', 'dodge');
         triggerAnim('enemy', 'lunge');
@@ -608,18 +766,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sfx.dodge(hero.soundEnabled);
 
         if (isTutorial && tutorialStepIdx >= 3) {
-          // Finish tutorial cleanly after Step 4 Dodge!
           nextEnemyHp = 0;
           setEnemyHp(0);
         }
       } else {
-        // Parry Success! Block 100% damage + Counter-strike!
         const counterDmg = Math.max(
           12,
-          Math.round(stats.atk * 0.8 * (1 + stats.perks.listeningDmgBonus))
+          Math.round(
+            stats.atk *
+              0.8 *
+              (1 + stats.perks.listeningDmgBonus) *
+              (1 + towerAug.parryCounterBonus)
+          )
         );
         const rawNext = Math.max(0, enemyHp - counterDmg);
-        nextEnemyHp = isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNext) : rawNext;
+        nextEnemyHp =
+          isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNext) : rawNext;
         setEnemyHp(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
@@ -627,7 +789,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sfx.parry(hero.soundEnabled);
       }
     } else {
-      // Failed Parry or Failed Dodge -> Enemy lands attack!
       const rawEnemyAtk = isDodge ? encounter.atk * 1.65 : encounter.atk;
       const mitigated = Math.max(
         6,
@@ -640,19 +801,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setHeroHp(nextHeroHp);
       triggerAnim('enemy', 'lunge');
       triggerAnim('hero', 'shake');
-      pushBanner(
-        'hero',
-        `-${mitigated} HP ${timedOut ? '(HẾT GIỜ!)' : isDodge ? '(TRỌNG KÍCH!)' : ''}`,
-        'damage'
-      );
       if (isDodge) {
+        triggerScreenShake('heavy');
         sfx.heavyMonsterHit(hero.soundEnabled);
       } else {
         sfx.monsterHit(hero.soundEnabled);
       }
+      pushBanner(
+        'hero',
+        `-${mitigated} HP ${
+          timedOut ? '(HẾT GIỜ!)' : isDodge ? '(TRỌNG KÍCH!)' : ''
+        }`,
+        'damage'
+      );
 
       if (isTutorial && tutorialStepIdx >= 3) {
-        // Even if missed in tutorial step 4, allow finishing cleanly or retrying
         nextEnemyHp = 0;
         setEnemyHp(0);
       }
@@ -661,7 +824,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setComboStreak(nextStreak);
     if (success) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
+      if (nextStreak >= 2) {
+        sfx.comboUp(hero.soundEnabled, nextStreak);
+      }
     }
+
     const updatedHistory: BattleTurnRecord[] = [
       ...turnResults,
       {
@@ -678,7 +845,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : 'PARRY THÀNH CÔNG! Chặn 100% sát thương & phản công!'
       : timedOut
         ? `HẾT GIỜ ${isDodge ? 'NÉ ĐÒN' : 'PARRY'}! · Đáp án đúng: "${rightAnswerText ?? ''}"`
-        : `${isDodge ? 'Né Trọng Kích thất bại' : 'Parry hụt'} · Đáp án đúng: "${rightAnswerText ?? ''}"`;
+        : `${
+            isDodge ? 'Né Trọng Kích thất bại' : 'Parry hụt'
+          } · Đáp án đúng: "${rightAnswerText ?? ''}"`;
 
     setTurnFeedback({
       correct: success,
@@ -690,13 +859,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextEnemyHp <= 0) {
-      setTimeout(() => finalizeBattle(true, updatedHistory), 950);
+      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), 950);
     } else if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, updatedHistory), 950);
+      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), 950);
     }
   };
 
-  // Live Countdown Timer for Parry & Dodge (pauses automatically while TTS audio is loading!)
+  // Live Countdown Timer for Parry & Dodge
   useEffect(() => {
     if (phase !== 'ENEMY_DEFENSE' || outcome || !activeChallenge) return;
     if (audioLoading) return;
@@ -718,7 +887,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   // Trigger timeout failure when defense timer hits 0
   useEffect(() => {
-    if (phase !== 'ENEMY_DEFENSE' || timeLeftMs > 0 || !activeChallenge || outcome) return;
+    if (phase !== 'ENEMY_DEFENSE' || timeLeftMs > 0 || !activeChallenge || outcome)
+      return;
     if (activeChallenge.skill === 'writing') return;
 
     const rightAnswer = activeChallenge.options[activeChallenge.correctIndex];
@@ -750,7 +920,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       activeChallenge.skill === 'listening' ? activeChallenge.audioText : undefined;
 
     if (phase === 'ENEMY_DEFENSE') {
-      resolveDefenseTurn(isCorrect, false, activeChallenge.explanationVi, rightAnswer, transcript);
+      resolveDefenseTurn(
+        isCorrect,
+        false,
+        activeChallenge.explanationVi,
+        rightAnswer,
+        transcript
+      );
     } else {
       resolvePlayerAttack({
         correct: isCorrect,
@@ -766,24 +942,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
-  // Play Gemini TTS Audio
   // Play English Audio (Gemini TTS with instant Browser Web Speech fallback)
   const handlePlayListeningAudio = async (useSlow: boolean) => {
     if (!activeChallenge || activeChallenge.skill !== 'listening') return;
     setAudioError(null);
     setSlowMode(useSlow);
+    setAudioPlayCount((c) => c + 1);
 
     const speakWithBrowser = () => {
       if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
         setAudioError('Trình duyệt không hỗ trợ đọc âm thanh.');
+        bgm.duck(false);
         return;
       }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(activeChallenge.audioText);
       utterance.lang = 'en-US';
       const speedRate = useSlow
-      ? isChronosBoss ? 0.95 : 0.75
-      : isChronosBoss ? 1.25 : 1.0;
+        ? isChronosBoss
+          ? 0.95
+          : 0.75
+        : isChronosBoss
+          ? 1.25
+          : 1.0;
       utterance.rate = speedRate;
 
       const voices = window.speechSynthesis.getVoices();
@@ -795,9 +976,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       utterance.onstart = () => {
         setIsPlayingAudio(true);
         setAudioPlayedOnce(true);
+        bgm.duck(true);
       };
-      utterance.onend = () => setIsPlayingAudio(false);
-      utterance.onerror = () => setIsPlayingAudio(false);
+      utterance.onend = () => {
+        setIsPlayingAudio(false);
+        bgm.duck(false);
+      };
+      utterance.onerror = () => {
+        setIsPlayingAudio(false);
+        bgm.duck(false);
+      };
       window.speechSynthesis.speak(utterance);
     };
 
@@ -829,20 +1017,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
       audio.playbackRate = useSlow
-      ? isChronosBoss ? 0.95 : 0.75
-      : isChronosBoss ? 1.25 : 1.0;
+        ? isChronosBoss
+          ? 0.95
+          : 0.75
+        : isChronosBoss
+          ? 1.25
+          : 1.0;
       audioRef.current = audio;
 
       audio.onplay = () => {
         setIsPlayingAudio(true);
         setAudioPlayedOnce(true);
+        bgm.duck(true);
       };
-      audio.onended = () => setIsPlayingAudio(false);
+      audio.onended = () => {
+        setIsPlayingAudio(false);
+        bgm.duck(false);
+      };
       audio.onerror = () => speakWithBrowser();
 
       await audio.play();
     } catch {
-      // Tự động chuyển sang giọng đọc tiếng Anh của trình duyệt nếu API lỗi
       speakWithBrowser();
     } finally {
       setAudioLoading(false);
@@ -890,12 +1085,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       const evalRes = data as WritingEvalResult;
       const gearWriteMult = 1 + stats.perks.writingCritBonus;
+      const connectorHealTriggered =
+        towerAug.connectorHealPercent > 0 && hasEnglishConnector(trimmed);
+      const isCritVerdict =
+        evalRes.verdict === 'CRITICAL' ||
+        evalRes.score >= towerAug.writingAutoCritThreshold;
 
-      if (evalRes.verdict === 'CRITICAL') {
+      if (isCritVerdict) {
         resolvePlayerAttack({
           correct: true,
           baseMultiplier: 1.25 * gearWriteMult,
           forceCrit: true,
+          connectorHealTriggered,
           headline: `Tuyệt kỹ Viết hoàn hảo! · Điểm AI: ${evalRes.score}/100`,
           detailVi: evalRes.feedbackVi,
           correctedSentence: evalRes.correctedSentence,
@@ -907,6 +1108,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         resolvePlayerAttack({
           correct: true,
           baseMultiplier: 1.0 * gearWriteMult,
+          connectorHealTriggered,
           headline: `Viết câu chuẩn xác! · Điểm AI: ${evalRes.score}/100`,
           detailVi: evalRes.feedbackVi,
           correctedSentence: evalRes.correctedSentence,
@@ -918,6 +1120,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         resolvePlayerAttack({
           correct: false,
           baseMultiplier: 0.45 * gearWriteMult,
+          connectorHealTriggered,
           headline: `Sát thương sượt · Điểm AI: ${evalRes.score}/100`,
           detailVi: evalRes.feedbackVi,
           correctedSentence: evalRes.correctedSentence,
@@ -938,7 +1141,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         });
       }
     } catch (err: unknown) {
-      setWritingError(err instanceof Error ? err.message : 'Lỗi kết nối khi chấm câu Viết.');
+      setWritingError(
+        err instanceof Error ? err.message : 'Lỗi kết nối khi chấm câu Viết.'
+      );
     } finally {
       setEvaluatingWriting(false);
     }
@@ -972,7 +1177,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (nextPhaseAfterFeedback === 'ENEMY') {
       startEnemyDefensePhase(nextEnemyIntent);
     } else {
-      // Decide enemy's telegraphed intent for next round
       const nextRound = roundNumber + 1;
       setRoundNumber(nextRound);
       if (isDragonBoss && nextRound % 3 === 0) {
@@ -981,7 +1185,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
       const heavyChance =
         encounter.kind === 'boss' ? 0.52 : encounter.kind === 'elite' ? 0.45 : 0.35;
-      // Guarantee Dodge appears regularly on every 2nd/3rd round
       const willHeavy = nextRound % 2 === 0 ? true : Math.random() < heavyChance;
       setNextEnemyIntent(willHeavy ? 'dodge' : 'parry');
       resetChallengeInputs();
@@ -1007,7 +1210,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const heroHpPct = Math.max(0, Math.min(100, (heroHp / stats.maxHp) * 100));
   const enemyHpPct = Math.max(0, Math.min(100, (enemyHp / encounter.maxHp) * 100));
-  const timerPct = timerMaxMs > 0 ? Math.max(0, Math.min(100, (timeLeftMs / timerMaxMs) * 100)) : 0;
+  const timerPct =
+    timerMaxMs > 0 ? Math.max(0, Math.min(100, (timeLeftMs / timerMaxMs) * 100)) : 0;
 
   const isDefense = phase === 'ENEMY_DEFENSE';
   const normalLockedByTutorial =
@@ -1015,8 +1219,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const heavyLockedByTutorial =
     isTutorial && activeTutorialGuide?.mode === 'player_normal';
 
+  const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4">
+    <div
+      className={`max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4 ${
+        screenShake === 'crit'
+          ? 'animate-screen-shake-crit'
+          : screenShake === 'heavy'
+            ? 'animate-screen-shake-heavy'
+            : ''
+      }`}
+    >
       {/* Top Arena Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
@@ -1028,10 +1242,45 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           <span>Rút lui về Bản đồ</span>
         </button>
 
-        <div className="text-xs sm:text-sm text-slate-300 font-mono-num">
-          {encounter.nameVi} · {encounter.cefrLevel} · Hiệp {roundNumber}
+        <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-300 font-mono-num">
+          {comboStreak >= 2 && (
+            <span
+              key={comboStreak}
+              className="animate-combo-pop inline-flex items-center gap-1 px-2.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 font-bold"
+            >
+              <Flame className="w-3.5 h-3.5 text-amber-400" />
+              COMBO x{comboStreak}
+              {towerAug.comboDmgPerStack > 0 && (
+                <span className="text-emerald-300">
+                  (+{Math.round(Math.min(5, comboStreak) * towerAug.comboDmgPerStack * 100)}%)
+                </span>
+              )}
+            </span>
+          )}
+          <span>
+            {encounter.nameVi} · {encounter.cefrLevel} · Hiệp {roundNumber}
+          </span>
         </div>
       </div>
+
+      {/* Active Tower Augments Strip */}
+      {isTower && ownedAugments.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-[#181e30] border border-[#343e5c] text-xs">
+          <span className="inline-flex items-center gap-1 text-amber-400 font-semibold">
+            <Sparkles className="w-3.5 h-3.5" />
+            Lõi Tháp:
+          </span>
+          {ownedAugments.map((aug) => (
+            <span
+              key={aug.id}
+              title={aug.descriptionVi}
+              className="px-2 py-0.5 bg-[#121624] border border-[#414d70] text-slate-200 font-medium"
+            >
+              {aug.nameVi}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Interactive Tutorial Step Banner */}
       {isTutorial && activeTutorialGuide && !outcome && (
@@ -1082,11 +1331,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               <span>DEF {stats.def}</span>
               <span>Chuỗi: {comboStreak}</span>
               {stats.heroClass && (
-                <span style={{ color: stats.heroClass.accentColor }} className="font-semibold">
+                <span
+                  style={{ color: stats.heroClass.accentColor }}
+                  className="font-semibold"
+                >
                   {stats.heroClass.nameVi}
                 </span>
               )}
-              <span className={ultimateCharge >= 100 ? 'text-amber-300 font-bold' : 'text-sky-300'}>
+              <span
+                className={
+                  ultimateCharge >= 100
+                    ? 'text-amber-300 font-bold'
+                    : 'text-sky-300'
+                }
+              >
                 Nộ: {ultimateCharge}%
               </span>
               {dodgeCritBuff && (
@@ -1114,14 +1372,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             {(isSlimeBoss || isChronosBoss || isDragonBoss) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                 {isSlimeBoss && (
-                  <span className="text-lime-400">🧪 Nội tại Boss: Bùn Độc Che Chữ</span>
+                  <span className="text-lime-400">
+                    Nội tại Boss: Bùn Độc Che Chữ
+                  </span>
                 )}
                 {isChronosBoss && (
-                  <span className="text-amber-300">⏳ Nội tại Boss: Tua nhanh Audio 1.25x & -2s Đỡ đòn</span>
+                  <span className="text-amber-300">
+                    Nội tại Boss: Tua nhanh Audio 1.25x & -2s Đỡ đòn
+                  </span>
                 )}
                 {isDragonBoss && (
                   <span className="text-rose-300">
-                    🛡️ Khiên Hắc Diện: {dragonShield}/2 {dragonShield > 0 ? '(Giảm 50% Đánh Thường)' : '(Đã vỡ!)'}
+                    Khiên Hắc Diện: {dragonShield}/2{' '}
+                    {dragonShield > 0 ? '(Giảm 50% Đánh Thường)' : '(Đã vỡ!)'}
                   </span>
                 )}
               </div>
@@ -1181,7 +1444,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
 
           {/* Center Phase Cue */}
-          <div className="hidden md:flex flex-col items-center text-center pb-8">
+          <div className="hidden md:flex flex-col items-center text-center pb-8 space-y-2">
+            {comboStreak >= 3 && (
+              <div className="px-3 py-1 bg-amber-500/20 border border-amber-400/70 font-pixel text-xs text-amber-300">
+                CHUỖI {comboStreak} LIÊN HOÀN!
+              </div>
+            )}
             {phase === 'PLAYER_SELECT' && (
               <span className="font-pixel text-xs text-amber-300">
                 LƯỢT CỦA BẠN · CHỌN ĐÒN ĐÁNH
@@ -1247,8 +1515,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-5 sm:p-6 space-y-5">
-        {/* === PHASE A: PLAYER ATTACK CHOICE (NORMAL vs HEAVY) === */}
-        {!isTutorial && (
+        {/* === PHASE A: PLAYER ATTACK CHOICE === */}
+        {phase === 'PLAYER_SELECT' && !outcome && (
+          <div className="space-y-4">
+            {!isTutorial && (
               <button
                 type="button"
                 disabled={ultimateCharge < 100}
@@ -1266,7 +1536,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </div>
                   <p className="text-xs sm:text-sm text-slate-300">
                     {ultimateCharge >= 100
-                      ? 'Thanh Nộ đã đầy! Bấm vào đây và đọc to câu tiếng Anh để tung đòn 2.6x ATK Chí Mạng.'
+                      ? `Thanh Nộ đã đầy! Đọc to câu tiếng Anh để tung đòn ${(
+                          2.6 *
+                          (1 + stats.perks.speakingDmgBonus)
+                        ).toFixed(1)}x ATK Chí Mạng.`
                       : `Trả lời đúng để tích Nộ (${ultimateCharge}/100%).`}
                   </p>
                 </div>
@@ -1275,8 +1548,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </span>
               </button>
             )}
-        {phase === 'PLAYER_SELECT' && !outcome && (
-          <div className="space-y-4">
+
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-3">
               <div className="font-semibold text-white text-base">
                 Chọn chiêu thức tấn công của bạn
@@ -1302,7 +1574,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 disabled={normalLockedByTutorial}
                 onClick={() => handleSelectAttackStance('normal')}
                 className={`text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !normalLockedByTutorial && isTutorial && activeTutorialGuide?.mode === 'player_normal'
+                  !normalLockedByTutorial &&
+                  isTutorial &&
+                  activeTutorialGuide?.mode === 'player_normal'
                     ? 'bg-emerald-950/40 border-emerald-400'
                     : 'bg-[#121624] border-[#343e5c] hover:border-emerald-400'
                 }`}
@@ -1327,7 +1601,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 disabled={heavyLockedByTutorial}
                 onClick={() => handleSelectAttackStance('heavy')}
                 className={`text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !heavyLockedByTutorial && isTutorial && activeTutorialGuide?.mode === 'player_heavy'
+                  !heavyLockedByTutorial &&
+                  isTutorial &&
+                  activeTutorialGuide?.mode === 'player_heavy'
                     ? 'bg-rose-950/45 border-amber-400'
                     : 'bg-[#121624] border-[#343e5c] hover:border-amber-400'
                 }`}
@@ -1348,6 +1624,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
           </div>
         )}
+
         {/* === PHASE ULTIMATE: SPEAKING CHALLENGE === */}
         {phase === 'SPEAKING_ULTIMATE' && !outcome && (
           <div className="space-y-4">
@@ -1361,6 +1638,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 onClick={() => {
                   if (recognitionRef.current) recognitionRef.current.stop();
                   setIsListeningMic(false);
+                  bgm.duck(false);
                   setPhase('PLAYER_SELECT');
                 }}
                 className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
@@ -1378,7 +1656,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </p>
               {spokenTranscript && (
                 <p className="text-sm text-sky-300">
-                  Mic nghe được: <span className="italic">&ldquo;{spokenTranscript}&rdquo;</span>
+                  Mic nghe được:{' '}
+                  <span className="italic">&ldquo;{spokenTranscript}&rdquo;</span>
                 </p>
               )}
             </div>
@@ -1415,8 +1694,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
           </div>
         )}
-        {/* === PHASE B & C: ACTIVE CHALLENGE (PLAYER ATTACK OR TIMED ENEMY DEFENSE) === */}
-        {(phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE' || phase === 'TURN_FEEDBACK') &&
+
+        {/* === PHASE B & C: ACTIVE CHALLENGE === */}
+        {(phase === 'PLAYER_CHALLENGE' ||
+          phase === 'ENEMY_DEFENSE' ||
+          phase === 'TURN_FEEDBACK') &&
           activeChallenge && (
             <div className="space-y-4">
               {/* Timed Countdown Bar for Parry & Dodge */}
@@ -1438,7 +1720,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         <>
                           <Wind className="w-4 h-4 shrink-0" />
                           <span>
-                            KẺ ĐỊCH TUNG TRỌNG KÍCH · KHÔNG THỂ PARRY · BUỘC PHẢI NÉ! (Câu khó nhất màn)
+                            KẺ ĐỊCH TUNG TRỌNG KÍCH · KHÔNG THỂ PARRY · BUỘC PHẢI NÉ!
                           </span>
                         </>
                       ) : (
@@ -1524,23 +1806,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <div className="space-y-4">
                   <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-slate-400">Ngữ cảnh tiếng Anh</span>
-                      {stats.perks.highlightReadingClue && phase !== 'TURN_FEEDBACK' && (
-                        <button
-                          type="button"
-                          disabled={clueRevealed}
-                          onClick={() => setClueRevealed(true)}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50 cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>{clueRevealed ? 'Đã soi manh mối' : 'Soi manh mối (Giáp)'}</span>
-                        </button>
-                      )}
+                      <span className="text-xs text-slate-400">
+                        Ngữ cảnh tiếng Anh
+                      </span>
+                      {stats.perks.highlightReadingClue &&
+                        phase !== 'TURN_FEEDBACK' && (
+                          <button
+                            type="button"
+                            disabled={clueRevealed}
+                            onClick={() => setClueRevealed(true)}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>
+                              {clueRevealed
+                                ? 'Đã soi manh mối'
+                                : 'Soi manh mối (Giáp)'}
+                            </span>
+                          </button>
+                        )}
                     </div>
                     <div className="relative">
                       <p
                         className={`text-slate-100 text-base leading-relaxed transition-all duration-200 ${
-                          isSlimeBoss && slimeMudTaps > 0 && phase !== 'TURN_FEEDBACK'
+                          isSlimeBoss &&
+                          slimeMudTaps > 0 &&
+                          phase !== 'TURN_FEEDBACK'
                             ? 'blur-[5px] select-none opacity-65'
                             : ''
                         }`}
@@ -1550,20 +1841,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           activeChallenge.clueSubstring
                         )}
                       </p>
-                      {isSlimeBoss && slimeMudTaps > 0 && phase !== 'TURN_FEEDBACK' && (
-                        <div className="absolute inset-0 flex items-center justify-center">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sfx.click(hero.soundEnabled);
-                              setSlimeMudTaps((t) => Math.max(0, t - 1));
-                            }}
-                            className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
-                          >
-                            🧪 Bùn Slime che chữ! Bấm để lau ({slimeMudTaps} lần)
-                          </button>
-                        </div>
-                      )}
+                      {isSlimeBoss &&
+                        slimeMudTaps > 0 &&
+                        phase !== 'TURN_FEEDBACK' && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.click(hero.soundEnabled);
+                                setSlimeMudTaps((t) => Math.max(0, t - 1));
+                              }}
+                              className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                            >
+                              Bùn Slime che chữ! Bấm để lau ({slimeMudTaps} lần)
+                            </button>
+                          </div>
+                        )}
                     </div>
                   </div>
 
@@ -1579,7 +1872,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                       if (phase === 'TURN_FEEDBACK') {
                         if (isRight) {
-                          style = 'bg-emerald-950/70 border-emerald-400 text-emerald-100';
+                          style =
+                            'bg-emerald-950/70 border-emerald-400 text-emerald-100';
                         } else if (isSelected && !isRight) {
                           style = 'bg-rose-950/70 border-rose-400 text-rose-100';
                         } else {
@@ -1612,11 +1906,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     <div className="space-y-1">
                       <div className="text-xs text-sky-400 font-semibold">
                         Âm thanh tiếng Anh (Gemini TTS)
+                        {towerAug.firstListenDmgBonus > 0 && audioPlayCount <= 1 && (
+                          <span className="ml-2 text-amber-300">
+                            · Nghe 1 lần (+50% DMG đang sẵn sàng)
+                          </span>
+                        )}
                       </div>
                       <p className="text-sm text-slate-300">
                         {audioPlayedOnce
                           ? 'Chọn đáp án chính xác nhất dựa trên câu vừa nghe.'
-                          : 'Nhấn Phát âm thanh để nghe (đồng hồ sẽ tạm dừng khi đang tải âm thanh).'}
+                          : 'Nhấn Phát âm thanh để nghe (đồng hồ tạm dừng khi tải âm thanh).'}
                       </p>
                     </div>
 
@@ -1633,7 +1932,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <Volume2 className="w-4 h-4" />
                         )}
                         <span>
-                          {isPlayingAudio && !slowMode ? 'Đang phát...' : 'Phát âm thanh 1.0x'}
+                          {isPlayingAudio && !slowMode
+                            ? 'Đang phát...'
+                            : 'Phát âm thanh 1.0x'}
                         </span>
                       </button>
 
@@ -1683,7 +1984,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                       if (phase === 'TURN_FEEDBACK') {
                         if (isRight) {
-                          style = 'bg-emerald-950/70 border-emerald-400 text-emerald-100';
+                          style =
+                            'bg-emerald-950/70 border-emerald-400 text-emerald-100';
                         } else if (isSelected && !isRight) {
                           style = 'bg-rose-950/70 border-rose-400 text-rose-100';
                         } else {
@@ -1709,7 +2011,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               )}
 
-              {/* WRITING UI (AI SPELL-FORGING FOR HEAVY ATTACKS) */}
+              {/* WRITING UI */}
               {activeChallenge.skill === 'writing' && (
                 <form onSubmit={handleSubmitWriting} className="space-y-4">
                   <div className="bg-[#121624] border border-[#343e5c] p-4 space-y-2.5">
@@ -1734,6 +2036,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           </span>
                         );
                       })}
+                      {towerAug.connectorHealPercent > 0 && (
+                        <span className="text-rose-300 font-semibold">
+                          · Dùng liên từ (because/although/however...) để hồi 15% HP
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1761,7 +2068,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     {phase !== 'TURN_FEEDBACK' && (
                       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                         <span className="text-xs text-slate-400">
-                          Nội tại vũ khí: +{Math.round(stats.perks.writingCritBonus * 100)}% sát thương Viết
+                          Cộng sát thương Viết: +
+                          {Math.round(stats.perks.writingCritBonus * 100)}%
                         </span>
                         <button
                           type="submit"
@@ -1809,7 +2117,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         )}
                         <span>{turnFeedback.headline}</span>
                       </div>
-                      <p className="text-sm text-slate-200">{turnFeedback.detailVi}</p>
+                      <p className="text-sm text-slate-200">
+                        {turnFeedback.detailVi}
+                      </p>
                       {turnFeedback.transcript && (
                         <p className="text-xs text-sky-200">
                           <span className="text-slate-400">Bản ghi âm thanh: </span>
@@ -1823,7 +2133,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         </p>
                       )}
                       {turnFeedback.bonusNote && (
-                        <p className="text-xs text-slate-300">{turnFeedback.bonusNote}</p>
+                        <p className="text-xs text-slate-300">
+                          {turnFeedback.bonusNote}
+                        </p>
                       )}
                     </div>
 
@@ -1845,7 +2157,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           )}
       </section>
 
-      {/* Victory / Defeat Loot Summary Modal */}
+      {/* Victory / Defeat Loot & Tower Augment Picker Modal */}
       {outcome && (
         <div
           role="dialog"
@@ -1853,7 +2165,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           aria-labelledby="battle-outcome-title"
           className="fixed inset-0 z-50 bg-[#090c14]/85 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <div className="pixel-panel-elevated max-w-lg w-full p-6 space-y-5">
+          <div className="pixel-panel-elevated max-w-2xl w-full max-h-[92vh] overflow-y-auto p-6 space-y-5">
             <div className="space-y-1 text-center">
               <div
                 className={`text-xs font-mono-num ${
@@ -1863,12 +2175,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {isTutorial
                   ? 'HOÀN THÀNH MÀN HƯỚNG DẪN'
                   : outcome.victory
-                    ? 'CHIẾN THẮNG TRẬN ĐẤU'
-                    : 'CẦN RÈN LUYỆN THÊM'}
+                    ? isTower
+                      ? `VƯỢT QUA TẦNG ${encounter.stageNumber ?? 1} THÁP VÔ TẬN`
+                      : 'CHIẾN THẮNG TRẬN ĐẤU'
+                    : isTower
+                      ? 'LƯỢT LEO THÁP KẾT THÚC'
+                      : 'CẦN RÈN LUYỆN THÊM'}
               </div>
               <h2
                 id="battle-outcome-title"
-                className="font-pixel text-2xl text-white"
+                className="font-pixel text-xl sm:text-2xl text-white"
               >
                 {isTutorial
                   ? 'Bạn đã nắm vững 4 cơ chế chiến đấu!'
@@ -1878,10 +2194,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </h2>
               <p className="text-sm text-slate-300">
                 {isTutorial
-                  ? 'Đánh Thường · Trọng Kích · Parry (15s) · Né Đòn (10s) đã sẵn sàng cho hành trình 18 ải.'
+                  ? 'Đánh Thường · Trọng Kích · Parry (15s) · Né Đòn (10s) đã sẵn sàng cho hành trình 108 ải.'
                   : outcome.victory
-                    ? 'Kiến thức tiếng Anh đã chuyển hóa thành kinh nghiệm và chiến lợi phẩm.'
-                    : 'Bạn vẫn giữ 45% EXP và các câu sai đã được ghi nhận vào hàng đợi Quái Bóng Tối SRS.'}
+                    ? isTower
+                      ? 'Chọn 1 trong 3 Lõi Nâng Cấp bên dưới để mang lên tầng tiếp theo (hồi sẵn 25% HP tối đa).'
+                      : 'Kiến thức tiếng Anh đã chuyển hóa thành kinh nghiệm và chiến lợi phẩm.'
+                    : isTower
+                      ? 'Toàn bộ Lõi Nâng Cấp của lượt này đã được reset. Kỷ lục tầng cao nhất vẫn được giữ nguyên!'
+                      : 'Bạn vẫn giữ 45% EXP và các câu sai đã được ghi nhận vào hàng đợi Quái Bóng Tối SRS.'}
               </p>
             </div>
 
@@ -1905,6 +2225,57 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Roguelike Augment Picker (Tower Victory only) */}
+            {outcome.victory && isTower && augmentChoices.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-300">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Chọn 1 Lõi Nâng Cấp cho Tầng {nextTowerFloor}:</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {augmentChoices.map((aug) => {
+                    const isPicked = selectedAugmentId === aug.id;
+                    const rarityColor =
+                      aug.rarity === 'epic'
+                        ? 'text-rose-300'
+                        : aug.rarity === 'rare'
+                          ? 'text-sky-300'
+                          : 'text-slate-300';
+                    return (
+                      <button
+                        key={aug.id}
+                        type="button"
+                        onClick={() => {
+                          sfx.augmentPick(hero.soundEnabled);
+                          setSelectedAugmentId(aug.id);
+                        }}
+                        className={`text-left p-3.5 bg-[#121624] border-2 space-y-2 transition-all cursor-pointer ${
+                          isPicked
+                            ? 'border-amber-400 bg-amber-950/35 shadow-[0_0_16px_rgba(251,191,36,0.2)]'
+                            : 'border-[#343e5c] hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 text-[11px]">
+                          <span className={`font-semibold ${rarityColor}`}>
+                            {aug.tagVi}
+                          </span>
+                          <span className="uppercase font-mono-num text-[10px] text-slate-500">
+                            {aug.rarity}
+                          </span>
+                        </div>
+                        <div className="font-semibold text-sm text-white">
+                          {aug.nameVi}
+                        </div>
+                        <p className="text-xs text-slate-300 leading-relaxed">
+                          {aug.descriptionVi}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {outcome.purifiedWordIds.length > 0 && (
               <div className="p-3 bg-emerald-950/50 border border-emerald-500/50 text-xs sm:text-sm text-emerald-200">
@@ -1952,23 +2323,63 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              {encounter.isRepeatable && (
-                <button
-                  type="button"
-                  onClick={onReplay}
-                  className="pixel-btn inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-white text-sm font-semibold cursor-pointer"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  <span>{isTutorial ? 'Luyện lại Hướng dẫn' : 'Đánh lại để Farm'}</span>
-                </button>
+              {outcome.victory && isTower && onAdvanceTowerFloor ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={onRetreat}
+                    className="pixel-btn px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-slate-200 text-sm font-semibold cursor-pointer"
+                  >
+                    Tạm nghỉ về bản đồ
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!selectedAugmentId}
+                    onClick={() => {
+                      if (!selectedAugmentId) return;
+                      const picked = augmentChoices.find(
+                        (a) => a.id === selectedAugmentId
+                      );
+                      const nextMaxHp = stats.maxHp + (picked?.effects.bonusHp ?? 0);
+                      const healAmount =
+                        Math.round(nextMaxHp * 0.25) +
+                        towerAug.floorClearHeal +
+                        (picked?.effects.floorClearHeal ?? 0);
+                      const carriedHp = Math.min(
+                        nextMaxHp,
+                        finalRemainingHp + healAmount
+                      );
+                      onAdvanceTowerFloor(nextTowerFloor, selectedAugmentId, carriedHp);
+                    }}
+                    className="pixel-btn inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <Swords className="w-4 h-4" />
+                    <span>Nhận Lõi & Lên Tầng {nextTowerFloor}</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  {encounter.isRepeatable && !isTower && (
+                    <button
+                      type="button"
+                      onClick={onReplay}
+                      className="pixel-btn inline-flex items-center gap-1.5 px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-white text-sm font-semibold cursor-pointer"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      <span>
+                        {isTutorial ? 'Luyện lại Hướng dẫn' : 'Đánh lại để Farm'}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={onRetreat}
+                    className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
+                  >
+                    Về bản đồ
+                  </button>
+                </>
               )}
-              <button
-                type="button"
-                onClick={onRetreat}
-                className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
-              >
-                Về bản đồ
-              </button>
             </div>
           </div>
         </div>
