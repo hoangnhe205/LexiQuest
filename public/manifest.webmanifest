@@ -1,0 +1,21 @@
+{
+  "name": "LexiQuest — Gamified English Learning RPG",
+  "short_name": "LexiQuest",
+  "description": "Game RPG Pixel học tiếng Anh 4 kỹ năng Nghe – Nói – Đọc – Viết kèm SRS Flashcards & AI.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#121624",
+  "theme_color": "#121624",
+  "lang": "vi",
+  "categories": ["education", "games"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
