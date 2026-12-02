@@ -1,5 +1,13 @@
 import React from 'react';
-import { Cloud, Compass, Flame, MessageSquare, Trophy } from 'lucide-react';
+import {
+  Award,
+  Cloud,
+  Compass,
+  Flame,
+  MessageSquare,
+  Skull,
+  Trophy,
+} from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -13,6 +21,8 @@ interface TopBarProps {
   onOpenTower: () => void;
   onOpenCustomDungeon: () => void;
   onOpenTavern: () => void;
+  onOpenWorldBoss: () => void;
+  onOpenGhostArena: () => void;
 }
 
 const NAV_ITEMS: { view: GameView; label: string }[] = [
@@ -33,10 +43,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenTower,
   onOpenCustomDungeon,
   onOpenTavern,
+  onOpenWorldBoss,
+  onOpenGhostArena,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-5">
         <button
           type="button"
           onClick={() => onNavigate('MAP')}
@@ -47,7 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         <nav
           aria-label="Điều hướng chính"
-          className="flex items-center gap-4 sm:gap-6 overflow-x-auto"
+          className="flex items-center gap-4 sm:gap-5 overflow-x-auto"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.view;
@@ -74,42 +86,62 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenWorldBoss}
+            title="Boss Thế Giới hàng tuần (Toàn Server)"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-rose-400 text-xs font-bold whitespace-nowrap cursor-pointer"
+          >
+            <Skull className="w-4 h-4" />
+            <span className="hidden 2xl:inline">Boss TG</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenGhostArena}
+            title="Đấu Trường Bóng Ma (PvP Tốc Độ)"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+          >
+            <Award className="w-4 h-4" />
+            <span className="hidden 2xl:inline">PvP</span>
+          </button>
+
           <button
             type="button"
             onClick={onOpenCustomDungeon}
-            title="Hầm Ngục Tự Tạo AI (5 ải)"
-            className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-emerald-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            title="Hầm Ngục Tự Tạo AI & Workshop Mã 6 Ký Tự"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-emerald-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Compass className="w-4 h-4" />
-            <span className="hidden xl:inline">Hầm Ngục AI</span>
+            <span className="hidden xl:inline">Hầm Ngục</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenTavern}
             title="Quán Rượu Giao Tiếp (AI Roleplay)"
-            className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-rose-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-pink-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <MessageSquare className="w-4 h-4" />
-            <span className="hidden xl:inline">Quán Rượu</span>
+            <span className="hidden 2xl:inline">Quán Rượu</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenTower}
             title="Tháp Vô Tận & Bảng Xếp Hạng"
-            className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-amber-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-amber-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Trophy className="w-4 h-4" />
-            <span className="hidden lg:inline">Tháp</span>
+            <span className="hidden xl:inline">Tháp</span>
           </button>
 
           <button
             type="button"
             onClick={onOpenDailyQuests}
             title="Nhiệm vụ ngày & Chuỗi lửa"
-            className="pixel-btn relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn relative inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Flame className="w-4 h-4 text-orange-400" />
             <span>{streakCount}</span>
@@ -124,16 +156,15 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenCloudSync}
             title="Đồng bộ tiến độ Cloud"
-            className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-400 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Cloud className="w-4 h-4" />
-            <span className="hidden lg:inline">Cloud</span>
           </button>
 
           <button
             type="button"
             onClick={onQuickBattle}
-            className="pixel-btn px-3.5 sm:px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-btn px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             Vào trận
           </button>

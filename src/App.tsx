@@ -9,11 +9,15 @@ import { BattleArena, type BattleCompletionPayload } from './components/BattleAr
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
+import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
+import { GhostArenaModal } from './components/GhostArenaModal';
 import { LexiconView } from './components/LexiconView';
+import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
+import { WorldBossModal } from './components/WorldBossModal';
 import { WorldMapView } from './components/WorldMapView';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import type {
@@ -24,6 +28,11 @@ import type {
   HeroClassId,
   HeroSaveState,
 } from './types/game';
+import {
+  buildWorldBossEncounter,
+  getSavedPlayerName,
+  submitWorldBossDamage,
+} from './utils/community';
 import {
   countClaimableDailyQuests,
   ensureDailyState,
@@ -42,6 +51,7 @@ import {
 } from './utils/stats';
 
 const STORAGE_KEY = 'lexiquest_save_v2';
+const CUSTOM_CLEARED_KEY = 'lexiquest_custom_cleared_v1';
 
 function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
   try {
@@ -73,6 +83,16 @@ function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
   }
 }
 
+function loadCustomCleared(): string[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_CLEARED_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function App() {
   const initial = loadHeroState();
   const [hero, setHero] = useState<HeroSaveState>(initial.hero);
@@ -91,6 +111,19 @@ export default function App() {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [towerModalOpen, setTowerModalOpen] = useState(false);
+  const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
+  const [tavernModalOpen, setTavernModalOpen] = useState(false);
+  const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
+  const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
+  const [worldBossPlayerName, setWorldBossPlayerName] = useState(() =>
+    getSavedPlayerName()
+  );
+  const [lastWorldBossNotice, setLastWorldBossNotice] = useState<string | null>(
+    null
+  );
+  const [customClearedIds, setCustomClearedIds] = useState<string[]>(() =>
+    loadCustomCleared()
+  );
 
   const currentBgmTheme: BgmTheme =
     view === 'BATTLE' && activeEncounter
@@ -102,13 +135,11 @@ export default function App() {
   const isBgmEnabled = hero.bgmEnabled ?? true;
   const currentBgmVolume = hero.bgmVolume ?? 0.35;
 
-  // Đồng bộ nhạc nền Chiptune theo chương / Tháp Vô Tận
   useEffect(() => {
     const shouldPlay = isBgmEnabled && view !== 'TITLE';
     bgm.play(currentBgmTheme, shouldPlay, currentBgmVolume);
   }, [currentBgmTheme, isBgmEnabled, currentBgmVolume, view]);
 
-  // Mở khóa AudioContext sau thao tác click đầu tiên của người chơi
   useEffect(() => {
     const unlock = () => {
       if ((hero.bgmEnabled ?? true) && view !== 'TITLE') {
@@ -130,6 +161,14 @@ export default function App() {
       // Ignore storage quota issues cleanly
     }
   }, [hero]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CUSTOM_CLEARED_KEY, JSON.stringify(customClearedIds));
+    } catch {
+      // Ignore storage quota issues cleanly
+    }
+  }, [customClearedIds]);
 
   const handleStartTowerFloor = (floor: number, resetRun = false) => {
     sfx.click(hero.soundEnabled);
@@ -164,6 +203,52 @@ export default function App() {
     setActiveEncounter(towerNode);
     setBattleSessionKey((k) => k + 1);
     setView('BATTLE');
+  };
+
+  const handleStartWorldBossRaid = (playerName: string) => {
+    sfx.heavyCharge(hero.soundEnabled);
+    setWorldBossPlayerName(playerName);
+    setLastWorldBossNotice(null);
+    setTowerStartHp(undefined);
+    const bossNode = buildWorldBossEncounter(ENCOUNTERS);
+    setActiveEncounter(bossNode);
+    setBattleSessionKey((k) => k + 1);
+    setWorldBossModalOpen(false);
+    setView('BATTLE');
+  };
+
+  const handleArenaReward = (gold: number, xp: number) => {
+    setHero((prev) => {
+      let nextLevel = prev.level;
+      let nextXp = prev.xp + xp;
+      let nextXpToNext = prev.xpToNext;
+      while (nextXp >= nextXpToNext) {
+        nextXp -= nextXpToNext;
+        nextLevel += 1;
+        nextXpToNext = Math.round(nextXpToNext * 1.35);
+      }
+      return {
+        ...prev,
+        level: nextLevel,
+        xp: nextXp,
+        xpToNext: nextXpToNext,
+        gold: prev.gold + gold,
+      };
+    });
+  };
+
+  const handleTavernPurchaseOrReward = (
+    goldDelta: number,
+    shardsDelta: number,
+    scrollsDelta: number
+  ) => {
+    sfx.lootDrop(hero.soundEnabled);
+    setHero((prev) => ({
+      ...prev,
+      gold: Math.max(0, prev.gold + goldDelta),
+      runeShards: Math.max(0, prev.runeShards + shardsDelta),
+      hintScrolls: Math.max(0, prev.hintScrolls + scrollsDelta),
+    }));
   };
 
   const handleClaimDailyQuest = (quest: DailyQuestDef) => {
@@ -281,8 +366,46 @@ export default function App() {
 
   const handleBattleComplete = (payload: BattleCompletionPayload) => {
     setHasSavedProgress(true);
+
+    if (
+      payload.victory &&
+      payload.encounter.id.startsWith('custom_dungeon_')
+    ) {
+      setCustomClearedIds((prev) =>
+        prev.includes(payload.encounter.id)
+          ? prev
+          : [...prev, payload.encounter.id]
+      );
+    }
+
+    // Gửi sát thương lên thanh máu Boss Thế Giới toàn server
+    if (payload.encounter.id.startsWith('world_boss_')) {
+      const currentStats = computeHeroStats(hero);
+      let dmgMultiplier = 0;
+      for (const t of payload.turnResults) {
+        if (!t.correct) continue;
+        if (t.actionType === 'heavy_attack') dmgMultiplier += 24;
+        else if (t.actionType === 'normal_attack') dmgMultiplier += 14;
+        else if (t.actionType === 'parry') dmgMultiplier += 12;
+        else dmgMultiplier += 8;
+      }
+      if (payload.victory) dmgMultiplier += 35;
+      const raidDamage = Math.max(
+        currentStats.atk * 6,
+        Math.round(currentStats.atk * dmgMultiplier)
+      );
+      const nameToUse =
+        worldBossPlayerName.trim() ||
+        getSavedPlayerName() ||
+        `HiệpSĩ_Lv${hero.level}`;
+      submitWorldBossDamage(nameToUse, raidDamage, hero.level).then((res) => {
+        setLastWorldBossNotice(res.message);
+      });
+    }
+
     setHero((prev) => {
       const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+      const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
       const stats = computeHeroStats(
         prev,
         isTowerBattle ? prev.towerRunAugments ?? [] : []
@@ -322,6 +445,7 @@ export default function App() {
         payload.victory &&
         !isTutorialBattle &&
         !isTowerBattle &&
+        !isWorldBossBattle &&
         !payload.encounter.isAiGenerated &&
         payload.encounter.kind !== 'shadow_mimic' &&
         !prev.clearedNodeIds.includes(payload.encounter.id)
@@ -562,6 +686,10 @@ export default function App() {
         claimableQuests={countClaimableDailyQuests(hero)}
         onOpenTower={() => setTowerModalOpen(true)}
         onOpenDailyQuests={() => setDailyModalOpen(true)}
+        onOpenCustomDungeon={() => setCustomDungeonModalOpen(true)}
+        onOpenTavern={() => setTavernModalOpen(true)}
+        onOpenWorldBoss={() => setWorldBossModalOpen(true)}
+        onOpenGhostArena={() => setGhostArenaModalOpen(true)}
       />
 
       <main className="flex-1 pb-16">
@@ -596,6 +724,9 @@ export default function App() {
             onEquipItemImmediately={handleEquipItem}
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
+              if (activeEncounter.id.startsWith('world_boss_')) {
+                setWorldBossModalOpen(true);
+              }
               setView('MAP');
             }}
             onReplay={() => startEncounter(activeEncounter)}
@@ -745,6 +876,39 @@ export default function App() {
           hero={hero}
           onStartFloor={handleStartTowerFloor}
           onClose={() => setTowerModalOpen(false)}
+        />
+      )}
+
+      {customDungeonModalOpen && (
+        <CustomDungeonModal
+          clearedStageIds={customClearedIds}
+          onStartEncounter={startEncounter}
+          onClose={() => setCustomDungeonModalOpen(false)}
+        />
+      )}
+
+      {tavernModalOpen && (
+        <TavernModal
+          hero={hero}
+          onPurchaseOrReward={handleTavernPurchaseOrReward}
+          onClose={() => setTavernModalOpen(false)}
+        />
+      )}
+
+      {worldBossModalOpen && (
+        <WorldBossModal
+          hero={hero}
+          lastRaidNotice={lastWorldBossNotice}
+          onStartWorldBossRaid={handleStartWorldBossRaid}
+          onClose={() => setWorldBossModalOpen(false)}
+        />
+      )}
+
+      {ghostArenaModalOpen && (
+        <GhostArenaModal
+          hero={hero}
+          onArenaReward={handleArenaReward}
+          onClose={() => setGhostArenaModalOpen(false)}
         />
       )}
     </div>
