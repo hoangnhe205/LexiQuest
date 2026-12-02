@@ -9,6 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '1mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -19,6 +20,44 @@ function createAiClient() {
     throw new Error('GEMINI_API_KEY chưa được cấu hình trên máy chủ.');
   }
   return new GoogleGenAI({ apiKey });
+}
+
+// Bộ giới hạn lượt gọi nhẹ theo IP để bảo vệ hạn mức GEMINI_API_KEY miễn phí
+const rateLimitStore = new Map<string, number[]>();
+
+function checkRateLimit(
+  req: express.Request,
+  bucket: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSec: number } {
+  const ip = req.ip || req.socket.remoteAddress || 'unknown';
+  const key = `${bucket}::${ip}`;
+  const now = Date.now();
+  const timestamps = (rateLimitStore.get(key) ?? []).filter((t) => now - t < windowMs);
+
+  if (timestamps.length >= maxRequests) {
+    const oldest = timestamps[0];
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    rateLimitStore.set(key, timestamps);
+    return { allowed: false, retryAfterSec };
+  }
+
+  timestamps.push(now);
+  rateLimitStore.set(key, timestamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function normalizeOptions(rawOptions: unknown, rawCorrect: unknown) {
+  const arr = Array.isArray(rawOptions)
+    ? rawOptions.map((o) => String(o ?? '').trim()).filter(Boolean).slice(0, 4)
+    : [];
+  while (arr.length < 4) {
+    arr.push(`Option ${arr.length + 1}`);
+  }
+  const idx = Number(rawCorrect);
+  const correctIndex = Number.isInteger(idx) && idx >= 0 && idx < arr.length ? idx : 0;
+  return { options: arr, correctIndex };
 }
 
 // Đóng gói raw PCM (24kHz, 16-bit, mono) từ Gemini TTS thành file WAV chuẩn để trình duyệt phát
@@ -51,6 +90,13 @@ app.get('/api/health', (_req, res) => {
 // 1. AI Spell-Forging: Chấm câu Viết
 app.post('/api/combat/evaluate-writing', async (req, res) => {
   try {
+    const limit = checkRateLimit(req, 'writing', 40, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn gửi yêu cầu quá nhanh. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
+      });
+    }
+
     const {
       sentence,
       promptContext,
@@ -224,6 +270,13 @@ app.post('/api/audio/tts', async (req, res) => {
 // 3. Adaptive Farm Encounter Generator
 app.post('/api/quest/generate-farm', async (req, res) => {
   try {
+    const limit = checkRateLimit(req, 'farm', 15, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn đã triệu hồi quá nhiều quái Farm. Chờ ${limit.retryAfterSec} giây rồi thử lại.`,
+      });
+    }
+
     const {
       chapterId = 'meadow',
       cefrLevel = 'A1-A2',
@@ -350,6 +403,451 @@ app.post('/api/quest/generate-farm', async (req, res) => {
     console.error('[generate-farm error]', message);
     return res.status(502).json({
       error: `Không thể triệu hồi quái Farm AI: ${message}`,
+    });
+  }
+});
+
+// 4. Custom AI Dungeon Generator (5 stages: 4 stages + 1 Boss)
+app.post('/api/ai/custom-dungeon', async (req, res) => {
+  try {
+    const limit = checkRateLimit(req, 'custom_dungeon', 8, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn đã tạo hầm ngục quá nhanh. Vui lòng thử lại sau ${limit.retryAfterSec} giây.`,
+      });
+    }
+
+    const {
+      topic = '',
+      vocabList = [],
+      cefrLevel = 'B1',
+    } = req.body ?? {};
+
+    const cleanTopic = typeof topic === 'string' ? topic.trim().slice(0, 140) : '';
+    const cleanVocab = Array.isArray(vocabList)
+      ? vocabList
+          .map((w) => String(w ?? '').trim())
+          .filter(Boolean)
+          .slice(0, 20)
+      : [];
+
+    if (!cleanTopic && cleanVocab.length < 3) {
+      return res.status(400).json({
+        error: 'Hãy nhập chủ đề (VD: Phỏng vấn IT, TOEIC văn phòng) hoặc tối thiểu 3 từ vựng tiếng Anh.',
+      });
+    }
+
+    const ai = createAiClient();
+
+    const mcSchema = {
+      type: Type.OBJECT,
+      properties: {
+        passage: { type: Type.STRING },
+        clueSubstring: { type: Type.STRING },
+        question: { type: Type.STRING },
+        options: { type: Type.ARRAY, items: { type: Type.STRING } },
+        correctIndex: { type: Type.INTEGER },
+        explanationVi: { type: Type.STRING },
+        focusWord: { type: Type.STRING },
+        focusMeaningVi: { type: Type.STRING },
+      },
+      required: [
+        'passage',
+        'clueSubstring',
+        'question',
+        'options',
+        'correctIndex',
+        'explanationVi',
+        'focusWord',
+        'focusMeaningVi',
+      ],
+    };
+
+    const stageSchema = {
+      type: Type.OBJECT,
+      properties: {
+        stageNumber: { type: Type.INTEGER },
+        monsterNameVi: { type: Type.STRING },
+        monsterSubtitle: { type: Type.STRING },
+        normalReading: mcSchema,
+        normalListening: {
+          type: Type.OBJECT,
+          properties: {
+            audioText: { type: Type.STRING },
+            question: { type: Type.STRING },
+            options: { type: Type.ARRAY, items: { type: Type.STRING } },
+            correctIndex: { type: Type.INTEGER },
+            explanationVi: { type: Type.STRING },
+            focusWord: { type: Type.STRING },
+            focusMeaningVi: { type: Type.STRING },
+          },
+          required: [
+            'audioText',
+            'question',
+            'options',
+            'correctIndex',
+            'explanationVi',
+            'focusWord',
+            'focusMeaningVi',
+          ],
+        },
+        heavyWriting: {
+          type: Type.OBJECT,
+          properties: {
+            promptVi: { type: Type.STRING },
+            targetKeywords: { type: Type.ARRAY, items: { type: Type.STRING } },
+            sampleAnswer: { type: Type.STRING },
+            focusWord: { type: Type.STRING },
+            focusMeaningVi: { type: Type.STRING },
+          },
+          required: [
+            'promptVi',
+            'targetKeywords',
+            'sampleAnswer',
+            'focusWord',
+            'focusMeaningVi',
+          ],
+        },
+        parryChallenge: mcSchema,
+        dodgeChallenge: mcSchema,
+      },
+      required: [
+        'stageNumber',
+        'monsterNameVi',
+        'monsterSubtitle',
+        'normalReading',
+        'normalListening',
+        'heavyWriting',
+        'parryChallenge',
+        'dodgeChallenge',
+      ],
+    };
+
+    const prompt = [
+      `Design a 5-stage Custom English Learning RPG Dungeon for LexiQuest.`,
+      `Target CEFR Level: ${cefrLevel}`,
+      cleanTopic ? `User Topic / Goal: ${cleanTopic}` : `User Goal: Master the provided vocabulary list`,
+      cleanVocab.length > 0
+        ? `Must weave these user vocabulary words across the 5 stages: ${cleanVocab.join(', ')}`
+        : `Choose practical, high-value vocabulary fitting the topic.`,
+      ``,
+      `Requirements:`,
+      `- Generate EXACTLY 5 stages (stageNumber 1 to 5). Stage 5 is the Final Boss with harder questions.`,
+      `- Every stage has a themed Vietnamese fantasy monster name (monsterNameVi) & short English title (monsterSubtitle).`,
+      `- Keep passages crisp (1-2 natural English sentences). clueSubstring MUST appear verbatim inside passage.`,
+      `- All questions and explanationVi MUST be in clear Vietnamese. Options can be English or Vietnamese depending on the question, ALWAYS 4 distinct options.`,
+      `- heavyWriting has promptVi in Vietnamese, 2-3 English targetKeywords, and a natural sampleAnswer.`,
+      `- dodgeChallenge is the trickiest grammar/context question of that stage.`,
+    ].join('\n');
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            titleVi: { type: Type.STRING },
+            topicEn: { type: Type.STRING },
+            stages: {
+              type: Type.ARRAY,
+              items: stageSchema,
+            },
+          },
+          required: ['titleVi', 'topicEn', 'stages'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const rawStages = Array.isArray(parsed.stages) ? parsed.stages.slice(0, 5) : [];
+
+    if (rawStages.length === 0) {
+      throw new Error('AI không trả về đủ dữ liệu màn chơi.');
+    }
+
+    const stages = rawStages.map((s: any, i: number) => {
+      const nr = normalizeOptions(s.normalReading?.options, s.normalReading?.correctIndex);
+      const nl = normalizeOptions(s.normalListening?.options, s.normalListening?.correctIndex);
+      const pc = normalizeOptions(s.parryChallenge?.options, s.parryChallenge?.correctIndex);
+      const dc = normalizeOptions(s.dodgeChallenge?.options, s.dodgeChallenge?.correctIndex);
+      return {
+        stageNumber: i + 1,
+        monsterNameVi: String(s.monsterNameVi || `Quái Vật Ải ${i + 1}`),
+        monsterSubtitle: String(s.monsterSubtitle || `Stage ${i + 1} Guardian`),
+        normalReading: { ...s.normalReading, ...nr },
+        normalListening: { ...s.normalListening, ...nl },
+        heavyWriting: {
+          ...s.heavyWriting,
+          targetKeywords: Array.isArray(s.heavyWriting?.targetKeywords)
+            ? s.heavyWriting.targetKeywords.slice(0, 4)
+            : [],
+        },
+        parryChallenge: { ...s.parryChallenge, ...pc },
+        dodgeChallenge: { ...s.dodgeChallenge, ...dc },
+      };
+    });
+
+    return res.json({
+      titleVi: String(parsed.titleVi || cleanTopic || 'Hầm Ngục Từ Vựng'),
+      topicEn: String(parsed.topicEn || cleanTopic || 'Custom Vocabulary Dungeon'),
+      cefrLevel: String(cefrLevel),
+      stages,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Lỗi tạo Hầm Ngục AI.';
+    console.error('[custom-dungeon error]', message);
+    return res.status(502).json({
+      error: `Không thể tạo Hầm Ngục AI: ${message}`,
+    });
+  }
+});
+
+// 5. Grammar Doctor AI: Phân tích thói quen sai ngữ pháp & tạo 3 bài tập sửa lỗi nhanh
+app.post('/api/ai/grammar-doctor', async (req, res) => {
+  try {
+    const limit = checkRateLimit(req, 'grammar_doctor', 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bác Sĩ Ngữ Pháp đang nghỉ một chút. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
+      });
+    }
+
+    const { writingHistory = [], weakWords = [], skillSummary = {} } = req.body ?? {};
+
+    const writings = Array.isArray(writingHistory) ? writingHistory.slice(0, 10) : [];
+    const words = Array.isArray(weakWords) ? weakWords.slice(0, 12) : [];
+
+    if (writings.length === 0 && words.length === 0) {
+      return res.status(400).json({
+        error: 'Chưa đủ dữ liệu để phân tích. Hãy viết ít nhất 1 câu Trọng Kích hoặc chơi vài lượt trước nhé!',
+      });
+    }
+
+    const ai = createAiClient();
+
+    const writingDump = writings
+      .map(
+        (w: any, idx: number) =>
+          `${idx + 1}. Player wrote: "${String(w.sentence || '')}" | Corrected: "${String(
+            w.correctedSentence || ''
+          )}" | Score: ${Number(w.score || 0)}`
+      )
+      .join('\n');
+
+    const prompt = [
+      `You are the "Grammar Doctor" (Bác Sĩ Ngữ Pháp) for a Vietnamese English learner playing LexiQuest.`,
+      `Skill accuracy summary: ${JSON.stringify(skillSummary)}`,
+      words.length > 0 ? `Frequently missed words: ${words.join(', ')}` : '',
+      writings.length > 0
+        ? `Recent English sentences written by the player:\n${writingDump}`
+        : `No writing sentences yet; base diagnosis on missed vocabulary and skill stats.`,
+      ``,
+      `Respond in Vietnamese with a concise, supportive, actionable diagnosis:`,
+      `- summaryVi: 2-3 sentences diagnosing their main habits and current level.`,
+      `- strengthsVi: 1-2 sentences highlighting what they do well.`,
+      `- patterns: up to 3 specific recurring weakness patterns (e.g. chia thì quá khứ, thiếu s/es, dùng giới từ, lỗi chính tả/từ vựng). Each has titleVi, explanationVi, exampleBad (English), exampleGood (English).`,
+      `- drills: EXACTLY 3 quick-fix multiple choice exercises targeting those exact weaknesses. Each has promptVi (Vietnamese), buggySentence (English sentence with an error or blank), 4 English options, correctIndex (0-3), explanationVi.`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            summaryVi: { type: Type.STRING },
+            strengthsVi: { type: Type.STRING },
+            patterns: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  titleVi: { type: Type.STRING },
+                  explanationVi: { type: Type.STRING },
+                  exampleBad: { type: Type.STRING },
+                  exampleGood: { type: Type.STRING },
+                },
+                required: ['titleVi', 'explanationVi', 'exampleBad', 'exampleGood'],
+              },
+            },
+            drills: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  promptVi: { type: Type.STRING },
+                  buggySentence: { type: Type.STRING },
+                  options: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  correctIndex: { type: Type.INTEGER },
+                  explanationVi: { type: Type.STRING },
+                },
+                required: [
+                  'promptVi',
+                  'buggySentence',
+                  'options',
+                  'correctIndex',
+                  'explanationVi',
+                ],
+              },
+            },
+          },
+          required: ['summaryVi', 'strengthsVi', 'patterns', 'drills'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const drills = Array.isArray(parsed.drills)
+      ? parsed.drills.slice(0, 3).map((d: any) => ({
+          ...d,
+          ...normalizeOptions(d.options, d.correctIndex),
+        }))
+      : [];
+
+    return res.json({
+      summaryVi: String(parsed.summaryVi || 'Đã hoàn tất phân tích ngữ pháp.'),
+      strengthsVi: String(parsed.strengthsVi || ''),
+      patterns: Array.isArray(parsed.patterns) ? parsed.patterns.slice(0, 3) : [],
+      drills,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Lỗi chẩn đoán Bác Sĩ Ngữ Pháp.';
+    console.error('[grammar-doctor error]', message);
+    return res.status(502).json({
+      error: `Không thể chạy Bác Sĩ Ngữ Pháp AI: ${message}`,
+    });
+  }
+});
+
+// 6. Quán Rượu Giao Tiếp (AI Roleplay NPC: Thương nhân mặc cả & Thợ rèn nhiệm vụ ẩn)
+app.post('/api/ai/tavern-chat', async (req, res) => {
+  try {
+    const limit = checkRateLimit(req, 'tavern', 30, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn nói chuyện quá nhanh! Chờ ${limit.retryAfterSec} giây để NPC thở đã nhé.`,
+      });
+    }
+
+    const {
+      npcId = 'merchant',
+      history = [],
+      message = '',
+      currentDiscount = 0,
+      turnCount = 1,
+    } = req.body ?? {};
+
+    if (typeof message !== 'string' || message.trim().length < 2) {
+      return res.status(400).json({ error: 'Hãy nhập hoặc nói một câu tiếng Anh với NPC.' });
+    }
+
+    const cleanMsg = message.trim().slice(0, 350);
+    const safeNpc = npcId === 'blacksmith' ? 'blacksmith' : 'merchant';
+    const recentHistory = Array.isArray(history)
+      ? history
+          .slice(-8)
+          .map(
+            (m: any) =>
+              `${m.role === 'user' ? 'Hero' : 'NPC'}: ${String(m.text || '').slice(0, 220)}`
+          )
+          .join('\n')
+      : '';
+
+    const ai = createAiClient();
+
+    const persona =
+      safeNpc === 'merchant'
+        ? [
+            `You are Barnaby, a witty medieval pixel-RPG merchant in the LexiQuest Tavern selling Hint Scrolls (40g) and Rune Shard Pouches (70g).`,
+            `The Hero is bargaining in English for a discount (current discount: ${Number(currentDiscount) || 0}%, max 50%).`,
+            `- Evaluate the player's English message: if polite, persuasive, natural English, increase discountPercent by +10 to +25 (capped at 50).`,
+            `- If the message is Vietnamese, gibberish, or rude/too short (1 word), keep discountPercent same and gently ask them to bargain in proper English.`,
+            `- Set questCompleted to false.`,
+          ].join('\n')
+        : [
+            `You are Torin, a veteran fantasy blacksmith in the LexiQuest Tavern who gives a secret daily bounty (+60 Gold & +2 Rune Shards) to heroes who hold a natural English conversation (about adventures, training, weapons, or learning goals).`,
+            `This is turn #${Number(turnCount) || 1} of the conversation.`,
+            `- Respond warmly in character in 1-3 short, engaging English sentences and ask a follow-up question.`,
+            `- Set discountPercent to 0.`,
+            `- Set questCompleted to true ONLY when turnCount >= 2 AND the Hero has responded clearly in genuine English with naturalnessScore >= 65.`,
+          ].join('\n');
+
+    const prompt = [
+      persona,
+      recentHistory ? `\nConversation so far:\n${recentHistory}` : '',
+      `\nHero's latest message: "${cleanMsg}"`,
+      ``,
+      `Return JSON with:`,
+      `- npcReplyEn: 1-3 natural, playful English sentences in character.`,
+      `- npcReplyVi: concise Vietnamese translation of npcReplyEn.`,
+      `- naturalnessScore: 0-100 rating of the Hero's English message.`,
+      `- grammarTipVi: 1 short Vietnamese coaching tip (praise or quick correction of their English sentence).`,
+      `- discountPercent: integer 0-50 (for merchant, never lower than ${Number(currentDiscount) || 0}).`,
+      `- questCompleted: boolean (for blacksmith).`,
+      `- mood: "impressed" | "friendly" | "skeptical".`,
+    ].join('\n');
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            npcReplyEn: { type: Type.STRING },
+            npcReplyVi: { type: Type.STRING },
+            naturalnessScore: { type: Type.INTEGER },
+            grammarTipVi: { type: Type.STRING },
+            discountPercent: { type: Type.INTEGER },
+            questCompleted: { type: Type.BOOLEAN },
+            mood: { type: Type.STRING },
+          },
+          required: [
+            'npcReplyEn',
+            'npcReplyVi',
+            'naturalnessScore',
+            'grammarTipVi',
+            'discountPercent',
+            'questCompleted',
+            'mood',
+          ],
+        },
+      },
+    });
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const score = Math.max(0, Math.min(100, Number(parsed.naturalnessScore) || 0));
+    const discount =
+      safeNpc === 'merchant'
+        ? Math.max(
+            Number(currentDiscount) || 0,
+            Math.min(50, Number(parsed.discountPercent) || 0)
+          )
+        : 0;
+
+    return res.json({
+      npcReplyEn: String(parsed.npcReplyEn || 'Welcome, traveler! Tell me more in English.'),
+      npcReplyVi: String(parsed.npcReplyVi || ''),
+      naturalnessScore: score,
+      grammarTipVi: String(parsed.grammarTipVi || ''),
+      discountPercent: discount,
+      questCompleted: safeNpc === 'blacksmith' && Boolean(parsed.questCompleted),
+      mood: ['impressed', 'friendly', 'skeptical'].includes(parsed.mood)
+        ? parsed.mood
+        : 'friendly',
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Lỗi hội thoại NPC Quán Rượu.';
+    console.error('[tavern-chat error]', message);
+    return res.status(502).json({
+      error: `Không thể kết nối NPC Quán Rượu: ${message}`,
     });
   }
 });
