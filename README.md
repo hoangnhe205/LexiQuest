@@ -1,90 +1,31 @@
-# ⚔️ LexiQuest — Game RPG Học Tiếng Anh
+# LexiQuest — Gamified English Learning RPG
 
-**LexiQuest** là web game nhập vai (RPG) kết hợp rèn luyện 4 kỹ năng tiếng Anh (**Nghe – Nói – Đọc – Viết**) theo chuẩn CEFR (A1 – B2). Người chơi hóa thân thành Hiệp sĩ Học giả, chinh phục 108 ải chiến dịch, đối đầu các Boss có cơ chế riêng, ôn tập từ vựng bằng thuật toán lặp lại ngắt quãng (SRS) và leo Tháp Vô Tận đua top cùng người chơi khác.
+**Live Demo:** [https://lexiquest-lwfr.onrender.com](https://lexiquest-lwfr.onrender.com)  
+*(Lưu ý: Server chạy gói Render Free nên nếu không có truy cập trong 15 phút sẽ tự tạm ngủ; lần mở lại đầu tiên cần chờ khoảng 30–50 giây để khởi động.)*
 
----
+**LexiQuest** là web game nhập vai (RPG) kết hợp luyện 4 kỹ năng Tiếng Anh (**Nghe – Nói – Đọc – Viết**), hệ thống ôn tập ngắt quãng (**SRS SM-2**) và đồng bộ tiến độ đám mây qua **Supabase**.
 
-## ✨ Tính năng nổi bật
+## Tính năng chính
 
-- **🗺️ Chiến dịch 108 ải (3 Chương A1 – B2):**
-  - *Chương 1: Thảo Nguyên Thì Thầm (A1 – A2)*
-  - *Chương 2: Thành Phố Bánh Răng (A2 – B1)*
-  - *Chương 3: Thành Cổ Bóng Tối (B1 – B2)*
-- **⚔️ Chiến đấu theo lượt kết hợp 4 kỹ năng:**
-  - **Đòn Thường / Trọng Kích:** Trả lời câu hỏi Đọc hiểu, Nghe hiểu hoặc Viết câu (AI chấm điểm ngữ pháp & từ khóa).
-  - **Phản Đòn (Parry) & Né Tránh (Dodge):** Phản xạ có giới hạn thời gian trước đòn tấn công của quái.
-  - **🎙️ Tuyệt Kỹ Nói (Speaking Skill):** Phát âm chuẩn câu tiếng Anh qua micro để tung đòn kết liễu.
-  - **👑 Cơ chế Boss đặc biệt:** 3 Boss cuối chương với hiệu ứng và thử thách riêng biệt.
-- **📚 Sổ Từ Vựng & Ôn tập SRS (SM-2):**
-  - Tự động lưu từ vựng gặp trong trận chiến kèm phiên âm, nghĩa tiếng Việt, ví dụ và phát âm TTS.
-  - Chế độ **Ôn Flashcard SRS** tự tính lịch ôn (10 phút, 1 ngày, 4 ngày...) và thưởng Vàng + EXP.
-  - Săn **Quái Bóng Tối** để thanh tẩy các từ từng trả lời sai.
-- **🔥 Nhiệm Vụ Ngày & Chuỗi Lửa (Daily Quests & Streak):**
-  - Tự động làm mới 3 nhiệm vụ mỗi ngày và theo dõi chuỗi ngày học liên tiếp.
-- **🗼 Tháp Vô Tận & Bảng Xếp Hạng (Endless Tower):**
-  - Leo tầng vô hạn với quái vật mạnh dần theo từng tầng và lưu kỷ lục lên Bảng Xếp Hạng Supabase.
-- **☁️ Đồng bộ Cloud Save (Supabase):**
-  - Lưu và tải toàn bộ tiến độ nhân vật, trang bị, 108 ải và Sổ từ vựng giữa nhiều thiết bị bằng **Mã Đồng Bộ cá nhân**.
+- **Chiến đấu theo lượt & 4 cơ chế hành động:**
+  - **Đòn Thường / Trọng Kích:** Trả lời câu hỏi Đọc hiểu, Nghe hiểu hoặc đặt câu Viết tiếng Anh được AI chấm điểm ngữ pháp & từ vựng theo thời gian thực.
+  - **Đỡ đòn (Parry) & Né đòn (Dodge):** Phản xạ giải nhanh trong thời gian giới hạn khi quái tung chiêu.
+  - **Tuyệt Kỹ Nói (Speaking Skill):** Luyện phát âm trực tiếp qua micro trình duyệt để tung đòn sát thương lớn.
+- **Chiến dịch 3 Chương — 108 Ải:** Lộ trình tăng dần từ **A1 đến B2** kèm cơ chế Boss đa giai đoạn.
+- **Sổ Từ Vựng & Flashcard SRS (SM-2):** Tự động lưu từ vựng gặp trong trận, tính lịch ôn tập ngắt quãng và săn **Quái Bóng Tối** để thanh tẩy các từ từng trả lời sai.
+- **Nhiệm Vụ Ngày & Chuỗi Lửa (Streak):** Tự động làm mới mỗi ngày để nhận Vàng, Mảnh Cổ Ngữ và Cuộn Gợi Ý.
+- **Tháp Vô Tận & Bảng Xếp Hạng:** Leo tầng vô hạn với độ khó tăng tiến, ghi danh Top 15 lên Supabase.
+- **Đồng bộ Cloud (Supabase):** Lưu và khôi phục toàn bộ file save giữa nhiều thiết bị bằng mã đồng bộ cá nhân.
 
----
-
-## 🛠️ Công nghệ sử dụng
+## Công nghệ sử dụng
 
 - **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Backend / AI:** Node.js (`tsx`), Google Gemini API (chấm điểm Viết, tạo quái AI, TTS)
-- **Database / Cloud:** Supabase (PostgreSQL + Row Level Security)
+- **Backend:** Node.js, Express (`tsx server.ts`), Google Gemini API (chấm điểm Viết & phát âm TTS)
+- **Database / Cloud:** Supabase (`hero_saves`, `tower_leaderboard`)
+- **Deploy:** Render
 
----
+## Cài đặt & Chạy cục bộ
 
-## 🚀 Hướng dẫn cài đặt & chạy Local
-
-### 1. Clone dự án & cài đặt thư viện
-```bash
-git clone https://github.com/<username>/LexiQuest-Web.git
-cd LexiQuest-Web
-npm install --legacy-peer-deps
-```
-
-### 2. Cấu hình biến môi trường (`.env`)
-Tạo file `.env` ở thư mục gốc và điền các key của bạn:
-```env
-GEMINI_API_KEY=your_gemini_api_key
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
-```
-
-### 3. Khởi tạo bảng trên Supabase (SQL Editor)
-Chạy đoạn SQL sau trong **Supabase → SQL Editor** để bật Cloud Save và Bảng Xếp Hạng:
-```sql
--- Bảng lưu tiến độ Cloud Save
-create table if not exists hero_saves (
-  sync_code text primary key,
-  save_data jsonb not null,
-  updated_at timestamptz default now()
-);
-alter table hero_saves enable row level security;
-create policy "Allow public read/write by sync_code"
-on hero_saves for all using (true) with check (true);
-
--- Bảng Xếp Hạng Tháp Vô Tận
-create table if not exists tower_leaderboard (
-  player_name text primary key,
-  best_floor int not null default 0,
-  hero_level int not null default 1,
-  updated_at timestamptz default now()
-);
-alter table tower_leaderboard enable row level security;
-create policy "Allow public read/write leaderboard"
-on tower_leaderboard for all using (true) with check (true);
-```
-
-### 4. Chạy server phát triển
-```bash
-npm run dev
-```
-Mở trình duyệt tại **`http://localhost:3000`** để bắt đầu chơi.
-
----
-
-## 📄 Giấy phép
-Dự án phục vụ mục đích học tập và rèn luyện tiếng Anh.
+1. Cài đặt thư viện:
+   ```bash
+   npm install
