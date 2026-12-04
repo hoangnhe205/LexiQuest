@@ -140,7 +140,7 @@ export type SpriteType =
   | 'obsidian_dragon'
   | 'shadow_mimic';
 
-export type GameView = 'TITLE' | 'MAP' | 'BATTLE' | 'FORGE' | 'LEXICON' | 'ANALYTICS';
+export type GameView = 'TITLE' | 'MAP' | 'TOWN' | 'BATTLE' | 'FORGE' | 'LEXICON' | 'ANALYTICS';
 
 export interface GearPerk {
   slowAudioFree?: boolean;

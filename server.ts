@@ -10,7 +10,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
 
@@ -851,7 +851,94 @@ app.post('/api/ai/tavern-chat', async (req, res) => {
     });
   }
 });
+// 7. Snap-to-Dungeon: Quét ảnh vở ghi chép / slide tài liệu trích xuất từ vựng tiếng Anh
+app.post('/api/ai/scan-vocab-image', async (req, res) => {
+  try {
+    const limit = checkRateLimit(req, 'scan_image', 10, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn quét ảnh quá nhanh. Vui lòng thử lại sau ${limit.retryAfterSec} giây.`,
+      });
+    }
 
+    const { imageBase64, mimeType = 'image/jpeg' } = req.body ?? {};
+    if (typeof imageBase64 !== 'string' || imageBase64.length < 100) {
+      return res.status(400).json({ error: 'Dữ liệu hình ảnh không hợp lệ.' });
+    }
+
+    const cleanBase64 = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+    const safeMime = allowedMimes.includes(mimeType) ? mimeType : 'image/jpeg';
+
+    const ai = createAiClient();
+
+    const prompt = [
+      `Analyze this study image (notes, textbook page, vocabulary table, or slide) for an English learning RPG.`,
+      `Extract up to 20 important English vocabulary words or short phrases visible in the image.`,
+      `Return JSON with:`,
+      `- suggestedTopic: concise Vietnamese/English title describing the topic of this study material (e.g. "Từ vựng IELTS Environment", "Ôn tập TOEIC Văn phòng").`,
+      `- cefrLevel: one of "A1-A2", "B1", "B1-B2", or "B2" estimated from the vocabulary difficulty.`,
+      `- vocabList: array of 3 to 20 clean English words/phrases extracted from the image (lowercase or standard capitalization, no numbering/bullets).`,
+      `- noteVi: 1 short Vietnamese sentence summarizing what was scanned.`,
+    ].join('\n');
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { inlineData: { mimeType: safeMime, data: cleanBase64 } },
+            { text: prompt },
+          ],
+        },
+      ],
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            suggestedTopic: { type: Type.STRING },
+            cefrLevel: { type: Type.STRING },
+            vocabList: { type: Type.ARRAY, items: { type: Type.STRING } },
+            noteVi: { type: Type.STRING },
+          },
+          required: ['suggestedTopic', 'cefrLevel', 'vocabList', 'noteVi'],
+        },
+      },
+    });
+
+    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const vocabList = Array.isArray(parsed.vocabList)
+      ? parsed.vocabList
+          .map((w: unknown) => String(w ?? '').trim())
+          .filter((w: string) => w.length >= 2 && w.length <= 45)
+          .slice(0, 20)
+      : [];
+
+    if (vocabList.length === 0) {
+      return res.status(400).json({
+        error: 'Không tìm thấy từ vựng tiếng Anh rõ nét trong ảnh. Hãy chụp gần và sáng hơn nhé.',
+      });
+    }
+
+    const validCefr = ['A1-A2', 'B1', 'B1-B2', 'B2'];
+    const cefrLevel = validCefr.includes(parsed.cefrLevel) ? parsed.cefrLevel : 'B1';
+
+    return res.json({
+      suggestedTopic: String(parsed.suggestedTopic || 'Từ vựng quét từ tài liệu'),
+      cefrLevel,
+      vocabList,
+      noteVi: String(parsed.noteVi || `Đã trích xuất ${vocabList.length} từ vựng từ ảnh.`),
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Lỗi quét ảnh bằng AI.';
+    console.error('[scan-vocab-image error]', message);
+    return res.status(502).json({
+      error: `Không thể đọc ảnh qua Gemini AI: ${message}`,
+    });
+  }
+});
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 

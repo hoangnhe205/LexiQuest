@@ -1218,7 +1218,85 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     isTutorial && activeTutorialGuide?.mode === 'player_heavy';
   const heavyLockedByTutorial =
     isTutorial && activeTutorialGuide?.mode === 'player_normal';
+  // Phím tắt bàn phím PC: 1-2 chọn chiêu, 1-4 chọn đáp án, Space phát Audio, Enter tiếp tục
+  const shortcutRef = useRef({
+    phase,
+    activeChallenge,
+    outcome,
+    normalLockedByTutorial,
+    heavyLockedByTutorial,
+    audioLoading,
+    handleSelectAttackStance,
+    handleSelectChoice,
+    handlePlayListeningAudio,
+    handleContinueAfterFeedback,
+  });
+  shortcutRef.current = {
+    phase,
+    activeChallenge,
+    outcome,
+    normalLockedByTutorial,
+    heavyLockedByTutorial,
+    audioLoading,
+    handleSelectAttackStance,
+    handleSelectChoice,
+    handlePlayListeningAudio,
+    handleContinueAfterFeedback,
+  };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) {
+        return;
+      }
+
+      const s = shortcutRef.current;
+      if (s.outcome) return;
+
+      if (s.phase === 'PLAYER_SELECT') {
+        if (e.key === '1' && !s.normalLockedByTutorial) {
+          e.preventDefault();
+          s.handleSelectAttackStance('normal');
+        } else if (e.key === '2' && !s.heavyLockedByTutorial) {
+          e.preventDefault();
+          s.handleSelectAttackStance('heavy');
+        }
+        return;
+      }
+
+      if (
+        (s.phase === 'PLAYER_CHALLENGE' || s.phase === 'ENEMY_DEFENSE') &&
+        s.activeChallenge &&
+        s.activeChallenge.skill !== 'writing'
+      ) {
+        if (['1', '2', '3', '4'].includes(e.key)) {
+          const idx = Number(e.key) - 1;
+          if (idx < s.activeChallenge.options.length) {
+            e.preventDefault();
+            s.handleSelectChoice(idx);
+          }
+        } else if (
+          e.code === 'Space' &&
+          s.activeChallenge.skill === 'listening' &&
+          !s.audioLoading
+        ) {
+          e.preventDefault();
+          s.handlePlayListeningAudio(false);
+        }
+        return;
+      }
+
+      if (s.phase === 'TURN_FEEDBACK' && (e.key === 'Enter' || e.code === 'Space')) {
+        e.preventDefault();
+        s.handleContinueAfterFeedback();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
   return (
@@ -2155,6 +2233,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               )}
             </div>
           )}
+        <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
+          <span>
+            Phím tắt PC: [1] Đánh Thường · [2] Trọng Kích · [1–4] Chọn đáp án A–D
+          </span>
+          <span>[Space] Phát lại Audio · [Enter] Tiếp tục</span>
+        </div>
       </section>
 
       {/* Victory / Defeat Loot & Tower Augment Picker Modal */}

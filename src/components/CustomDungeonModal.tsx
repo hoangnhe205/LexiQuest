@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
+  Camera,
   Check,
   CheckCircle2,
   Compass,
@@ -91,6 +92,39 @@ function loadSavedDungeons(): StoredCustomDungeon[] {
   }
 }
 
+// Nén ảnh chụp điện thoại/máy tính xuống tối đa 1400px JPEG để gửi lên AI siêu nhanh
+function compressImageToJpegBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không thể đọc file ảnh.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('File ảnh bị lỗi hoặc không được hỗ trợ.'));
+      img.onload = () => {
+        const maxSide = 1400;
+        let { width, height } = img;
+        if (width > maxSide || height > maxSide) {
+          const ratio = Math.min(maxSide / width, maxSide / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Trình duyệt không hỗ trợ xử lý ảnh.'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   clearedStageIds,
   onStartEncounter,
@@ -109,6 +143,11 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   const [cefrLevel, setCefrLevel] = useState('B1');
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Snap-to-Dungeon state
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [scanningImage, setScanningImage] = useState(false);
+  const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
 
   // Workshop state
   const [importCode, setImportCode] = useState('');
@@ -132,6 +171,48 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     }
   }, [leftTab]);
 
+  const handleScanImageFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+
+    setScanningImage(true);
+    setError(null);
+    setWorkshopNotice(null);
+
+    try {
+      const dataUrl = await compressImageToJpegBase64(file);
+      setScanPreviewUrl(dataUrl);
+
+      const res = await fetch('/api/ai/scan-vocab-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: dataUrl,
+          mimeType: 'image/jpeg',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Không thể quét ảnh tài liệu.');
+      }
+
+      if (data.suggestedTopic) setTopic(data.suggestedTopic);
+      if (data.cefrLevel) setCefrLevel(data.cefrLevel);
+      if (Array.isArray(data.vocabList) && data.vocabList.length > 0) {
+        setVocabText(data.vocabList.join(', '));
+      }
+      setWorkshopNotice(
+        data.noteVi ||
+          `Đã quét được ${data.vocabList?.length ?? 0} từ vựng! Kiểm tra lại rồi bấm "Khởi tạo Hầm Ngục 5 Ải".`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Lỗi quét ảnh bằng Gemini AI.');
+    } finally {
+      setScanningImage(false);
+    }
+  };
+
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
     const vocabList = vocabText
@@ -142,7 +223,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
     if (!topic.trim() && vocabList.length < 3) {
       setError(
-        'Hãy nhập chủ đề hoặc dán tối thiểu 3 từ vựng tiếng Anh (cách nhau bằng dấu phẩy hoặc xuống dòng).'
+        'Hãy nhập chủ đề, quét ảnh tài liệu, hoặc dán tối thiểu 3 từ vựng tiếng Anh.'
       );
       return;
     }
@@ -249,6 +330,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
       setSelectedDungeonId(newDungeon.id);
       setTopic('');
       setVocabText('');
+      setScanPreviewUrl(null);
     } catch (err: unknown) {
       setError(
         err instanceof Error ? err.message : 'Lỗi kết nối khi tạo Hầm Ngục AI.'
@@ -288,7 +370,9 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     const existing = dungeons.find((d) => d.shareCode === rec.share_code);
     if (existing) {
       setSelectedDungeonId(existing.id);
-      setWorkshopNotice(`Hầm Ngục mã ${rec.share_code} đã có sẵn trong danh sách của bạn.`);
+      setWorkshopNotice(
+        `Hầm Ngục mã ${rec.share_code} đã có sẵn trong danh sách của bạn.`
+      );
       return;
     }
 
@@ -359,10 +443,10 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
           <Compass className="w-6 h-6 text-emerald-400 shrink-0" />
           <div>
             <h2 className="font-pixel text-base sm:text-lg text-white">
-              Hầm Ngục Tự Tạo AI & Workshop Mã 6 Ký Tự
+              Hầm Ngục Tự Tạo AI · Quét Ảnh & Workshop
             </h2>
             <p className="text-xs text-slate-400">
-              Tạo hầm ngục ôn thi 5 ải bằng AI, hoặc chia sẻ / nhập mã Workshop 6 ký tự để leo cùng bạn bè.
+              Chụp ảnh tài liệu ôn thi, nhập chủ đề tạo 5 ải bằng AI, hoặc nhập mã 6 ký tự từ bạn bè.
             </p>
           </div>
         </div>
@@ -381,7 +465,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Left Panel: Switch between Create AI & Workshop Code */}
+          {/* Left Panel: Switch between Create AI (with Snap-to-Dungeon) & Workshop */}
           <div className="lg:col-span-5 bg-[#121624] border border-[#343e5c] p-4 space-y-4">
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -397,7 +481,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Tạo bằng AI</span>
+                <span>Tạo AI / Quét Ảnh</span>
               </button>
 
               <button
@@ -419,6 +503,53 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
             {leftTab === 'create' ? (
               <form onSubmit={handleGenerate} className="space-y-3.5">
+                {/* Snap-to-Dungeon Image Upload */}
+                <div className="p-3 bg-[#181e30] border border-dashed border-amber-400/60 space-y-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleScanImageFile}
+                    className="hidden"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                      <Camera className="w-4 h-4 shrink-0" />
+                      <span>Quét ảnh vở / slide bài giảng</span>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={scanningImage || generating}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="pixel-btn px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {scanningImage ? 'Đang quét...' : 'Chọn / Chụp ảnh'}
+                    </button>
+                  </div>
+
+                  {scanningImage ? (
+                    <div className="flex items-center gap-2 text-[11px] text-amber-200">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Gemini Vision đang trích xuất từ vựng tiếng Anh từ ảnh...</span>
+                    </div>
+                  ) : scanPreviewUrl ? (
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <img
+                        src={scanPreviewUrl}
+                        alt="Ảnh tài liệu vừa quét"
+                        className="w-12 h-12 object-cover border border-amber-400/50 shrink-0"
+                      />
+                      <span className="text-[11px] text-slate-300">
+                        Đã điền từ vựng từ ảnh vào ô bên dưới. Bạn có thể chỉnh sửa thêm trước khi tạo ải.
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-400">
+                      Tải ảnh chụp bảng từ vựng, trang sách hoặc slide tiếng Anh để AI tự nhặt từ tạo màn chơi.
+                    </p>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap gap-1.5">
                   {TOPIC_PRESETS.map((p) => (
                     <button
@@ -450,7 +581,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="block text-xs text-slate-300 font-semibold">
-                    Hoặc dán danh sách từ vựng cần ôn (tối đa 20 từ)
+                    Danh sách từ vựng cần ôn (tự điền từ ảnh hoặc dán tay)
                   </label>
                   <textarea
                     rows={3}
@@ -485,7 +616,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
                 <button
                   type="submit"
-                  disabled={generating}
+                  disabled={generating || scanningImage}
                   className="pixel-btn w-full py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55"
                 >
                   {generating ? (
@@ -551,8 +682,11 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                               {rec.title_vi}
                             </div>
                             <div className="text-[11px] font-mono-num text-slate-400">
-                              Mã <span className="text-sky-300 font-bold">{rec.share_code}</span> ·{' '}
-                              {rec.cefr_level} · {rec.play_count} lượt
+                              Mã{' '}
+                              <span className="text-sky-300 font-bold">
+                                {rec.share_code}
+                              </span>{' '}
+                              · {rec.cefr_level} · {rec.play_count} lượt
                             </div>
                           </div>
                           <button
@@ -580,7 +714,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                   Chưa có Hầm Ngục Tự Tạo nào
                 </div>
                 <p className="text-xs text-slate-500">
-                  Chọn 1 chủ đề bên trái để AI tạo 5 ải, hoặc chuyển sang tab Workshop để nhập mã 6 ký tự của bạn bè.
+                  Quét ảnh vở học hoặc chọn 1 chủ đề bên trái để AI tạo 5 ải ngay lập tức.
                 </p>
               </div>
             ) : (
@@ -629,11 +763,11 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                         </div>
                         <div className="text-xs text-slate-400">
                           {activeDungeon.topicEn} · {activeDungeon.cefrLevel}
-                          {activeDungeon.authorName && ` · Tác giả: ${activeDungeon.authorName}`}
+                          {activeDungeon.authorName &&
+                            ` · Tác giả: ${activeDungeon.authorName}`}
                         </div>
                       </div>
 
-                      {/* Workshop Share Button / 6-Char Code Badge */}
                       {activeDungeon.shareCode ? (
                         <button
                           type="button"
@@ -700,7 +834,8 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                                 {enc.nameVi}
                               </div>
                               <div className="text-[11px] font-mono-num text-slate-400">
-                                HP {enc.maxHp} · ATK {enc.atk} · +{enc.rewardXp} EXP · +{enc.rewardGold}V
+                                HP {enc.maxHp} · ATK {enc.atk} · +{enc.rewardXp} EXP · +
+                                {enc.rewardGold}V
                               </div>
                             </div>
 

@@ -16,6 +16,7 @@ import { GhostArenaModal } from './components/GhostArenaModal';
 import { LexiconView } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
+import { TownHubView } from './components/TownHubView';
 import { TopBar } from './components/TopBar';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldMapView } from './components/WorldMapView';
@@ -684,15 +685,44 @@ export default function App() {
         onOpenCloudSync={() => setCloudModalOpen(true)}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={countClaimableDailyQuests(hero)}
-        onOpenTower={() => setTowerModalOpen(true)}
         onOpenDailyQuests={() => setDailyModalOpen(true)}
-        onOpenCustomDungeon={() => setCustomDungeonModalOpen(true)}
-        onOpenTavern={() => setTavernModalOpen(true)}
-        onOpenWorldBoss={() => setWorldBossModalOpen(true)}
-        onOpenGhostArena={() => setGhostArenaModalOpen(true)}
       />
 
       <main className="flex-1 pb-16">
+        {view === 'TOWN' && (
+          <TownHubView
+            hero={hero}
+            claimableQuests={countClaimableDailyQuests(hero)}
+            onOpenWorldBoss={() => {
+              sfx.click(hero.soundEnabled);
+              setWorldBossModalOpen(true);
+            }}
+            onOpenGhostArena={() => {
+              sfx.click(hero.soundEnabled);
+              setGhostArenaModalOpen(true);
+            }}
+            onOpenTower={() => {
+              sfx.click(hero.soundEnabled);
+              setTowerModalOpen(true);
+            }}
+            onOpenCustomDungeon={() => {
+              sfx.click(hero.soundEnabled);
+              setCustomDungeonModalOpen(true);
+            }}
+            onOpenTavern={() => {
+              sfx.click(hero.soundEnabled);
+              setTavernModalOpen(true);
+            }}
+            onOpenDailyQuests={() => {
+              sfx.click(hero.soundEnabled);
+              setDailyModalOpen(true);
+            }}
+            onOpenCloudSync={() => {
+              sfx.click(hero.soundEnabled);
+              setCloudModalOpen(true);
+            }}
+          />
+        )}
         {view === 'MAP' && (
           <WorldMapView
             hero={hero}
