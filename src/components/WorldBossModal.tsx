@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { decoratePlayerName } from '../utils/companionsAndAchievements';
 import {
   AlertTriangle,
   Clock,
@@ -56,9 +57,9 @@ export const WorldBossModal: React.FC<WorldBossModalProps> = ({
   }, []);
 
   const handleLaunchRaid = () => {
-    const clean = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
-    savePlayerName(clean);
-    onStartWorldBossRaid(clean);
+  const clean = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
+  savePlayerName(clean);
+  onStartWorldBossRaid(decoratePlayerName(clean, hero));
   };
 
   const hpPct = boss

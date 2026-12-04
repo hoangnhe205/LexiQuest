@@ -5,6 +5,7 @@ import {
   Cloud,
   Coins,
   Compass,
+  Crown,
   Flame,
   MessageSquare,
   ScrollText,
@@ -14,10 +15,19 @@ import {
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import { getArenaRank, getCurrentWeekInfo } from '../utils/community';
+import {
+  ACHIEVEMENTS,
+  COMPANIONS,
+  countGoldMasteryWords,
+  getCompanionStage,
+  getEquippedTitle,
+} from '../utils/companionsAndAchievements';
+import { CompanionSprite } from './CompanionModal';
 
 interface TownHubViewProps {
   hero: HeroSaveState;
   claimableQuests: number;
+  claimableAchievements: number;
   onOpenWorldBoss: () => void;
   onOpenGhostArena: () => void;
   onOpenTower: () => void;
@@ -25,6 +35,8 @@ interface TownHubViewProps {
   onOpenTavern: () => void;
   onOpenDailyQuests: () => void;
   onOpenCloudSync: () => void;
+  onOpenCompanion: () => void;
+  onOpenAchievements: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -41,6 +53,7 @@ function getLocalArenaRating(): number {
 export const TownHubView: React.FC<TownHubViewProps> = ({
   hero,
   claimableQuests,
+  claimableAchievements,
   onOpenWorldBoss,
   onOpenGhostArena,
   onOpenTower,
@@ -48,6 +61,8 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenTavern,
   onOpenDailyQuests,
   onOpenCloudSync,
+  onOpenCompanion,
+  onOpenAchievements,
 }) => {
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
@@ -56,16 +71,35 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const activeRunFloor = hero.towerCurrentFloor ?? 0;
   const activeAugCount = hero.towerRunAugments?.length ?? 0;
 
+  const goldWords = countGoldMasteryWords(hero);
+  const petStage = getCompanionStage(goldWords);
+  const activePet = hero.companionId ? COMPANIONS[hero.companionId] : null;
+  const equippedTitle = getEquippedTitle(hero);
+  const claimedAchCount = hero.claimedAchievementIds?.length ?? 0;
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
       {/* Header & Hero Resource Strip */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="font-pixel text-xl sm:text-2xl text-amber-400">
-            Đại Sảnh Thị Trấn LexiQuest
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-pixel text-xl sm:text-2xl text-amber-400">
+              Đại Sảnh Thị Trấn LexiQuest
+            </h1>
+            {equippedTitle && (
+              <span
+                className="font-pixel text-xs px-2.5 py-0.5 bg-[#181e30] border"
+                style={{
+                  color: equippedTitle.titleColor,
+                  borderColor: equippedTitle.titleColor,
+                }}
+              >
+                [{equippedTitle.titleVi}]
+              </span>
+            )}
+          </div>
           <p className="text-sm text-slate-400">
-            Trung tâm hội tụ các hoạt động AI, Leo Tháp Roguelike, Boss Thế Giới và Đấu Trường cộng đồng.
+            Trung tâm hội tụ Linh Thú, Thành Tựu, Hầm Ngục AI, Leo Tháp Roguelike, Boss Thế Giới và Đấu Trường cộng đồng.
           </p>
         </div>
 
@@ -88,8 +122,88 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       </div>
 
       {/* Main Activity Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {/* 1. Hầm Ngục Tự Tạo AI & Quét Ảnh */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* 1. Linh Thú Đồng Hành */}
+        <button
+          type="button"
+          onClick={onOpenCompanion}
+          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-teal-400/60 hover:border-teal-300 transition-colors cursor-pointer group"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-11 h-11 bg-teal-950/70 border border-teal-400/60 flex items-center justify-center">
+                {activePet ? (
+                  <CompanionSprite
+                    companionId={activePet.id}
+                    stage={petStage}
+                    size={36}
+                  />
+                ) : (
+                  <Sparkles className="w-6 h-6 text-teal-300" />
+                )}
+              </div>
+              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-teal-400/50 text-teal-300">
+                Cấp {petStage}/3 · {goldWords} từ Vàng
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-teal-300 transition-colors">
+                Linh Thú Đồng Hành
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {activePet
+                  ? `Đang xuất trận: ${activePet.stageNamesVi[petStage - 1]} (${activePet.activeSkillNameVi}).`
+                  : 'Chọn 1 trong 3 Linh Thú để ra trận cùng kỹ năng kích hoạt 1 lần/trận!'}
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs font-mono-num text-teal-300 font-semibold border-t border-[#2c3654] pt-3">
+            {activePet ? 'Đổi Linh Thú & xem tiến hóa →' : 'Chọn Linh Thú miễn phí →'}
+          </div>
+        </button>
+
+        {/* 2. Thành Tựu & Danh Hiệu */}
+        <button
+          type="button"
+          onClick={onOpenAchievements}
+          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-yellow-500/60 hover:border-yellow-400 transition-colors cursor-pointer group relative"
+        >
+          {claimableAchievements > 0 && (
+            <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
+              +{claimableAchievements} mốc mới!
+            </span>
+          )}
+
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="w-11 h-11 bg-yellow-950/70 border border-yellow-400/60 flex items-center justify-center text-yellow-300">
+                <Crown className="w-6 h-6" />
+              </div>
+              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-yellow-400/50 text-yellow-300">
+                {claimedAchCount}/{ACHIEVEMENTS.length} mốc
+              </span>
+            </div>
+
+            <div className="space-y-1">
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-yellow-300 transition-colors">
+                Thành Tựu & Danh Hiệu
+              </h2>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Nhận Vàng, Mảnh Cổ Ngữ và đeo Danh Hiệu màu sắc hiển thị nổi bật trên mọi Bảng Xếp Hạng.
+              </p>
+            </div>
+          </div>
+
+          <div className="text-xs font-mono-num text-yellow-300 font-semibold border-t border-[#2c3654] pt-3">
+            {claimableAchievements > 0
+              ? `Nhận ngay ${claimableAchievements} thành tựu →`
+              : 'Xem bảng thành tựu & danh hiệu →'}
+          </div>
+        </button>
+
+        {/* 3. Hầm Ngục Tự Tạo AI & Quét Ảnh */}
         <button
           type="button"
           onClick={onOpenCustomDungeon}
@@ -102,26 +216,26 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               </div>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">
                 <Camera className="w-3 h-3" />
-                MỚI: Quét Ảnh Vở Học
+                Quét Ảnh AI
               </span>
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-emerald-300 transition-colors">
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-emerald-300 transition-colors">
                 Hầm Ngục AI & Workshop
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Chụp ảnh vở ghi chép/slide ôn thi hoặc nhập chủ đề để Gemini AI xây ngay Hầm Ngục 5 ải. Chia sẻ mã 6 ký tự cho bạn bè.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Chụp ảnh vở ghi chép hoặc nhập chủ đề để AI tạo 5 ải ôn thi. Chia sẻ mã 6 ký tự cho bạn bè.
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-emerald-400 font-semibold border-t border-[#2c3654] pt-3">
-            Tạo 5 ải tùy biến · Quét ảnh · Mã Workshop →
+            Tạo 5 ải · Quét ảnh · Workshop →
           </div>
         </button>
 
-        {/* 2. Tháp Vô Tận Roguelike */}
+        {/* 4. Tháp Vô Tận Roguelike */}
         <button
           type="button"
           onClick={onOpenTower}
@@ -138,23 +252,23 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-amber-300 transition-colors">
-                Tháp Vô Tận (Roguelike)
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-amber-300 transition-colors">
+                Tháp Vô Tận
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Leo tầng không giới hạn, chọn Lõi Nâng Cấp (Augments) sau mỗi tầng và ghi danh Top 15 toàn server.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Leo tầng Roguelike chọn Lõi Nâng Cấp, mở Phòng Sự Kiện Bí Ẩn và ghi danh Top 15.
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-amber-300 font-semibold border-t border-[#2c3654] pt-3">
             {activeRunFloor > 0
-              ? `Đang leo dở Tầng ${activeRunFloor} (${activeAugCount} Lõi) →`
-              : 'Bắt đầu lượt leo mới từ Tầng 1 →'}
+              ? `Tiếp tục Tầng ${activeRunFloor} (${activeAugCount} Lõi) →`
+              : 'Bắt đầu lượt leo từ Tầng 1 →'}
           </div>
         </button>
 
-        {/* 3. Boss Thế Giới Hàng Tuần */}
+        {/* 5. Boss Thế Giới Hàng Tuần */}
         <button
           type="button"
           onClick={onOpenWorldBoss}
@@ -166,16 +280,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <Skull className="w-6 h-6" />
               </div>
               <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-rose-500/20 border border-rose-400/50 text-rose-300">
-                500.000 HP Chung
+                500.000 HP
               </span>
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-rose-300 transition-colors">
-                Boss Thế Giới Tuần Này
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-rose-300 transition-colors">
+                Boss Thế Giới
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Hợp sức cùng toàn server hạ gục <strong className="text-rose-300">{bossTemplate.name}</strong> và đua Top 15 sát thương đóng góp.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hợp sức cùng toàn server hạ gục <strong className="text-rose-300">{bossTemplate.name}</strong> và đua Top 15 sát thương.
               </p>
             </div>
           </div>
@@ -185,7 +299,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
 
-        {/* 4. Đấu Trường Bóng Ma PvP */}
+        {/* 6. Đấu Trường Bóng Ma PvP */}
         <button
           type="button"
           onClick={onOpenGhostArena}
@@ -200,16 +314,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border"
                 style={{ color: arenaRank.color, borderColor: arenaRank.color }}
               >
-                {arenaRank.labelVi} · {arenaRating} Elo
+                {arenaRank.labelVi} · {arenaRating}
               </span>
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-sky-300 transition-colors">
-                Đấu Trường Bóng Ma (PvP)
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-sky-300 transition-colors">
+                Đấu Trường PvP
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Đấu tốc độ 5 câu tiếng Anh với bóng của người chơi khác để leo hạng Đồng, Bạc, Vàng, Cao Thủ.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Đấu tốc độ 5 câu tiếng Anh với bóng người chơi khác để leo hạng Đồng, Bạc, Vàng, Cao Thủ.
               </p>
             </div>
           </div>
@@ -219,7 +333,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
 
-        {/* 5. Quán Rượu Giao Tiếp AI */}
+        {/* 7. Quán Rượu Giao Tiếp AI */}
         <button
           type="button"
           onClick={onOpenTavern}
@@ -231,16 +345,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <MessageSquare className="w-6 h-6" />
               </div>
               <span className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border border-pink-400/50 text-pink-300">
-                Voice & Chat AI
+                Voice & Chat
               </span>
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-pink-300 transition-colors">
-                Quán Rượu Giao Tiếp
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-pink-300 transition-colors">
+                Quán Rượu AI
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Mặc cả tiếng Anh với Thương Nhân Barnaby để giảm giá tới 50%, hoặc trò chuyện cùng Thợ Rèn Torin nhận thưởng ẩn mỗi ngày.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Mặc cả tiếng Anh với Thương Nhân giảm tới 50%, hoặc trò chuyện cùng Thợ Rèn nhận thưởng ẩn.
               </p>
             </div>
           </div>
@@ -250,7 +364,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
 
-        {/* 6. Nhiệm Vụ Ngày & Chuỗi Lửa */}
+        {/* 8. Nhiệm Vụ Ngày & Chuỗi Lửa */}
         <button
           type="button"
           onClick={onOpenDailyQuests}
@@ -258,7 +372,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         >
           {claimableQuests > 0 && (
             <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
-              {claimableQuests} thưởng chờ nhận!
+              {claimableQuests} thưởng!
             </span>
           )}
 
@@ -273,18 +387,18 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
 
             <div className="space-y-1">
-              <h2 className="font-pixel text-base text-white group-hover:text-orange-300 transition-colors">
-                Nhiệm Vụ Ngày & Chuỗi Lửa
+              <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-orange-300 transition-colors">
+                Nhiệm Vụ Ngày
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Hoàn thành mục tiêu ôn SRS và chiến đấu mỗi ngày để nhận thêm Vàng, Mảnh Cổ Ngữ và Cuộn Gợi Ý miễn phí.
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Hoàn thành mục tiêu ôn SRS và chiến đấu mỗi ngày nhận Vàng, Mảnh Cổ Ngữ và Cuộn Gợi Ý.
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-orange-300 font-semibold border-t border-[#2c3654] pt-3">
             {claimableQuests > 0
-              ? `Mở nhận ngay ${claimableQuests} phần thưởng →`
+              ? `Nhận ngay ${claimableQuests} phần thưởng →`
               : 'Xem bảng nhiệm vụ hôm nay →'}
           </div>
         </button>
@@ -301,7 +415,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               Đồng Bộ Tiến Độ Đám Mây (Supabase Cloud Sync)
             </div>
             <div className="text-xs text-slate-400">
-              Lưu nhân vật, trang bị, cây kỹ năng và sổ từ vựng để chơi tiếp trên điện thoại hoặc máy tính khác bằng mã cá nhân.
+              Lưu nhân vật, linh thú, thành tựu, trang bị và sổ từ vựng để chơi tiếp trên thiết bị khác bằng mã cá nhân.
             </div>
           </div>
         </div>

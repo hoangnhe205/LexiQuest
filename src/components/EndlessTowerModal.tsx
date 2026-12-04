@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { decoratePlayerName } from '../utils/companionsAndAchievements';
 import { Crown, Loader2, RotateCcw, Sparkles, Swords, Trophy, X } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import {
@@ -52,7 +53,8 @@ export const EndlessTowerModal: React.FC<EndlessTowerModalProps> = ({
   const handleSubmit = async () => {
     setSubmitting(true);
     setStatus(null);
-    const res = await submitTowerScore(playerName, bestFloor, hero.level);
+    const decorated = decoratePlayerName(playerName, hero);
+    const res = await submitTowerScore(decorated, bestFloor, hero.level);
     if (res.ok) {
       localStorage.setItem(PLAYER_NAME_KEY, playerName.trim());
       await loadBoard();

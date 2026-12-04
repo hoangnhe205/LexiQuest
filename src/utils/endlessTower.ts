@@ -406,7 +406,7 @@ export async function submitTowerScore(
   if (!supabase) {
     return { ok: false, message: 'Chưa cấu hình Supabase trong .env' };
   }
-  const playerName = rawName.trim().slice(0, 24);
+  const playerName = rawName.trim().slice(0, 48);
   if (playerName.length < 2) {
     return { ok: false, message: 'Tên hiển thị cần tối thiểu 2 ký tự.' };
   }

@@ -9,6 +9,7 @@ interface TopBarProps {
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
+  townAlerts?: number;
   onOpenDailyQuests: () => void;
 }
 
@@ -27,6 +28,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCloudSync,
   streakCount,
   claimableQuests,
+  townAlerts = 0, // <-- Chỗ 2: thêm dòng này để nhận giá trị (mặc định là 0)
   onOpenDailyQuests,
 }) => {
   return (
@@ -46,7 +48,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.view;
-            const showTownDot = item.view === 'TOWN' && claimableQuests > 0;
+            // <-- Chỗ 3: hiện chấm đỏ ở nút "Thị Trấn" khi có Nhiệm vụ ngày HOẶC Thành tựu chờ nhận
+            const showTownDot =
+              item.view === 'TOWN' && (claimableQuests > 0 || townAlerts > 0);
             return (
               <button
                 key={item.view}

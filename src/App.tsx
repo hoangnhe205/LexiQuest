@@ -2,17 +2,15 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import {
-  TowerEventModal,
-  type TowerEventResolution,
-} from './components/TowerEventModal';
 import { useEffect, useState } from 'react';
 import { Music, Volume2, VolumeX } from 'lucide-react';
+import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
+import { CompanionModal } from './components/CompanionModal';
 import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
@@ -20,13 +18,18 @@ import { GhostArenaModal } from './components/GhostArenaModal';
 import { LexiconView } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
-import { TownHubView } from './components/TownHubView';
 import { TopBar } from './components/TopBar';
+import {
+  TowerEventModal,
+  type TowerEventResolution,
+} from './components/TowerEventModal';
+import { TownHubView } from './components/TownHubView';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldMapView } from './components/WorldMapView';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import type {
   ChapterId,
+  CompanionId,
   EncounterNode,
   GameView,
   GearItem,
@@ -39,14 +42,20 @@ import {
   submitWorldBossDamage,
 } from './utils/community';
 import {
+  countClaimableAchievements,
+  type AchievementDefinition,
+} from './utils/companionsAndAchievements';
+import {
   countClaimableDailyQuests,
   ensureDailyState,
   type DailyQuestDef,
 } from './utils/dailyQuests';
-import { buildTowerEncounter,
+import {
+  buildTowerEncounter,
   rollTowerMysteryEvent,
   shouldTriggerTowerEvent,
-  type TowerMysteryEvent, } from './utils/endlessTower';
+  type TowerMysteryEvent,
+} from './utils/endlessTower';
 import { bgm, sfx, type BgmTheme } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
@@ -83,6 +92,9 @@ function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
         towerCurrentFloor: parsed.towerCurrentFloor ?? 0,
         bgmEnabled: parsed.bgmEnabled ?? true,
         bgmVolume: parsed.bgmVolume ?? 0.35,
+        companionId: parsed.companionId,
+        claimedAchievementIds: parsed.claimedAchievementIds ?? [],
+        equippedTitleId: parsed.equippedTitleId ?? null,
       },
       hasSaved: true,
     };
@@ -129,6 +141,8 @@ export default function App() {
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
+  const [companionModalOpen, setCompanionModalOpen] = useState(false);
+  const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [worldBossPlayerName, setWorldBossPlayerName] = useState(() =>
     getSavedPlayerName()
   );
@@ -216,7 +230,6 @@ export default function App() {
       towerCurrentFloor: clearedFloor,
     }));
 
-    // Kích hoạt Phòng Sự Kiện Bí Ẩn sau khi vượt Tầng 3, 7, 12, 17...
     if (shouldTriggerTowerEvent(clearedFloor)) {
       const nextStats = computeHeroStats(hero, nextAugments);
       setPendingTowerEvent({
@@ -300,6 +313,31 @@ export default function App() {
       runeShards: Math.max(0, prev.runeShards + shardsDelta),
       hintScrolls: Math.max(0, prev.hintScrolls + scrollsDelta),
     }));
+  };
+
+  const handleSelectCompanion = (companionId: CompanionId) => {
+    sfx.levelUp(hero.soundEnabled);
+    setHero((prev) => ({ ...prev, companionId }));
+  };
+
+  const handleClaimAchievement = (ach: AchievementDefinition) => {
+    sfx.levelUp(hero.soundEnabled);
+    setHero((prev) => {
+      const claimed = prev.claimedAchievementIds ?? [];
+      if (claimed.includes(ach.id)) return prev;
+      return {
+        ...prev,
+        gold: prev.gold + ach.rewardGold,
+        runeShards: prev.runeShards + ach.rewardShards,
+        claimedAchievementIds: [...claimed, ach.id],
+        equippedTitleId: prev.equippedTitleId ?? ach.id,
+      };
+    });
+  };
+
+  const handleEquipTitle = (achievementId: string | null) => {
+    sfx.click(hero.soundEnabled);
+    setHero((prev) => ({ ...prev, equippedTitleId: achievementId }));
   };
 
   const handleClaimDailyQuest = (quest: DailyQuestDef) => {
@@ -429,7 +467,6 @@ export default function App() {
       );
     }
 
-    // Gửi sát thương lên thanh máu Boss Thế Giới toàn server
     if (payload.encounter.id.startsWith('world_boss_')) {
       const currentStats = computeHeroStats(hero);
       let dmgMultiplier = 0;
@@ -722,6 +759,8 @@ export default function App() {
   }
 
   const availableSkillPts = getAvailableSkillPoints(hero);
+  const claimableDailyCount = countClaimableDailyQuests(hero);
+  const claimableAchCount = countClaimableAchievements(hero);
 
   return (
     <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col">
@@ -734,15 +773,36 @@ export default function App() {
         onQuickBattle={handleQuickBattle}
         onOpenCloudSync={() => setCloudModalOpen(true)}
         streakCount={hero.telemetry.currentStreak}
-        claimableQuests={countClaimableDailyQuests(hero)}
+        claimableQuests={claimableDailyCount}
+        townAlerts={claimableAchCount}
         onOpenDailyQuests={() => setDailyModalOpen(true)}
       />
 
       <main className="flex-1 pb-16">
+        {view === 'MAP' && (
+          <WorldMapView
+            hero={hero}
+            selectedChapter={selectedChapter}
+            onSelectChapter={(ch) => {
+              sfx.click(hero.soundEnabled);
+              setSelectedChapter(ch);
+            }}
+            onStartEncounter={startEncounter}
+            onToggleSound={() =>
+              setHero((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+            }
+            onNavigateForge={() => {
+              sfx.click(hero.soundEnabled);
+              setView('FORGE');
+            }}
+          />
+        )}
+
         {view === 'TOWN' && (
           <TownHubView
             hero={hero}
-            claimableQuests={countClaimableDailyQuests(hero)}
+            claimableQuests={claimableDailyCount}
+            claimableAchievements={claimableAchCount}
             onOpenWorldBoss={() => {
               sfx.click(hero.soundEnabled);
               setWorldBossModalOpen(true);
@@ -771,23 +831,13 @@ export default function App() {
               sfx.click(hero.soundEnabled);
               setCloudModalOpen(true);
             }}
-          />
-        )}
-        {view === 'MAP' && (
-          <WorldMapView
-            hero={hero}
-            selectedChapter={selectedChapter}
-            onSelectChapter={(ch) => {
+            onOpenCompanion={() => {
               sfx.click(hero.soundEnabled);
-              setSelectedChapter(ch);
+              setCompanionModalOpen(true);
             }}
-            onStartEncounter={startEncounter}
-            onToggleSound={() =>
-              setHero((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-            }
-            onNavigateForge={() => {
+            onOpenAchievements={() => {
               sfx.click(hero.soundEnabled);
-              setView('FORGE');
+              setAchievementsModalOpen(true);
             }}
           />
         )}
@@ -959,6 +1009,17 @@ export default function App() {
         />
       )}
 
+      {pendingTowerEvent && (
+        <TowerEventModal
+          hero={hero}
+          nextFloor={pendingTowerEvent.nextFloor}
+          currentHp={pendingTowerEvent.carriedHp}
+          maxHp={pendingTowerEvent.maxHp}
+          event={pendingTowerEvent.event}
+          onCompleteEvent={handleCompleteTowerEvent}
+        />
+      )}
+
       {customDungeonModalOpen && (
         <CustomDungeonModal
           clearedStageIds={customClearedIds}
@@ -991,14 +1052,21 @@ export default function App() {
           onClose={() => setGhostArenaModalOpen(false)}
         />
       )}
-      {pendingTowerEvent && (
-        <TowerEventModal
+
+      {companionModalOpen && (
+        <CompanionModal
           hero={hero}
-          nextFloor={pendingTowerEvent.nextFloor}
-          currentHp={pendingTowerEvent.carriedHp}
-          maxHp={pendingTowerEvent.maxHp}
-          event={pendingTowerEvent.event}
-          onCompleteEvent={handleCompleteTowerEvent}
+          onSelectCompanion={handleSelectCompanion}
+          onClose={() => setCompanionModalOpen(false)}
+        />
+      )}
+
+      {achievementsModalOpen && (
+        <AchievementsModal
+          hero={hero}
+          onClaimAchievement={handleClaimAchievement}
+          onEquipTitle={handleEquipTitle}
+          onClose={() => setAchievementsModalOpen(false)}
         />
       )}
     </div>

@@ -52,6 +52,13 @@ import {
 } from '../utils/endlessTower';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
+import {
+  COMPANIONS,
+  countGoldMasteryWords,
+  getCompanionStage,
+  getEquippedTitle,
+} from '../utils/companionsAndAchievements';
+import { CompanionSprite } from './CompanionModal';
 import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
 
 export interface BattleTurnRecord {
@@ -163,7 +170,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   // Boss mechanics state
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
-
+  // Companion & Title state
+  const goldWordCount = useMemo(() => countGoldMasteryWords(hero), [hero]);
+  const companionStage = getCompanionStage(goldWordCount);
+  const activeCompanion = hero.companionId ? COMPANIONS[hero.companionId] : null;
+  const equippedTitle = useMemo(() => getEquippedTitle(hero), [hero]);
+  const [petSkillUsed, setPetSkillUsed] = useState(false);
+  const [eliminatedOptions, setEliminatedOptions] = useState<number[]>([]);
+  const [dragonBuffActive, setDragonBuffActive] = useState(false);
   // Speaking Ultimate (Web Speech API + Word-by-word pronunciation breakdown)
   const [ultimateCharge, setUltimateCharge] = useState(0);
   const [ultimateSentence, setUltimateSentence] = useState('');
@@ -338,6 +352,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setDictationData(null);
     setDictationInput('');
     setPronunciationEval(null);
+    setEliminatedOptions([]);
   };
 
   const finalizeBattle = (
@@ -454,7 +469,76 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setActiveChallenge(picked);
     setPhase('PLAYER_CHALLENGE');
   };
+  const canUseCompanionSkill = Boolean(
+    activeCompanion &&
+      !petSkillUsed &&
+      !outcome &&
+      ((activeCompanion.id === 'rune_owl' &&
+        (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+        challengeMode === 'standard' &&
+        activeChallenge &&
+        activeChallenge.skill !== 'writing' &&
+        eliminatedOptions.length === 0) ||
+        (activeCompanion.id === 'echo_cat' &&
+          (phase === 'PLAYER_SELECT' ||
+            phase === 'PLAYER_CHALLENGE' ||
+            phase === 'ENEMY_DEFENSE')) ||
+        (activeCompanion.id === 'ink_dragon' &&
+          !dragonBuffActive &&
+          (phase === 'PLAYER_SELECT' ||
+            (phase === 'PLAYER_CHALLENGE' &&
+              activeChallenge?.skill === 'writing'))))
+  );
 
+  const handleUseCompanionSkill = () => {
+    if (!activeCompanion || !canUseCompanionSkill) return;
+
+    if (
+      activeCompanion.id === 'rune_owl' &&
+      activeChallenge &&
+      activeChallenge.skill !== 'writing'
+    ) {
+      const wrongIndices = activeChallenge.options
+        .map((_, idx) => idx)
+        .filter((idx) => idx !== activeChallenge.correctIndex);
+      for (let i = wrongIndices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [wrongIndices[i], wrongIndices[j]] = [wrongIndices[j], wrongIndices[i]];
+      }
+      setEliminatedOptions(wrongIndices.slice(0, 2));
+      setPetSkillUsed(true);
+      sfx.purify(hero.soundEnabled);
+      pushBanner('hero', 'CÚ CỔ NGỮ: LOẠI 2 ĐÁP ÁN SAI!', 'dodge');
+      return;
+    }
+
+    if (activeCompanion.id === 'echo_cat') {
+      const healPct =
+        companionStage === 3 ? 0.28 : companionStage === 2 ? 0.22 : 0.18;
+      const healAmount = Math.max(12, Math.round(stats.maxHp * healPct));
+      setHeroHp((prev) => Math.min(stats.maxHp, prev + healAmount));
+      if (phase === 'ENEMY_DEFENSE') {
+        setTimeLeftMs((prev) => {
+          const next = prev + 6000;
+          setTimerMaxMs((maxPrev) => Math.max(maxPrev, next));
+          return next;
+        });
+        pushBanner('hero', `+${healAmount} HP & +6s ĐỠ ĐÒN!`, 'heal');
+      } else {
+        pushBanner('hero', `MÈO ÂM THANH: +${healAmount} HP!`, 'heal');
+      }
+      setPetSkillUsed(true);
+      sfx.purify(hero.soundEnabled);
+      return;
+    }
+
+    if (activeCompanion.id === 'ink_dragon') {
+      setDragonBuffActive(true);
+      setPetSkillUsed(true);
+      sfx.heavyCharge(hero.soundEnabled);
+      pushBanner('hero', 'RỒNG MỰC: +15 ĐIỂM AI & +25% VIẾT!', 'crit');
+    }
+  };
   const handleStartSpeakingUltimate = () => {
     if (phase !== 'PLAYER_SELECT' || ultimateCharge < 100 || outcome) return;
     sfx.heavyCharge(hero.soundEnabled);
@@ -1191,8 +1275,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         throw new Error(data.error || 'Không thể chấm câu qua Gemini AI.');
       }
 
-      const evalRes = data as WritingEvalResult;
-      const gearWriteMult = 1 + stats.perks.writingCritBonus;
+      const rawEval = data as WritingEvalResult;
+      const dragonBoosted = dragonBuffActive;
+      const boostedScore = dragonBoosted
+        ? Math.min(100, rawEval.score + 15)
+        : rawEval.score;
+      const evalRes: WritingEvalResult = {
+        ...rawEval,
+        score: boostedScore,
+        verdict:
+          boostedScore >= towerAug.writingAutoCritThreshold
+            ? 'CRITICAL'
+            : boostedScore >= 65
+              ? 'HIT'
+              : boostedScore >= 40
+                ? 'GRAZE'
+                : 'MISS',
+        bonusNote: dragonBoosted
+          ? `${rawEval.bonusNote ? `${rawEval.bonusNote} · ` : ''}Rồng Mực (+15 điểm AI & +25% DMG)`
+          : rawEval.bonusNote,
+      };
+      if (dragonBoosted) {
+        setDragonBuffActive(false);
+      }
+      const gearWriteMult =
+        1 + stats.perks.writingCritBonus + (dragonBoosted ? 0.25 : 0);
       const connectorHealTriggered =
         towerAug.connectorHealPercent > 0 && hasEnglishConnector(trimmed);
       const isCritVerdict =
@@ -1336,6 +1443,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
+    eliminatedOptions, // <-- thêm ở chỗ 1
     handleSelectAttackStance,
     handleSelectChoice,
     handlePlayListeningAudio,
@@ -1349,6 +1457,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
+    eliminatedOptions, // <-- thêm ở chỗ 2
     handleSelectAttackStance,
     handleSelectChoice,
     handlePlayListeningAudio,
@@ -1384,7 +1493,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       ) {
         if (s.challengeMode === 'standard' && ['1', '2', '3', '4'].includes(e.key)) {
           const idx = Number(e.key) - 1;
-          if (idx < s.activeChallenge.options.length) {
+          if (
+            idx < s.activeChallenge.options.length &&
+            !s.eliminatedOptions.includes(idx)
+          ) {
             e.preventDefault();
             s.handleSelectChoice(idx);
           }
@@ -1505,8 +1617,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           {/* Hero HUD */}
           <div className="bg-[#121624]/88 border border-[#343e5c] p-3 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-pixel text-sky-300">
-                Hiệp Sĩ · Lv.{hero.level}
+              <span className="font-pixel text-sky-300 flex flex-wrap items-center gap-1.5">
+                {equippedTitle && (
+                  <span style={{ color: equippedTitle.titleColor }}>
+                    [{equippedTitle.titleVi}]
+                  </span>
+                )}
+                <span>Hiệp Sĩ · Lv.{hero.level}</span>
               </span>
               <span className="font-mono-num text-slate-200">
                 HP {heroHp}/{stats.maxHp} · {heroHpPct > 40 ? 'Ổn định' : 'Nguy cấp'}
@@ -1635,6 +1752,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 fallbackLabel="HERO"
               />
             </div>
+            {activeCompanion && (
+              <div
+                title={`${activeCompanion.stageNamesVi[companionStage - 1]} (Cấp ${companionStage})`}
+                className="absolute -right-12 sm:-right-14 bottom-0 flex flex-col items-center animate-sprite-bob"
+              >
+                <CompanionSprite
+                  companionId={activeCompanion.id}
+                  stage={companionStage}
+                  size={48}
+                />
+                <span className="text-[10px] font-mono-num px-1 bg-[#121624]/90 border border-[#343e5c] text-amber-300">
+                  Lv.{companionStage}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Center Phase Cue */}
@@ -1709,6 +1841,45 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-5 sm:p-6 space-y-5">
+        {activeCompanion && !outcome && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#121624] border border-[#343e5c] text-xs">
+            <div className="flex items-center gap-2.5">
+              <CompanionSprite
+                companionId={activeCompanion.id}
+                stage={companionStage}
+                size={28}
+              />
+              <div>
+                <span
+                  className="font-bold"
+                  style={{ color: activeCompanion.accentColor }}
+                >
+                  {activeCompanion.stageNamesVi[companionStage - 1]}
+                </span>
+                <span className="text-slate-400">
+                  {' '}
+                  · {activeCompanion.activeSkillNameVi}
+                </span>
+                {dragonBuffActive && (
+                  <span className="ml-2 text-rose-300 font-bold">
+                    [Đang kích hoạt +15 điểm AI & +25% Viết!]
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={!canUseCompanionSkill}
+              onClick={handleUseCompanionSkill}
+              className="pixel-btn px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {petSkillUsed
+                ? 'Đã dùng (1/1 trận)'
+                : `Kích hoạt (${activeCompanion.activeSkillNameVi})`}
+            </button>
+          </div>
+        )}
         {/* === PHASE A: PLAYER ATTACK CHOICE === */}
         {phase === 'PLAYER_SELECT' && !outcome && (
           <div className="space-y-4">
@@ -2297,6 +2468,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
+                        const isEliminated = eliminatedOptions.includes(idx);
+                        
                         let style =
                           'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                         if (phase === 'TURN_FEEDBACK') {
@@ -2313,7 +2486,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <button
                             key={opt}
                             type="button"
-                            disabled={phase === 'TURN_FEEDBACK'}
+                            disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
                           >
@@ -2411,6 +2584,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
+                        const isEliminated = eliminatedOptions.includes(idx);
                         let style =
                           'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                         if (phase === 'TURN_FEEDBACK') {
@@ -2427,7 +2601,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <button
                             key={opt}
                             type="button"
-                            disabled={phase === 'TURN_FEEDBACK'}
+                            disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
                           >

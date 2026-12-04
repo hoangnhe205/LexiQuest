@@ -21,6 +21,7 @@ export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
 export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
 
+export type CompanionId = 'rune_owl' | 'echo_cat' | 'ink_dragon';
 export interface HeroClassDefinition {
   id: HeroClassId;
   nameVi: string;
@@ -335,6 +336,9 @@ export interface HeroSaveState {
   towerBestFloor?: number;
   towerRunAugments?: string[];
   towerCurrentFloor?: number;
+  companionId?: CompanionId;
+  claimedAchievementIds?: string[];
+  equippedTitleId?: string | null;
 }
 
 export interface WritingEvalResult {

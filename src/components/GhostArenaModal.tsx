@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { decoratePlayerName } from '../utils/companionsAndAchievements';
 import {
   AlertTriangle,
   Award,
@@ -195,7 +196,7 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
     // Đồng bộ Bóng Ma của chính mình lên Supabase
     const cleanName = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
     await syncGhostProfile({
-      player_name: cleanName,
+      player_name: decoratePlayerName(cleanName, hero),
       hero_level: hero.level,
       hero_class: hero.heroClass ?? 'wordweaver',
       atk: stats.atk,

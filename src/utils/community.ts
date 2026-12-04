@@ -24,7 +24,7 @@ export function getSavedPlayerName(): string {
 
 export function savePlayerName(name: string) {
   try {
-    localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name.trim().slice(0, 24));
+    localStorage.setItem(PLAYER_NAME_STORAGE_KEY, name.trim().slice(0, 48));
   } catch {
     // ignore
   }
@@ -173,7 +173,7 @@ export async function submitWorldBossDamage(
     return { ok: false, message: 'Chưa cấu hình Supabase.' };
   }
   const { weekKey, bossTemplate } = getCurrentWeekInfo();
-  const playerName = (rawPlayerName.trim() || 'Hiệp Sĩ Ẩn Danh').slice(0, 24);
+  const playerName = (rawPlayerName.trim() || 'Hiệp Sĩ Ẩn Danh').slice(0, 48);
   const safeDmg = Math.max(50, Math.round(damage));
 
   const { data, error } = await supabase.rpc('deal_world_boss_damage', {
@@ -365,7 +365,7 @@ export async function syncGhostProfile(profile: GhostFighter): Promise<{
   if (!supabase) {
     return { ok: false, message: 'Chưa cấu hình Supabase.' };
   }
-  const cleanName = profile.player_name.trim().slice(0, 24);
+  const cleanName = profile.player_name.trim().slice(0, 48);
   if (cleanName.length < 2) {
     return { ok: false, message: 'Tên Hiệp sĩ cần ít nhất 2 ký tự.' };
   }
@@ -455,7 +455,7 @@ export async function publishDungeonToWorkshop(params: {
     title_vi: params.titleVi.slice(0, 80),
     topic_en: params.topicEn.slice(0, 120),
     cefr_level: params.cefrLevel.slice(0, 20),
-    author_name: (params.authorName.trim() || 'Hiệp Sĩ Ẩn Danh').slice(0, 24),
+    author_name: (params.authorName.trim() || 'Hiệp Sĩ Ẩn Danh').slice(0, 48),
     encounters_json: params.encounters,
     play_count: 0,
   });

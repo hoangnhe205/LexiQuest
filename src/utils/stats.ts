@@ -13,7 +13,7 @@ import type {
   SkillNodeDefinition,
 } from '../types/game';
 import { getTowerAugmentEffects } from './endlessTower';
-
+import { getCompanionPassives } from './companionsAndAchievements';
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
   reflex_blade: {
     id: 'reflex_blade',
@@ -442,7 +442,17 @@ export function computeHeroStats(
     if (e.extraGoldPercent) perks.extraGoldPercent += e.extraGoldPercent * rank;
     if (e.extraXpPercent) perks.extraXpPercent += e.extraXpPercent * rank;
   }
-
+  // 3.5. Nội tại Linh Thú Đồng Hành (theo cấp tiến hóa 1-3)
+  const petPassives = getCompanionPassives(hero);
+  bonusHp += petPassives.bonusHp;
+  bonusAtk += petPassives.bonusAtk;
+  if (petPassives.slowAudioFree) perks.slowAudioFree = true;
+  perks.readingDmgBonus += petPassives.readingDmgBonus;
+  perks.listeningDmgBonus += petPassives.listeningDmgBonus;
+  perks.writingCritBonus += petPassives.writingCritBonus;
+  perks.critDamageBonus += petPassives.critDamageBonus;
+  perks.parryTimeBonusSec += petPassives.parryTimeBonusSec;
+  perks.dodgeTimeBonusSec += petPassives.dodgeTimeBonusSec;
   // 4. Lõi Nâng Cấp Tháp Vô Tận (nếu đang leo Tháp)
   const aug = getTowerAugmentEffects(activeTowerAugmentIds);
   bonusHp += aug.bonusHp;
