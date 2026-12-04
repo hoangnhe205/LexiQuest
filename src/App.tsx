@@ -2,6 +2,10 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
+import {
+  TowerEventModal,
+  type TowerEventResolution,
+} from './components/TowerEventModal';
 import { useEffect, useState } from 'react';
 import { Music, Volume2, VolumeX } from 'lucide-react';
 import { AnalyticsView } from './components/AnalyticsView';
@@ -39,7 +43,10 @@ import {
   ensureDailyState,
   type DailyQuestDef,
 } from './utils/dailyQuests';
-import { buildTowerEncounter } from './utils/endlessTower';
+import { buildTowerEncounter,
+  rollTowerMysteryEvent,
+  shouldTriggerTowerEvent,
+  type TowerMysteryEvent, } from './utils/endlessTower';
 import { bgm, sfx, type BgmTheme } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
@@ -112,6 +119,12 @@ export default function App() {
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [towerModalOpen, setTowerModalOpen] = useState(false);
+  const [pendingTowerEvent, setPendingTowerEvent] = useState<{
+    nextFloor: number;
+    carriedHp: number;
+    maxHp: number;
+    event: TowerMysteryEvent;
+  } | null>(null);
   const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
@@ -194,13 +207,50 @@ export default function App() {
     carriedHp: number
   ) => {
     sfx.augmentPick(hero.soundEnabled);
+    const clearedFloor = nextFloor - 1;
+    const nextAugments = [...(hero.towerRunAugments ?? []), pickedAugmentId];
+
     setHero((prev) => ({
       ...prev,
-      towerRunAugments: [...(prev.towerRunAugments ?? []), pickedAugmentId],
-      towerCurrentFloor: nextFloor - 1,
+      towerRunAugments: nextAugments,
+      towerCurrentFloor: clearedFloor,
     }));
+
+    // Kích hoạt Phòng Sự Kiện Bí Ẩn sau khi vượt Tầng 3, 7, 12, 17...
+    if (shouldTriggerTowerEvent(clearedFloor)) {
+      const nextStats = computeHeroStats(hero, nextAugments);
+      setPendingTowerEvent({
+        nextFloor,
+        carriedHp: Math.min(nextStats.maxHp, carriedHp),
+        maxHp: nextStats.maxHp,
+        event: rollTowerMysteryEvent(clearedFloor, nextAugments),
+      });
+      setActiveEncounter(null);
+      setView('TOWN');
+      return;
+    }
+
     setTowerStartHp(carriedHp);
     const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
+    setActiveEncounter(towerNode);
+    setBattleSessionKey((k) => k + 1);
+    setView('BATTLE');
+  };
+
+  const handleCompleteTowerEvent = (res: TowerEventResolution) => {
+    sfx.click(hero.soundEnabled);
+    setHero((prev) => ({
+      ...prev,
+      gold: Math.max(0, prev.gold + res.goldDelta),
+      runeShards: Math.max(0, prev.runeShards + res.shardsDelta),
+      hintScrolls: Math.max(0, prev.hintScrolls + res.scrollsDelta),
+      towerRunAugments: res.gainedAugmentId
+        ? [...(prev.towerRunAugments ?? []), res.gainedAugmentId]
+        : prev.towerRunAugments,
+    }));
+    setPendingTowerEvent(null);
+    setTowerStartHp(res.finalHp);
+    const towerNode = buildTowerEncounter(res.nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
     setBattleSessionKey((k) => k + 1);
     setView('BATTLE');
@@ -939,6 +989,16 @@ export default function App() {
           hero={hero}
           onArenaReward={handleArenaReward}
           onClose={() => setGhostArenaModalOpen(false)}
+        />
+      )}
+      {pendingTowerEvent && (
+        <TowerEventModal
+          hero={hero}
+          nextFloor={pendingTowerEvent.nextFloor}
+          currentHp={pendingTowerEvent.carriedHp}
+          maxHp={pendingTowerEvent.maxHp}
+          event={pendingTowerEvent.event}
+          onCompleteEvent={handleCompleteTowerEvent}
         />
       )}
     </div>

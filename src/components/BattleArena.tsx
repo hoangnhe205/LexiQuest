@@ -16,6 +16,7 @@ import {
   PenTool,
   RotateCcw,
   ShieldAlert,
+  Shuffle,
   Sparkles,
   Swords,
   Volume2,
@@ -34,6 +35,15 @@ import type {
   TowerAugmentDefinition,
   WritingEvalResult,
 } from '../types/game';
+import {
+  buildDictationData,
+  buildScrambleData,
+  evaluatePronunciationWords,
+  speakSingleWord,
+  type DictationChallengeData,
+  type PronunciationEval,
+  type ScrambleChallengeData,
+} from '../utils/combatModes';
 import {
   getTowerAugmentEffects,
   hasEnglishConnector,
@@ -92,6 +102,8 @@ type CombatPhase =
   | 'ENEMY_DEFENSE'
   | 'SPEAKING_ULTIMATE'
   | 'TURN_FEEDBACK';
+
+type ChallengeInputMode = 'standard' | 'scramble' | 'dictation';
 
 const clientTtsCache = new Map<string, string>();
 
@@ -152,11 +164,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
 
-  // Speaking Ultimate (Web Speech API)
+  // Speaking Ultimate (Web Speech API + Word-by-word pronunciation breakdown)
   const [ultimateCharge, setUltimateCharge] = useState(0);
   const [ultimateSentence, setUltimateSentence] = useState('');
   const [isListeningMic, setIsListeningMic] = useState(false);
   const [spokenTranscript, setSpokenTranscript] = useState('');
+  const [pronunciationEval, setPronunciationEval] =
+    useState<PronunciationEval | null>(null);
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -187,9 +201,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [nextEnemyIntent, setNextEnemyIntent] = useState<DefenseKind>('parry');
   const [activeDefense, setActiveDefense] = useState<DefenseKind>('parry');
   const [activeChallenge, setActiveChallenge] = useState<Challenge | null>(null);
-  const [nextPhaseAfterFeedback, setNextPhaseAfterFeedback] = useState<'ENEMY' | 'PLAYER'>(
-    'ENEMY'
-  );
+  const [nextPhaseAfterFeedback, setNextPhaseAfterFeedback] = useState<
+    'ENEMY' | 'PLAYER'
+  >('ENEMY');
+
+  // Challenge variant mode (Standard MC vs Scramble vs Dictation)
+  const [challengeMode, setChallengeMode] =
+    useState<ChallengeInputMode>('standard');
+  const [scrambleData, setScrambleData] =
+    useState<ScrambleChallengeData | null>(null);
+  const [scrambleSelectedIds, setScrambleSelectedIds] = useState<string[]>([]);
+  const [dictationData, setDictationData] =
+    useState<DictationChallengeData | null>(null);
+  const [dictationInput, setDictationInput] = useState('');
 
   const [poolCursor, setPoolCursor] = useState({
     normal: 0,
@@ -205,7 +229,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const lastTickSecRef = useRef<number>(-1);
 
   // Animations & Floating Numbers
-  const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'shake' | 'dodge'>('idle');
+  const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'shake' | 'dodge'>(
+    'idle'
+  );
   const [enemyAnim, setEnemyAnim] = useState<'idle' | 'lunge' | 'shake'>('idle');
   const [banners, setBanners] = useState<FloatingBanner[]>([]);
 
@@ -233,6 +259,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     correctedSentence?: string;
     bonusNote?: string;
     transcript?: string;
+    pronunciation?: PronunciationEval;
   } | null>(null);
 
   const [turnResults, setTurnResults] = useState<BattleTurnRecord[]>([]);
@@ -305,6 +332,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setAudioPlayCount(0);
     setTurnFeedback(null);
     setSlimeMudTaps(isSlimeBoss ? 2 : 0);
+    setChallengeMode('standard');
+    setScrambleData(null);
+    setScrambleSelectedIds([]);
+    setDictationData(null);
+    setDictationInput('');
+    setPronunciationEval(null);
   };
 
   const finalizeBattle = (
@@ -378,40 +411,48 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     onComplete(payload);
   };
 
-  // Start Player Attack (Normal or Heavy)
+  // Start Player Attack (Normal or Heavy) — xen kẽ Xếp từ & Nghe điền từ ở các lượt lẻ
   const handleSelectAttackStance = (stance: AttackStance) => {
     if (phase !== 'PLAYER_SELECT' || outcome) return;
     resetChallengeInputs();
     setActiveStance(stance);
 
+    let picked: Challenge;
+    let cursorNum: number;
+
     if (stance === 'heavy') {
       sfx.heavyCharge(hero.soundEnabled);
       const list = encounter.heavyPool;
-      const picked = list[poolCursor.heavy % list.length];
+      cursorNum = poolCursor.heavy;
+      picked = list[cursorNum % list.length];
       setPoolCursor((c) => ({ ...c, heavy: c.heavy + 1 }));
-      setActiveChallenge(picked);
     } else {
       sfx.click(hero.soundEnabled);
       const list = encounter.normalPool;
-      const picked = list[poolCursor.normal % list.length];
+      cursorNum = poolCursor.normal;
+      picked = list[cursorNum % list.length];
       setPoolCursor((c) => ({ ...c, normal: c.normal + 1 }));
-      setActiveChallenge(picked);
     }
-    setPhase('PLAYER_CHALLENGE');
-  };
 
-  const computeSpeechMatch = (target: string, spoken: string) => {
-    const clean = (s: string) =>
-      s
-        .toLowerCase()
-        .replace(/[^a-z0-9\s']/g, '')
-        .split(/\s+/)
-        .filter(Boolean);
-    const targetWords = clean(target);
-    const spokenSet = new Set(clean(spoken));
-    if (targetWords.length === 0) return 0;
-    const matched = targetWords.filter((w) => spokenSet.has(w)).length;
-    return matched / targetWords.length;
+    // Xen kẽ dạng câu hỏi mới trên lượt tấn công không phải màn Hướng dẫn
+    if (!isTutorial && cursorNum % 2 === 1) {
+      if (picked.skill === 'reading') {
+        const scramble = buildScrambleData(picked);
+        if (scramble) {
+          setChallengeMode('scramble');
+          setScrambleData(scramble);
+        }
+      } else if (picked.skill === 'listening') {
+        const dictation = buildDictationData(picked);
+        if (dictation) {
+          setChallengeMode('dictation');
+          setDictationData(dictation);
+        }
+      }
+    }
+
+    setActiveChallenge(picked);
+    setPhase('PLAYER_CHALLENGE');
   };
 
   const handleStartSpeakingUltimate = () => {
@@ -426,6 +467,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : 'Knowledge is power and I will defeat this monster.';
     setUltimateSentence(sentence);
     setSpokenTranscript('');
+    setPronunciationEval(null);
     setMicError(null);
     setPhase('SPEAKING_ULTIMATE');
   };
@@ -486,14 +528,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const spoken = finalTranscript.trim();
       if (!spoken) return;
 
-      const ratio = computeSpeechMatch(ultimateSentence, spoken);
-      const success = ratio >= 0.55;
-      setUltimateCharge(0);
+      const evalResult = evaluatePronunciationWords(ultimateSentence, spoken);
+      setPronunciationEval(evalResult);
+      const success = evalResult.matchRatio >= 0.55;
 
       if (success) {
+        setUltimateCharge(0);
+        const perfectBonus = evalResult.matchRatio >= 0.9 ? 1.15 : 1.0;
         const ultDmg = Math.max(
           25,
-          Math.round(stats.atk * 2.6 * (1 + stats.perks.speakingDmgBonus))
+          Math.round(
+            stats.atk * 2.6 * (1 + stats.perks.speakingDmgBonus) * perfectBonus
+          )
         );
         if (isDragonBoss && dragonShield > 0) {
           setDragonShield(0);
@@ -508,8 +554,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         setTurnFeedback({
           correct: true,
-          headline: `TUYỆT KỸ NÓI THÀNH CÔNG! (Khớp ${Math.round(ratio * 100)}%)`,
-          detailVi: `Bạn đọc: "${spoken}" — Gây ${ultDmg} sát thương Chí Mạng!`,
+          headline: `TUYỆT KỸ NÓI THÀNH CÔNG! (Chuẩn ${evalResult.matchedCount}/${evalResult.totalCount} từ · ${Math.round(
+            evalResult.matchRatio * 100
+          )}%)`,
+          detailVi: `Bạn đọc: "${spoken}" — Gây ${ultDmg} sát thương Chí Mạng! Bấm vào từng từ bên dưới để nghe lại phát âm chuẩn.`,
+          pronunciation: evalResult,
         });
         setNextPhaseAfterFeedback('ENEMY');
         setPhase('TURN_FEEDBACK');
@@ -519,7 +568,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       } else {
         setMicError(
-          `Mới khớp ${Math.round(ratio * 100)}% ("${spoken}"). Hãy đọc rõ hơn và thử lại!`
+          `Mới chuẩn ${evalResult.matchedCount}/${evalResult.totalCount} từ (${Math.round(
+            evalResult.matchRatio * 100
+          )}%). Bấm vào các từ màu đỏ bên trên để nghe phát âm chuẩn rồi đọc lại!`
         );
         setUltimateCharge(100);
       }
@@ -596,7 +647,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             ? 1 + stats.perks.listeningDmgBonus
             : 1;
 
-      // Tower Augment: Thính Giác Tuyệt Đối (nghe 1 lần không bấm lại)
       const firstListenTriggered =
         activeChallenge.skill === 'listening' &&
         audioPlayCount <= 1 &&
@@ -605,7 +655,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         ? 1 + towerAug.firstListenDmgBonus
         : 1;
 
-      // Tower Augment: Lửa Liên Hoàn (combo stacks)
       const comboMult =
         towerAug.comboDmgPerStack > 0
           ? 1 + Math.min(5, comboStreak) * towerAug.comboDmgPerStack
@@ -677,7 +726,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       sfx.monsterHit(hero.soundEnabled);
     }
 
-    // Combo heal perk
     if (params.correct && stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
       const healed = Math.min(stats.maxHp - nextHeroHp, stats.perks.comboHeal);
       if (healed > 0) {
@@ -687,7 +735,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
-    // Tower Augment: Huyết Mạch Liên Từ
     if (params.connectorHealTriggered && params.baseMultiplier > 0) {
       const vampHeal = Math.min(
         stats.maxHp - nextHeroHp,
@@ -740,6 +787,67 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } else if (nextHeroHp <= 0) {
       setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), 900);
     }
+  };
+
+  // Submit Sentence Scramble (Xếp từ thành câu)
+  const handleSubmitScramble = () => {
+    if (
+      phase !== 'PLAYER_CHALLENGE' ||
+      challengeMode !== 'scramble' ||
+      !scrambleData ||
+      outcome
+    ) {
+      return;
+    }
+
+    const chosenWords = scrambleSelectedIds
+      .map((id) => scrambleData.scrambledTokens.find((t) => t.id === id)?.word ?? '')
+      .filter(Boolean);
+
+    const isCorrect =
+      chosenWords.length === scrambleData.expectedWords.length &&
+      chosenWords.every(
+        (w, i) => w.toLowerCase() === scrambleData.expectedWords[i].toLowerCase()
+      );
+
+    resolvePlayerAttack({
+      correct: isCorrect,
+      baseMultiplier: isCorrect ? 1.15 : 0,
+      headline: isCorrect
+        ? 'Xếp từ thành câu chuẩn xác! (+15% Sát thương)'
+        : 'Thứ tự từ chưa chính xác',
+      detailVi: scrambleData.explanationVi,
+      correctedSentence: scrambleData.originalSentence,
+    });
+  };
+
+  // Submit Listening Dictation (Nghe điền từ còn thiếu)
+  const handleSubmitDictation = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      phase !== 'PLAYER_CHALLENGE' ||
+      challengeMode !== 'dictation' ||
+      !dictationData ||
+      outcome
+    ) {
+      return;
+    }
+
+    const typed = dictationInput.trim().replace(/[^a-zA-Z0-9'-]/g, '');
+    if (!typed) return;
+
+    const isCorrect =
+      typed.toLowerCase() === dictationData.missingWord.toLowerCase();
+
+    resolvePlayerAttack({
+      correct: isCorrect,
+      baseMultiplier: isCorrect ? 1.2 : 0,
+      headline: isCorrect
+        ? `Nghe điền từ "${dictationData.missingWord}" chính xác! (+20% Sát thương)`
+        : `Sai từ còn thiếu · Đáp án đúng: "${dictationData.missingWord}"`,
+      detailVi: dictationData.explanationVi,
+      transcript: dictationData.audioText,
+    });
   };
 
   // Apply Enemy Defense Resolution (Parry or Dodge, including Timeout!)
@@ -1218,9 +1326,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     isTutorial && activeTutorialGuide?.mode === 'player_heavy';
   const heavyLockedByTutorial =
     isTutorial && activeTutorialGuide?.mode === 'player_normal';
-  // Phím tắt bàn phím PC: 1-2 chọn chiêu, 1-4 chọn đáp án, Space phát Audio, Enter tiếp tục
+
+  // Phím tắt bàn phím PC: 1-2 chọn chiêu, 1-4 chọn đáp án (Standard), Space phát Audio, Enter tiếp tục
   const shortcutRef = useRef({
     phase,
+    challengeMode,
     activeChallenge,
     outcome,
     normalLockedByTutorial,
@@ -1233,6 +1343,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   });
   shortcutRef.current = {
     phase,
+    challengeMode,
     activeChallenge,
     outcome,
     normalLockedByTutorial,
@@ -1271,7 +1382,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         s.activeChallenge &&
         s.activeChallenge.skill !== 'writing'
       ) {
-        if (['1', '2', '3', '4'].includes(e.key)) {
+        if (s.challengeMode === 'standard' && ['1', '2', '3', '4'].includes(e.key)) {
           const idx = Number(e.key) - 1;
           if (idx < s.activeChallenge.options.length) {
             e.preventDefault();
@@ -1297,6 +1408,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
+
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
   return (
@@ -1330,7 +1442,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               COMBO x{comboStreak}
               {towerAug.comboDmgPerStack > 0 && (
                 <span className="text-emerald-300">
-                  (+{Math.round(Math.min(5, comboStreak) * towerAug.comboDmgPerStack * 100)}%)
+                  (+
+                  {Math.round(
+                    Math.min(5, comboStreak) * towerAug.comboDmgPerStack * 100
+                  )}
+                  %)
                 </span>
               )}
             </span>
@@ -1617,7 +1733,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       ? `Thanh Nộ đã đầy! Đọc to câu tiếng Anh để tung đòn ${(
                           2.6 *
                           (1 + stats.perks.speakingDmgBonus)
-                        ).toFixed(1)}x ATK Chí Mạng.`
+                        ).toFixed(1)}x ATK Chí Mạng (chấm phát âm từng từ).`
                       : `Trả lời đúng để tích Nộ (${ultimateCharge}/100%).`}
                   </p>
                 </div>
@@ -1669,7 +1785,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Trả lời câu hỏi Đọc hoặc Nghe ở mức tiêu chuẩn. Ổn định, chắc chắn để giữ chuỗi đúng và tích nội tại hồi máu.
+                  Đọc hiểu, Nghe hiểu, xen kẽ Xếp từ thành câu (+15% DMG) và Nghe điền từ (+20% DMG).
                 </p>
               </button>
 
@@ -1703,13 +1819,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         )}
 
-        {/* === PHASE ULTIMATE: SPEAKING CHALLENGE === */}
+        {/* === PHASE ULTIMATE: SPEAKING CHALLENGE + WORD-BY-WORD PRONUNCIATION === */}
         {phase === 'SPEAKING_ULTIMATE' && !outcome && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-amber-500/40 pb-3">
               <div className="flex items-center gap-2 font-pixel text-sm text-amber-300">
                 <Mic className="w-4 h-4" />
-                <span>TUYỆT KỸ NGÔN TỪ · ĐỌC TO CÂU TIẾNG ANH</span>
+                <span>TUYỆT KỸ NGÔN TỪ · CHẤM PHÁT ÂM TỪNG TỪ</span>
               </div>
               <button
                 type="button"
@@ -1727,11 +1843,46 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             <div className="bg-[#121624] border-2 border-amber-400/60 p-5 text-center space-y-3">
               <div className="text-xs text-amber-400 uppercase tracking-wider">
-                Đọc to và rõ câu sau bằng tiếng Anh:
+                {pronunciationEval
+                  ? 'Kết quả từng từ (Bấm vào từ màu đỏ để nghe phát âm chậm 0.78x):'
+                  : 'Đọc to và rõ câu sau bằng tiếng Anh (bấm vào từ bất kỳ để nghe mẫu):'}
               </div>
-              <p className="text-lg sm:text-xl font-bold text-white leading-relaxed">
-                &ldquo;{ultimateSentence}&rdquo;
-              </p>
+
+              {pronunciationEval ? (
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  {pronunciationEval.words.map((w, idx) => (
+                    <button
+                      key={`${w.raw}_${idx}`}
+                      type="button"
+                      onClick={() => speakSingleWord(w.raw)}
+                      title="Bấm để nghe phát âm từ này"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 border text-sm sm:text-base font-bold cursor-pointer transition-transform hover:-translate-y-0.5 ${
+                        w.matched
+                          ? 'bg-emerald-950/70 border-emerald-400 text-emerald-200'
+                          : 'bg-rose-950/75 border-rose-400 text-rose-200'
+                      }`}
+                    >
+                      <Volume2 className="w-3.5 h-3.5 opacity-80" />
+                      <span>{w.raw}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                  {ultimateSentence.split(/\s+/).map((word, idx) => (
+                    <button
+                      key={`${word}_${idx}`}
+                      type="button"
+                      onClick={() => speakSingleWord(word)}
+                      title="Bấm để nghe phát âm từ này"
+                      className="px-2 py-1 text-lg sm:text-xl font-bold text-white hover:text-amber-300 hover:bg-[#1c2236] rounded cursor-pointer transition-colors"
+                    >
+                      {word}
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {spokenTranscript && (
                 <p className="text-sm text-sky-300">
                   Mic nghe được:{' '}
@@ -1765,7 +1916,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 ) : (
                   <>
                     <Mic className="w-4 h-4" />
-                    <span>Bật Mic & Đọc Tuyệt Kỹ</span>
+                    <span>
+                      {pronunciationEval ? 'Đọc lại Tuyệt Kỹ' : 'Bật Mic & Đọc Tuyệt Kỹ'}
+                    </span>
                   </>
                 )}
               </button>
@@ -1841,19 +1994,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {/* Challenge Header Metadata */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-3 text-xs sm:text-sm">
                 <div className="flex items-center gap-2 font-semibold text-white">
-                  {activeChallenge.skill === 'reading' && (
+                  {challengeMode === 'scramble' ? (
+                    <>
+                      <Shuffle className="w-4 h-4 text-emerald-400" />
+                      <span className="text-emerald-400">
+                        Xếp Từ Thành Câu (+15% DMG)
+                      </span>
+                    </>
+                  ) : challengeMode === 'dictation' ? (
+                    <>
+                      <Headphones className="w-4 h-4 text-sky-400" />
+                      <span className="text-sky-400">
+                        Nghe Điền Từ Còn Thiếu (+20% DMG)
+                      </span>
+                    </>
+                  ) : activeChallenge.skill === 'reading' ? (
                     <>
                       <BookOpen className="w-4 h-4 text-emerald-400" />
                       <span className="text-emerald-400">Đọc Hiểu</span>
                     </>
-                  )}
-                  {activeChallenge.skill === 'listening' && (
+                  ) : activeChallenge.skill === 'listening' ? (
                     <>
                       <Headphones className="w-4 h-4 text-sky-400" />
                       <span className="text-sky-400">Nghe Hiểu</span>
                     </>
-                  )}
-                  {activeChallenge.skill === 'writing' && (
+                  ) : (
                     <>
                       <PenTool className="w-4 h-4 text-rose-400" />
                       <span className="text-rose-400">Viết Câu (AI Chấm)</span>
@@ -1879,215 +2044,403 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               </div>
 
-              {/* READING UI */}
-              {activeChallenge.skill === 'reading' && (
+              {/* SENTENCE SCRAMBLE UI */}
+              {challengeMode === 'scramble' && scrambleData && (
                 <div className="space-y-4">
-                  <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-slate-400">
-                        Ngữ cảnh tiếng Anh
+                  <div className="bg-[#121624] border border-[#343e5c] p-4 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-emerald-400 font-semibold">
+                        Bấm ghép các mảnh từ theo đúng thứ tự thành câu tiếng Anh hoàn chỉnh:
                       </span>
-                      {stats.perks.highlightReadingClue &&
-                        phase !== 'TURN_FEEDBACK' && (
-                          <button
-                            type="button"
-                            disabled={clueRevealed}
-                            onClick={() => setClueRevealed(true)}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50 cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>
-                              {clueRevealed
-                                ? 'Đã soi manh mối'
-                                : 'Soi manh mối (Giáp)'}
-                            </span>
-                          </button>
-                        )}
+                      <span className="text-slate-400">
+                        Gợi ý từ khóa:{' '}
+                        <strong className="text-amber-300">
+                          {scrambleData.focusWord}
+                        </strong>{' '}
+                        ({scrambleData.meaningVi})
+                      </span>
                     </div>
-                    <div className="relative">
-                      <p
-                        className={`text-slate-100 text-base leading-relaxed transition-all duration-200 ${
-                          isSlimeBoss &&
-                          slimeMudTaps > 0 &&
-                          phase !== 'TURN_FEEDBACK'
-                            ? 'blur-[5px] select-none opacity-65'
-                            : ''
-                        }`}
-                      >
-                        {renderHighlightedPassage(
-                          activeChallenge.passage,
-                          activeChallenge.clueSubstring
-                        )}
-                      </p>
-                      {isSlimeBoss &&
-                        slimeMudTaps > 0 &&
-                        phase !== 'TURN_FEEDBACK' && (
-                          <div className="absolute inset-0 flex items-center justify-center">
+
+                    {/* Assembled Answer Box */}
+                    <div className="min-h-[58px] p-3 bg-[#181e30] border-2 border-dashed border-[#414d70] flex flex-wrap items-center gap-2">
+                      {scrambleSelectedIds.length === 0 ? (
+                        <span className="text-xs text-slate-500">
+                          Chọn từng từ ở bên dưới để ghép câu tại đây...
+                        </span>
+                      ) : (
+                        scrambleSelectedIds.map((tokId) => {
+                          const tok = scrambleData.scrambledTokens.find(
+                            (t) => t.id === tokId
+                          );
+                          if (!tok) return null;
+                          return (
                             <button
+                              key={tokId}
                               type="button"
+                              disabled={phase === 'TURN_FEEDBACK'}
                               onClick={() => {
                                 sfx.click(hero.soundEnabled);
-                                setSlimeMudTaps((t) => Math.max(0, t - 1));
+                                setScrambleSelectedIds((prev) =>
+                                  prev.filter((id) => id !== tokId)
+                                );
                               }}
-                              className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                              className="px-3 py-1.5 bg-emerald-950/70 border border-emerald-400 text-emerald-100 text-sm font-semibold cursor-pointer hover:bg-rose-950/60 hover:border-rose-400 disabled:cursor-default"
                             >
-                              Bùn Slime che chữ! Bấm để lau ({slimeMudTaps} lần)
+                              {tok.word}
                             </button>
-                          </div>
-                        )}
-                    </div>
-                  </div>
-
-                  <div className="text-sm sm:text-base font-semibold text-white">
-                    {activeChallenge.question}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {activeChallenge.options.map((opt, idx) => {
-                      const isSelected = selectedOption === idx;
-                      const isRight = idx === activeChallenge.correctIndex;
-                      let style =
-                        'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
-                      if (phase === 'TURN_FEEDBACK') {
-                        if (isRight) {
-                          style =
-                            'bg-emerald-950/70 border-emerald-400 text-emerald-100';
-                        } else if (isSelected && !isRight) {
-                          style = 'bg-rose-950/70 border-rose-400 text-rose-100';
-                        } else {
-                          style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
-                        }
-                      }
-                      return (
-                        <button
-                          key={opt}
-                          type="button"
-                          disabled={phase === 'TURN_FEEDBACK'}
-                          onClick={() => handleSelectChoice(idx)}
-                          className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
-                        >
-                          <span className="font-mono-num text-amber-400 mr-2">
-                            {String.fromCharCode(65 + idx)}.
-                          </span>
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* LISTENING UI */}
-              {activeChallenge.skill === 'listening' && (
-                <div className="space-y-4">
-                  <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <div className="text-xs text-sky-400 font-semibold">
-                        Âm thanh tiếng Anh (Gemini TTS)
-                        {towerAug.firstListenDmgBonus > 0 && audioPlayCount <= 1 && (
-                          <span className="ml-2 text-amber-300">
-                            · Nghe 1 lần (+50% DMG đang sẵn sàng)
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-sm text-slate-300">
-                        {audioPlayedOnce
-                          ? 'Chọn đáp án chính xác nhất dựa trên câu vừa nghe.'
-                          : 'Nhấn Phát âm thanh để nghe (đồng hồ tạm dừng khi tải âm thanh).'}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        disabled={audioLoading}
-                        onClick={() => handlePlayListeningAudio(false)}
-                        className="pixel-btn inline-flex items-center gap-2 px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-60"
-                      >
-                        {audioLoading && !slowMode ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Volume2 className="w-4 h-4" />
-                        )}
-                        <span>
-                          {isPlayingAudio && !slowMode
-                            ? 'Đang phát...'
-                            : 'Phát âm thanh 1.0x'}
-                        </span>
-                      </button>
-
-                      {stats.perks.slowAudioFree && (
-                        <button
-                          type="button"
-                          disabled={audioLoading}
-                          onClick={() => handlePlayListeningAudio(true)}
-                          className="pixel-btn inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-200 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
-                        >
-                          {audioLoading && slowMode ? (
-                            <Loader2 className="w-4 h-4 animate-spin" />
-                          ) : (
-                            <Headphones className="w-4 h-4" />
-                          )}
-                          <span>Nghe chậm 0.75x</span>
-                        </button>
+                          );
+                        })
                       )}
                     </div>
                   </div>
 
-                  {audioError && (
-                    <div className="p-3 bg-rose-950/60 border border-rose-500/60 text-rose-200 text-xs sm:text-sm flex items-center justify-between gap-3">
-                      <span className="flex items-center gap-2">
-                        <AlertTriangle className="w-4 h-4 shrink-0" />
-                        {audioError}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => handlePlayListeningAudio(slowMode)}
-                        className="underline font-bold whitespace-nowrap cursor-pointer"
-                      >
-                        Thử lại
-                      </button>
-                    </div>
-                  )}
-
-                  <div className="text-sm sm:text-base font-semibold text-white">
-                    {activeChallenge.question}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {activeChallenge.options.map((opt, idx) => {
-                      const isSelected = selectedOption === idx;
-                      const isRight = idx === activeChallenge.correctIndex;
-                      let style =
-                        'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
-                      if (phase === 'TURN_FEEDBACK') {
-                        if (isRight) {
-                          style =
-                            'bg-emerald-950/70 border-emerald-400 text-emerald-100';
-                        } else if (isSelected && !isRight) {
-                          style = 'bg-rose-950/70 border-rose-400 text-rose-100';
-                        } else {
-                          style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
-                        }
-                      }
+                  {/* Available Word Bank */}
+                  <div className="flex flex-wrap gap-2">
+                    {scrambleData.scrambledTokens.map((tok) => {
+                      const used = scrambleSelectedIds.includes(tok.id);
                       return (
                         <button
-                          key={opt}
+                          key={tok.id}
                           type="button"
-                          disabled={phase === 'TURN_FEEDBACK'}
-                          onClick={() => handleSelectChoice(idx)}
-                          className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
+                          disabled={used || phase === 'TURN_FEEDBACK'}
+                          onClick={() => {
+                            sfx.click(hero.soundEnabled);
+                            setScrambleSelectedIds((prev) => [...prev, tok.id]);
+                          }}
+                          className={`px-3.5 py-2 border-2 text-sm font-semibold transition-all cursor-pointer ${
+                            used
+                              ? 'bg-[#121624] border-[#232b44] text-slate-600 cursor-default'
+                              : 'bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-white'
+                          }`}
                         >
-                          <span className="font-mono-num text-sky-400 mr-2">
-                            {String.fromCharCode(65 + idx)}.
-                          </span>
-                          {opt}
+                          {tok.word}
                         </button>
                       );
                     })}
                   </div>
+
+                  {phase !== 'TURN_FEEDBACK' && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <button
+                        type="button"
+                        disabled={scrambleSelectedIds.length === 0}
+                        onClick={() => setScrambleSelectedIds([])}
+                        className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-white cursor-pointer disabled:opacity-40"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Xếp lại từ đầu</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={
+                          scrambleSelectedIds.length !==
+                          scrambleData.expectedWords.length
+                        }
+                        onClick={handleSubmitScramble}
+                        className="pixel-btn inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <Zap className="w-4 h-4" />
+                        <span>Tung đòn Xếp Câu (+15% DMG)</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
+
+              {/* LISTENING DICTATION FILL-IN-THE-BLANK UI */}
+              {challengeMode === 'dictation' &&
+                dictationData &&
+                activeChallenge.skill === 'listening' && (
+                  <form onSubmit={handleSubmitDictation} className="space-y-4">
+                    <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="text-xs text-sky-400 font-semibold">
+                          Nghe câu tiếng Anh & điền chính xác 1 từ còn thiếu
+                          {towerAug.firstListenDmgBonus > 0 &&
+                            audioPlayCount <= 1 && (
+                              <span className="ml-2 text-amber-300">
+                                · Nghe 1 lần (+50% DMG sẵn sàng)
+                              </span>
+                            )}
+                        </div>
+                        <p className="text-base sm:text-lg font-semibold text-white leading-relaxed">
+                          &ldquo;{dictationData.maskedSentence}&rdquo;
+                        </p>
+                        <p className="text-xs font-mono-num text-amber-300">
+                          Gợi ý: {dictationData.hintPattern}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={audioLoading}
+                          onClick={() => handlePlayListeningAudio(false)}
+                          className="pixel-btn inline-flex items-center gap-2 px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {audioLoading && !slowMode ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Volume2 className="w-4 h-4" />
+                          )}
+                          <span>
+                            {isPlayingAudio && !slowMode
+                              ? 'Đang phát...'
+                              : 'Nghe 1.0x'}
+                          </span>
+                        </button>
+
+                        {stats.perks.slowAudioFree && (
+                          <button
+                            type="button"
+                            disabled={audioLoading}
+                            onClick={() => handlePlayListeningAudio(true)}
+                            className="pixel-btn inline-flex items-center gap-1.5 px-3 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-200 text-xs font-semibold cursor-pointer disabled:opacity-60"
+                          >
+                            <Headphones className="w-4 h-4" />
+                            <span>0.75x</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                      <input
+                        type="text"
+                        autoFocus
+                        disabled={phase === 'TURN_FEEDBACK'}
+                        value={dictationInput}
+                        onChange={(e) => setDictationInput(e.target.value)}
+                        placeholder="Gõ đúng 1 từ tiếng Anh còn thiếu..."
+                        className="flex-1 bg-[#121624] border-2 border-[#414d70] focus:border-sky-400 focus:outline-none px-4 py-2.5 text-base font-mono-num text-white placeholder:text-slate-500 disabled:opacity-65"
+                      />
+                      {phase !== 'TURN_FEEDBACK' && (
+                        <button
+                          type="submit"
+                          disabled={dictationInput.trim().length < 2}
+                          className="pixel-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-45"
+                        >
+                          <Zap className="w-4 h-4" />
+                          <span>Xác nhận (+20% DMG)</span>
+                        </button>
+                      )}
+                    </div>
+                  </form>
+                )}
+
+              {/* STANDARD READING UI */}
+              {challengeMode === 'standard' &&
+                activeChallenge.skill === 'reading' && (
+                  <div className="space-y-4">
+                    <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-slate-400">
+                          Ngữ cảnh tiếng Anh
+                        </span>
+                        {stats.perks.highlightReadingClue &&
+                          phase !== 'TURN_FEEDBACK' && (
+                            <button
+                              type="button"
+                              disabled={clueRevealed}
+                              onClick={() => setClueRevealed(true)}
+                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 disabled:opacity-50 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>
+                                {clueRevealed
+                                  ? 'Đã soi manh mối'
+                                  : 'Soi manh mối (Giáp)'}
+                              </span>
+                            </button>
+                          )}
+                      </div>
+                      <div className="relative">
+                        <p
+                          className={`text-slate-100 text-base leading-relaxed transition-all duration-200 ${
+                            isSlimeBoss &&
+                            slimeMudTaps > 0 &&
+                            phase !== 'TURN_FEEDBACK'
+                              ? 'blur-[5px] select-none opacity-65'
+                              : ''
+                          }`}
+                        >
+                          {renderHighlightedPassage(
+                            activeChallenge.passage,
+                            activeChallenge.clueSubstring
+                          )}
+                        </p>
+                        {isSlimeBoss &&
+                          slimeMudTaps > 0 &&
+                          phase !== 'TURN_FEEDBACK' && (
+                            <div className="absolute inset-0 flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  sfx.click(hero.soundEnabled);
+                                  setSlimeMudTaps((t) => Math.max(0, t - 1));
+                                }}
+                                className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
+                              >
+                                Bùn Slime che chữ! Bấm để lau ({slimeMudTaps} lần)
+                              </button>
+                            </div>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="text-sm sm:text-base font-semibold text-white">
+                      {activeChallenge.question}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeChallenge.options.map((opt, idx) => {
+                        const isSelected = selectedOption === idx;
+                        const isRight = idx === activeChallenge.correctIndex;
+                        let style =
+                          'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
+                        if (phase === 'TURN_FEEDBACK') {
+                          if (isRight) {
+                            style =
+                              'bg-emerald-950/70 border-emerald-400 text-emerald-100';
+                          } else if (isSelected && !isRight) {
+                            style = 'bg-rose-950/70 border-rose-400 text-rose-100';
+                          } else {
+                            style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
+                          }
+                        }
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={phase === 'TURN_FEEDBACK'}
+                            onClick={() => handleSelectChoice(idx)}
+                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
+                          >
+                            <span className="font-mono-num text-amber-400 mr-2">
+                              {String.fromCharCode(65 + idx)}.
+                            </span>
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+              {/* STANDARD LISTENING UI */}
+              {challengeMode === 'standard' &&
+                activeChallenge.skill === 'listening' && (
+                  <div className="space-y-4">
+                    <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="text-xs text-sky-400 font-semibold">
+                          Âm thanh tiếng Anh (Gemini TTS)
+                          {towerAug.firstListenDmgBonus > 0 &&
+                            audioPlayCount <= 1 && (
+                              <span className="ml-2 text-amber-300">
+                                · Nghe 1 lần (+50% DMG đang sẵn sàng)
+                              </span>
+                            )}
+                        </div>
+                        <p className="text-sm text-slate-300">
+                          {audioPlayedOnce
+                            ? 'Chọn đáp án chính xác nhất dựa trên câu vừa nghe.'
+                            : 'Nhấn Phát âm thanh để nghe (đồng hồ tạm dừng khi tải âm thanh).'}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <button
+                          type="button"
+                          disabled={audioLoading}
+                          onClick={() => handlePlayListeningAudio(false)}
+                          className="pixel-btn inline-flex items-center gap-2 px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-60"
+                        >
+                          {audioLoading && !slowMode ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <Volume2 className="w-4 h-4" />
+                          )}
+                          <span>
+                            {isPlayingAudio && !slowMode
+                              ? 'Đang phát...'
+                              : 'Phát âm thanh 1.0x'}
+                          </span>
+                        </button>
+
+                        {stats.perks.slowAudioFree && (
+                          <button
+                            type="button"
+                            disabled={audioLoading}
+                            onClick={() => handlePlayListeningAudio(true)}
+                            className="pixel-btn inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-200 text-xs sm:text-sm font-semibold cursor-pointer disabled:opacity-60"
+                          >
+                            {audioLoading && slowMode ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Headphones className="w-4 h-4" />
+                            )}
+                            <span>Nghe chậm 0.75x</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {audioError && (
+                      <div className="p-3 bg-rose-950/60 border border-rose-500/60 text-rose-200 text-xs sm:text-sm flex items-center justify-between gap-3">
+                        <span className="flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          {audioError}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handlePlayListeningAudio(slowMode)}
+                          className="underline font-bold whitespace-nowrap cursor-pointer"
+                        >
+                          Thử lại
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="text-sm sm:text-base font-semibold text-white">
+                      {activeChallenge.question}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {activeChallenge.options.map((opt, idx) => {
+                        const isSelected = selectedOption === idx;
+                        const isRight = idx === activeChallenge.correctIndex;
+                        let style =
+                          'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
+                        if (phase === 'TURN_FEEDBACK') {
+                          if (isRight) {
+                            style =
+                              'bg-emerald-950/70 border-emerald-400 text-emerald-100';
+                          } else if (isSelected && !isRight) {
+                            style = 'bg-rose-950/70 border-rose-400 text-rose-100';
+                          } else {
+                            style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
+                          }
+                        }
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={phase === 'TURN_FEEDBACK'}
+                            onClick={() => handleSelectChoice(idx)}
+                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
+                          >
+                            <span className="font-mono-num text-sky-400 mr-2">
+                              {String.fromCharCode(65 + idx)}.
+                            </span>
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
               {/* WRITING UI */}
               {activeChallenge.skill === 'writing' && (
@@ -2198,6 +2551,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       <p className="text-sm text-slate-200">
                         {turnFeedback.detailVi}
                       </p>
+
+                      {turnFeedback.pronunciation && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {turnFeedback.pronunciation.words.map((w, idx) => (
+                            <button
+                              key={`${w.raw}_${idx}`}
+                              type="button"
+                              onClick={() => speakSingleWord(w.raw)}
+                              title="Bấm nghe phát âm chuẩn từ này"
+                              className={`inline-flex items-center gap-1 px-2 py-1 border text-xs font-bold cursor-pointer ${
+                                w.matched
+                                  ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200'
+                                  : 'bg-rose-950/75 border-rose-400 text-rose-200'
+                              }`}
+                            >
+                              <Volume2 className="w-3 h-3" />
+                              <span>{w.raw}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
                       {turnFeedback.transcript && (
                         <p className="text-xs text-sky-200">
                           <span className="text-slate-400">Bản ghi âm thanh: </span>
@@ -2206,7 +2581,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       )}
                       {turnFeedback.correctedSentence && (
                         <p className="text-xs sm:text-sm text-amber-200">
-                          <span className="text-slate-400">Câu chuẩn tự nhiên: </span>
+                          <span className="text-slate-400">Câu chuẩn: </span>
                           {turnFeedback.correctedSentence}
                         </p>
                       )}
@@ -2233,6 +2608,50 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               )}
             </div>
           )}
+
+        {/* Speaking Ultimate Feedback when activeChallenge is null */}
+        {phase === 'TURN_FEEDBACK' && !activeChallenge && turnFeedback && !outcome && (
+          <div className="p-4 border-2 bg-emerald-950/40 border-emerald-500/60 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 font-semibold text-sm text-emerald-300">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{turnFeedback.headline}</span>
+                </div>
+                <p className="text-sm text-slate-200">{turnFeedback.detailVi}</p>
+                {turnFeedback.pronunciation && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {turnFeedback.pronunciation.words.map((w, idx) => (
+                      <button
+                        key={`${w.raw}_${idx}`}
+                        type="button"
+                        onClick={() => speakSingleWord(w.raw)}
+                        title="Bấm nghe phát âm chuẩn từ này"
+                        className={`inline-flex items-center gap-1 px-2 py-1 border text-xs font-bold cursor-pointer ${
+                          w.matched
+                            ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200'
+                            : 'bg-rose-950/75 border-rose-400 text-rose-200'
+                        }`}
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>{w.raw}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleContinueAfterFeedback}
+                className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Kẻ địch phản công!
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
           <span>
             Phím tắt PC: [1] Đánh Thường · [2] Trọng Kích · [1–4] Chọn đáp án A–D
