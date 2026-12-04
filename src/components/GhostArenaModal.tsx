@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { decoratePlayerName } from '../utils/companionsAndAchievements';
 import {
   AlertTriangle,
   Award,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   Crown,
+  Link2,
   Loader2,
+  Share2,
   Shield,
   Swords,
   X,
@@ -24,11 +27,20 @@ import {
   syncGhostProfile,
   type GhostFighter,
 } from '../utils/community';
+import { decoratePlayerName } from '../utils/companionsAndAchievements';
+import {
+  createPvpChallenge,
+  fetchPvpChallenge,
+  recordPvpChallengeAttempt,
+  type PvpChallengeRecord,
+} from '../utils/social';
 import { sfx } from '../utils/sound';
 import { computeHeroStats, HERO_CLASSES } from '../utils/stats';
 
 interface GhostArenaModalProps {
   hero: HeroSaveState;
+  initialChallengeCode?: string | null;
+  onClearInitialChallenge?: () => void;
   onArenaReward: (gold: number, xp: number) => void;
   onClose: () => void;
 }
@@ -57,6 +69,8 @@ function loadLocalArena(): LocalArenaProfile {
 
 export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
   hero,
+  initialChallengeCode,
+  onClearInitialChallenge,
   onArenaReward,
   onClose,
 }) => {
@@ -66,6 +80,22 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
   const [fighters, setFighters] = useState<GhostFighter[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Direct Challenge Link state
+  const [challengeCodeInput, setChallengeCodeInput] = useState('');
+  const [loadingChallenge, setLoadingChallenge] = useState(false);
+  const [pendingChallenge, setPendingChallenge] = useState<PvpChallengeRecord | null>(
+    null
+  );
+  const [activeChallenge, setActiveChallenge] = useState<PvpChallengeRecord | null>(
+    null
+  );
+  const [creatingShareLink, setCreatingShareLink] = useState(false);
+  const [createdShareInfo, setCreatedShareInfo] = useState<{
+    code: string;
+    shareUrl: string;
+  } | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   // Duel state
   const [stage, setStage] = useState<'LOBBY' | 'DUEL' | 'RESULT'>('LOBBY');
@@ -79,6 +109,7 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
   const [resultSummary, setResultSummary] = useState<{
     won: boolean;
     playerScore: number;
+    playerTotalMs: number;
     ghostScore: number;
     ghostCorrect: number;
     ghostTimeSec: number;
@@ -100,7 +131,27 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
     loadBoard();
   }, []);
 
-  // Đồng hồ đếm thời gian thật khi đang Đấu Trường
+  const handleFetchChallengeByCode = async (rawCode: string) => {
+    setLoadingChallenge(true);
+    setError(null);
+    const res = await fetchPvpChallenge(rawCode);
+    if (res.ok && res.challenge) {
+      setPendingChallenge(res.challenge);
+      setChallengeCodeInput('');
+    } else {
+      setError(res.message);
+    }
+    setLoadingChallenge(false);
+  };
+
+  useEffect(() => {
+    if (initialChallengeCode) {
+      handleFetchChallengeByCode(initialChallengeCode);
+      onClearInitialChallenge?.();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialChallengeCode]);
+
   useEffect(() => {
     if (stage !== 'DUEL') return;
     const id = window.setInterval(() => {
@@ -118,8 +169,45 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
 
     sfx.heavyCharge(hero.soundEnabled);
     const qs = pickArenaQuestions(ENCOUNTERS, 5);
+    setActiveChallenge(null);
+    setCreatedShareInfo(null);
     setOpponent(target);
     setQuestions(qs);
+    setQIndex(0);
+    setPlayerCorrect(0);
+    setPickedOption(null);
+    setDuelStartMs(Date.now());
+    setElapsedMs(0);
+    setResultSummary(null);
+    setStage('DUEL');
+  };
+
+  const startDirectChallengeDuel = (ch: PvpChallengeRecord) => {
+    const cleanName = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
+    setPlayerName(cleanName);
+    savePlayerName(cleanName);
+
+    sfx.heavyCharge(hero.soundEnabled);
+    setActiveChallenge(ch);
+    setPendingChallenge(null);
+    setCreatedShareInfo(null);
+    setOpponent({
+      player_name: ch.creator_name,
+      hero_level: ch.creator_level,
+      hero_class: 'wordweaver',
+      atk: 45,
+      max_hp: 180,
+      rating: 1200,
+      wins: 0,
+      losses: 0,
+      avg_answer_ms: Math.round(
+        ch.creator_time_ms / Math.max(1, ch.questions_json.length)
+      ),
+      accuracy_pct: Math.round(
+        (ch.creator_correct / Math.max(1, ch.questions_json.length)) * 100
+      ),
+    });
+    setQuestions(ch.questions_json);
     setQIndex(0);
     setPlayerCorrect(0);
     setPickedOption(null);
@@ -134,28 +222,45 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
     const totalQuestions = Math.max(1, questions.length);
     const playerAcc = Math.round((finalCorrect / totalQuestions) * 100);
     const avgMs = Math.max(800, Math.round(totalMs / totalQuestions));
-
-    // Mô phỏng kết quả Bóng Ma dựa trên chỉ số lưu của đối thủ
-    let ghostCorrect = 0;
-    for (let i = 0; i < totalQuestions; i++) {
-      if (Math.random() * 100 < opponent.accuracy_pct) {
-        ghostCorrect += 1;
-      }
-    }
-    const ghostTotalMs = Math.round(
-      opponent.avg_answer_ms * totalQuestions * (0.9 + Math.random() * 0.2)
-    );
-
     const playerSpeedBonus = Math.max(0, Math.round((35000 - totalMs) / 25));
-    const ghostSpeedBonus = Math.max(0, Math.round((35000 - ghostTotalMs) / 25));
 
-    const playerScore = finalCorrect * 1000 + playerSpeedBonus + stats.atk * 4;
-    const ghostScore = ghostCorrect * 1000 + ghostSpeedBonus + opponent.atk * 4;
+    let ghostCorrect = 0;
+    let ghostTotalMs = 0;
+    let playerScore = 0;
+    let ghostScore = 0;
+
+    if (activeChallenge) {
+      // Kèo Thách Đấu trực tiếp: tính điểm công bằng thuần tốc độ + độ chính xác (không lệ thuộc ATK)
+      playerScore = finalCorrect * 1000 + playerSpeedBonus;
+      ghostCorrect = activeChallenge.creator_correct;
+      ghostTotalMs = activeChallenge.creator_time_ms;
+      ghostScore = activeChallenge.creator_score;
+    } else {
+      for (let i = 0; i < totalQuestions; i++) {
+        if (Math.random() * 100 < opponent.accuracy_pct) {
+          ghostCorrect += 1;
+        }
+      }
+      ghostTotalMs = Math.round(
+        opponent.avg_answer_ms * totalQuestions * (0.9 + Math.random() * 0.2)
+      );
+      const ghostSpeedBonus = Math.max(0, Math.round((35000 - ghostTotalMs) / 25));
+      playerScore = finalCorrect * 1000 + playerSpeedBonus + stats.atk * 4;
+      ghostScore = ghostCorrect * 1000 + ghostSpeedBonus + opponent.atk * 4;
+    }
+
     const won = playerScore >= ghostScore;
 
-    const ratingDelta = won
-      ? Math.max(20, Math.min(40, 28 + Math.round((opponent.rating - myArena.rating) / 25)))
-      : -15;
+    const ratingDelta = activeChallenge
+      ? won
+        ? 25
+        : -10
+      : won
+        ? Math.max(
+            20,
+            Math.min(40, 28 + Math.round((opponent.rating - myArena.rating) / 25))
+          )
+        : -15;
     const nextRating = Math.max(800, myArena.rating + ratingDelta);
 
     const goldReward = won ? 55 : 15;
@@ -183,6 +288,7 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
     setResultSummary({
       won,
       playerScore,
+      playerTotalMs: totalMs,
       ghostScore,
       ghostCorrect,
       ghostTimeSec: Number((ghostTotalMs / 1000).toFixed(1)),
@@ -193,10 +299,15 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
     });
     setStage('RESULT');
 
-    // Đồng bộ Bóng Ma của chính mình lên Supabase
     const cleanName = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
+    const decoratedName = decoratePlayerName(cleanName, hero);
+
+    if (activeChallenge) {
+      await recordPvpChallengeAttempt(activeChallenge, decoratedName, playerScore);
+    }
+
     await syncGhostProfile({
-      player_name: decoratePlayerName(cleanName, hero),
+      player_name: decoratedName,
       hero_level: hero.level,
       hero_class: hero.heroClass ?? 'wordweaver',
       atk: stats.atk,
@@ -208,6 +319,36 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
       accuracy_pct: nextLocal.accuracyPct,
     });
     loadBoard();
+  };
+
+  const handleCreateChallengeLink = async () => {
+    if (!resultSummary || questions.length === 0) return;
+    setCreatingShareLink(true);
+    setError(null);
+
+    const cleanName = playerName.trim() || `HiệpSĩ_Lv${hero.level}`;
+    const fairScore =
+      playerCorrect * 1000 +
+      Math.max(0, Math.round((35000 - resultSummary.playerTotalMs) / 25));
+
+    const res = await createPvpChallenge({
+      creatorName: decoratePlayerName(cleanName, hero),
+      creatorLevel: hero.level,
+      creatorScore: fairScore,
+      creatorCorrect: playerCorrect,
+      creatorTimeMs: resultSummary.playerTotalMs,
+      questions,
+    });
+
+    if (res.ok && res.code && res.shareUrl) {
+      setCreatedShareInfo({ code: res.code, shareUrl: res.shareUrl });
+      navigator.clipboard?.writeText(res.shareUrl).catch(() => {});
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2200);
+    } else {
+      setError(res.message);
+    }
+    setCreatingShareLink(false);
   };
 
   const handleAnswer = (optIdx: number) => {
@@ -234,9 +375,14 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
   };
 
   const currentQuestion = questions[qIndex];
+  const targetGhostDurationMs = activeChallenge
+    ? Math.max(4000, activeChallenge.creator_time_ms)
+    : opponent
+      ? Math.max(5000, opponent.avg_answer_ms * 5)
+      : 20000;
   const ghostProgressPct =
     opponent && stage === 'DUEL'
-      ? Math.min(100, (elapsedMs / Math.max(5000, opponent.avg_answer_ms * 5)) * 100)
+      ? Math.min(100, (elapsedMs / targetGhostDurationMs) * 100)
       : 0;
 
   const opponentsList = fighters.filter(
@@ -259,10 +405,10 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
           <Award className="w-6 h-6 text-sky-400 shrink-0" />
           <div>
             <h2 className="font-pixel text-base sm:text-lg text-white">
-              Đấu Trường Bóng Ma (PvP Tốc Độ 5 Câu)
+              Đấu Trường Bóng Ma & Kèo Thách Đấu Link
             </h2>
             <p className="text-xs text-slate-400">
-              So tài tốc độ & độ chính xác với bóng của Hiệp sĩ khác · Leo hạng Đồng → Bạc → Vàng → Cao Thủ
+              Đấu tốc độ 5 câu với Bóng Ma hoặc gửi Link Kèo Thách Đấu để bạn bè giải đúng bộ 5 câu của bạn!
             </p>
           </div>
         </div>
@@ -277,42 +423,130 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
               </div>
             )}
 
-            {/* My Rank Profile */}
-            <div className="p-4 bg-[#121624] border border-sky-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="font-pixel text-sm px-2 py-0.5 bg-[#181e30] border"
-                    style={{ color: myRank.color, borderColor: myRank.color }}
+            {/* Incoming Direct Challenge Banner */}
+            {pendingChallenge && (
+              <div className="p-4 bg-gradient-to-r from-rose-950/70 to-amber-950/60 border-2 border-amber-400 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] font-mono-num text-amber-300 font-bold">
+                      KÈO THÁCH ĐẤU TRỰC TIẾP · MÃ {pendingChallenge.code}
+                    </div>
+                    <div className="font-pixel text-base text-white">
+                      {pendingChallenge.creator_name} thách đấu bạn!
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPendingChallenge(null)}
+                    className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
                   >
-                    Hạng {myRank.labelVi}
-                  </span>
-                  <span className="font-mono-num text-sm font-bold text-white">
-                    {myArena.rating} Elo
-                  </span>
+                    Bỏ qua
+                  </button>
                 </div>
-                <div className="text-xs font-mono-num text-slate-400">
-                  Thắng {myArena.wins} · Thua {myArena.losses} · Tốc độ TB:{' '}
+
+                <div className="text-xs font-mono-num text-slate-200 flex flex-wrap gap-x-4 gap-y-1">
+                  <span>
+                    Kỷ lục chủ kèo:{' '}
+                    <strong className="text-amber-300">
+                      {pendingChallenge.creator_score} điểm
+                    </strong>
+                  </span>
+                  <span>
+                    Đúng: {pendingChallenge.creator_correct}/
+                    {pendingChallenge.questions_json.length}
+                  </span>
+                  <span>
+                    Thời gian:{' '}
+                    {(pendingChallenge.creator_time_ms / 1000).toFixed(1)}s
+                  </span>
+                  {pendingChallenge.best_challenger_name && (
+                    <span className="text-emerald-300">
+                      Cao nhất hiện tại: {pendingChallenge.best_challenger_name} (
+                      {pendingChallenge.best_challenger_score}đ)
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => startDirectChallengeDuel(pendingChallenge)}
+                  className="pixel-btn inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
+                >
+                  <Swords className="w-4 h-4" />
+                  <span>Nhận Kèo · Giải Đúng Bộ 5 Câu Này!</span>
+                </button>
+              </div>
+            )}
+
+            {/* My Rank Profile & Challenge Code Input */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <div className="md:col-span-7 p-4 bg-[#121624] border border-sky-500/50 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="font-pixel text-xs sm:text-sm px-2 py-0.5 bg-[#181e30] border"
+                      style={{ color: myRank.color, borderColor: myRank.color }}
+                    >
+                      Hạng {myRank.labelVi}
+                    </span>
+                    <span className="font-mono-num text-sm font-bold text-white">
+                      {myArena.rating} Elo
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Tên Hiệp sĩ PvP..."
+                    className="bg-[#181e30] border border-[#343e5c] focus:border-sky-400 focus:outline-none px-2.5 py-1 text-xs text-white w-40"
+                  />
+                </div>
+                <div className="text-[11px] font-mono-num text-slate-400">
+                  Thắng {myArena.wins} · Thua {myArena.losses} · TB{' '}
                   {(myArena.avgAnswerMs / 1000).toFixed(1)}s/câu · ATK {stats.atk}
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="Tên Hiệp sĩ PvP..."
-                  className="bg-[#181e30] border border-[#343e5c] focus:border-sky-400 focus:outline-none px-3 py-1.5 text-xs sm:text-sm text-white w-44"
-                />
-              </div>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleFetchChallengeByCode(challengeCodeInput);
+                }}
+                className="md:col-span-5 p-4 bg-[#121624] border border-amber-500/40 space-y-2"
+              >
+                <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>Nhập Mã Kèo Thách Đấu (6 ký tự)</span>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={challengeCodeInput}
+                    onChange={(e) =>
+                      setChallengeCodeInput(e.target.value.toUpperCase())
+                    }
+                    placeholder="VD: PVP88K"
+                    className="flex-1 bg-[#181e30] border border-[#343e5c] focus:border-amber-400 focus:outline-none px-2.5 py-1.5 text-xs font-mono-num uppercase tracking-widest text-white"
+                  />
+                  <button
+                    type="submit"
+                    disabled={
+                      loadingChallenge || challengeCodeInput.trim().length !== 6
+                    }
+                    className="pixel-btn px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold cursor-pointer disabled:opacity-45"
+                  >
+                    {loadingChallenge ? '...' : 'Mở Kèo'}
+                  </button>
+                </div>
+              </form>
             </div>
 
             {/* Opponent Matchmaking List */}
             <div className="space-y-2.5">
               <div className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
                 <Swords className="w-4 h-4" />
-                <span>Chọn Bóng Ma để khiêu chiến (5 câu Đọc/Ngữ pháp tính giờ):</span>
+                <span>Chọn Bóng Ma khiêu chiến (xong trận có thể tạo Link thách đấu bạn bè):</span>
               </div>
 
               {loading ? (
@@ -373,7 +607,7 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
               <div className="text-xs font-semibold text-slate-300">
                 Bảng Xếp Hạng Đấu Trường (Top Elo)
               </div>
-              <div className="bg-[#121624] border border-[#2c3654] divide-y divide-[#232b44] max-h-48 overflow-y-auto">
+              <div className="bg-[#121624] border border-[#2c3654] divide-y divide-[#232b44] max-h-44 overflow-y-auto">
                 {fighters.slice(0, 10).map((f, idx) => {
                   const r = getArenaRank(f.rating);
                   return (
@@ -383,7 +617,11 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="w-6 font-bold text-amber-400">
-                          {idx === 0 ? <Crown className="w-3.5 h-3.5 inline" /> : `#${idx + 1}`}
+                          {idx === 0 ? (
+                            <Crown className="w-3.5 h-3.5 inline" />
+                          ) : (
+                            `#${idx + 1}`
+                          )}
                         </span>
                         <span className="text-white font-semibold truncate">
                           {f.player_name}
@@ -406,7 +644,6 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
         {/* STAGE 2: LIVE SPEED DUEL */}
         {stage === 'DUEL' && opponent && currentQuestion && (
           <div className="space-y-4">
-            {/* Race Bars */}
             <div className="p-4 bg-[#121624] border border-[#343e5c] space-y-3">
               <div className="flex items-center justify-between text-xs font-mono-num">
                 <span className="text-sky-300 font-bold">
@@ -416,8 +653,9 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
                   <Clock className="w-3.5 h-3.5" />
                   {(elapsedMs / 1000).toFixed(1)}s
                 </span>
-                <span className="text-rose-300 font-bold">
-                  Bóng Ma: {opponent.player_name}
+                <span className="text-rose-300 font-bold truncate max-w-[180px]">
+                  {activeChallenge ? 'Chủ kèo: ' : 'Bóng Ma: '}
+                  {opponent.player_name}
                 </span>
               </div>
 
@@ -437,10 +675,10 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
               </div>
             </div>
 
-            {/* Active Question */}
             <div className="p-4 bg-[#121624] border-2 border-[#343e5c] space-y-3">
               <div className="text-xs font-mono-num text-amber-300 font-bold">
                 CÂU {qIndex + 1} / {questions.length}
+                {activeChallenge && ` · KÈO MÃ ${activeChallenge.code}`}
               </div>
               <p className="text-sm sm:text-base text-slate-100 leading-relaxed">
                 {currentQuestion.passage}
@@ -481,7 +719,7 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
           </div>
         )}
 
-        {/* STAGE 3: RESULT */}
+        {/* STAGE 3: RESULT + CREATE CHALLENGE LINK */}
         {stage === 'RESULT' && resultSummary && opponent && (
           <div className="p-5 bg-[#121624] border-2 border-amber-500/50 space-y-4 text-center">
             <div className="flex justify-center">
@@ -494,13 +732,19 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
 
             <div className="space-y-1">
               <h3 className="font-pixel text-xl text-white">
-                {resultSummary.won ? 'CHIẾN THẮNG ĐẤU TRƯỜNG!' : 'THẤT BẠI SÁT NÚT!'}
+                {resultSummary.won
+                  ? activeChallenge
+                    ? 'PHÁ KỶ LỤC KÈO THÁCH ĐẤU!'
+                    : 'CHIẾN THẮNG ĐẤU TRƯỜNG!'
+                  : 'THẤT BẠI SÁT NÚT!'}
               </h3>
               <p className="text-xs sm:text-sm text-slate-300">
                 Điểm Elo:{' '}
                 <strong
                   className={`font-mono-num ${
-                    resultSummary.ratingDelta >= 0 ? 'text-emerald-400' : 'text-rose-400'
+                    resultSummary.ratingDelta >= 0
+                      ? 'text-emerald-400'
+                      : 'text-rose-400'
                   }`}
                 >
                   {resultSummary.ratingDelta >= 0 ? '+' : ''}
@@ -536,13 +780,72 @@ export const GhostArenaModal: React.FC<GhostArenaModalProps> = ({
               </div>
             </div>
 
-            <div className="text-xs font-mono-num text-emerald-300 flex items-center justify-center gap-4">
+            <div className="text-xs font-mono-num text-emerald-300 flex flex-wrap items-center justify-center gap-4">
               <span>+{resultSummary.goldReward} Vàng</span>
               <span>+{resultSummary.xpReward} EXP</span>
               <span className="inline-flex items-center gap-1 text-sky-300">
-                <Shield className="w-3.5 h-3.5" /> Đã lưu Bóng Ma lên Server
+                <Shield className="w-3.5 h-3.5" /> Đã lưu kết quả lên Server
               </span>
             </div>
+
+            {/* Direct Challenge Link Generator */}
+            {!activeChallenge && (
+              <div className="p-3.5 bg-[#181e30] border border-amber-500/40 space-y-2.5 text-left">
+                {createdShareInfo ? (
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-emerald-300">
+                      Đã tạo Kèo Thách Đấu! Quăng link này cho bạn bè giải y hệt 5 câu vừa rồi:
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <code className="flex-1 bg-[#121624] border border-[#343e5c] px-3 py-1.5 text-xs text-amber-300 font-mono-num truncate">
+                        {createdShareInfo.shareUrl}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard
+                            ?.writeText(createdShareInfo.shareUrl)
+                            .catch(() => {});
+                          setCopiedLink(true);
+                          setTimeout(() => setCopiedLink(false), 1800);
+                        }}
+                        className="pixel-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold cursor-pointer"
+                      >
+                        {copiedLink ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {copiedLink
+                            ? 'Đã copy!'
+                            : `Copy Link (Mã ${createdShareInfo.code})`}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-slate-300">
+                      Muốn gạ bạn bè đấu tốc độ <strong>đúng bộ 5 câu vừa rồi</strong>?
+                    </div>
+                    <button
+                      type="button"
+                      disabled={creatingShareLink}
+                      onClick={handleCreateChallengeLink}
+                      className="pixel-btn inline-flex items-center gap-1.5 px-3.5 py-2 bg-sky-500 hover:bg-sky-400 text-[#121624] text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {creatingShareLink ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Share2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Tạo Link Kèo Thách Đấu</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="flex justify-center gap-3 pt-1">
               <button

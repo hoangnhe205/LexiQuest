@@ -339,6 +339,8 @@ export interface HeroSaveState {
   companionId?: CompanionId;
   claimedAchievementIds?: string[];
   equippedTitleId?: string | null;
+  guildCode?: string | null;
+  guildChestClaims?: Record<string, string[]>;
 }
 
 export interface WritingEvalResult {

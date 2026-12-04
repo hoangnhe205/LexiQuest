@@ -15,6 +15,7 @@ import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
+import { GuildModal } from './components/GuildModal';
 import { LexiconView } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
@@ -56,6 +57,7 @@ import {
   shouldTriggerTowerEvent,
   type TowerMysteryEvent,
 } from './utils/endlessTower';
+import { contributeGuildXp, type GuildChestTier } from './utils/social';
 import { bgm, sfx, type BgmTheme } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
@@ -95,6 +97,8 @@ function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
         companionId: parsed.companionId,
         claimedAchievementIds: parsed.claimedAchievementIds ?? [],
         equippedTitleId: parsed.equippedTitleId ?? null,
+        guildCode: parsed.guildCode ?? null,
+        guildChestClaims: parsed.guildChestClaims ?? {},
       },
       hasSaved: true,
     };
@@ -143,6 +147,11 @@ export default function App() {
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
+  const [guildModalOpen, setGuildModalOpen] = useState(false);
+  const [incomingChallengeCode, setIncomingChallengeCode] = useState<string | null>(
+    null
+  );
+  const [incomingGuildCode, setIncomingGuildCode] = useState<string | null>(null);
   const [worldBossPlayerName, setWorldBossPlayerName] = useState(() =>
     getSavedPlayerName()
   );
@@ -152,6 +161,25 @@ export default function App() {
   const [customClearedIds, setCustomClearedIds] = useState<string[]>(() =>
     loadCustomCleared()
   );
+
+  // Tự động đọc link chia sẻ ?challenge=XXXXXX hoặc ?guild=XXXXXX
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const chCode = params.get('challenge')?.trim().toUpperCase();
+    const gCode = params.get('guild')?.trim().toUpperCase();
+
+    if (chCode && chCode.length === 6) {
+      setIncomingChallengeCode(chCode);
+      setView('TOWN');
+      setGhostArenaModalOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    } else if (gCode && gCode.length === 6) {
+      setIncomingGuildCode(gCode);
+      setView('TOWN');
+      setGuildModalOpen(true);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   const currentBgmTheme: BgmTheme =
     view === 'BATTLE' && activeEncounter
@@ -282,6 +310,15 @@ export default function App() {
   };
 
   const handleArenaReward = (gold: number, xp: number) => {
+    if (hero.guildCode && xp > 0) {
+      contributeGuildXp(
+        hero.guildCode,
+        getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`,
+        hero.level,
+        xp
+      ).catch(() => {});
+    }
+
     setHero((prev) => {
       let nextLevel = prev.level;
       let nextXp = prev.xp + xp;
@@ -297,6 +334,29 @@ export default function App() {
         xp: nextXp,
         xpToNext: nextXpToNext,
         gold: prev.gold + gold,
+      };
+    });
+  };
+
+  const handleGuildChanged = (guildCode: string | null) => {
+    sfx.levelUp(hero.soundEnabled);
+    setHero((prev) => ({ ...prev, guildCode }));
+  };
+
+  const handleClaimGuildChest = (weekKey: string, tier: GuildChestTier) => {
+    sfx.lootDrop(hero.soundEnabled);
+    setHero((prev) => {
+      const prevClaims = prev.guildChestClaims ?? {};
+      const weekList = prevClaims[weekKey] ?? [];
+      if (weekList.includes(tier.id)) return prev;
+      return {
+        ...prev,
+        gold: prev.gold + tier.rewardGold,
+        runeShards: prev.runeShards + tier.rewardShards,
+        guildChestClaims: {
+          ...prevClaims,
+          [weekKey]: [...weekList, tier.id],
+        },
       };
     });
   };
@@ -465,6 +525,16 @@ export default function App() {
           ? prev
           : [...prev, payload.encounter.id]
       );
+    }
+
+    // Tự động đóng góp XP tuần cho Bang Hội khi thắng trận
+    if (payload.victory && hero.guildCode && payload.xpGained > 0) {
+      contributeGuildXp(
+        hero.guildCode,
+        getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`,
+        hero.level,
+        payload.xpGained
+      ).catch(() => {});
     }
 
     if (payload.encounter.id.startsWith('world_boss_')) {
@@ -839,6 +909,10 @@ export default function App() {
               sfx.click(hero.soundEnabled);
               setAchievementsModalOpen(true);
             }}
+            onOpenGuild={() => {
+              sfx.click(hero.soundEnabled);
+              setGuildModalOpen(true);
+            }}
           />
         )}
 
@@ -1048,8 +1122,21 @@ export default function App() {
       {ghostArenaModalOpen && (
         <GhostArenaModal
           hero={hero}
+          initialChallengeCode={incomingChallengeCode}
+          onClearInitialChallenge={() => setIncomingChallengeCode(null)}
           onArenaReward={handleArenaReward}
           onClose={() => setGhostArenaModalOpen(false)}
+        />
+      )}
+
+      {guildModalOpen && (
+        <GuildModal
+          hero={hero}
+          initialJoinCode={incomingGuildCode}
+          onGuildChanged={handleGuildChanged}
+          onClaimGuildChest={handleClaimGuildChest}
+          onClearInitialCode={() => setIncomingGuildCode(null)}
+          onClose={() => setGuildModalOpen(false)}
         />
       )}
 
