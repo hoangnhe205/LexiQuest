@@ -975,6 +975,22 @@ export default function App() {
             onCraft={handleCraftBlueprint}
             onUnlockSkill={handleUnlockSkill}
             onResetSkills={handleResetSkills}
+            onUpdateGearItem={(updatedItem) =>
+    setHero((prev) => ({
+      ...prev,
+      inventory: prev.inventory.map((g) => (g.id === updatedItem.id ? updatedItem : g)),
+    }))
+  }
+  onUpdateGems={(nextGems) =>
+    setHero((prev) => ({ ...prev, gems: nextGems }))
+  }
+  onSpendForgeResources={(goldCost, shardCost) =>
+    setHero((prev) => ({
+      ...prev,
+      gold: Math.max(0, prev.gold - goldCost),
+      runeShards: Math.max(0, prev.runeShards - shardCost),
+    }))
+  }
           />
         )}
 

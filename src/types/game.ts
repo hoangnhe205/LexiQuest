@@ -1,5 +1,11 @@
 import type { SrsState } from '../utils/srs';
 import type { DailyQuestState } from '../utils/dailyQuests';
+import type { EquipmentAffix, GemItem } from './forge';
+
+export interface Hero {
+  // ... giữ nguyên các trường cũ (level, xp, gold, shards, lexicon...)
+  gems?: GemItem[];
+}
 
 export type SkillType = 'listening' | 'reading' | 'writing';
 
@@ -166,6 +172,9 @@ export interface GearItem {
   perk: GearPerk;
   craftCostGold?: number;
   craftCostShards?: number;
+  affixes?: EquipmentAffix[];
+  maxSockets?: number;
+  sockets?: (GemItem | null)[];
 }
 
 interface BaseChallenge {
@@ -341,6 +350,7 @@ export interface HeroSaveState {
   equippedTitleId?: string | null;
   guildCode?: string | null;
   guildChestClaims?: Record<string, string[]>;
+  gems: GemItem[];
 }
 
 export interface WritingEvalResult {

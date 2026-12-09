@@ -33,7 +33,8 @@ import {
   SKILL_TREE,
 } from '../utils/stats';
 import { GearPixelIcon, PixelImage } from './PixelSprites';
-
+import type { GemItem } from '../types/forge';
+import { ForgePanel } from './ForgePanel';
 interface CampForgeViewProps {
   hero: HeroSaveState;
   onEquip: (item: GearItem) => void;
@@ -41,6 +42,9 @@ interface CampForgeViewProps {
   onCraft: (blueprint: GearItem) => void;
   onUnlockSkill: (skillId: string) => void;
   onResetSkills: () => void;
+  onUpdateGearItem: (updated: GearItem) => void;
+  onUpdateGems: (nextGems: GemItem[]) => void;
+  onSpendForgeResources: (goldCost: number, shardCost: number) => void;
 }
 
 const SLOT_LABELS: Record<GearSlot, string> = {
@@ -65,8 +69,11 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
   onCraft,
   onUnlockSkill,
   onResetSkills,
+  onUpdateGearItem,
+  onUpdateGems,
+  onSpendForgeResources,
 }) => {
-  const [activeTab, setActiveTab] = useState<'gear' | 'skills'>('gear');
+  const [activeTab, setActiveTab] = useState<'gear' | 'reforge' | 'skills'>('gear');
   const [slotFilter, setSlotFilter] = useState<'all' | GearSlot>('all');
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
@@ -128,7 +135,23 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           <Anvil className="w-4 h-4" />
           <span>Trang Bị & Lò Rèn</span>
         </button>
-
+        <button
+          type="button"
+          onClick={() => setActiveTab('reforge')}
+          className={`pixel-btn inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-bold cursor-pointer ${
+            activeTab === 'reforge'
+              ? 'bg-cyan-500 text-[#121624]'
+              : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Tẩy Dòng & Khảm Ngọc</span>
+          {(hero.gems?.length ?? 0) > 0 && (
+            <span className="px-1.5 py-0.5 text-[11px] font-mono-num bg-cyan-950 text-cyan-300 border border-cyan-400/50 rounded-sm">
+              {hero.gems.length}
+            </span>
+          )}
+        </button>
         <button
           type="button"
           onClick={() => setActiveTab('skills')}
@@ -154,7 +177,17 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
         </div>
       )}
 
-      {activeTab === 'skills' ? (
+      {activeTab === 'reforge' ? (
+        <ForgePanel
+          equipments={hero.inventory}
+          gems={hero.gems ?? []}
+          gold={hero.gold}
+          shards={hero.runeShards}
+          onUpdateEquipment={onUpdateGearItem}
+          onUpdateGems={onUpdateGems}
+          onSpendResources={onSpendForgeResources}
+        />
+      ) : activeTab === 'skills' ? (
         <section className="space-y-5">
           <div className="pixel-panel p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">

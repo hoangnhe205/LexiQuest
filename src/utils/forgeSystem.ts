@@ -1,0 +1,190 @@
+import {
+  AFFIX_META,
+  AffixStatKey,
+  EquipmentAffix,
+  ForgeStatBonuses,
+  ForgeableEquipment,
+  GEM_META,
+  GemItem,
+  GemTier,
+  GemType,
+  RarityTier,
+} from '../types/forge';
+
+const STAT_KEYS = Object.keys(AFFIX_META) as AffixStatKey[];
+
+const TIER_MULTIPLIER: Record<RarityTier, number> = {
+  common: 0.45,
+  rare: 0.7,
+  epic: 0.9,
+  legendary: 1.15,
+};
+
+function createUid(prefix: string): string {
+  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function rollRarityTier(): RarityTier {
+  const r = Math.random();
+  if (r < 0.08) return 'legendary'; // 8%
+  if (r < 0.28) return 'epic';      // 20%
+  if (r < 0.62) return 'rare';      // 34%
+  return 'common';                  // 38%
+}
+
+export function createRandomAffix(excludeStats: AffixStatKey[] = []): EquipmentAffix {
+  const candidates = STAT_KEYS.filter((k) => !excludeStats.includes(k));
+  const pool = candidates.length > 0 ? candidates : STAT_KEYS;
+  const stat = pool[Math.floor(Math.random() * pool.length)];
+  const tier = rollRarityTier();
+  const meta = AFFIX_META[stat];
+
+  const ratio = TIER_MULTIPLIER[tier];
+  const raw = meta.baseMin + (meta.baseMax - meta.baseMin) * ratio * (0.85 + Math.random() * 0.25);
+  const value = meta.isFloat ? Number(raw.toFixed(1)) : Math.max(1, Math.round(raw));
+
+  return {
+    id: createUid('affix'),
+    stat,
+    value,
+    tier,
+    locked: false,
+  };
+}
+
+/**
+ * Tương thích ngược: Khởi tạo sẵn 3 dòng phụ và 2 ổ khảm cho trang bị từ bản save cũ
+ */
+export function ensureForgeFields<T extends ForgeableEquipment>(item: T): T {
+  const maxSockets = item.maxSockets ?? (item.rarity === 'legendary' ? 3 : 2);
+  const sockets: (GemItem | null)[] = Array.from({ length: maxSockets }, (_, idx) => {
+    return item.sockets?.[idx] ?? null;
+  });
+
+  let affixes = item.affixes;
+  if (!affixes || affixes.length === 0) {
+    const used: AffixStatKey[] = [];
+    affixes = Array.from({ length: 3 }, () => {
+      const next = createRandomAffix(used);
+      used.push(next.stat);
+      return next;
+    });
+  }
+
+  return {
+    ...item,
+    maxSockets,
+    sockets,
+    affixes,
+  };
+}
+
+/**
+ * Tính chi phí Tẩy Dòng (tăng theo số dòng đang khóa)
+ */
+export function getReforgeCost(affixes: EquipmentAffix[]): { gold: number; shards: number } {
+  const lockedCount = affixes.filter((a) => a.locked).length;
+  return {
+    gold: 120 + lockedCount * 150,
+    shards: 1 + lockedCount * 2,
+  };
+}
+
+/**
+ * Sinh bộ dòng mới nhưng giữ nguyên các dòng đã khóa
+ */
+export function rollReforgedAffixes(currentAffixes: EquipmentAffix[]): EquipmentAffix[] {
+  const lockedStats = currentAffixes.filter((a) => a.locked).map((a) => a.stat);
+  const usedStats: AffixStatKey[] = [...lockedStats];
+
+  return currentAffixes.map((affix) => {
+    if (affix.locked) return { ...affix };
+    const rolled = createRandomAffix(usedStats);
+    usedStats.push(rolled.stat);
+    return rolled;
+  });
+}
+
+/**
+ * Tạo ngọc thưởng sau trận đấu / Tháp Vô Tận
+ */
+export function createGem(type: GemType, tier: GemTier = 1): GemItem {
+  return {
+    id: createUid('gem'),
+    type,
+    tier,
+  };
+}
+
+export function getFuseCost(currentTier: GemTier): number {
+  return currentTier * 150;
+}
+
+export function getUnsocketCost(tier: GemTier): number {
+  return tier * 60;
+}
+
+/**
+ * Ghép 3 viên ngọc cùng loại & cùng cấp thành 1 viên cấp cao hơn (tối đa cấp 5)
+ */
+export function fuseThreeGems(
+  inventory: GemItem[],
+  type: GemType,
+  tier: GemTier
+): { ok: boolean; nextInventory: GemItem[]; createdGem?: GemItem; error?: string } {
+  if (tier >= 5) {
+    return { ok: false, nextInventory: inventory, error: 'Ngọc đã đạt cấp tối đa (Cấp 5).' };
+  }
+
+  const matchingIds = inventory
+    .filter((g) => g.type === type && g.tier === tier)
+    .slice(0, 3)
+    .map((g) => g.id);
+
+  if (matchingIds.length < 3) {
+    return { ok: false, nextInventory: inventory, error: 'Cần đủ 3 viên ngọc cùng loại và cùng cấp.' };
+  }
+
+  const removeSet = new Set(matchingIds);
+  const createdGem = createGem(type, (tier + 1) as GemTier);
+  const nextInventory = [...inventory.filter((g) => !removeSet.has(g.id)), createdGem];
+
+  return { ok: true, nextInventory, createdGem };
+}
+
+/**
+ * Cộng dồn toàn bộ chỉ số từ Dòng Phụ + Ngọc Khảm trên các trang bị đang mặc
+ */
+export function computeForgeBonuses(equippedItems: ForgeableEquipment[]): ForgeStatBonuses {
+  const totals: ForgeStatBonuses = {
+    atk: 0,
+    maxHp: 0,
+    def: 0,
+    critRate: 0,
+    critDmg: 0,
+    parryTime: 0,
+    goldBonus: 0,
+    xpBonus: 0,
+  };
+
+  for (const rawItem of equippedItems) {
+    if (!rawItem) continue;
+
+    if (rawItem.affixes) {
+      for (const affix of rawItem.affixes) {
+        totals[affix.stat] += affix.value;
+      }
+    }
+
+    if (rawItem.sockets) {
+      for (const gem of rawItem.sockets) {
+        if (!gem) continue;
+        const meta = GEM_META[gem.type];
+        totals[meta.stat] += meta.tierValues[gem.tier];
+      }
+    }
+  }
+
+  totals.parryTime = Number(totals.parryTime.toFixed(1));
+  return totals;
+}

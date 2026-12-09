@@ -9,6 +9,7 @@ import { CLOCKWORK_ENCOUNTERS } from './chapters/clockworkEncounters';
 import { MEADOW_ENCOUNTERS } from './chapters/meadowEncounters';
 import { buildExpandedChapter } from './campaignExpander';
 export { TUTORIAL_ENCOUNTER } from './tutorialData';
+import { createGem } from '../utils/forgeSystem';
 
 export const ARTWORK = {
   meadowBackdrop: '/src/assets/images/biome_whispering_meadow_1795429250466.jpg',
@@ -253,6 +254,11 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   baseDef: 5,
   gold: 60,
   runeShards: 2,
+  gems: [
+    createGem('ruby', 1),
+    createGem('sapphire', 1),
+    createGem('topaz', 1),
+  ],
   hintScrolls: 3,
   tutorialCompleted: false,
   equipped: {

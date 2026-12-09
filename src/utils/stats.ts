@@ -13,7 +13,8 @@ import type {
   SkillNodeDefinition,
 } from '../types/game';
 import { getTowerAugmentEffects } from './endlessTower';
-import { getCompanionPassives } from './companionsAndAchievements';
+ import { getCompanionPassives } from './companionsAndAchievements';
+import { computeForgeBonuses } from './forgeSystem';
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
   reflex_blade: {
     id: 'reflex_blade',
@@ -392,7 +393,24 @@ export function computeHeroStats(
       perks.extraGoldPercent += found.perk.extraGoldPercent + found.upgradeLevel * 0.05;
     }
   }
-
+  // 1.5. Dòng Phụ & Ngọc Khảm (Lò Rèn Đợt 10)
+  const equippedList = Object.values(equippedItems).filter(
+    (item): item is GearItem => item !== null
+  );
+  const forgeBonus = computeForgeBonuses(equippedList);
+  bonusAtk += forgeBonus.atk;
+  bonusHp += forgeBonus.maxHp;
+  bonusDef += forgeBonus.def;
+  perks.writingCritBonus += forgeBonus.critRate / 100;
+  perks.critDamageBonus += forgeBonus.critDmg / 100;
+  perks.parryTimeBonusSec = Number(
+    (perks.parryTimeBonusSec + forgeBonus.parryTime).toFixed(1)
+  );
+  perks.dodgeTimeBonusSec = Number(
+    (perks.dodgeTimeBonusSec + forgeBonus.parryTime * 0.5).toFixed(1)
+  );
+  perks.extraGoldPercent += forgeBonus.goldBonus / 100;
+  perks.extraXpPercent += forgeBonus.xpBonus / 100;
   // 2. Hiệu ứng Bộ Trang Bị (Set Bonus 2/4 món)
   const activeSets: ActiveGearSetBonus[] = [];
   (Object.keys(GEAR_SETS) as GearSetId[]).forEach((setId) => {
