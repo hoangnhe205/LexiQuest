@@ -14,12 +14,256 @@ app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
 
+const GEMINI_FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+
+type GenerateContentParams = Parameters<GoogleGenAI['models']['generateContent']>[0];
+
 function createAiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY chưa được cấu hình trên máy chủ.');
   }
   return new GoogleGenAI({ apiKey });
+}
+
+function isRetryableAiError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('503') ||
+    msg.includes('429') ||
+    msg.includes('UNAVAILABLE') ||
+    msg.includes('RESOURCE_EXHAUSTED') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('fetch failed')
+  );
+}
+
+function isGeoOrModelBlockedError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes('User location is not supported') ||
+    msg.includes('FAILED_PRECONDITION') ||
+    msg.includes('404') ||
+    msg.includes('NOT_FOUND')
+  );
+}
+
+function formatFriendlyAiError(err: unknown, fallbackMessage: string): { status: number; message: string } {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (isRetryableAiError(err)) {
+    return {
+      status: 503,
+      message: 'Máy chủ Gemini AI đang quá tải tạm thời. Bạn hãy chờ vài giây rồi thử lại nhé.',
+    };
+  }
+  if (msg.includes('User location is not supported') || msg.includes('FAILED_PRECONDITION')) {
+    return {
+      status: 503,
+      message: 'Khu vực máy chủ hiện tạm bị giới hạn gọi Gemini AI. Vui lòng thử lại sau ít phút.',
+    };
+  }
+  if (msg.includes('GEMINI_API_KEY') || msg.includes('API_KEY_INVALID') || msg.includes('401')) {
+    return {
+      status: 500,
+      message: 'Khóa GEMINI_API_KEY trên máy chủ chưa hợp lệ hoặc chưa được thiết lập.',
+    };
+  }
+  return { status: 502, message: fallbackMessage };
+}
+
+function parseAiJson(rawText: string | undefined): Record<string, any> {
+  const cleaned = (rawText ?? '{}')
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned || '{}');
+}
+
+async function generateWithFallback(
+  ai: GoogleGenAI,
+  params: Omit<GenerateContentParams, 'model'> & { model?: string }
+) {
+  const modelsToTry = params.model
+    ? [params.model, ...GEMINI_FALLBACK_MODELS.filter((m) => m !== params.model)]
+    : [...GEMINI_FALLBACK_MODELS];
+
+  let lastError: unknown;
+
+  for (const model of modelsToTry) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return await ai.models.generateContent({
+          ...params,
+          model,
+        });
+      } catch (err) {
+        lastError = err;
+        const retryable = isRetryableAiError(err);
+        const switchModel = isGeoOrModelBlockedError(err);
+
+        if (!retryable && !switchModel) {
+          throw err;
+        }
+        // Nếu model không tồn tại (404) thì chuyển thẳng sang model tiếp theo
+        if (switchModel) break;
+
+        if (attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, 700));
+        }
+      }
+    }
+  }
+
+  throw lastError;
+}
+
+// Dự phòng chấm bài viết cục bộ khi Gemini quá tải hoặc bị giới hạn vùng
+function evaluateWritingLocally(sentence: string, keywordsList: string[]) {
+  const clean = sentence.trim();
+  const lower = clean.toLowerCase();
+  const words = clean.split(/\s+/).filter(Boolean);
+  const hasVietnameseDiacritics = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(clean);
+
+  const usedKeywords = keywordsList.filter((kw) => {
+    const base = kw.toLowerCase().trim();
+    if (!base) return false;
+    const stem = base.length > 4 ? base.slice(0, -1) : base;
+    return lower.includes(base) || lower.includes(stem);
+  });
+
+  if (hasVietnameseDiacritics || words.length < 2) {
+    return {
+      score: 25,
+      verdict: 'MISS',
+      usedKeywords: [],
+      grammarIssues: ['Hãy viết một câu tiếng Anh hoàn chỉnh (tối thiểu 3–4 từ) thay vì tiếng Việt.'],
+      feedbackVi: 'Câu quá ngắn hoặc chứa tiếng Việt. Hãy thử viết lại bằng tiếng Anh nhé! (Chấm dự phòng)',
+      correctedSentence:
+        keywordsList.length > 0
+          ? `I will ${keywordsList.join(' and ')} to win this challenge.`
+          : 'I am ready to practice English every day.',
+      bonusNote: '',
+    };
+  }
+
+  let score = 52;
+  if (words.length >= 5) score += 12;
+  if (words.length >= 8) score += 8;
+  if (keywordsList.length > 0) {
+    score += Math.round((usedKeywords.length / keywordsList.length) * 24);
+  } else {
+    score += 12;
+  }
+
+  const grammarIssues: string[] = [];
+  if (!/^[A-Z]/.test(clean)) {
+    grammarIssues.push('Nên viết hoa chữ cái đầu câu.');
+    score -= 3;
+  }
+  if (!/[.!?]$/.test(clean)) {
+    grammarIssues.push('Nên thêm dấu chấm câu (., !, ?) ở cuối câu.');
+    score -= 2;
+  }
+  if (keywordsList.length > 0 && usedKeywords.length < keywordsList.length) {
+    const missing = keywordsList.filter((k) => !usedKeywords.includes(k));
+    grammarIssues.push(`Chưa dùng từ khóa mục tiêu: ${missing.join(', ')}.`);
+  }
+
+  score = Math.max(30, Math.min(95, score));
+  const verdict =
+    score >= 85 ? 'CRITICAL' : score >= 65 ? 'HIT' : score >= 40 ? 'GRAZE' : 'MISS';
+
+  const polished =
+    clean.charAt(0).toUpperCase() + clean.slice(1) + (/[.!?]$/.test(clean) ? '' : '.');
+
+  return {
+    score,
+    verdict,
+    usedKeywords,
+    grammarIssues: grammarIssues.slice(0, 2),
+    feedbackVi:
+      verdict === 'CRITICAL' || verdict === 'HIT'
+        ? 'Câu tiếng Anh rõ nghĩa và bám sát từ khóa mục tiêu. (Chấm dự phòng do AI tạm bận)'
+        : 'Bạn đã tạo được ý chính, hãy mở rộng thêm câu và lồng đủ từ khóa nhé. (Chấm dự phòng do AI tạm bận)',
+    correctedSentence: polished,
+    bonusNote:
+      usedKeywords.length > 0
+        ? `Đã lồng ghép ${usedKeywords.length}/${keywordsList.length} từ khóa mục tiêu.`
+        : '',
+  };
+}
+
+// Dự phòng Bác Sĩ Ngữ Pháp cục bộ khi toàn bộ model Gemini tạm quá tải (503)
+function buildLocalGrammarDiagnosis(writings: any[], weakWords: string[]) {
+  const avgScore =
+    writings.length > 0
+      ? Math.round(
+          writings.reduce((acc, w) => acc + (Number(w?.score) || 0), 0) / writings.length
+        )
+      : 65;
+
+  const sampleBad = writings[0]?.sentence
+    ? String(writings[0].sentence)
+    : 'I ready to practice more challenge';
+  const sampleGood = writings[0]?.correctedSentence
+    ? String(writings[0].correctedSentence)
+    : 'I am ready to practice hard and conquer this challenge.';
+
+  const weakWordText =
+    weakWords.length > 0
+      ? `Các từ cần ôn lại nhiều hơn: ${weakWords.slice(0, 5).join(', ')}.`
+      : 'Hãy tiếp tục luyện viết các câu đầy đủ chủ ngữ - động từ và dùng từ nối tự nhiên.';
+
+  return {
+    summaryVi: `Hệ thống AI chính đang quá tải nên kích hoạt phân tích nhanh cục bộ. Điểm viết trung bình gần đây của bạn đạt khoảng ${avgScore}/100. ${weakWordText}`,
+    strengthsVi:
+      'Bạn chủ động lồng ghép từ khóa mục tiêu vào câu và diễn đạt được ý chính khá rõ ràng.',
+    patterns: [
+      {
+        titleVi: 'Thiếu động từ to-be hoặc động từ chính rõ ràng',
+        explanationVi:
+          'Trong câu có tính từ như ready/happy, tiếng Anh bắt buộc có động từ to-be (am/is/are) và động từ phù hợp đi kèm danh từ.',
+        exampleBad: sampleBad,
+        exampleGood: sampleGood,
+      },
+      {
+        titleVi: 'Chia danh từ số nhiều & lượng từ (more / many)',
+        explanationVi:
+          'Sau các lượng từ như more, many hoặc số đếm > 1, danh từ đếm được cần chuyển sang dạng số nhiều (-s/-es).',
+        exampleBad: 'I want to do more challenge every day.',
+        exampleGood: 'I want to take on more challenges every day.',
+      },
+    ],
+    drills: [
+      {
+        promptVi: 'Chọn cách viết tự nhiên và đúng ngữ pháp nhất cho câu sau:',
+        buggySentence: 'I ___ ready to practice and face new challenges.',
+        options: ['am', 'is', 'are', 'be'],
+        correctIndex: 0,
+        explanationVi: 'Chủ ngữ "I" luôn đi với động từ to-be "am" ở thì hiện tại đơn.',
+      },
+      {
+        promptVi: 'Sửa lỗi danh từ đếm được sau lượng từ "more":',
+        buggySentence: 'She wants to overcome more ___ this semester.',
+        options: ['challenges', 'challenge', 'challenging', 'challenged'],
+        correctIndex: 0,
+        explanationVi: '"Challenge" là danh từ đếm được, sau "more" cần dùng số nhiều "challenges".',
+      },
+      {
+        promptVi: 'Chọn cụm động từ (collocation) tự nhiên nhất:',
+        buggySentence: 'I practice every day to ___ my fear of speaking English.',
+        options: ['overcome', 'do', 'make', 'say'],
+        correctIndex: 0,
+        explanationVi: 'Động từ "overcome" kết hợp tự nhiên với "fear / challenge / obstacle" (vượt qua).',
+      },
+    ],
+  };
 }
 
 // Bộ giới hạn lượt gọi nhẹ theo IP để bảo vệ hạn mức GEMINI_API_KEY miễn phí
@@ -89,38 +333,38 @@ app.get('/api/health', (_req, res) => {
 
 // 1. AI Spell-Forging: Chấm câu Viết
 app.post('/api/combat/evaluate-writing', async (req, res) => {
+  const limit = checkRateLimit(req, 'writing', 40, 10 * 60 * 1000);
+  if (!limit.allowed) {
+    return res.status(429).json({
+      error: `Bạn gửi yêu cầu quá nhanh. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
+    });
+  }
+
+  const {
+    sentence,
+    promptContext,
+    targetKeywords = [],
+    cefrLevel = 'A2',
+    monsterName = 'Monster',
+  } = req.body ?? {};
+
+  if (typeof sentence !== 'string' || sentence.trim().length < 3) {
+    return res.status(400).json({
+      error: 'Hãy viết ít nhất một câu tiếng Anh ngắn (tối thiểu 3 ký tự) để tung chiêu.',
+    });
+  }
+
+  if (sentence.length > 400) {
+    return res.status(400).json({
+      error: 'Câu quá dài (tối đa 400 ký tự). Hãy giữ câu ngắn gọn và súc tích.',
+    });
+  }
+
+  const keywordsList = Array.isArray(targetKeywords)
+    ? targetKeywords.filter((k): k is string => typeof k === 'string').slice(0, 6)
+    : [];
+
   try {
-    const limit = checkRateLimit(req, 'writing', 40, 10 * 60 * 1000);
-    if (!limit.allowed) {
-      return res.status(429).json({
-        error: `Bạn gửi yêu cầu quá nhanh. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
-      });
-    }
-
-    const {
-      sentence,
-      promptContext,
-      targetKeywords = [],
-      cefrLevel = 'A2',
-      monsterName = 'Monster',
-    } = req.body ?? {};
-
-    if (typeof sentence !== 'string' || sentence.trim().length < 3) {
-      return res.status(400).json({
-        error: 'Hãy viết ít nhất một câu tiếng Anh ngắn (tối thiểu 3 ký tự) để tung chiêu.',
-      });
-    }
-
-    if (sentence.length > 400) {
-      return res.status(400).json({
-        error: 'Câu quá dài (tối đa 400 ký tự). Hãy giữ câu ngắn gọn và súc tích.',
-      });
-    }
-
-    const keywordsList = Array.isArray(targetKeywords)
-      ? targetKeywords.filter((k): k is string => typeof k === 'string').slice(0, 6)
-      : [];
-
     const ai = createAiClient();
 
     const evalPrompt = [
@@ -144,7 +388,7 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
       `- bonusNote: short Vietnamese note if the player used good phrasing/tense/connectors, else empty string.`,
     ].join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: evalPrompt,
       config: {
@@ -173,8 +417,7 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
       },
     });
 
-    const rawText = (response.text ?? '{}').trim();
-    const parsed = JSON.parse(rawText);
+    const parsed = parseAiJson(response.text);
 
     const score = Math.max(0, Math.min(100, Number(parsed.score) || 0));
     const allowedVerdicts = ['CRITICAL', 'HIT', 'GRAZE', 'MISS'];
@@ -199,10 +442,8 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Lỗi máy chủ khi chấm bài viết.';
-    console.error('[evaluate-writing error]', message);
-    return res.status(502).json({
-      error: `Không thể chấm câu qua Gemini AI: ${message}`,
-    });
+    console.error('[evaluate-writing fallback triggered]', message);
+    return res.json(evaluateWritingLocally(sentence, keywordsList));
   }
 });
 
@@ -227,18 +468,31 @@ app.post('/api/audio/tts', async (req, res) => {
 
     const ai = createAiClient();
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash-preview-tts',
-      contents: `Read this English sentence clearly and naturally: ${cleanText}`,
-      config: {
-        responseModalities: ['AUDIO'],
-        speechConfig: {
-          voiceConfig: {
-            prebuiltVoiceConfig: { voiceName: safeVoice },
+    let response;
+    let lastTtsErr: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        response = await ai.models.generateContent({
+          model: 'gemini-2.5-flash-preview-tts',
+          contents: `Read this English sentence clearly and naturally: ${cleanText}`,
+          config: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: { voiceName: safeVoice },
+              },
+            },
           },
-        },
-      },
-    });
+        });
+        break;
+      } catch (err) {
+        lastTtsErr = err;
+        if (!isRetryableAiError(err) || attempt === 1) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+    }
+
+    if (!response) throw lastTtsErr;
 
     const inlineData = response.candidates?.[0]?.content?.parts?.[0]?.inlineData;
     const rawAudio = inlineData?.data;
@@ -259,11 +513,10 @@ app.post('/api/audio/tts', async (req, res) => {
 
     return res.json({ audioBase64: wavBase64, mimeType: 'audio/wav', cached: false });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi tạo âm thanh TTS.';
-    console.error('[tts error]', message);
-    return res.status(502).json({
-      error: `Không thể phát giọng đọc AI lúc này: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi tạo âm thanh TTS.';
+    console.error('[tts error]', rawMsg);
+    const friendly = formatFriendlyAiError(err, 'Không thể phát giọng đọc AI lúc này.');
+    return res.status(friendly.status).json({ error: friendly.message });
   }
 });
 
@@ -331,7 +584,7 @@ app.post('/api/quest/generate-farm', async (req, res) => {
       ],
     };
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: genPrompt,
       config: {
@@ -396,14 +649,13 @@ app.post('/api/quest/generate-farm', async (req, res) => {
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseAiJson(response.text);
     return res.json(parsed);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi tạo quái Farm AI.';
-    console.error('[generate-farm error]', message);
-    return res.status(502).json({
-      error: `Không thể triệu hồi quái Farm AI: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi tạo quái Farm AI.';
+    console.error('[generate-farm error]', rawMsg);
+    const friendly = formatFriendlyAiError(err, 'Không thể triệu hồi quái Farm AI lúc này.');
+    return res.status(friendly.status).json({ error: friendly.message });
   }
 });
 
@@ -540,7 +792,7 @@ app.post('/api/ai/custom-dungeon', async (req, res) => {
       `- dodgeChallenge is the trickiest grammar/context question of that stage.`,
     ].join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
@@ -560,7 +812,7 @@ app.post('/api/ai/custom-dungeon', async (req, res) => {
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseAiJson(response.text);
     const rawStages = Array.isArray(parsed.stages) ? parsed.stages.slice(0, 5) : [];
 
     if (rawStages.length === 0) {
@@ -596,35 +848,36 @@ app.post('/api/ai/custom-dungeon', async (req, res) => {
       stages,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi tạo Hầm Ngục AI.';
-    console.error('[custom-dungeon error]', message);
-    return res.status(502).json({
-      error: `Không thể tạo Hầm Ngục AI: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi tạo Hầm Ngục AI.';
+    console.error('[custom-dungeon error]', rawMsg);
+    const friendly = formatFriendlyAiError(err, 'Không thể tạo Hầm Ngục AI lúc này.');
+    return res.status(friendly.status).json({ error: friendly.message });
   }
 });
 
 // 5. Grammar Doctor AI: Phân tích thói quen sai ngữ pháp & tạo 3 bài tập sửa lỗi nhanh
 app.post('/api/ai/grammar-doctor', async (req, res) => {
+  const limit = checkRateLimit(req, 'grammar_doctor', 10, 10 * 60 * 1000);
+  if (!limit.allowed) {
+    return res.status(429).json({
+      error: `Bác Sĩ Ngữ Pháp đang nghỉ một chút. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
+    });
+  }
+
+  const { writingHistory = [], weakWords = [], skillSummary = {} } = req.body ?? {};
+
+  const writings = Array.isArray(writingHistory) ? writingHistory.slice(0, 10) : [];
+  const words = Array.isArray(weakWords)
+    ? weakWords.filter((w): w is string => typeof w === 'string').slice(0, 12)
+    : [];
+
+  if (writings.length === 0 && words.length === 0) {
+    return res.status(400).json({
+      error: 'Chưa đủ dữ liệu để phân tích. Hãy viết ít nhất 1 câu Trọng Kích hoặc chơi vài lượt trước nhé!',
+    });
+  }
+
   try {
-    const limit = checkRateLimit(req, 'grammar_doctor', 10, 10 * 60 * 1000);
-    if (!limit.allowed) {
-      return res.status(429).json({
-        error: `Bác Sĩ Ngữ Pháp đang nghỉ một chút. Hãy thử lại sau ${limit.retryAfterSec} giây.`,
-      });
-    }
-
-    const { writingHistory = [], weakWords = [], skillSummary = {} } = req.body ?? {};
-
-    const writings = Array.isArray(writingHistory) ? writingHistory.slice(0, 10) : [];
-    const words = Array.isArray(weakWords) ? weakWords.slice(0, 12) : [];
-
-    if (writings.length === 0 && words.length === 0) {
-      return res.status(400).json({
-        error: 'Chưa đủ dữ liệu để phân tích. Hãy viết ít nhất 1 câu Trọng Kích hoặc chơi vài lượt trước nhé!',
-      });
-    }
-
     const ai = createAiClient();
 
     const writingDump = writings
@@ -653,7 +906,7 @@ app.post('/api/ai/grammar-doctor', async (req, res) => {
       .filter(Boolean)
       .join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
@@ -702,7 +955,7 @@ app.post('/api/ai/grammar-doctor', async (req, res) => {
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseAiJson(response.text);
     const drills = Array.isArray(parsed.drills)
       ? parsed.drills.slice(0, 3).map((d: any) => ({
           ...d,
@@ -717,11 +970,9 @@ app.post('/api/ai/grammar-doctor', async (req, res) => {
       drills,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi chẩn đoán Bác Sĩ Ngữ Pháp.';
-    console.error('[grammar-doctor error]', message);
-    return res.status(502).json({
-      error: `Không thể chạy Bác Sĩ Ngữ Pháp AI: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi chẩn đoán Bác Sĩ Ngữ Pháp.';
+    console.error('[grammar-doctor fallback triggered]', rawMsg);
+    return res.json(buildLocalGrammarDiagnosis(writings, words));
   }
 });
 
@@ -793,7 +1044,7 @@ app.post('/api/ai/tavern-chat', async (req, res) => {
       `- mood: "impressed" | "friendly" | "skeptical".`,
     ].join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
@@ -822,7 +1073,7 @@ app.post('/api/ai/tavern-chat', async (req, res) => {
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseAiJson(response.text);
     const score = Math.max(0, Math.min(100, Number(parsed.naturalnessScore) || 0));
     const discount =
       safeNpc === 'merchant'
@@ -844,13 +1095,13 @@ app.post('/api/ai/tavern-chat', async (req, res) => {
         : 'friendly',
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi hội thoại NPC Quán Rượu.';
-    console.error('[tavern-chat error]', message);
-    return res.status(502).json({
-      error: `Không thể kết nối NPC Quán Rượu: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi hội thoại NPC Quán Rượu.';
+    console.error('[tavern-chat error]', rawMsg);
+    const friendly = formatFriendlyAiError(err, 'Không thể kết nối NPC Quán Rượu lúc này.');
+    return res.status(friendly.status).json({ error: friendly.message });
   }
 });
+
 // 7. Snap-to-Dungeon: Quét ảnh vở ghi chép / slide tài liệu trích xuất từ vựng tiếng Anh
 app.post('/api/ai/scan-vocab-image', async (req, res) => {
   try {
@@ -882,7 +1133,7 @@ app.post('/api/ai/scan-vocab-image', async (req, res) => {
       `- noteVi: 1 short Vietnamese sentence summarizing what was scanned.`,
     ].join('\n');
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithFallback(ai, {
       model: 'gemini-2.5-flash',
       contents: [
         {
@@ -908,7 +1159,7 @@ app.post('/api/ai/scan-vocab-image', async (req, res) => {
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim());
+    const parsed = parseAiJson(response.text);
     const vocabList = Array.isArray(parsed.vocabList)
       ? parsed.vocabList
           .map((w: unknown) => String(w ?? '').trim())
@@ -932,13 +1183,13 @@ app.post('/api/ai/scan-vocab-image', async (req, res) => {
       noteVi: String(parsed.noteVi || `Đã trích xuất ${vocabList.length} từ vựng từ ảnh.`),
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Lỗi quét ảnh bằng AI.';
-    console.error('[scan-vocab-image error]', message);
-    return res.status(502).json({
-      error: `Không thể đọc ảnh qua Gemini AI: ${message}`,
-    });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi quét ảnh bằng AI.';
+    console.error('[scan-vocab-image error]', rawMsg);
+    const friendly = formatFriendlyAiError(err, 'Không thể đọc ảnh qua Gemini AI lúc này.');
+    return res.status(friendly.status).json({ error: friendly.message });
   }
 });
+
 // 8. Click-to-Translate: Tra nghĩa & phiên âm từ tiếng Anh ngay trong trận
 app.post('/api/ai/define-word', async (req, res) => {
   try {
@@ -973,7 +1224,7 @@ app.post('/api/ai/define-word', async (req, res) => {
         .filter(Boolean)
         .join('\n');
 
-      const response = await ai.models.generateContent({
+      const response = await generateWithFallback(ai, {
         model: 'gemini-2.5-flash',
         contents: prompt,
         config: {
@@ -992,7 +1243,7 @@ app.post('/api/ai/define-word', async (req, res) => {
         },
       });
 
-      const parsed = JSON.parse((response.text ?? '{}').trim());
+      const parsed = parseAiJson(response.text);
       return res.json({
         word: String(parsed.word || rawWord),
         phonetic: String(parsed.phonetic || ''),
@@ -1022,10 +1273,12 @@ app.post('/api/ai/define-word', async (req, res) => {
       return res.status(502).json({ error: 'Không thể tra từ lúc này.' });
     }
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Lỗi tra từ.';
-    return res.status(502).json({ error: msg });
+    const rawMsg = err instanceof Error ? err.message : 'Lỗi tra từ.';
+    console.error('[define-word error]', rawMsg);
+    return res.status(502).json({ error: 'Không thể tra từ lúc này.' });
   }
 });
+
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 
