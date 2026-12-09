@@ -188,3 +188,46 @@ export function computeForgeBonuses(equippedItems: ForgeableEquipment[]): ForgeS
   totals.parryTime = Number(totals.parryTime.toFixed(1));
   return totals;
 }
+const GEM_TYPES: GemType[] = ['ruby', 'emerald', 'sapphire', 'topaz'];
+
+/**
+ * Quay tỷ lệ rơi Ngọc sau mỗi trận thắng (Boss, Tinh Anh, Quái thường hoặc Tháp Vô Tận)
+ */
+export function rollBattleGemDrop(options: {
+  encounterKind?: string;
+  towerFloor?: number | null;
+}): { gem: GemItem; labelVi: string } | null {
+  const { encounterKind = 'normal', towerFloor = null } = options;
+
+  let dropChance = 0.15;
+  let tier: GemTier = 1;
+
+  if (towerFloor && towerFloor > 0) {
+    const isMilestoneFloor = towerFloor % 3 === 0;
+    dropChance = isMilestoneFloor ? 1 : 0.35;
+
+    const rollTier = Math.random();
+    if (towerFloor >= 20 && rollTier < 0.15) {
+      tier = 3;
+    } else if (towerFloor >= 10 && rollTier < 0.4) {
+      tier = 2;
+    }
+  } else if (encounterKind === 'boss') {
+    dropChance = 1;
+    tier = Math.random() < 0.2 ? 2 : 1;
+  } else if (encounterKind === 'elite' || encounterKind === 'shadow_mimic') {
+    dropChance = 0.45;
+    tier = 1;
+  }
+
+  if (Math.random() > dropChance) return null;
+
+  const type = GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];
+  const gem = createGem(type, tier);
+  const meta = GEM_META[type];
+
+  return {
+    gem,
+    labelVi: `${meta.name} Cấp ${tier}`,
+  };
+}

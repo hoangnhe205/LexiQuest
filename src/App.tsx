@@ -20,6 +20,7 @@ import { LexiconView } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
+import { rollBattleGemDrop } from './utils/forgeSystem';
 import {
   TowerEventModal,
   type TowerEventResolution,
@@ -120,6 +121,7 @@ function loadCustomCleared(): string[] {
 export default function App() {
   const initial = loadHeroState();
   const [hero, setHero] = useState<HeroSaveState>(initial.hero);
+  const [gemDropToast, setGemDropToast] = useState<string | null>(null);
   const [hasSavedProgress, setHasSavedProgress] = useState<boolean>(
     initial.hasSaved &&
       (initial.hero.clearedNodeIds.length > 0 ||
@@ -560,10 +562,28 @@ export default function App() {
         setLastWorldBossNotice(res.message);
       });
     }
+    const isTowerWin = payload.encounter.id.startsWith('tower');
+   const isBossWin =
+     activeEncounter?.kind === 'boss' ||
+     payload.encounter.id.includes('boss');
+   const floorMatch = payload.encounter.id.match(/\d+/);
+   const gemDrop =
+     payload.xpGained > 0
+       ? rollBattleGemDrop({
+           encounterKind: isBossWin ? 'boss' : activeEncounter?.kind,
+           towerFloor: isTowerWin ? Number(floorMatch?.[0] ?? 1) : null,
+         })
+       : null;
 
+   if (gemDrop) {
+     setGemDropToast(`Nhặt được ngọc khảm: ${gemDrop.labelVi}!`);
+     setTimeout(() => setGemDropToast(null), 4000);
+   }
     setHero((prev) => {
+
       const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
       const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
+
       const stats = computeHeroStats(
         prev,
         isTowerBattle ? prev.towerRunAugments ?? [] : []
@@ -712,6 +732,7 @@ export default function App() {
       return {
         ...prev,
         level: nextLevel,
+        gems: gemDrop ? [...(prev.gems ?? []), gemDrop.gem] : prev.gems ?? [],
         xp: nextXp,
         xpToNext: nextXpToNext,
         gold: prev.gold + payload.goldGained,
