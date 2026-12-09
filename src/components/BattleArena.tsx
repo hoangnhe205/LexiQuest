@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  BookmarkPlus,
   BookOpen,
+  Check,
   CheckCircle2,
   Clock,
   Coins,
@@ -11,6 +13,7 @@ import {
   GraduationCap,
   Headphones,
   Loader2,
+  MessageSquare,
   Mic,
   MicOff,
   PenTool,
@@ -21,6 +24,7 @@ import {
   Swords,
   Volume2,
   Wind,
+  X,
   XCircle,
   Zap,
 } from 'lucide-react';
@@ -36,6 +40,12 @@ import type {
   WritingEvalResult,
 } from '../types/game';
 import {
+  getBossIntroDialogue,
+  lookupWordInBattle,
+  type BossDialogueChoice,
+  type WordLookupResult,
+} from '../utils/bossEncounters';
+import {
   buildDictationData,
   buildScrambleData,
   evaluatePronunciationWords,
@@ -45,6 +55,12 @@ import {
   type ScrambleChallengeData,
 } from '../utils/combatModes';
 import {
+  COMPANIONS,
+  countGoldMasteryWords,
+  getCompanionStage,
+  getEquippedTitle,
+} from '../utils/companionsAndAchievements';
+import {
   getTowerAugmentEffects,
   hasEnglishConnector,
   rollTowerAugmentChoices,
@@ -52,12 +68,6 @@ import {
 } from '../utils/endlessTower';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
-import {
-  COMPANIONS,
-  countGoldMasteryWords,
-  getCompanionStage,
-  getEquippedTitle,
-} from '../utils/companionsAndAchievements';
 import { CompanionSprite } from './CompanionModal';
 import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
 
@@ -92,6 +102,15 @@ interface BattleArenaProps {
     carriedHp: number
   ) => void;
   onEquipItemImmediately: (item: GearItem) => void;
+  onSaveWordToLexicon?: (entry: {
+    word: string;
+    phonetic: string;
+    meaningVi: string;
+    exampleEn: string;
+    chapterId: EncounterNode['chapterId'];
+    monsterSourceVi: string;
+  }) => void;
+  onSpendGold?: (amount: number) => void;
   onRetreat: () => void;
   onReplay: () => void;
 }
@@ -122,6 +141,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onComplete,
   onAdvanceTowerFloor,
   onEquipItemImmediately,
+  onSaveWordToLexicon,
+  onSpendGold,
   onRetreat,
   onReplay,
 }) => {
@@ -150,26 +171,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   );
 
   const isTutorial = encounter.kind === 'tutorial';
+  const isBoss = encounter.kind === 'boss';
   const isSlimeBoss = encounter.sprite === 'slime_king';
   const isChronosBoss = encounter.sprite === 'chronos';
   const isDragonBoss = encounter.sprite === 'obsidian_dragon';
 
+  // Boss Intro Dialogue & Phase 2 Enrage (<50% HP)
+  const bossIntro = useMemo(() => getBossIntroDialogue(encounter), [encounter]);
+  const [bossIntroDone, setBossIntroDone] = useState<boolean>(() => !bossIntro);
+  const [bossEnraged, setBossEnraged] = useState(false);
+
+  const effectiveEnemyAtk = bossEnraged
+    ? Math.round(encounter.atk * 1.2)
+    : encounter.atk;
+
   const parryLimit = Math.max(
-    7,
+    6,
     (encounter.parryTimeSec ?? 15) +
       stats.perks.parryTimeBonusSec -
-      (isChronosBoss ? 2 : 0)
+      (isChronosBoss ? 2 : 0) -
+      (bossEnraged ? 1 : 0)
   );
   const dodgeLimit = Math.max(
-    6,
+    5,
     (encounter.dodgeTimeSec ?? 10) +
       stats.perks.dodgeTimeBonusSec -
-      (isChronosBoss ? 2 : 0)
+      (isChronosBoss ? 2 : 0) -
+      (bossEnraged ? 1 : 0)
   );
 
   // Boss mechanics state
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
+
   // Companion & Title state
   const goldWordCount = useMemo(() => countGoldMasteryWords(hero), [hero]);
   const companionStage = getCompanionStage(goldWordCount);
@@ -178,6 +212,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [petSkillUsed, setPetSkillUsed] = useState(false);
   const [eliminatedOptions, setEliminatedOptions] = useState<number[]>([]);
   const [dragonBuffActive, setDragonBuffActive] = useState(false);
+
+  // Click-to-Translate In-Battle Dictionary state
+  const [freeLookupsLeft, setFreeLookupsLeft] = useState(2);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupResult, setLookupResult] = useState<WordLookupResult | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [savedLookupWords, setSavedLookupWords] = useState<string[]>([]);
+
   // Speaking Ultimate (Web Speech API + Word-by-word pronunciation breakdown)
   const [ultimateCharge, setUltimateCharge] = useState(0);
   const [ultimateSentence, setUltimateSentence] = useState('');
@@ -331,6 +373,101 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
+  // Kích hoạt Phase 2 Cuồng Nộ khi Boss tụt xuống dưới 50% HP
+  const checkBossEnrageThreshold = (nextHp: number) => {
+    if (
+      isBoss &&
+      !bossEnraged &&
+      nextHp > 0 &&
+      nextHp <= Math.ceil(encounter.maxHp * 0.5)
+    ) {
+      setBossEnraged(true);
+      triggerScreenShake('heavy');
+      sfx.heavyMonsterHit(hero.soundEnabled);
+      pushBanner('enemy', 'CUỒNG NỘ PHASE 2! (+20% ATK · -1s ĐỠ ĐÒN)', 'crit');
+    }
+  };
+
+  // Xử lý lựa chọn đối đáp đầu trận với Boss
+  const handleBossIntroChoice = (choice: BossDialogueChoice) => {
+    if (bossIntroDone) return;
+    setBossIntroDone(true);
+
+    if (choice.effectType === 'pierce') {
+      const openingDmg = Math.max(15, Math.round(encounter.maxHp * 0.12));
+      const nextHp = Math.max(1, enemyHp - openingDmg);
+      setEnemyHp(nextHp);
+      if (isDragonBoss && dragonShield > 0) {
+        setDragonShield((s) => Math.max(0, s - 1));
+      }
+      triggerAnim('hero', 'lunge');
+      triggerAnim('enemy', 'shake');
+      triggerScreenShake('crit');
+      sfx.critSpell(hero.soundEnabled);
+      pushBanner(
+        'enemy',
+        `-${openingDmg} ĐÒN PHỦ ĐẦU${isDragonBoss ? ' & VỠ 1 KHIÊN!' : '!'}`,
+        'crit'
+      );
+      checkBossEnrageThreshold(nextHp);
+    } else {
+      const bonusHp = 22;
+      setHeroHp((prev) => Math.min(stats.maxHp + bonusHp, prev + bonusHp));
+      setUltimateCharge((prev) => Math.min(100, prev + 35));
+      sfx.purify(hero.soundEnabled);
+      pushBanner('hero', `+${bonusHp} HP & +35% NỘ KHỞI ĐẦU!`, 'heal');
+    }
+  };
+
+  // Chạm vào từ bất kỳ trong đoạn văn Đọc hiểu để tra nghĩa & lưu Sổ từ
+  const handleLookupWordClick = async (rawWord: string, passage: string) => {
+    const clean = rawWord.replace(/[^a-zA-Z'-]/g, '').trim();
+    if (clean.length < 2 || lookupLoading) return;
+
+    const alreadyChecked =
+      lookupResult?.word.toLowerCase() === clean.toLowerCase();
+    if (alreadyChecked) return;
+
+    if (freeLookupsLeft <= 0) {
+      if (hero.gold < 5) {
+        setLookupError('Đã hết 2 lượt tra từ miễn phí trận này (cần 5 Vàng/lượt).');
+        return;
+      }
+      onSpendGold?.(5);
+    } else {
+      setFreeLookupsLeft((n) => Math.max(0, n - 1));
+    }
+
+    sfx.click(hero.soundEnabled);
+    setLookupLoading(true);
+    setLookupError(null);
+    try {
+      const info = await lookupWordInBattle(clean, passage);
+      setLookupResult(info);
+    } catch (err: unknown) {
+      setLookupError(err instanceof Error ? err.message : 'Không tra được từ này.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleSaveLookedUpWord = () => {
+    if (!lookupResult || !onSaveWordToLexicon) return;
+    const key = lookupResult.word.toLowerCase();
+    if (savedLookupWords.includes(key)) return;
+
+    sfx.lootDrop(hero.soundEnabled);
+    onSaveWordToLexicon({
+      word: lookupResult.word,
+      phonetic: lookupResult.phonetic,
+      meaningVi: lookupResult.meaningVi,
+      exampleEn: lookupResult.exampleEn,
+      chapterId: encounter.chapterId,
+      monsterSourceVi: encounter.nameVi,
+    });
+    setSavedLookupWords((prev) => [...prev, key]);
+  };
+
   const resetChallengeInputs = () => {
     bgm.duck(false);
     if (audioRef.current) {
@@ -353,6 +490,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setDictationInput('');
     setPronunciationEval(null);
     setEliminatedOptions([]);
+    setLookupResult(null);
+    setLookupError(null);
   };
 
   const finalizeBattle = (
@@ -428,7 +567,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   // Start Player Attack (Normal or Heavy) — xen kẽ Xếp từ & Nghe điền từ ở các lượt lẻ
   const handleSelectAttackStance = (stance: AttackStance) => {
-    if (phase !== 'PLAYER_SELECT' || outcome) return;
+    if (phase !== 'PLAYER_SELECT' || outcome || !bossIntroDone) return;
     resetChallengeInputs();
     setActiveStance(stance);
 
@@ -449,7 +588,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setPoolCursor((c) => ({ ...c, normal: c.normal + 1 }));
     }
 
-    // Xen kẽ dạng câu hỏi mới trên lượt tấn công không phải màn Hướng dẫn
     if (!isTutorial && cursorNum % 2 === 1) {
       if (picked.skill === 'reading') {
         const scramble = buildScrambleData(picked);
@@ -469,10 +607,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setActiveChallenge(picked);
     setPhase('PLAYER_CHALLENGE');
   };
+
   const canUseCompanionSkill = Boolean(
     activeCompanion &&
       !petSkillUsed &&
       !outcome &&
+      bossIntroDone &&
       ((activeCompanion.id === 'rune_owl' &&
         (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
         challengeMode === 'standard' &&
@@ -539,8 +679,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       pushBanner('hero', 'RỒNG MỰC: +15 ĐIỂM AI & +25% VIẾT!', 'crit');
     }
   };
+
   const handleStartSpeakingUltimate = () => {
-    if (phase !== 'PLAYER_SELECT' || ultimateCharge < 100 || outcome) return;
+    if (phase !== 'PLAYER_SELECT' || ultimateCharge < 100 || outcome || !bossIntroDone)
+      return;
     sfx.heavyCharge(hero.soundEnabled);
     resetChallengeInputs();
     const allPool = [...encounter.normalPool, ...encounter.heavyPool];
@@ -630,6 +772,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
         const nextEnemyHp = Math.max(0, enemyHp - ultDmg);
         setEnemyHp(nextEnemyHp);
+        checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
         triggerScreenShake('crit');
@@ -779,6 +922,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       nextEnemyHp =
         isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
       setEnemyHp(nextEnemyHp);
+      checkBossEnrageThreshold(nextEnemyHp);
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
@@ -801,7 +945,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } else {
       const chipDmg = Math.max(
         5,
-        Math.round(encounter.atk * 0.45 * (1 - stats.perks.mistakeShieldPercent))
+        Math.round(
+          effectiveEnemyAtk * 0.45 * (1 - stats.perks.mistakeShieldPercent)
+        )
       );
       nextHeroHp = Math.max(isTutorial ? 20 : 0, heroHp - chipDmg);
       setHeroHp(nextHeroHp);
@@ -975,13 +1121,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         nextEnemyHp =
           isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNext) : rawNext;
         setEnemyHp(nextEnemyHp);
+        checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
         pushBanner('enemy', `-${counterDmg} PARRY PHẢN CÔNG!`, 'parry');
         sfx.parry(hero.soundEnabled);
       }
     } else {
-      const rawEnemyAtk = isDodge ? encounter.atk * 1.65 : encounter.atk;
+      const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
       const mitigated = Math.max(
         6,
         Math.round(
@@ -1077,7 +1224,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     return () => window.clearInterval(interval);
   }, [phase, outcome, activeChallenge, audioLoading, hero.soundEnabled]);
 
-  // Trigger timeout failure when defense timer hits 0
   useEffect(() => {
     if (phase !== 'ENEMY_DEFENSE' || timeLeftMs > 0 || !activeChallenge || outcome)
       return;
@@ -1134,7 +1280,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
-  // Play English Audio (Gemini TTS with instant Browser Web Speech fallback)
+  // Play English Audio
   const handlePlayListeningAudio = async (useSlow: boolean) => {
     if (!activeChallenge || activeChallenge.skill !== 'listening') return;
     setAudioError(null);
@@ -1408,19 +1554,44 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
-  const renderHighlightedPassage = (passage: string, clue: string) => {
-    if (!clueRevealed || !clue) return passage;
-    const idx = passage.toLowerCase().indexOf(clue.toLowerCase());
-    if (idx === -1) return passage;
-    return (
-      <>
-        {passage.slice(0, idx)}
-        <mark className="bg-amber-400/30 text-amber-200 px-1 border-b border-amber-400">
-          {passage.slice(idx, idx + clue.length)}
-        </mark>
-        {passage.slice(idx + clue.length)}
-      </>
-    );
+  // Render đoạn văn Đọc hiểu cho phép chạm vào từng từ tiếng Anh để tra nghĩa
+  const renderInteractivePassage = (passage: string, clue: string) => {
+    const clueLower = clueRevealed && clue ? clue.toLowerCase() : '';
+    const tokens = passage.split(/(\s+)/);
+
+    return tokens.map((part, idx) => {
+      if (/^\s+$/.test(part)) return part;
+      const cleanWord = part.replace(/[^a-zA-Z'-]/g, '');
+      const isClue =
+        clueLower.length > 0 &&
+        cleanWord.length > 0 &&
+        clueLower.includes(cleanWord.toLowerCase());
+      const isSelectedLookup =
+        lookupResult &&
+        cleanWord.length > 0 &&
+        lookupResult.word.toLowerCase() === cleanWord.toLowerCase();
+
+      if (cleanWord.length < 2) {
+        return <span key={idx}>{part}</span>;
+      }
+
+      return (
+        <span
+          key={idx}
+          onClick={() => handleLookupWordClick(cleanWord, passage)}
+          title={`Bấm để tra nghĩa từ "${cleanWord}"`}
+          className={`cursor-pointer rounded px-0.5 transition-colors hover:bg-amber-400/25 hover:text-amber-200 ${
+            isSelectedLookup
+              ? 'bg-sky-500/35 text-sky-200 border-b border-sky-400'
+              : isClue
+                ? 'bg-amber-400/30 text-amber-200 border-b border-amber-400'
+                : ''
+          }`}
+        >
+          {part}
+        </span>
+      );
+    });
   };
 
   const heroHpPct = Math.max(0, Math.min(100, (heroHp / stats.maxHp) * 100));
@@ -1430,20 +1601,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const isDefense = phase === 'ENEMY_DEFENSE';
   const normalLockedByTutorial =
-    isTutorial && activeTutorialGuide?.mode === 'player_heavy';
+    isTutorial && activeTutorialGuide?.mode === 'player_normal'
+      ? false
+      : isTutorial && activeTutorialGuide?.mode === 'player_heavy';
   const heavyLockedByTutorial =
     isTutorial && activeTutorialGuide?.mode === 'player_normal';
 
-  // Phím tắt bàn phím PC: 1-2 chọn chiêu, 1-4 chọn đáp án (Standard), Space phát Audio, Enter tiếp tục
+  // Phím tắt bàn phím PC
   const shortcutRef = useRef({
     phase,
+    bossIntroDone,
     challengeMode,
     activeChallenge,
     outcome,
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
-    eliminatedOptions, // <-- thêm ở chỗ 1
+    eliminatedOptions,
     handleSelectAttackStance,
     handleSelectChoice,
     handlePlayListeningAudio,
@@ -1451,13 +1625,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   });
   shortcutRef.current = {
     phase,
+    bossIntroDone,
     challengeMode,
     activeChallenge,
     outcome,
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
-    eliminatedOptions, // <-- thêm ở chỗ 2
+    eliminatedOptions,
     handleSelectAttackStance,
     handleSelectChoice,
     handlePlayListeningAudio,
@@ -1473,7 +1648,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       const s = shortcutRef.current;
-      if (s.outcome) return;
+      if (s.outcome || !s.bossIntroDone) return;
 
       if (s.phase === 'PLAYER_SELECT') {
         if (e.key === '1' && !s.normalLockedByTutorial) {
@@ -1545,6 +1720,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         </button>
 
         <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-300 font-mono-num">
+          {bossEnraged && (
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-rose-950 border border-rose-400 text-rose-300 font-bold animate-pulse">
+              <Flame className="w-3.5 h-3.5 text-rose-400" />
+              BOSS CUỒNG NỘ PHASE 2
+            </span>
+          )}
           {comboStreak >= 2 && (
             <span
               key={comboStreak}
@@ -1603,7 +1784,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       )}
 
       {/* ZONE 1: 2D Pixel Battle Stage */}
-      <section className="pixel-panel relative overflow-hidden min-h-[275px] sm:min-h-[305px] flex flex-col justify-between p-5 sm:p-6">
+      <section
+        className={`pixel-panel relative overflow-hidden min-h-[275px] sm:min-h-[305px] flex flex-col justify-between p-5 sm:p-6 ${
+          bossEnraged ? 'border-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.28)]' : ''
+        }`}
+      >
         <PixelImage
           src={chapter.backdropUrl}
           alt={chapter.nameVi}
@@ -1667,21 +1852,41 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
 
           {/* Enemy HUD + Telegraphed Intent */}
-          <div className="bg-[#121624]/88 border border-[#343e5c] p-3 space-y-1.5">
+          <div
+            className={`bg-[#121624]/88 border p-3 space-y-1.5 ${
+              bossEnraged ? 'border-rose-500/80' : 'border-[#343e5c]'
+            }`}
+          >
             <div className="flex items-center justify-between text-xs">
-              <span className="font-pixel text-amber-400">{encounter.nameVi}</span>
+              <span className="font-pixel text-amber-400 flex items-center gap-1.5">
+                <span>{encounter.nameVi}</span>
+                {bossEnraged && (
+                  <span className="text-[10px] px-1.5 py-0.5 bg-rose-600 text-white">
+                    PHASE 2
+                  </span>
+                )}
+              </span>
               <span className="font-mono-num text-slate-200">
                 HP {enemyHp}/{encounter.maxHp}
               </span>
             </div>
             <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
               <div
-                className="h-full bg-rose-500 transition-transform duration-300 origin-left"
+                className={`h-full transition-transform duration-300 origin-left ${
+                  bossEnraged
+                    ? 'bg-gradient-to-r from-rose-600 to-amber-500'
+                    : 'bg-rose-500'
+                }`}
                 style={{ transform: `scaleX(${enemyHpPct / 100})` }}
               />
             </div>
-            {(isSlimeBoss || isChronosBoss || isDragonBoss) && (
+            {(isSlimeBoss || isChronosBoss || isDragonBoss || bossEnraged) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                {bossEnraged && (
+                  <span className="text-rose-300">
+                    Cuồng Nộ: +20% ATK ({effectiveEnemyAtk}) & -1s Đỡ đòn
+                  </span>
+                )}
                 {isSlimeBoss && (
                   <span className="text-lime-400">
                     Nội tại Boss: Bùn Độc Che Chữ
@@ -1718,7 +1923,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         {/* Sprites Arena Floor */}
         <div className="relative z-10 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2">
-          {/* Hero Sprite */}
+          {/* Hero Sprite + Companion */}
           <div className="relative flex flex-col items-center">
             {banners
               .filter((b) => b.side === 'hero')
@@ -1752,6 +1957,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 fallbackLabel="HERO"
               />
             </div>
+
             {activeCompanion && (
               <div
                 title={`${activeCompanion.stageNamesVi[companionStage - 1]} (Cấp ${companionStage})`}
@@ -1776,7 +1982,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 CHUỖI {comboStreak} LIÊN HOÀN!
               </div>
             )}
-            {phase === 'PLAYER_SELECT' && (
+            {!bossIntroDone && (
+              <span className="font-pixel text-xs text-amber-300">
+                ĐỐI THOẠI TRƯỚC TRẬN BOSS
+              </span>
+            )}
+            {bossIntroDone && phase === 'PLAYER_SELECT' && (
               <span className="font-pixel text-xs text-amber-300">
                 LƯỢT CỦA BẠN · CHỌN ĐÒN ĐÁNH
               </span>
@@ -1822,13 +2033,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               ))}
             <div
-              className={
+              className={`rounded-lg p-1 ${
+                bossEnraged
+                  ? 'ring-2 ring-rose-500 bg-rose-950/30 shadow-[0_0_24px_rgba(244,63,94,0.45)]'
+                  : ''
+              } ${
                 enemyAnim === 'lunge'
                   ? 'animate-lunge-left'
                   : enemyAnim === 'shake'
                     ? 'animate-hit-shake'
                     : 'animate-sprite-bob'
-              }
+              }`}
             >
               <MonsterSprite
                 sprite={encounter.sprite}
@@ -1841,7 +2056,59 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-5 sm:p-6 space-y-5">
-        {activeCompanion && !outcome && (
+        {/* BOSS INTRO ROLEPLAY DIALOGUE */}
+        {!bossIntroDone && bossIntro && !outcome && (
+          <div className="p-5 bg-[#121624] border-2 border-amber-400/70 space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-pixel text-amber-400">
+                  <MessageSquare className="w-4 h-4 shrink-0" />
+                  <span>{bossIntro.speakerTitleVi} Tuyên Chiến:</span>
+                </div>
+                <p className="text-base sm:text-lg font-bold text-white leading-relaxed">
+                  &ldquo;{bossIntro.quoteEn}&rdquo;
+                </p>
+                <p className="text-xs sm:text-sm text-slate-300 italic">
+                  {bossIntro.quoteVi}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => speakSingleWord(bossIntro.quoteEn)}
+                title="Nghe lời thoại Boss"
+                className="pixel-btn px-3 py-2 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+              >
+                <Volume2 className="w-4 h-4" />
+                <span>Nghe</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+              {bossIntro.choices.map((ch, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleBossIntroChoice(ch)}
+                  className={`p-4 text-left border-2 space-y-1.5 transition-colors cursor-pointer ${
+                    ch.effectType === 'pierce'
+                      ? 'bg-rose-950/35 border-rose-500/60 hover:border-rose-400'
+                      : 'bg-sky-950/35 border-sky-500/60 hover:border-sky-400'
+                  }`}
+                >
+                  <div className="text-xs font-bold text-amber-300">
+                    {ch.subVi} · {ch.effectSummaryVi}
+                  </div>
+                  <div className="text-sm font-semibold text-white">
+                    {ch.labelEn}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Companion Active Skill Bar */}
+        {bossIntroDone && activeCompanion && !outcome && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#121624] border border-[#343e5c] text-xs">
             <div className="flex items-center gap-2.5">
               <CompanionSprite
@@ -1880,8 +2147,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </button>
           </div>
         )}
+
         {/* === PHASE A: PLAYER ATTACK CHOICE === */}
-        {phase === 'PLAYER_SELECT' && !outcome && (
+        {bossIntroDone && phase === 'PLAYER_SELECT' && !outcome && (
           <div className="space-y-4">
             {!isTutorial && (
               <button
@@ -1956,7 +2224,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Đọc hiểu, Nghe hiểu, xen kẽ Xếp từ thành câu (+15% DMG) và Nghe điền từ (+20% DMG).
+                  Đọc hiểu (bấm vào từ bất kỳ để tra nghĩa), Nghe hiểu, xen kẽ Xếp từ (+15% DMG) và Nghe điền từ (+20% DMG).
                 </p>
               </button>
 
@@ -1990,8 +2258,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         )}
 
-        {/* === PHASE ULTIMATE: SPEAKING CHALLENGE + WORD-BY-WORD PRONUNCIATION === */}
-        {phase === 'SPEAKING_ULTIMATE' && !outcome && (
+        {/* === PHASE ULTIMATE: SPEAKING CHALLENGE === */}
+        {bossIntroDone && phase === 'SPEAKING_ULTIMATE' && !outcome && (
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-amber-500/40 pb-3">
               <div className="flex items-center gap-2 font-pixel text-sm text-amber-300">
@@ -2098,9 +2366,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         )}
 
         {/* === PHASE B & C: ACTIVE CHALLENGE === */}
-        {(phase === 'PLAYER_CHALLENGE' ||
-          phase === 'ENEMY_DEFENSE' ||
-          phase === 'TURN_FEEDBACK') &&
+        {bossIntroDone &&
+          (phase === 'PLAYER_CHALLENGE' ||
+            phase === 'ENEMY_DEFENSE' ||
+            phase === 'TURN_FEEDBACK') &&
           activeChallenge && (
             <div className="space-y-4">
               {/* Timed Countdown Bar for Parry & Dodge */}
@@ -2232,7 +2501,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       </span>
                     </div>
 
-                    {/* Assembled Answer Box */}
                     <div className="min-h-[58px] p-3 bg-[#181e30] border-2 border-dashed border-[#414d70] flex flex-wrap items-center gap-2">
                       {scrambleSelectedIds.length === 0 ? (
                         <span className="text-xs text-slate-500">
@@ -2265,7 +2533,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     </div>
                   </div>
 
-                  {/* Available Word Bank */}
                   <div className="flex flex-wrap gap-2">
                     {scrambleData.scrambledTokens.map((tok) => {
                       const used = scrambleSelectedIds.includes(tok.id);
@@ -2319,7 +2586,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               )}
 
-              {/* LISTENING DICTATION FILL-IN-THE-BLANK UI */}
+              {/* LISTENING DICTATION UI */}
               {challengeMode === 'dictation' &&
                 dictationData &&
                 activeChallenge.skill === 'listening' && (
@@ -2400,14 +2667,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </form>
                 )}
 
-              {/* STANDARD READING UI */}
+              {/* STANDARD READING UI (với Chạm Tra Từ Trực Tiếp) */}
               {challengeMode === 'standard' &&
                 activeChallenge.skill === 'reading' && (
                   <div className="space-y-4">
                     <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-slate-400">
-                          Ngữ cảnh tiếng Anh
+                          Ngữ cảnh tiếng Anh ·{' '}
+                          <span className="text-sky-300">
+                            Bấm vào từ bất kỳ để tra nghĩa (
+                            {freeLookupsLeft > 0
+                              ? `Còn ${freeLookupsLeft} lượt miễn phí`
+                              : '5 Vàng/lượt'}
+                            )
+                          </span>
                         </span>
                         {stats.perks.highlightReadingClue &&
                           phase !== 'TURN_FEEDBACK' && (
@@ -2426,6 +2700,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             </button>
                           )}
                       </div>
+
                       <div className="relative">
                         <p
                           className={`text-slate-100 text-base leading-relaxed transition-all duration-200 ${
@@ -2436,7 +2711,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               : ''
                           }`}
                         >
-                          {renderHighlightedPassage(
+                          {renderInteractivePassage(
                             activeChallenge.passage,
                             activeChallenge.clueSubstring
                           )}
@@ -2458,6 +2733,88 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             </div>
                           )}
                       </div>
+
+                      {/* Click-to-Translate Mini Dictionary Popover */}
+                      {(lookupLoading || lookupResult || lookupError) && (
+                        <div className="mt-2 p-3 bg-[#181e30] border border-sky-400/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+                          {lookupLoading ? (
+                            <div className="flex items-center gap-2 text-sky-300">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              <span>Đang tra từ điển...</span>
+                            </div>
+                          ) : lookupError ? (
+                            <span className="text-rose-300">{lookupError}</span>
+                          ) : (
+                            lookupResult && (
+                              <>
+                                <div className="space-y-0.5 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-bold text-sm text-amber-300">
+                                      {lookupResult.word}
+                                    </span>
+                                    {lookupResult.phonetic && (
+                                      <span className="font-mono-num text-slate-400">
+                                        {lookupResult.phonetic}
+                                      </span>
+                                    )}
+                                    <span className="px-1.5 py-0.5 bg-[#121624] border border-[#343e5c] text-sky-300 text-[11px]">
+                                      {lookupResult.partOfSpeech}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        speakSingleWord(lookupResult.word)
+                                      }
+                                      title="Nghe phát âm"
+                                      className="text-sky-300 hover:text-white cursor-pointer"
+                                    >
+                                      <Volume2 className="w-3.5 h-3.5 inline" />
+                                    </button>
+                                  </div>
+                                  <div className="text-slate-100 font-medium">
+                                    Nghĩa: {lookupResult.meaningVi}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {onSaveWordToLexicon && (
+                                    <button
+                                      type="button"
+                                      disabled={savedLookupWords.includes(
+                                        lookupResult.word.toLowerCase()
+                                      )}
+                                      onClick={handleSaveLookedUpWord}
+                                      className="pixel-btn inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-[11px] font-bold cursor-pointer disabled:opacity-55"
+                                    >
+                                      {savedLookupWords.includes(
+                                        lookupResult.word.toLowerCase()
+                                      ) ? (
+                                        <>
+                                          <Check className="w-3 h-3" />
+                                          <span>Đã lưu SRS</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <BookmarkPlus className="w-3 h-3" />
+                                          <span>Lưu vào Sổ từ</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => setLookupResult(null)}
+                                    aria-label="Đóng tra từ"
+                                    className="text-slate-400 hover:text-white cursor-pointer"
+                                  >
+                                    <X className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </>
+                            )
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     <div className="text-sm sm:text-base font-semibold text-white">
@@ -2469,7 +2826,6 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
                         const isEliminated = eliminatedOptions.includes(idx);
-                        
                         let style =
                           'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                         if (phase === 'TURN_FEEDBACK') {
@@ -2481,6 +2837,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           } else {
                             style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
                           }
+                        }
+                        if (isEliminated && phase !== 'TURN_FEEDBACK') {
+                          style =
+                            'bg-[#121624] border-[#232b44] text-slate-600 line-through opacity-45';
                         }
                         return (
                           <button
@@ -2596,6 +2956,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           } else {
                             style = 'bg-[#1c2236] border-[#2c3654] text-slate-500';
                           }
+                        }
+                        if (isEliminated && phase !== 'TURN_FEEDBACK') {
+                          style =
+                            'bg-[#121624] border-[#232b44] text-slate-600 line-through opacity-45';
                         }
                         return (
                           <button

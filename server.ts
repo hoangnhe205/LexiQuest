@@ -939,6 +939,93 @@ app.post('/api/ai/scan-vocab-image', async (req, res) => {
     });
   }
 });
+// 8. Click-to-Translate: Tra nghĩa & phiên âm từ tiếng Anh ngay trong trận
+app.post('/api/ai/define-word', async (req, res) => {
+  try {
+    const limit = checkRateLimit(req, 'define_word', 40, 10 * 60 * 1000);
+    if (!limit.allowed) {
+      return res.status(429).json({
+        error: `Bạn tra từ quá nhanh. Vui lòng thử lại sau ${limit.retryAfterSec} giây.`,
+      });
+    }
+
+    const rawWord = String(req.body?.word ?? '')
+      .replace(/[^a-zA-Z'-]/g, '')
+      .trim();
+    const contextSentence = String(req.body?.contextSentence ?? '').slice(0, 300);
+
+    if (rawWord.length < 2 || rawWord.length > 40) {
+      return res.status(400).json({ error: 'Từ cần tra không hợp lệ.' });
+    }
+
+    try {
+      const ai = createAiClient();
+      const prompt = [
+        `Define the English word "${rawWord}" for a Vietnamese learner.`,
+        contextSentence ? `Context sentence: "${contextSentence}"` : '',
+        `Return JSON with:`,
+        `- word: normalized base/display English word`,
+        `- phonetic: IPA transcription (e.g. "/ˈtʃæl.ɪndʒ/")`,
+        `- partOfSpeech: short Vietnamese label (e.g. "động từ", "danh từ", "tính từ", "trạng từ")`,
+        `- meaningVi: concise, accurate Vietnamese meaning (1-6 words) matching the context`,
+        `- exampleEn: 1 short natural English example sentence using this word`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              word: { type: Type.STRING },
+              phonetic: { type: Type.STRING },
+              partOfSpeech: { type: Type.STRING },
+              meaningVi: { type: Type.STRING },
+              exampleEn: { type: Type.STRING },
+            },
+            required: ['word', 'phonetic', 'partOfSpeech', 'meaningVi', 'exampleEn'],
+          },
+        },
+      });
+
+      const parsed = JSON.parse((response.text ?? '{}').trim());
+      return res.json({
+        word: String(parsed.word || rawWord),
+        phonetic: String(parsed.phonetic || ''),
+        partOfSpeech: String(parsed.partOfSpeech || 'từ vựng'),
+        meaningVi: String(parsed.meaningVi || 'Chưa có nghĩa tiếng Việt'),
+        exampleEn: String(parsed.exampleEn || contextSentence || rawWord),
+      });
+    } catch {
+      // Fallback sang Free Dictionary API nếu Gemini AI tạm bận
+      const dictRes = await fetch(
+        `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(rawWord.toLowerCase())}`
+      );
+      if (dictRes.ok) {
+        const dictData = await dictRes.json();
+        const first = Array.isArray(dictData) ? dictData[0] : null;
+        const meaningObj = first?.meanings?.[0];
+        const defText = meaningObj?.definitions?.[0]?.definition ?? 'English vocabulary';
+        return res.json({
+          word: first?.word || rawWord,
+          phonetic: first?.phonetic || first?.phonetics?.[0]?.text || '',
+          partOfSpeech: meaningObj?.partOfSpeech || 'word',
+          meaningVi: defText,
+          exampleEn:
+            meaningObj?.definitions?.[0]?.example || contextSentence || rawWord,
+        });
+      }
+      return res.status(502).json({ error: 'Không thể tra từ lúc này.' });
+    }
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Lỗi tra từ.';
+    return res.status(502).json({ error: msg });
+  }
+});
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
 

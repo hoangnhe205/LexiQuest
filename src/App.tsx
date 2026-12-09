@@ -926,6 +926,36 @@ export default function App() {
             onComplete={handleBattleComplete}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
+            onSaveWordToLexicon={(entry) => {
+              const wordKey = entry.word.toLowerCase();
+              setHero((prev) => {
+                const existing = prev.lexicon[wordKey];
+                return {
+                  ...prev,
+                  lexicon: {
+                    ...prev.lexicon,
+                    [wordKey]: {
+                      word: entry.word,
+                      phonetic: entry.phonetic || existing?.phonetic || '',
+                      meaningVi: entry.meaningVi,
+                      exampleEn: entry.exampleEn,
+                      chapterId: entry.chapterId,
+                      monsterSourceVi: entry.monsterSourceVi,
+                      correctCount: existing?.correctCount ?? 0,
+                      wrongCount: existing?.wrongCount ?? 0,
+                      lastSeenAt: Date.now(),
+                      srs: existing?.srs,
+                    },
+                  },
+                };
+              });
+            }}
+            onSpendGold={(amount) =>
+              setHero((prev) => ({
+                ...prev,
+                gold: Math.max(0, prev.gold - amount),
+              }))
+            }
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
               if (activeEncounter.id.startsWith('world_boss_')) {
