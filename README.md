@@ -1,31 +1,24 @@
-# LexiQuest — Gamified English Learning RPG
+# LexiQuest — Ứng dụng Web Học Tiếng Anh Nhập Vai (RPG) Tích Hợp AI
 
-**Live Demo:** [https://lexiquest-lwfr.onrender.com](https://lexiquest-lwfr.onrender.com)  
-*(Lưu ý: Server chạy gói Render Free nên nếu không có truy cập trong 15 phút sẽ tự tạm ngủ; lần mở lại đầu tiên cần chờ khoảng 30–50 giây để khởi động.)*
+**Live Demo:** https://lexiquest-1.onrender.com/
 
-**LexiQuest** là web game nhập vai (RPG) kết hợp luyện 4 kỹ năng Tiếng Anh (**Nghe – Nói – Đọc – Viết**), hệ thống ôn tập ngắt quãng (**SRS SM-2**) và đồng bộ tiến độ đám mây qua **Supabase**.
+## 1. Giới thiệu
+LexiQuest là ứng dụng học tiếng Anh 4 kỹ năng (**Nghe, Nói, Đọc, Viết**) kết hợp cơ chế chiến đấu nhập vai theo lượt (Turn-based RPG), thuật toán lặp lại ngắt quãng (**SRS**) và trí tuệ nhân tạo đa phương thức (**Google Gemini AI**).
 
-## Tính năng chính
+## 2. Kiến trúc Hệ thống & Công nghệ
+* **Frontend:** React, TypeScript, Vite, Tailwind CSS, Web Speech API (nhận diện giọng nói & chấm phát âm từng từ), Web Audio API (nhạc nền Chiptune & SFX), PWA Manifest.
+* **Backend:** Node.js, Express, RESTful API (JSON/HTTP), Rate Limiting & Graceful Fallback.
+* **AI Integration:** Google Gemini 2.5 Flash (chấm điểm câu viết tự luận, chuyển văn bản thành giọng nói TTS, trích xuất từ vựng từ ảnh OCR, từ điển ngữ cảnh trong trận).
+* **Database & Cloud:** Supabase (PostgreSQL, Row Level Security, RPC Functions), GitHub Actions CI, triển khai trên Render.
 
-- **Chiến đấu theo lượt & 4 cơ chế hành động:**
-  - **Đòn Thường / Trọng Kích:** Trả lời câu hỏi Đọc hiểu, Nghe hiểu hoặc đặt câu Viết tiếng Anh được AI chấm điểm ngữ pháp & từ vựng theo thời gian thực.
-  - **Đỡ đòn (Parry) & Né đòn (Dodge):** Phản xạ giải nhanh trong thời gian giới hạn khi quái tung chiêu.
-  - **Tuyệt Kỹ Nói (Speaking Skill):** Luyện phát âm trực tiếp qua micro trình duyệt để tung đòn sát thương lớn.
-- **Chiến dịch 3 Chương — 108 Ải:** Lộ trình tăng dần từ **A1 đến B2** kèm cơ chế Boss đa giai đoạn.
-- **Sổ Từ Vựng & Flashcard SRS (SM-2):** Tự động lưu từ vựng gặp trong trận, tính lịch ôn tập ngắt quãng và săn **Quái Bóng Tối** để thanh tẩy các từ từng trả lời sai.
-- **Nhiệm Vụ Ngày & Chuỗi Lửa (Streak):** Tự động làm mới mỗi ngày để nhận Vàng, Mảnh Cổ Ngữ và Cuộn Gợi Ý.
-- **Tháp Vô Tận & Bảng Xếp Hạng:** Leo tầng vô hạn với độ khó tăng tiến, ghi danh Top 15 lên Supabase.
-- **Đồng bộ Cloud (Supabase):** Lưu và khôi phục toàn bộ file save giữa nhiều thiết bị bằng mã đồng bộ cá nhân.
-
-## Công nghệ sử dụng
-
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Lucide Icons
-- **Backend:** Node.js, Express (`tsx server.ts`), Google Gemini API (chấm điểm Viết & phát âm TTS)
-- **Database / Cloud:** Supabase (`hero_saves`, `tower_leaderboard`)
-- **Deploy:** Render
-
-## Cài đặt & Chạy cục bộ
-
-1. Cài đặt thư viện:
-   ```bash
-   npm install
+## 3. Cấu trúc Thư mục Chính
+```text
+├── src/
+│   ├── components/       # Giao diện đấu trường (BattleArena), Lò rèn, Tháp Vô Tận, Bang hội
+│   ├── utils/            # Logic tính chỉ số RPG, SRS, chấm phát âm, Boss Phase 2
+│   └── data/             # Bộ 108 ải & kho từ vựng theo chuẩn CEFR (A1 - B2)
+├── server.ts             # Express REST API & tích hợp Google Gemini AI
+├── supabase/             # Lược đồ PostgreSQL, RLS policies, RPC & SQL audit queries
+├── postman/              # Bộ Postman Collection & automated test scripts
+├── docs/                 # Tài liệu QA Test Cases & Bug Report log
+└── .github/workflows/    # CI/CD pipeline kiểm tra TypeScript & Build tự động

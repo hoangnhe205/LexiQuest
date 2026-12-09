@@ -1,0 +1,168 @@
+{
+  "info": {
+    "name": "LexiQuest REST API - Functional & Fallback Tests",
+    "description": "Bộ kiểm thử API cho Backend Node.js/Express của LexiQuest (Localhost & Render Production)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "https://lexiquest-1.onrender.com"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Evaluate Writing (AI Chấm Trọng Kích - Valid Input)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP Status là 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Thời gian phản hồi dưới 8000ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(8000);",
+              "});",
+              "pm.test('JSON trả về đủ các trường chấm điểm', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property('score');",
+              "    pm.expect(json).to.have.property('verdict');",
+              "    pm.expect(json).to.have.property('feedbackVi');",
+              "    pm.expect(json).to.have.property('correctedSentence');",
+              "    pm.expect(json.score).to.be.within(0, 100);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sentence\": \"I am ready to practice every day to overcome this challenge.\",\n  \"promptContext\": \"Viết 1 câu tiếng Anh khẳng định bạn đã sẵn sàng luyện tập chăm chỉ để chinh phục thử thách.\",\n  \"targetKeywords\": [\"ready\", \"practice\", \"challenge\"],\n  \"cefrLevel\": \"A2\",\n  \"monsterName\": \"Bù Nhìn Rơm\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/combat/evaluate-writing",
+          "host": ["{{base_url}}"],
+          "path": ["api", "combat", "evaluate-writing"]
+        }
+      }
+    },
+    {
+      "name": "2. Evaluate Writing (Edge Case - Câu quá ngắn)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Từ chối input rỗng/quá ngắn với mã 400', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([400, 422]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"sentence\": \"hi\",\n  \"promptContext\": \"Test validation\",\n  \"targetKeywords\": [\"ready\"]\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/combat/evaluate-writing",
+          "host": ["{{base_url}}"],
+          "path": ["api", "combat", "evaluate-writing"]
+        }
+      }
+    },
+    {
+      "name": "3. Define Word In-Battle (Click-to-Translate)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('HTTP Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Trả về nghĩa tiếng Việt và phiên âm', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json).to.have.property('word');",
+              "    pm.expect(json).to.have.property('meaningVi');",
+              "    pm.expect(json.meaningVi).to.be.a('string').and.not.be.empty;",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"word\": \"overcome\",\n  \"contextSentence\": \"She worked hard to overcome every obstacle in her path.\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/ai/define-word",
+          "host": ["{{base_url}}"],
+          "path": ["api", "ai", "define-word"]
+        }
+      }
+    },
+    {
+      "name": "4. Text-to-Speech (Gemini TTS Audio)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Trả về dữ liệu audio hoặc thông báo fallback hợp lệ', function () {",
+              "    pm.expect(pm.response.code).to.be.oneOf([200, 502]);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Knowledge is power and I will defeat this monster.\",\n  \"voiceName\": \"Kore\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/audio/tts",
+          "host": ["{{base_url}}"],
+          "path": ["api", "audio", "tts"]
+        }
+      }
+    }
+  ]
+}
