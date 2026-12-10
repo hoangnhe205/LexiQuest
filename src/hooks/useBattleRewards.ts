@@ -92,9 +92,11 @@ export function applyBattleRewardsToHero(
   };
 
   const now = Date.now();
+  const seenTurnWordKeys = new Set<string>();
   for (const turn of payload.turnResults) {
     const ch = turn.challenge;
     const wordKey = ch.focusWord.toLowerCase();
+    seenTurnWordKeys.add(wordKey);
 
     if (ch.skill === 'listening') {
       nextTelemetry.listening.total += 1;
@@ -169,6 +171,31 @@ export function applyBattleRewardsToHero(
       lastSeenAt: now,
       srs: existingLex?.srs,
     };
+  }
+
+  // Khi thắng Hầm Ngục Tự Tạo AI, bảo đảm toàn bộ từ vựng trong bộ deck đều được nạp vào Sổ Từ Vựng
+  if (
+    payload.victory &&
+    Array.isArray(payload.encounter.customDeckWords) &&
+    payload.encounter.customDeckWords.length > 0
+  ) {
+    for (const deckWord of payload.encounter.customDeckWords) {
+      const wordKey = deckWord.word.trim().toLowerCase();
+      if (!wordKey || seenTurnWordKeys.has(wordKey)) continue;
+      const existingLex = nextLexicon[wordKey];
+      nextLexicon[wordKey] = {
+        word: deckWord.word,
+        phonetic: deckWord.ipa || existingLex?.phonetic || '',
+        meaningVi: deckWord.meaningVi,
+        exampleEn: deckWord.exampleEn,
+        chapterId: payload.encounter.chapterId,
+        monsterSourceVi: payload.encounter.nameVi,
+        correctCount: (existingLex?.correctCount ?? 0) + 1,
+        wrongCount: existingLex?.wrongCount ?? 0,
+        lastSeenAt: now,
+        srs: existingLex?.srs,
+      };
+    }
   }
 
   nextTelemetry.writingHistory = nextTelemetry.writingHistory.slice(0, 20);

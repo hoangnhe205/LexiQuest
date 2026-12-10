@@ -3346,6 +3346,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </div>
             </div>
 
+            {/* Custom Deck AI Lexicon Saved Banner */}
+            {outcome.victory &&
+              encounter.customDeckWords &&
+              encounter.customDeckWords.length > 0 && (
+                <div className="p-3 bg-emerald-950/50 border border-emerald-400/60 text-emerald-200 text-xs sm:text-sm flex items-center gap-2.5">
+                  <BookOpen className="w-4 h-4 text-emerald-300 shrink-0" />
+                  <span>
+                    Đã thêm{' '}
+                    <strong className="font-mono-num text-emerald-300">
+                      {encounter.customDeckWords.length}
+                    </strong>{' '}
+                    từ vựng Hầm Ngục AI vào <strong>Sổ Từ Vựng</strong> của bạn!
+                  </span>
+                </div>
+              )}
+
             {/* Daily Dungeon Score Summary */}
             {isDailyDungeon && outcome.victory && outcome.dailyDungeonScore !== undefined && (
               <div className="p-4 bg-[#121624] border-2 border-amber-400/70 space-y-2">

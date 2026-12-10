@@ -1,11 +1,12 @@
 import React from 'react';
-import { Cloud, Download, Flame } from 'lucide-react';
+import { Cloud, Download, Flame, Sparkles } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
   activeView: GameView;
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
+  onOpenCustomDungeon?: () => void;
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
@@ -72,6 +73,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
   onQuickBattle,
+  onOpenCustomDungeon,
   onOpenCloudSync,
   streakCount,
   claimableQuests,
@@ -186,6 +188,18 @@ export const TopBar: React.FC<TopBarProps> = ({
             <Cloud className="w-4 h-4" />
             <span className="hidden md:inline">Cloud</span>
           </button>
+
+          {onOpenCustomDungeon && (
+            <button
+              type="button"
+              onClick={onOpenCustomDungeon}
+              title="Triệu hồi Hầm Ngục Tự Tạo bằng Gemini AI"
+              className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Hầm Ngục AI</span>
+            </button>
+          )}
 
           <button
             type="button"

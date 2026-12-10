@@ -3,6 +3,7 @@ import {
   Calendar,
   CheckCircle2,
   Coins,
+  Compass,
   Flame,
   Ghost,
   GraduationCap,
@@ -36,6 +37,7 @@ interface WorldMapViewProps {
   onToggleSound: () => void;
   onNavigateForge: () => void;
   onOpenDailyDungeon: () => void;
+  onOpenCustomDungeon?: () => void;
 }
 
 export const WorldMapView: React.FC<WorldMapViewProps> = ({
@@ -46,6 +48,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   onToggleSound,
   onNavigateForge,
   onOpenDailyDungeon,
+  onOpenCustomDungeon,
 }) => {
   const [generatingFarm, setGeneratingFarm] = useState(false);
   const [farmError, setFarmError] = useState<string | null>(null);
@@ -276,30 +279,58 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </div>
       </section>
 
-      {/* Daily Dungeon & Leaderboard Quick Access Banner */}
-      <section className="pixel-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 border-amber-500/60">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 shrink-0 bg-[#121624] border-2 border-amber-400/60 flex items-center justify-center text-amber-400">
-            <Trophy className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <div className="space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2 text-amber-400 text-sm font-semibold">
-              <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Hầm Ngục Ngày &amp; Bảng Xếp Hạng Top 20</span>
+      {/* Daily Dungeon & Custom AI Dungeon Quick Access Banners */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        <section className="pixel-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-500/60">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 shrink-0 bg-[#121624] border-2 border-amber-400/60 flex items-center justify-center text-amber-400">
+              <Trophy className="w-6 h-6" aria-hidden="true" />
             </div>
-            <p className="text-xs sm:text-sm text-slate-300">
-              Khiêu chiến Hầm Ngục cố định mỗi ngày (UTC+7), nhận thưởng Vàng + Mảnh Cổ Ngữ 1 lần/ngày và soi trang bị các cao thủ Top 20.
-            </p>
+            <div className="space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2 text-amber-400 text-sm font-semibold">
+                <Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>Hầm Ngục Ngày &amp; Bảng Xếp Hạng Top 20</span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Khiêu chiến Hầm Ngục cố định mỗi ngày (UTC+7), nhận Vàng + Mảnh Cổ Ngữ và soi trang bị Top 20.
+              </p>
+            </div>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={onOpenDailyDungeon}
-          className="pixel-btn px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Hầm Ngục Ngày &amp; BXH
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={onOpenDailyDungeon}
+            className="pixel-btn px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Hầm Ngục Ngày
+          </button>
+        </section>
+
+        {onOpenCustomDungeon && (
+          <section className="pixel-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-400/70">
+            <div className="flex items-center gap-3.5">
+              <div className="w-12 h-12 shrink-0 bg-[#121624] border-2 border-emerald-400/70 flex items-center justify-center text-emerald-400">
+                <Compass className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-0.5">
+                <div className="flex flex-wrap items-center gap-2 text-emerald-300 text-sm font-semibold">
+                  <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Hầm Ngục AI Tự Tạo (Gemini AI)</span>
+                </div>
+                <p className="text-xs text-slate-300">
+                  Nhập chủ đề hoặc dán đoạn văn tiếng Anh để AI tạo bộ từ vựng + Boss riêng, thắng nhận Vàng/EXP &amp; lưu Sổ từ.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenCustomDungeon}
+              className="pixel-btn px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] font-pixel text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Hầm Ngục AI
+            </button>
+          </section>
+        )}
+      </div>
 
       {/* Tutorial Dojo Banner */}
       <section className="pixel-panel p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">

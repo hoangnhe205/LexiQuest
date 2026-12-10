@@ -248,6 +248,30 @@ export interface DailyDungeonSaveState {
   bestClearTimeMs?: number;
 }
 
+export type CustomDungeonMode = 'topic' | 'text';
+
+export type CustomDungeonDifficulty = 'easy' | 'medium' | 'hard';
+
+export interface CustomDungeonWord {
+  word: string;
+  ipa: string;
+  meaningVi: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  exampleEn: string;
+  exampleVi: string;
+}
+
+export interface CustomDungeonDeck {
+  id: string;
+  mode: CustomDungeonMode;
+  difficulty: CustomDungeonDifficulty;
+  dungeonTitle: string;
+  bossName: string;
+  words: CustomDungeonWord[];
+  createdAt: number;
+}
+
 export interface EncounterNode {
   id: string;
   chapterId: ChapterId;
@@ -281,6 +305,8 @@ export interface EncounterNode {
   tutorialSteps?: TutorialStepGuide[];
   dailyRunDate?: string;
   dailyModifier?: DailyDungeonModifierInfo;
+  customDeckWords?: CustomDungeonWord[];
+  customDeckDifficulty?: CustomDungeonDifficulty;
 }
 
 export interface ChapterDefinition {

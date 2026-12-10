@@ -780,6 +780,10 @@ export default function App() {
           setView(next);
         }}
         onQuickBattle={handleQuickBattle}
+        onOpenCustomDungeon={() => {
+          playClick();
+          setCustomDungeonModalOpen(true);
+        }}
         onOpenCloudSync={() => {
           playClick();
           setCloudModalOpen(true);
@@ -818,6 +822,10 @@ export default function App() {
             onOpenDailyDungeon={() => {
               playClick();
               setView('DAILY_DUNGEON');
+            }}
+            onOpenCustomDungeon={() => {
+              playClick();
+              setCustomDungeonModalOpen(true);
             }}
           />
         )}

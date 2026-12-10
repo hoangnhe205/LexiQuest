@@ -324,16 +324,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
             <div className="space-y-1">
               <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-emerald-300 transition-colors">
-                Hầm Ngục AI & Workshop
+                Hầm Ngục AI
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Chụp ảnh vở ghi chép hoặc nhập chủ đề để AI tạo 5 ải ôn thi. Chia sẻ mã 6 ký tự cho bạn bè.
+                Nhập chủ đề hoặc dán đoạn văn tiếng Anh để Gemini AI tạo bộ từ vựng + Boss riêng và lưu tối đa 10 bộ để luyện lại.
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-emerald-400 font-semibold border-t border-[#2c3654] pt-3">
-            Tạo 5 ải · Quét ảnh · Workshop →
+            Triệu hồi Hầm Ngục AI ngay →
           </div>
         </button>
 
