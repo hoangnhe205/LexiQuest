@@ -7,6 +7,15 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { healthCheckHandler } from './src/server/health';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
+import {
+  AI_RATE_LIMIT_MAX_REQUESTS,
+  AI_RATE_LIMIT_WINDOW_MS,
+  TTS_RATE_LIMIT_MAX_REQUESTS,
+  TTS_RATE_LIMIT_WINDOW_MS,
+  createRateLimitMiddleware,
+  normalizeTtsCacheKey,
+  ttsAudioCache,
+} from './src/server/ttsCache';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -307,8 +316,8 @@ function normalizeOptions(rawOptions: unknown, rawCorrect: unknown) {
   return { options: arr, correctIndex };
 }
 
-// Đóng gói raw PCM (24kHz, 16-bit, mono) từ Gemini TTS thành file WAV chuẩn để trình duyệt phát
-function pcmBase64ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
+// Đóng gói raw PCM (24kHz, 16-bit, mono) từ Gemini TTS thành Buffer WAV chuẩn để trình duyệt phát
+function pcmBase64ToWavBuffer(pcmBase64: string, sampleRate = 24000): Buffer {
   const pcmData = Buffer.from(pcmBase64, 'base64');
   const header = Buffer.alloc(44);
   header.write('RIFF', 0);
@@ -324,11 +333,35 @@ function pcmBase64ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
   header.writeUInt16LE(16, 34);
   header.write('data', 36);
   header.writeUInt32LE(pcmData.length, 40);
-  return Buffer.concat([header, pcmData]).toString('base64');
+  return Buffer.concat([header, pcmData]);
 }
 
-const ttsCache = new Map<string, string>();
-const MAX_TTS_CACHE = 80;
+// Middleware giới hạn tần suất (Sliding Window theo IP) cho các route tốn tài nguyên
+const ttsRateLimitMiddleware = createRateLimitMiddleware({
+  maxRequests: TTS_RATE_LIMIT_MAX_REQUESTS,
+  windowMs: TTS_RATE_LIMIT_WINDOW_MS,
+  message:
+    'Bạn đã yêu cầu phát âm quá nhanh (tối đa 40 lượt/phút). Vui lòng chờ một lát rồi nghe tiếp nhé!',
+});
+
+const aiRateLimitMiddleware = createRateLimitMiddleware({
+  maxRequests: AI_RATE_LIMIT_MAX_REQUESTS,
+  windowMs: AI_RATE_LIMIT_WINDOW_MS,
+  message:
+    'Bạn đang gửi yêu cầu AI quá nhanh (tối đa 20 lượt/phút). Vui lòng nghỉ tay một chút rồi thử lại nhé!',
+});
+
+app.use('/api/audio/tts', ttsRateLimitMiddleware);
+app.use(
+  [
+    '/api/writing',
+    '/api/combat/evaluate-writing',
+    '/api/ai',
+    '/api/quest/generate-farm',
+    '/api/dungeon/generate',
+  ],
+  aiRateLimitMiddleware
+);
 
 app.get('/health', healthCheckHandler);
 
@@ -452,10 +485,10 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
   }
 });
 
-// 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts
+// 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts (LRU Cache 120 mục / 24h)
 app.post('/api/audio/tts', async (req, res) => {
   try {
-    const { text, voiceName = 'Kore' } = req.body ?? {};
+    const { text, voiceName = 'Kore', format } = req.body ?? {};
 
     if (typeof text !== 'string' || text.trim().length < 2) {
       return res.status(400).json({ error: 'Văn bản đọc không hợp lệ.' });
@@ -464,11 +497,24 @@ app.post('/api/audio/tts', async (req, res) => {
     const cleanText = text.trim().slice(0, 350);
     const allowedVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
     const safeVoice = allowedVoices.includes(voiceName) ? voiceName : 'Kore';
-    const cacheKey = `${safeVoice}::${cleanText}`;
+    const cacheKey = normalizeTtsCacheKey(cleanText, safeVoice);
+    const wantsBinary =
+      format === 'binary' ||
+      req.query.format === 'binary' ||
+      (typeof req.headers.accept === 'string' && req.headers.accept.includes('audio/'));
 
-    const cached = ttsCache.get(cacheKey);
+    const cached = ttsAudioCache.get(cacheKey);
     if (cached) {
-      return res.json({ audioBase64: cached, mimeType: 'audio/wav', cached: true });
+      res.setHeader('X-TTS-Cache', 'HIT');
+      if (wantsBinary) {
+        res.setHeader('Content-Type', cached.mimeType);
+        return res.send(cached.audioBuffer);
+      }
+      return res.json({
+        audioBase64: cached.audioBase64,
+        mimeType: cached.mimeType,
+        cached: true,
+      });
     }
 
     const ai = createAiClient();
@@ -508,15 +554,23 @@ app.post('/api/audio/tts', async (req, res) => {
     }
 
     const mime = inlineData?.mimeType ?? '';
-    const wavBase64 = mime.includes('wav') ? rawAudio : pcmBase64ToWavBase64(rawAudio);
+    const audioBuffer = mime.includes('wav')
+      ? Buffer.from(rawAudio, 'base64')
+      : pcmBase64ToWavBuffer(rawAudio);
+    const audioBase64 = audioBuffer.toString('base64');
 
-    if (ttsCache.size >= MAX_TTS_CACHE) {
-      const firstKey = ttsCache.keys().next().value;
-      if (firstKey) ttsCache.delete(firstKey);
+    ttsAudioCache.set(cacheKey, {
+      audioBuffer,
+      audioBase64,
+      mimeType: 'audio/wav',
+    });
+
+    res.setHeader('X-TTS-Cache', 'MISS');
+    if (wantsBinary) {
+      res.setHeader('Content-Type', 'audio/wav');
+      return res.send(audioBuffer);
     }
-    ttsCache.set(cacheKey, wavBase64);
-
-    return res.json({ audioBase64: wavBase64, mimeType: 'audio/wav', cached: false });
+    return res.json({ audioBase64, mimeType: 'audio/wav', cached: false });
   } catch (err: unknown) {
     const rawMsg = err instanceof Error ? err.message : 'Lỗi tạo âm thanh TTS.';
     console.error('[tts error]', rawMsg);

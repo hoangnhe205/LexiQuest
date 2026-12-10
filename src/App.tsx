@@ -17,7 +17,8 @@ import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
 import { GuildModal } from './components/GuildModal';
-import { LexiconView } from './components/LexiconView';
+import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
+import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -64,6 +65,7 @@ import {
   shouldTriggerTowerEvent,
   type TowerMysteryEvent,
 } from './utils/endlessTower';
+import { recordDailyLearningActivity } from './utils/learningAnalytics';
 import { contributeGuildXp, type GuildChestTier } from './utils/social';
 import {
   isMuted as isSfxMuted,
@@ -120,6 +122,7 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     blitzState: parsed?.blitzState,
     dailyDungeonState: parsed?.dailyDungeonState,
     gearLoadouts: parsed?.gearLoadouts,
+    learningActivity: parsed?.learningActivity ?? {},
   };
 }
 
@@ -185,6 +188,10 @@ export default function App() {
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [guildModalOpen, setGuildModalOpen] = useState(false);
+  const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
+  const [quickBlitzRequest, setQuickBlitzRequest] = useState<QuickBlitzRequest | null>(
+    null
+  );
   const [incomingChallengeCode, setIncomingChallengeCode] = useState<string | null>(
     null
   );
@@ -497,7 +504,8 @@ export default function App() {
       if (!entry) return prev;
       const daily = ensureDailyState(prev);
       const nextSrs = calculateNextSrs(entry.srs, rating);
-      const rewardGold = rating === 'again' ? 0 : 5;
+      const isCorrect = rating !== 'again';
+      const rewardGold = isCorrect ? 5 : 0;
       const rewardXp = rating === 'good' || rating === 'easy' ? 8 : 0;
       return {
         ...prev,
@@ -507,10 +515,18 @@ export default function App() {
           ...daily,
           srsReviewedToday: daily.srsReviewedToday + 1,
         },
+        learningActivity: recordDailyLearningActivity(prev.learningActivity, {
+          wordsStudied: 1,
+          correctCount: isCorrect ? 1 : 0,
+          wrongCount: isCorrect ? 0 : 1,
+          sessionsCount: 0,
+        }),
         lexicon: {
           ...prev.lexicon,
           [wordKey]: {
             ...entry,
+            correctCount: entry.correctCount + (isCorrect ? 1 : 0),
+            wrongCount: entry.wrongCount + (isCorrect ? 0 : 1),
             srs: nextSrs,
             lastSeenAt: Date.now(),
           },
@@ -591,6 +607,17 @@ export default function App() {
           ? Math.max(0, currentBlitz.rewardedRunsToday)
           : 0;
 
+      const nextLearningActivity = recordDailyLearningActivity(
+        prev.learningActivity,
+        {
+          wordsStudied: payload.wordResults.length,
+          correctCount: payload.correctCount,
+          wrongCount: payload.wrongCount,
+          sessionsCount: payload.wordResults.length > 0 ? 1 : 0,
+        },
+        todayKey
+      );
+
       return {
         ...prev,
         gold: prev.gold + goldGained,
@@ -599,6 +626,7 @@ export default function App() {
           ? [...(prev.gems ?? []), droppedGem]
           : prev.gems ?? [],
         lexicon: nextLexicon,
+        learningActivity: nextLearningActivity,
         blitzState: {
           dateKey: todayKey,
           rewardedRunsToday: canReceiveFullReward
@@ -783,6 +811,10 @@ export default function App() {
         onOpenCustomDungeon={() => {
           playClick();
           setCustomDungeonModalOpen(true);
+        }}
+        onOpenLearningAnalytics={() => {
+          playClick();
+          setLearningAnalyticsOpen(true);
         }}
         onOpenCloudSync={() => {
           playClick();
@@ -972,6 +1004,8 @@ export default function App() {
             onHuntShadowMimic={handleHuntShadowMimic}
             onReviewSrsWord={handleReviewSrsWord}
             onCompleteBlitz={handleCompleteBlitz}
+            quickBlitzRequest={quickBlitzRequest}
+            onClearQuickBlitz={() => setQuickBlitzRequest(null)}
           />
         )}
 
@@ -1183,6 +1217,22 @@ export default function App() {
           onClaimAchievement={handleClaimAchievement}
           onEquipTitle={handleEquipTitle}
           onClose={() => setAchievementsModalOpen(false)}
+        />
+      )}
+
+      {learningAnalyticsOpen && (
+        <LearningAnalyticsModal
+          hero={hero}
+          onQuickReviewWeakWords={(wordKeys) => {
+            setLearningAnalyticsOpen(false);
+            setQuickBlitzRequest({
+              id: Date.now(),
+              wordKeys,
+              titleVi: `Ôn Nhanh ${wordKeys.length} Từ Hay Sai`,
+            });
+            setView('LEXICON');
+          }}
+          onClose={() => setLearningAnalyticsOpen(false)}
         />
       )}
     </div>

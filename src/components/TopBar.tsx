@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, Download, Flame, Sparkles } from 'lucide-react';
+import { BarChart3, Cloud, Download, Flame, Sparkles } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -7,6 +7,7 @@ interface TopBarProps {
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
   onOpenCustomDungeon?: () => void;
+  onOpenLearningAnalytics?: () => void;
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
@@ -74,6 +75,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNavigate,
   onQuickBattle,
   onOpenCustomDungeon,
+  onOpenLearningAnalytics,
   onOpenCloudSync,
   streakCount,
   claimableQuests,
@@ -178,6 +180,18 @@ export const TopBar: React.FC<TopBarProps> = ({
               </span>
             )}
           </button>
+
+          {onOpenLearningAnalytics && (
+            <button
+              type="button"
+              onClick={onOpenLearningAnalytics}
+              title="Mở Bảng Phân Tích Học Tập (Heatmap & Từ Hay Sai)"
+              className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] border-cyan-400/60 text-cyan-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Phân tích</span>
+            </button>
+          )}
 
           <button
             type="button"

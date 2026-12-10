@@ -36,11 +36,19 @@ import {
 } from '../utils/srs';
 import { getMasteryRank } from '../utils/stats';
 
+export interface QuickBlitzRequest {
+  id: number;
+  wordKeys: string[];
+  titleVi?: string;
+}
+
 interface LexiconViewProps {
   hero: HeroSaveState;
   onHuntShadowMimic: () => void;
   onReviewSrsWord: (wordKey: string, rating: SrsRating) => void;
   onCompleteBlitz: (payload: BlitzCompletionPayload) => BlitzRewardOutcome;
+  quickBlitzRequest?: QuickBlitzRequest | null;
+  onClearQuickBlitz?: () => void;
 }
 
 type BlitzMode = 'en_to_vi' | 'vi_to_en';
@@ -81,20 +89,30 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr;
 }
 
+const FALLBACK_BLITZ_DISTRACTORS: Array<{ word: string; meaningVi: string }> = [
+  { word: 'journey', meaningVi: 'hành trình' },
+  { word: 'discover', meaningVi: 'khám phá' },
+  { word: 'ancient', meaningVi: 'cổ đại' },
+  { word: 'courage', meaningVi: 'lòng dũng cảm' },
+  { word: 'strategy', meaningVi: 'chiến lược' },
+  { word: 'victory', meaningVi: 'chiến thắng' },
+];
+
 function buildBlitzQuestion(
-  pool: Array<{ key: string; entry: LexiconEntry }>,
+  targetPool: Array<{ key: string; entry: LexiconEntry }>,
+  distractorPool: Array<{ key: string; entry: LexiconEntry }>,
   questionIndex: number,
   lastWordKey: string | null,
   cursedWordSet: Set<string>,
   askedCounts: Record<string, number>
 ): BlitzQuestion | null {
-  if (pool.length < BLITZ_MIN_WORDS) return null;
+  if (targetPool.length === 0) return null;
 
   const mode: BlitzMode = questionIndex % 2 === 0 ? 'en_to_vi' : 'vi_to_en';
   const eligibleTargets =
-    pool.length > 1 && lastWordKey
-      ? pool.filter((item) => item.key !== lastWordKey)
-      : pool;
+    targetPool.length > 1 && lastWordKey
+      ? targetPool.filter((item) => item.key !== lastWordKey)
+      : targetPool;
 
   const weighted = eligibleTargets.map((item) => {
     const { entry } = item;
@@ -131,7 +149,7 @@ function buildBlitzQuestion(
   const usedTexts = new Set<string>([correctText.trim().toLowerCase()]);
   const distractors: string[] = [];
 
-  for (const candidate of shuffleArray(pool)) {
+  for (const candidate of shuffleArray(distractorPool)) {
     if (candidate.key === chosen.key) continue;
     const label = getOptionText(candidate.entry);
     const norm = label.trim().toLowerCase();
@@ -142,12 +160,13 @@ function buildBlitzQuestion(
     if (distractors.length === 3) break;
   }
 
-  // Fallback nếu kho từ có nghĩa tiếng Việt trùng nhau
+  // Fallback bổ sung từ kho từ dự phòng nếu tổng từ vựng hiện có quá ít (< 4)
   if (distractors.length < 3) {
-    for (const candidate of shuffleArray(pool)) {
-      if (candidate.key === chosen.key) continue;
-      const label = getOptionText(candidate.entry);
-      if (distractors.length < 3) {
+    for (const fb of shuffleArray(FALLBACK_BLITZ_DISTRACTORS)) {
+      const label = mode === 'en_to_vi' ? fb.meaningVi : fb.word;
+      const norm = label.trim().toLowerCase();
+      if (!usedTexts.has(norm)) {
+        usedTexts.add(norm);
         distractors.push(label);
       }
       if (distractors.length === 3) break;
@@ -172,6 +191,8 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   onHuntShadowMimic,
   onReviewSrsWord,
   onCompleteBlitz,
+  quickBlitzRequest,
+  onClearQuickBlitz,
 }) => {
   const [filter, setFilter] = useState<'all' | 'due' | 'cursed' | 'gold'>('all');
   const [query, setQuery] = useState('');
@@ -196,10 +217,13 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
     correct: boolean;
     text: string;
   } | null>(null);
+  const [blitzFocusLabel, setBlitzFocusLabel] = useState<string | null>(null);
 
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const blitzPoolRef = useRef<Array<{ key: string; entry: LexiconEntry }>>([]);
+  const blitzDistractorPoolRef = useRef<Array<{ key: string; entry: LexiconEntry }>>([]);
   const blitzAskedCountsRef = useRef<Record<string, number>>({});
+  const handledQuickBlitzIdRef = useRef<number | null>(null);
   const blitzSnapshotRef = useRef<BlitzRunSnapshot>({
     correctCount: 0,
     wrongCount: 0,
@@ -380,58 +404,115 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
     [stopActiveAudio]
   );
 
+  const startBlitzWithPools = useCallback(
+    (
+      targetPool: Array<{ key: string; entry: LexiconEntry }>,
+      distractorPool: Array<{ key: string; entry: LexiconEntry }>,
+      focusLabel: string | null
+    ) => {
+      setReviewing(false);
+      setAudioError(null);
+
+      if (targetPool.length === 0) {
+        setBlitzPhase('insufficient');
+        return;
+      }
+
+      if (blitzAdvanceTimerRef.current !== null) {
+        window.clearTimeout(blitzAdvanceTimerRef.current);
+        blitzAdvanceTimerRef.current = null;
+      }
+      stopActiveAudio();
+
+      blitzPoolRef.current = targetPool;
+      blitzDistractorPoolRef.current = distractorPool;
+      blitzAskedCountsRef.current = {};
+      blitzSnapshotRef.current = {
+        correctCount: 0,
+        wrongCount: 0,
+        combo: 0,
+        maxCombo: 0,
+        wordResults: [],
+      };
+      blitzFinishedRef.current = false;
+
+      const firstQuestion = buildBlitzQuestion(
+        targetPool,
+        distractorPool,
+        0,
+        null,
+        cursedWordSet,
+        blitzAskedCountsRef.current
+      );
+      if (!firstQuestion) {
+        setBlitzPhase('insufficient');
+        return;
+      }
+
+      blitzAskedCountsRef.current[firstQuestion.wordKey] = 1;
+      setBlitzFocusLabel(focusLabel);
+      setBlitzQuestion(firstQuestion);
+      setBlitzSelectedIdx(null);
+      setBlitzFeedbackBanner(null);
+      setBlitzCorrectCount(0);
+      setBlitzWrongCount(0);
+      setBlitzCombo(0);
+      setBlitzMaxCombo(0);
+      setBlitzOutcome(null);
+      setBlitzTimeLeft(BLITZ_DURATION_SEC);
+      setBlitzPhase('playing');
+    },
+    [cursedWordSet, stopActiveAudio]
+  );
+
   const handleStartBlitz = () => {
     playClick();
-    setReviewing(false);
-    setAudioError(null);
-
     if (totalWordCount < BLITZ_MIN_WORDS) {
+      setReviewing(false);
+      setAudioError(null);
       setBlitzPhase('insufficient');
       return;
     }
-
-    if (blitzAdvanceTimerRef.current !== null) {
-      window.clearTimeout(blitzAdvanceTimerRef.current);
-      blitzAdvanceTimerRef.current = null;
-    }
-    stopActiveAudio();
-
-    const pool = lexiconEntriesList;
-    blitzPoolRef.current = pool;
-    blitzAskedCountsRef.current = {};
-    blitzSnapshotRef.current = {
-      correctCount: 0,
-      wrongCount: 0,
-      combo: 0,
-      maxCombo: 0,
-      wordResults: [],
-    };
-    blitzFinishedRef.current = false;
-
-    const firstQuestion = buildBlitzQuestion(
-      pool,
-      0,
-      null,
-      cursedWordSet,
-      blitzAskedCountsRef.current
-    );
-    if (!firstQuestion) {
-      setBlitzPhase('insufficient');
-      return;
-    }
-
-    blitzAskedCountsRef.current[firstQuestion.wordKey] = 1;
-    setBlitzQuestion(firstQuestion);
-    setBlitzSelectedIdx(null);
-    setBlitzFeedbackBanner(null);
-    setBlitzCorrectCount(0);
-    setBlitzWrongCount(0);
-    setBlitzCombo(0);
-    setBlitzMaxCombo(0);
-    setBlitzOutcome(null);
-    setBlitzTimeLeft(BLITZ_DURATION_SEC);
-    setBlitzPhase('playing');
+    startBlitzWithPools(lexiconEntriesList, lexiconEntriesList, null);
   };
+
+  const handleReplayCurrentBlitz = () => {
+    playClick();
+    if (blitzFocusLabel && blitzPoolRef.current.length > 0) {
+      const refreshedTargetKeys = new Set(blitzPoolRef.current.map((item) => item.key));
+      const refreshedTargets = lexiconEntriesList.filter((item) =>
+        refreshedTargetKeys.has(item.key)
+      );
+      if (refreshedTargets.length > 0) {
+        startBlitzWithPools(refreshedTargets, lexiconEntriesList, blitzFocusLabel);
+        return;
+      }
+    }
+    handleStartBlitz();
+  };
+
+  // Tự động kích hoạt Flashcard Blitz tập trung khi người chơi bấm "Ôn Nhanh 5 Từ Này" từ LearningAnalyticsModal
+  useEffect(() => {
+    if (!quickBlitzRequest || quickBlitzRequest.wordKeys.length === 0) return;
+    if (handledQuickBlitzIdRef.current === quickBlitzRequest.id) return;
+    handledQuickBlitzIdRef.current = quickBlitzRequest.id;
+
+    const requestedSet = new Set(quickBlitzRequest.wordKeys.map((k) => k.toLowerCase()));
+    const focusedPool = lexiconEntriesList.filter(
+      (item) =>
+        requestedSet.has(item.key.toLowerCase()) ||
+        requestedSet.has(item.entry.word.toLowerCase())
+    );
+
+    if (focusedPool.length > 0) {
+      startBlitzWithPools(
+        focusedPool,
+        lexiconEntriesList,
+        quickBlitzRequest.titleVi ?? `Ôn Nhanh ${focusedPool.length} Từ Hay Sai`
+      );
+    }
+    onClearQuickBlitz?.();
+  }, [quickBlitzRequest, lexiconEntriesList, startBlitzWithPools, onClearQuickBlitz]);
 
   const handleSelectBlitzOption = useCallback(
     (optionIndex: number) => {
@@ -498,6 +579,9 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
         if (blitzFinishedRef.current) return;
         const nextQ = buildBlitzQuestion(
           blitzPoolRef.current,
+          blitzDistractorPoolRef.current.length > 0
+            ? blitzDistractorPoolRef.current
+            : blitzPoolRef.current,
           currentIndex + 1,
           currentWordKey,
           cursedWordSet,
@@ -702,6 +786,11 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
                 <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>FLASHCARD BLITZ 60S</span>
               </span>
+              {blitzFocusLabel && (
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-rose-950/75 border border-rose-400/70 text-rose-200 whitespace-nowrap">
+                  {blitzFocusLabel}
+                </span>
+              )}
               <span className="px-2 py-0.5 text-[11px] font-mono-num bg-[#121624] border border-[#343e5c] text-slate-300 whitespace-nowrap">
                 {remainingRewardRuns > 0
                   ? `Còn ${remainingRewardRuns}/${BLITZ_DAILY_LIMIT} lượt thưởng hôm nay`
@@ -1069,11 +1158,11 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={handleStartBlitz}
+              onClick={handleReplayCurrentBlitz}
               className={`pixel-btn min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold cursor-pointer touch-manipulation ${FOCUS_RING}`}
             >
               <Zap className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>Chơi lại 60s</span>
+              <span>{blitzFocusLabel ? 'Ôn lại nhóm từ này' : 'Chơi lại 60s'}</span>
             </button>
           </div>
         </section>

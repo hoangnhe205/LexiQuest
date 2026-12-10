@@ -11,6 +11,7 @@ import {
   submitWeeklyTowerRecord,
 } from '../utils/dailyDungeonClient';
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
+import { recordDailyLearningActivity } from '../utils/learningAnalytics';
 import { contributeGuildXp } from '../utils/social';
 import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
@@ -93,10 +94,17 @@ export function applyBattleRewardsToHero(
 
   const now = Date.now();
   const seenTurnWordKeys = new Set<string>();
+  let battleCorrectCount = 0;
+  let battleWrongCount = 0;
   for (const turn of payload.turnResults) {
     const ch = turn.challenge;
     const wordKey = ch.focusWord.toLowerCase();
     seenTurnWordKeys.add(wordKey);
+    if (turn.correct) {
+      battleCorrectCount += 1;
+    } else {
+      battleWrongCount += 1;
+    }
 
     if (ch.skill === 'listening') {
       nextTelemetry.listening.total += 1;
@@ -174,6 +182,7 @@ export function applyBattleRewardsToHero(
   }
 
   // Khi thắng Hầm Ngục Tự Tạo AI, bảo đảm toàn bộ từ vựng trong bộ deck đều được nạp vào Sổ Từ Vựng
+  let extraDeckWordsStudied = 0;
   if (
     payload.victory &&
     Array.isArray(payload.encounter.customDeckWords) &&
@@ -182,6 +191,7 @@ export function applyBattleRewardsToHero(
     for (const deckWord of payload.encounter.customDeckWords) {
       const wordKey = deckWord.word.trim().toLowerCase();
       if (!wordKey || seenTurnWordKeys.has(wordKey)) continue;
+      extraDeckWordsStudied += 1;
       const existingLex = nextLexicon[wordKey];
       nextLexicon[wordKey] = {
         word: deckWord.word,
@@ -197,6 +207,14 @@ export function applyBattleRewardsToHero(
       };
     }
   }
+
+  const studiedInBattle = payload.turnResults.length + extraDeckWordsStudied;
+  const nextLearningActivity = recordDailyLearningActivity(prev.learningActivity, {
+    wordsStudied: Math.max(1, studiedInBattle),
+    correctCount: battleCorrectCount + extraDeckWordsStudied,
+    wrongCount: battleWrongCount,
+    sessionsCount: 1,
+  });
 
   nextTelemetry.writingHistory = nextTelemetry.writingHistory.slice(0, 20);
 
@@ -244,6 +262,7 @@ export function applyBattleRewardsToHero(
     cursedQueue: nextCursed,
     telemetry: nextTelemetry,
     dailyDungeonState: nextDailyDungeonState,
+    learningActivity: nextLearningActivity,
     towerBestFloor:
       payload.victory && isTowerBattle
         ? Math.max(prev.towerBestFloor ?? 0, floorNum)

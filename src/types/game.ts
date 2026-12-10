@@ -399,6 +399,13 @@ export interface BlitzRewardOutcome {
   dailyLimit: number;
 }
 
+export interface DailyLearningActivity {
+  wordsStudied: number;
+  correctCount: number;
+  wrongCount: number;
+  sessionsCount: number;
+}
+
 export interface HeroSaveState {
   heroClass?: HeroClassId;
   level: number;
@@ -434,6 +441,7 @@ export interface HeroSaveState {
   blitzState?: BlitzDailyState;
   dailyDungeonState?: DailyDungeonSaveState;
   gearLoadouts?: Record<string, { nameVi: string; equipped: HeroSaveState['equipped'] }>;
+  learningActivity?: Record<string, DailyLearningActivity>;
 }
 
 export interface WritingEvalResult {
