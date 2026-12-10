@@ -117,6 +117,11 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     telemetry: {
       ...INITIAL_HERO_STATE.telemetry,
       ...(parsed?.telemetry ?? {}),
+      speaking: {
+        correct: parsed?.telemetry?.speaking?.correct ?? 0,
+        total: parsed?.telemetry?.speaking?.total ?? 0,
+      },
+      syntaxBreaks: parsed?.telemetry?.syntaxBreaks ?? 0,
     },
     unlockedSkills: parsed?.unlockedSkills ?? {},
     towerRunAugments: parsed?.towerRunAugments ?? [],
@@ -1095,6 +1100,25 @@ export default function App() {
               setHero((prev) => ({
                 ...prev,
                 gold: Math.max(0, prev.gold - amount),
+              }))
+            }
+            onUpdateBattleTelemetry={(delta) =>
+              setHero((prev) => ({
+                ...prev,
+                telemetry: {
+                  ...prev.telemetry,
+                  speaking: {
+                    correct:
+                      (prev.telemetry.speaking?.correct ?? 0) +
+                      (delta.speakingCorrect ?? 0),
+                    total:
+                      (prev.telemetry.speaking?.total ?? 0) +
+                      (delta.speakingTotal ?? 0),
+                  },
+                  syntaxBreaks:
+                    (prev.telemetry.syntaxBreaks ?? 0) +
+                    (delta.syntaxBreaks ?? 0),
+                },
               }))
             }
             onRetreat={() => {

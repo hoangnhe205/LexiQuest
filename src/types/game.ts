@@ -370,6 +370,8 @@ export interface SkillTelemetry {
   listening: { correct: number; total: number };
   reading: { correct: number; total: number };
   writing: { correct: number; total: number; totalScore: number };
+  speaking?: { correct: number; total: number };
+  syntaxBreaks?: number;
   parrySuccess: number;
   parryTotal: number;
   dodgeSuccess: number;

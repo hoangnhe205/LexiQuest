@@ -280,6 +280,8 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
     listening: { correct: 0, total: 0 },
     reading: { correct: 0, total: 0 },
     writing: { correct: 0, total: 0, totalScore: 0 },
+    speaking: { correct: 0, total: 0 },
+    syntaxBreaks: 0,
     parrySuccess: 0,
     parryTotal: 0,
     dodgeSuccess: 0,

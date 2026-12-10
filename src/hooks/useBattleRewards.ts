@@ -87,6 +87,16 @@ export function applyBattleRewardsToHero(
     listening: { ...prev.telemetry.listening },
     reading: { ...prev.telemetry.reading },
     writing: { ...prev.telemetry.writing },
+    speaking: {
+      correct:
+        (prev.telemetry.speaking?.correct ?? 0) +
+        (payload.speakingDelta?.correct ?? 0),
+      total:
+        (prev.telemetry.speaking?.total ?? 0) +
+        (payload.speakingDelta?.total ?? 0),
+    },
+    syntaxBreaks:
+      (prev.telemetry.syntaxBreaks ?? 0) + (payload.syntaxBreaksDelta ?? 0),
     writingHistory: [...prev.telemetry.writingHistory],
     battlesWon: prev.telemetry.battlesWon + (payload.victory ? 1 : 0),
     purifiedCount: prev.telemetry.purifiedCount + payload.purifiedWordIds.length,

@@ -12,6 +12,7 @@ import {
   Flame,
   GraduationCap,
   Headphones,
+  Keyboard,
   Loader2,
   MessageSquare,
   Mic,
@@ -83,6 +84,20 @@ import {
 } from '../utils/dailyDungeonClient';
 import { CompanionSprite } from './CompanionModal';
 import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
+import {
+  SyntaxWeaverMiniGame,
+  type SyntaxWeaverResult,
+} from './SyntaxWeaverMiniGame';
+import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
+import {
+  buildSyntaxPuzzle,
+  pickSyntaxSourceForEncounter,
+  pickVoiceChantPhraseForEncounter,
+  scoreSpokenPhrase,
+  VOICE_CHANT_MULTIPLIERS,
+  type SyntaxPuzzle,
+  type VoiceScoreResult,
+} from '../utils/voiceAndSyntax';
 
 export interface BattleTurnRecord {
   challenge: Challenge;
@@ -104,6 +119,14 @@ export interface BattleCompletionPayload {
   clearTimeMs?: number;
   maxCombo?: number;
   dailyDungeonScore?: number;
+  speakingDelta?: { correct: number; total: number };
+  syntaxBreaksDelta?: number;
+}
+
+export interface BattleTelemetryDelta {
+  speakingCorrect?: number;
+  speakingTotal?: number;
+  syntaxBreaks?: number;
 }
 
 interface BattleArenaProps {
@@ -128,6 +151,7 @@ interface BattleArenaProps {
     monsterSourceVi: string;
   }) => void;
   onSpendGold?: (amount: number) => void;
+  onUpdateBattleTelemetry?: (delta: BattleTelemetryDelta) => void;
   onRetreat: () => void;
   onReplay: () => void;
 }
@@ -144,6 +168,8 @@ type CombatPhase =
   | 'PLAYER_CHALLENGE'
   | 'ENEMY_DEFENSE'
   | 'SPEAKING_ULTIMATE'
+  | 'VOICE_CHANT'
+  | 'SYNTAX_WEAVER'
   | 'TURN_FEEDBACK';
 
 type ChallengeInputMode = 'standard' | 'scramble' | 'dictation';
@@ -161,6 +187,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onEquipItemImmediately,
   onSaveWordToLexicon,
   onSpendGold,
+  onUpdateBattleTelemetry,
   onRetreat,
   onReplay,
 }) => {
@@ -255,6 +282,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [micError, setMicError] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
 
+  // Voice Chant (Hô Chú Ngữ - hồi chiêu 2 lượt)
+  const voiceRec = useVoiceRecognition();
+  const [voiceChantCooldown, setVoiceChantCooldown] = useState(0);
+  const [voiceChantCursor, setVoiceChantCursor] = useState(0);
+  const [voiceChantTarget, setVoiceChantTarget] = useState<{
+    sentence: string;
+    hintVi: string;
+    focusWord: string;
+  } | null>(null);
+  const [voiceChantMode, setVoiceChantMode] = useState<'mic' | 'type'>('mic');
+  const [voiceChantTyped, setVoiceChantTyped] = useState('');
+  const [voiceChantTtsLoading, setVoiceChantTtsLoading] = useState(false);
+  const [voiceChantTtsPlaying, setVoiceChantTtsPlaying] = useState(false);
+  const prevVoiceListeningRef = useRef(false);
+  const voiceChantResolvedRef = useRef(false);
+
+  // Syntax Weaver (Ghép Cổ Ngữ - 1 lần/trận cho Elite/Boss khi HP <= 50%)
+  const isSyntaxArmorEligible =
+    encounter.kind === 'elite' || encounter.kind === 'boss';
+  const syntaxWeaverTriggeredRef = useRef(false);
+  const [activeSyntaxPuzzle, setActiveSyntaxPuzzle] =
+    useState<SyntaxPuzzle | null>(null);
+  const syntaxReturnPhaseRef = useRef<'ENEMY' | 'PLAYER'>('ENEMY');
+
+  // Fallback telemetry refs khi parent không truyền onUpdateBattleTelemetry
+  const speakingDeltaRef = useRef({ correct: 0, total: 0 });
+  const syntaxBreaksDeltaRef = useRef(0);
+
   const startingHp =
     initialHeroHp !== undefined
       ? Math.max(1, Math.min(stats.maxHp, initialHeroHp))
@@ -343,6 +398,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     bonusNote?: string;
     transcript?: string;
     pronunciation?: PronunciationEval;
+    voiceScore?: VoiceScoreResult;
   } | null>(null);
 
   const [turnResults, setTurnResults] = useState<BattleTurnRecord[]>([]);
@@ -414,6 +470,393 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       pushBanner('enemy', 'CUỒNG NỘ PHASE 2! (+20% ATK · -1s ĐỠ ĐÒN)', 'crit');
     }
   };
+
+  // Kích hoạt Ghép Cổ Ngữ (Syntax Weaver) 1 lần duy nhất mỗi trận cho Elite/Boss khi HP <= 50%
+  const maybeTriggerSyntaxWeaver = (
+    nextEnemyHp: number,
+    normalNextPhase: 'ENEMY' | 'PLAYER'
+  ): boolean => {
+    if (
+      !isSyntaxArmorEligible ||
+      syntaxWeaverTriggeredRef.current ||
+      nextEnemyHp <= 0 ||
+      nextEnemyHp > Math.ceil(encounter.maxHp * 0.5)
+    ) {
+      return false;
+    }
+
+    syntaxWeaverTriggeredRef.current = true;
+    syntaxReturnPhaseRef.current = normalNextPhase;
+
+    const source = pickSyntaxSourceForEncounter(encounter);
+    const puzzle = buildSyntaxPuzzle(source.sentence, source.hintVi);
+    setActiveSyntaxPuzzle(puzzle);
+    setActiveChallenge(null);
+    setTurnFeedback(null);
+    triggerScreenShake('heavy');
+    playParry();
+    pushBanner('enemy', 'KẺ ĐỊCH DỰNG GIÁP CỔ NGỮ!', 'crit');
+    setPhase('SYNTAX_WEAVER');
+    return true;
+  };
+
+  // Xử lý kết quả Mini-game Ghép Cổ Ngữ
+  const handleSyntaxWeaverResolve = (result: SyntaxWeaverResult) => {
+    if (outcome || phase !== 'SYNTAX_WEAVER') return;
+
+    if (result.success) {
+      const bonusPct = encounter.kind === 'boss' ? 0.18 : 0.22;
+      const bonusDmg = Math.max(15, Math.round(encounter.maxHp * bonusPct));
+      const nextEnemyHp = Math.max(0, enemyHp - bonusDmg);
+      setEnemyHp(nextEnemyHp);
+
+      if (isDragonBoss && dragonShield > 0) {
+        setDragonShield((s) => Math.max(0, s - 1));
+      }
+
+      if (onUpdateBattleTelemetry) {
+        onUpdateBattleTelemetry({ syntaxBreaks: 1 });
+      } else {
+        syntaxBreaksDeltaRef.current += 1;
+      }
+
+      triggerAnim('hero', 'lunge');
+      triggerAnim('enemy', 'shake');
+      triggerScreenShake('crit');
+      pushBanner('enemy', `-${bonusDmg} VỠ GIÁP · CHOÁNG 1 LƯỢT!`, 'crit');
+
+      setTurnFeedback({
+        correct: true,
+        headline: `PHÁ GIÁP CỔ NGỮ THÀNH CÔNG! (-${bonusDmg} HP · CHOÁNG 1 LƯỢT)`,
+        detailVi: `Bạn đã giải mã hoàn hảo cổ ngữ (${Math.round(
+          bonusPct * 100
+        )}% Max HP)! ${encounter.nameVi} bị choáng và mất lượt phản công kế tiếp.`,
+        correctedSentence: activeSyntaxPuzzle?.originalSentence,
+      });
+      setNextPhaseAfterFeedback('PLAYER');
+      setPhase('TURN_FEEDBACK');
+
+      if (nextEnemyHp <= 0) {
+        setTimeout(() => finalizeBattle(true, turnResults, heroHp), 900);
+      }
+      return;
+    }
+
+    const counterDmg = Math.max(
+      6,
+      Math.round(
+        effectiveEnemyAtk * 0.55 * (1 - stats.perks.mistakeShieldPercent)
+      )
+    );
+    const nextHeroHp = Math.max(0, heroHp - counterDmg);
+    setHeroHp(nextHeroHp);
+    triggerAnim('enemy', 'lunge');
+    triggerAnim('hero', 'shake');
+    pushBanner('hero', `-${counterDmg} HP (GIÁP PHẢN ĐÒN)`, 'damage');
+
+    setTurnFeedback({
+      correct: false,
+      headline: result.timedOut
+        ? `HẾT GIỜ PHÁ GIÁP CỔ NGỮ! (-${counterDmg} HP)`
+        : `GHÉP CỔ NGỮ CHƯA ĐÚNG! (-${counterDmg} HP)`,
+      detailVi: `${encounter.nameVi} tung đòn phản công nhẹ từ Giáp Cổ Ngữ (${counterDmg} sát thương) rồi tiếp tục giao chiến.`,
+      correctedSentence: activeSyntaxPuzzle?.originalSentence,
+    });
+    setNextPhaseAfterFeedback(syntaxReturnPhaseRef.current);
+    setPhase('TURN_FEEDBACK');
+
+    if (nextHeroHp <= 0) {
+      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), 900);
+    }
+  };
+
+  // Mở pha Hô Chú Ngữ (Voice Chant - hồi chiêu 2 lượt, không dùng trong Tutorial)
+  const handleStartVoiceChant = () => {
+    if (
+      phase !== 'PLAYER_SELECT' ||
+      outcome ||
+      !bossIntroDone ||
+      isTutorial ||
+      voiceChantCooldown > 0
+    ) {
+      return;
+    }
+    playClick();
+    resetChallengeInputs();
+    voiceRec.stopListening();
+    voiceRec.resetTranscript();
+    voiceChantResolvedRef.current = false;
+
+    const target = pickVoiceChantPhraseForEncounter(encounter, voiceChantCursor);
+    setVoiceChantCursor((c) => c + 1);
+    setVoiceChantTarget(target);
+    setVoiceChantMode('mic');
+    setVoiceChantTyped('');
+    setActiveChallenge(null);
+    setPhase('VOICE_CHANT');
+  };
+
+  // Phát âm mẫu TTS cho câu Hô Chú Ngữ
+  const handlePlayVoiceChantSample = async () => {
+    if (!voiceChantTarget || voiceChantTtsLoading) return;
+    const text = voiceChantTarget.sentence;
+
+    const speakBrowserFallback = () => {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+        bgm.duck(false);
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.92;
+      const voices = window.speechSynthesis.getVoices();
+      const enVoice =
+        voices.find((v) => v.lang.startsWith('en-US')) ??
+        voices.find((v) => v.lang.startsWith('en'));
+      if (enVoice) utterance.voice = enVoice;
+      utterance.onstart = () => {
+        setVoiceChantTtsPlaying(true);
+        bgm.duck(true);
+      };
+      utterance.onend = () => {
+        setVoiceChantTtsPlaying(false);
+        bgm.duck(false);
+      };
+      utterance.onerror = () => {
+        setVoiceChantTtsPlaying(false);
+        bgm.duck(false);
+      };
+      window.speechSynthesis.speak(utterance);
+    };
+
+    const cacheKey = `Kore::${text}`;
+    try {
+      let base64 = clientTtsCache.get(cacheKey);
+      if (!base64) {
+        setVoiceChantTtsLoading(true);
+        const res = await fetch('/api/audio/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, voiceName: 'Kore' }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.audioBase64) {
+          throw new Error('fallback');
+        }
+        base64 = data.audioBase64 as string;
+        clientTtsCache.set(cacheKey, base64);
+      }
+
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      const audio = new Audio(`data:audio/wav;base64,${base64}`);
+      audioRef.current = audio;
+      audio.onplay = () => {
+        setVoiceChantTtsPlaying(true);
+        bgm.duck(true);
+      };
+      audio.onended = () => {
+        setVoiceChantTtsPlaying(false);
+        bgm.duck(false);
+      };
+      audio.onerror = () => speakBrowserFallback();
+      await audio.play();
+    } catch {
+      speakBrowserFallback();
+    } finally {
+      setVoiceChantTtsLoading(false);
+    }
+  };
+
+  // Chấm điểm Hô Chú Ngữ (từ giọng nói hoặc Gõ Nhanh) và tung hiệu ứng chiến đấu
+  const resolveVoiceChant = (rawSpoken: string) => {
+    if (
+      phase !== 'VOICE_CHANT' ||
+      !voiceChantTarget ||
+      outcome ||
+      voiceChantResolvedRef.current
+    ) {
+      return;
+    }
+
+    const trimmed = rawSpoken.trim();
+    if (!trimmed) return;
+
+    voiceChantResolvedRef.current = true;
+    voiceRec.stopListening();
+    bgm.duck(false);
+
+    const score = scoreSpokenPhrase(voiceChantTarget.sentence, trimmed);
+    const isHit = score.tier !== 'miss';
+    const pct = Math.round(score.accuracy * 100);
+
+    if (onUpdateBattleTelemetry) {
+      onUpdateBattleTelemetry({
+        speakingCorrect: isHit ? 1 : 0,
+        speakingTotal: 1,
+      });
+    } else {
+      speakingDeltaRef.current = {
+        correct: speakingDeltaRef.current.correct + (isHit ? 1 : 0),
+        total: speakingDeltaRef.current.total + 1,
+      };
+    }
+
+    // Hồi chiêu 2 lượt
+    setVoiceChantCooldown(2);
+
+    let nextEnemyHp = enemyHp;
+    let nextHeroHp = heroHp;
+    const nextStreak = isHit ? comboStreak + 1 : 0;
+
+    if (isHit) {
+      const tierMult = VOICE_CHANT_MULTIPLIERS[score.tier];
+      const speakingMult = 1 + stats.perks.speakingDmgBonus;
+      let dmg = Math.max(12, Math.round(stats.atk * tierMult * speakingMult));
+      let shieldNote = '';
+
+      if (isDragonBoss && dragonShield > 0) {
+        if (score.tier === 'crit') {
+          setDragonShield((s) => Math.max(0, s - 1));
+          shieldNote = ' · PHÁ 1 KHIÊN!';
+        } else {
+          dmg = Math.max(6, Math.round(dmg * 0.5));
+          shieldNote = ' (Khiên giảm 50%)';
+        }
+      }
+
+      nextEnemyHp = Math.max(0, enemyHp - dmg);
+      setEnemyHp(nextEnemyHp);
+      checkBossEnrageThreshold(nextEnemyHp);
+
+      triggerAnim('hero', 'lunge');
+      triggerAnim('enemy', 'shake');
+      if (score.tier === 'crit') {
+        triggerScreenShake('crit');
+        playCrit();
+        pushBanner(
+          'enemy',
+          `-${dmg} CHÍ MẠNG CỘNG HƯỞNG! (1.65x)${shieldNote}`,
+          'crit'
+        );
+      } else {
+        playHit();
+        pushBanner('enemy', `-${dmg} CỘNG HƯỞNG! (1.35x)${shieldNote}`, 'hit');
+      }
+
+      if (stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
+        const healed = Math.min(stats.maxHp - nextHeroHp, stats.perks.comboHeal);
+        if (healed > 0) {
+          nextHeroHp += healed;
+          setHeroHp(nextHeroHp);
+          pushBanner('hero', `+${healed} HP Hồi phục`, 'heal');
+        }
+      }
+
+      maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
+      setComboStreak(nextStreak);
+      setUltimateCharge((prev) => Math.min(100, prev + 34));
+      if (nextStreak >= 2) {
+        sfx.comboUp(hero.soundEnabled, nextStreak);
+      }
+
+      if (nextEnemyHp > 0 && maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')) {
+        return;
+      }
+
+      setTurnFeedback({
+        correct: true,
+        headline:
+          score.tier === 'crit'
+            ? `CHÍ MẠNG CỘNG HƯỞNG! (1.65x DMG · Chính xác ${pct}%)${shieldNote}`
+            : `CỘNG HƯỞNG THÀNH CÔNG! (1.35x DMG · Chính xác ${pct}%)${shieldNote}`,
+        detailVi: `Bạn đã hô: "${trimmed}" — Gây ${dmg} sát thương phép âm thanh lên ${encounter.nameVi}!`,
+        correctedSentence:
+          score.missingWords.length > 0 ? voiceChantTarget.sentence : undefined,
+        voiceScore: score,
+      });
+      setNextPhaseAfterFeedback('ENEMY');
+      setPhase('TURN_FEEDBACK');
+
+      if (nextEnemyHp <= 0) {
+        setTimeout(() => finalizeBattle(true, turnResults, nextHeroHp), 900);
+      }
+      return;
+    }
+
+    const chipDmg = Math.max(
+      5,
+      Math.round(
+        effectiveEnemyAtk * 0.45 * (1 - stats.perks.mistakeShieldPercent)
+      )
+    );
+    nextHeroHp = Math.max(0, heroHp - chipDmg);
+    setHeroHp(nextHeroHp);
+    setComboStreak(0);
+    triggerAnim('hero', 'shake');
+    playDamage();
+    pushBanner('hero', `-${chipDmg} HP (Hô chú ngữ trượt)`, 'damage');
+
+    setTurnFeedback({
+      correct: false,
+      headline: `CHÚ NGỮ ĐỨT QUÃNG! (Chính xác ${pct}% · Cần ≥ 75%)`,
+      detailVi: `Hệ thống nhận được: "${trimmed}". Đòn phép phản ngược gây ${chipDmg} sát thương cho bạn.`,
+      correctedSentence: voiceChantTarget.sentence,
+      voiceScore: score,
+    });
+    setNextPhaseAfterFeedback('ENEMY');
+    setPhase('TURN_FEEDBACK');
+
+    if (nextHeroHp <= 0) {
+      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), 900);
+    }
+  };
+
+  const handleToggleVoiceChantMic = () => {
+    if (phase !== 'VOICE_CHANT' || !voiceChantTarget || outcome) return;
+    if (voiceRec.isListening) {
+      voiceRec.stopListening();
+      bgm.duck(false);
+      return;
+    }
+    if (audioRef.current) {
+      audioRef.current.pause();
+      setVoiceChantTtsPlaying(false);
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    playClick();
+    bgm.duck(true);
+    voiceRec.startListening();
+  };
+
+  const handleSubmitVoiceChantTyped = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!voiceChantTyped.trim()) return;
+    resolveVoiceChant(voiceChantTyped);
+  };
+
+  // Tự động chấm điểm Hô Chú Ngữ ngay khi micro dừng thu và đã có lời đọc
+  useEffect(() => {
+    const wasListening = prevVoiceListeningRef.current;
+    prevVoiceListeningRef.current = voiceRec.isListening;
+
+    if (
+      wasListening &&
+      !voiceRec.isListening &&
+      phase === 'VOICE_CHANT' &&
+      !voiceChantResolvedRef.current
+    ) {
+      bgm.duck(false);
+      if (voiceRec.transcript.trim().length > 0) {
+        resolveVoiceChant(voiceRec.transcript);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceRec.isListening, voiceRec.transcript, phase]);
 
   // Xử lý lựa chọn đối đáp đầu trận với Boss
   const handleBossIntroChoice = (choice: BossDialogueChoice) => {
@@ -606,6 +1049,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       clearTimeMs,
       maxCombo,
       dailyDungeonScore,
+      speakingDelta: onUpdateBattleTelemetry
+        ? undefined
+        : { ...speakingDeltaRef.current },
+      syntaxBreaksDelta: onUpdateBattleTelemetry
+        ? undefined
+        : syntaxBreaksDeltaRef.current,
     };
 
     setOutcome(payload);
@@ -825,6 +1274,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerScreenShake('crit');
         pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!`, 'crit');
         playCrit();
+
+        if (nextEnemyHp > 0 && maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')) {
+          return;
+        }
 
         setTurnFeedback({
           correct: true,
@@ -1048,6 +1501,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     ];
     setTurnResults(updatedHistory);
 
+    if (
+      nextEnemyHp > 0 &&
+      nextHeroHp > 0 &&
+      maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')
+    ) {
+      return;
+    }
+
     setTurnFeedback({
       correct: params.correct,
       headline: `${
@@ -1225,6 +1686,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       },
     ];
     setTurnResults(updatedHistory);
+
+    if (
+      nextEnemyHp > 0 &&
+      nextHeroHp > 0 &&
+      maybeTriggerSyntaxWeaver(nextEnemyHp, 'PLAYER')
+    ) {
+      return;
+    }
 
     const headline = success
       ? isDodge
@@ -1588,6 +2057,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } else {
       const nextRound = roundNumber + 1;
       setRoundNumber(nextRound);
+      setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
       if (isDragonBoss && nextRound % 3 === 0) {
         setDragonShield((s) => Math.min(2, s + 1));
         pushBanner('enemy', '+1 KHIÊN HẮC DIỆN!', 'parry');
@@ -1662,11 +2132,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     challengeMode,
     activeChallenge,
     outcome,
+    isTutorial,
+    voiceChantCooldown,
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
     eliminatedOptions,
     handleSelectAttackStance,
+    handleStartVoiceChant,
     handleSelectChoice,
     handlePlayListeningAudio,
     handleContinueAfterFeedback,
@@ -1677,11 +2150,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     challengeMode,
     activeChallenge,
     outcome,
+    isTutorial,
+    voiceChantCooldown,
     normalLockedByTutorial,
     heavyLockedByTutorial,
     audioLoading,
     eliminatedOptions,
     handleSelectAttackStance,
+    handleStartVoiceChant,
     handleSelectChoice,
     handlePlayListeningAudio,
     handleContinueAfterFeedback,
@@ -1705,6 +2181,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         } else if (e.key === '2' && !s.heavyLockedByTutorial) {
           e.preventDefault();
           s.handleSelectAttackStance('heavy');
+        } else if (
+          e.key === '3' &&
+          !s.isTutorial &&
+          s.voiceChantCooldown === 0
+        ) {
+          e.preventDefault();
+          s.handleStartVoiceChant();
         }
         return;
       }
@@ -2087,6 +2570,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   : 'KẺ ĐỊCH TẤN CÔNG · PARRY!'}
               </span>
             )}
+            {phase === 'VOICE_CHANT' && (
+              <span className="font-pixel text-xs text-cyan-300">
+                HÔ CHÚ NGỮ CỘNG HƯỞNG · ĐỌC TO CÂU PHÉP!
+              </span>
+            )}
+            {phase === 'SYNTAX_WEAVER' && (
+              <span className="font-pixel text-xs text-amber-300 animate-pulse">
+                KẺ ĐỊCH DỰNG GIÁP CỔ NGỮ · GHÉP CÂU PHÁ GIÁP!
+              </span>
+            )}
           </div>
 
           {/* Enemy Sprite */}
@@ -2275,7 +2768,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div
+              className={`grid grid-cols-1 ${
+                isTutorial ? 'md:grid-cols-2' : 'md:grid-cols-3'
+              } gap-4`}
+            >
               {/* Normal Attack Card */}
               <button
                 type="button"
@@ -2329,9 +2826,267 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   Điều kiện câu hỏi khó hơn (Viết câu AI chấm hoặc Đọc/Nghe nâng cao). Gây sát thương vượt trội và tỉ lệ Chí Mạng cao.
                 </p>
               </button>
+
+              {/* Voice Chant Skill Card (CD 2 turns, disabled in Tutorial) */}
+              {!isTutorial && (
+                <button
+                  type="button"
+                  disabled={voiceChantCooldown > 0}
+                  onClick={handleStartVoiceChant}
+                  className={`text-left p-5 border-2 transition-colors ${
+                    voiceChantCooldown > 0
+                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                      : 'bg-[#121624] border-cyan-500/70 hover:border-cyan-300 hover:bg-cyan-950/25 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-cyan-300">
+                      <Mic className="w-4 h-4 shrink-0" />
+                      Hô Chú Ngữ (Nói)
+                    </span>
+                    <span
+                      className={`text-xs font-mono-num font-semibold ${
+                        voiceChantCooldown > 0 ? 'text-amber-300' : 'text-cyan-200'
+                      }`}
+                    >
+                      {voiceChantCooldown > 0
+                        ? `Hồi chiêu: ${voiceChantCooldown} lượt`
+                        : '1.35x–1.65x · CD 2'}
+                    </span>
+                  </div>
+                  <p className="text-sm text-slate-300 leading-relaxed">
+                    Đọc to câu tiếng Anh để kích hoạt Cộng Hưởng (≥75%: 1.35x, ≥90%: 1.65x Chí Mạng). Có chế độ Gõ Nhanh nếu không có Mic.
+                  </p>
+                </button>
+              )}
             </div>
           </div>
         )}
+
+        {/* === PHASE VOICE CHANT: LUYỆN NÓI CHIẾN ĐẤU === */}
+        {bossIntroDone && phase === 'VOICE_CHANT' && voiceChantTarget && !outcome && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-500/40 pb-3">
+              <div className="flex items-center gap-2 font-pixel text-sm text-cyan-300">
+                <Mic className="w-4 h-4 shrink-0" />
+                <span>HÔ CHÚ NGỮ (VOICE CHANT) · CỘNG HƯỞNG 1.35x–1.65x</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  voiceRec.stopListening();
+                  bgm.duck(false);
+                  playClick();
+                  setPhase('PLAYER_SELECT');
+                }}
+                className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+              >
+                Quay lại chọn chiêu
+              </button>
+            </div>
+
+            {/* Target English Sentence Card */}
+            <div className="bg-[#121624] border-2 border-cyan-400/60 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-cyan-300 font-semibold uppercase tracking-wider">
+                  Câu chú ngữ tiếng Anh cần đọc chuẩn:
+                </span>
+                <button
+                  type="button"
+                  disabled={voiceChantTtsLoading}
+                  onClick={handlePlayVoiceChantSample}
+                  className="pixel-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-200 text-xs font-bold cursor-pointer disabled:opacity-55"
+                >
+                  {voiceChantTtsLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Volume2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {voiceChantTtsPlaying ? 'Đang đọc mẫu...' : 'Nghe mẫu TTS'}
+                  </span>
+                </button>
+              </div>
+
+              <p className="text-lg sm:text-xl font-bold text-white leading-relaxed text-center py-1">
+                &ldquo;{voiceChantTarget.sentence}&rdquo;
+              </p>
+
+              <p className="text-xs sm:text-sm text-slate-300 text-center">
+                {voiceChantTarget.hintVi}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] font-mono-num text-slate-400 pt-1">
+                <span className="text-amber-300">≥ 90%: Chí Mạng (1.65x)</span>
+                <span>·</span>
+                <span className="text-emerald-300">≥ 75%: Cộng Hưởng (1.35x)</span>
+                <span>·</span>
+                <span className="text-rose-300">&lt; 75%: Trượt</span>
+              </div>
+            </div>
+
+            {voiceChantMode === 'mic' ? (
+              <div className="space-y-3">
+                {/* Live Waveform & Transcript Box */}
+                <div className="p-4 bg-[#121624] border border-[#343e5c] space-y-3 text-center">
+                  {voiceRec.isListening ? (
+                    <div className="flex items-center justify-center gap-1.5 h-8" aria-label="Sóng âm đang thu">
+                      {[0, 1, 2, 3, 4].map((bar) => (
+                        <span
+                          key={bar}
+                          className="w-1.5 bg-cyan-400 animate-pulse"
+                          style={{
+                            height: `${14 + ((bar * 7) % 16)}px`,
+                            animationDelay: `${bar * 120}ms`,
+                          }}
+                        />
+                      ))}
+                      <span className="ml-2 text-xs font-semibold text-cyan-300">
+                        Đang lắng nghe giọng nói...
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-400">
+                      {voiceRec.isSupported
+                        ? 'Nhấn nút micro bên dưới và đọc to, rõ ràng câu tiếng Anh ở trên.'
+                        : 'Trình duyệt hiện tại chưa hỗ trợ Web Speech API. Bạn có thể chuyển sang Gõ Nhanh ngay bên dưới.'}
+                    </div>
+                  )}
+
+                  {voiceRec.transcript && (
+                    <div className="p-2.5 bg-[#1c2236] border border-cyan-500/40 text-sm text-cyan-200">
+                      <span className="text-slate-400 text-xs block mb-0.5">
+                        Lời đọc thời gian thực:
+                      </span>
+                      <span className="font-semibold italic">
+                        &ldquo;{voiceRec.transcript}&rdquo;
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {voiceRec.error && (
+                  <div className="p-3 bg-rose-950/60 border border-rose-500/60 text-rose-200 text-xs sm:text-sm flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0" />
+                    <span>{voiceRec.error}</span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceChantMic}
+                    className={`pixel-btn inline-flex items-center gap-2 px-6 py-3 text-sm font-bold cursor-pointer ${
+                      voiceRec.isListening
+                        ? 'bg-rose-500 hover:bg-rose-400 text-white animate-pulse'
+                        : 'bg-cyan-400 hover:bg-cyan-300 text-[#121624]'
+                    }`}
+                  >
+                    {voiceRec.isListening ? (
+                      <>
+                        <MicOff className="w-4 h-4" />
+                        <span>Dừng &amp; Chấm Chú Ngữ</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-4 h-4" />
+                        <span>Nhấn Để Đọc</span>
+                      </>
+                    )}
+                  </button>
+
+                  {!voiceRec.isListening && voiceRec.transcript.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => resolveVoiceChant(voiceRec.transcript)}
+                      className="pixel-btn inline-flex items-center gap-1.5 px-4 py-3 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
+                    >
+                      <Zap className="w-4 h-4" />
+                      <span>Chấm Lời Đọc Này</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* Quick Type Fallback Mode */
+              <form onSubmit={handleSubmitVoiceChantTyped} className="space-y-3">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="voice-chant-quick-type"
+                    className="text-xs text-cyan-300 font-semibold block"
+                  >
+                    Chế độ Gõ Nhanh (dành cho nơi ồn hoặc thiết bị không có Micro):
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      id="voice-chant-quick-type"
+                      type="text"
+                      autoFocus
+                      value={voiceChantTyped}
+                      onChange={(e) => setVoiceChantTyped(e.target.value)}
+                      placeholder="Gõ lại chính xác câu tiếng Anh ở trên..."
+                      className="flex-1 bg-[#121624] border-2 border-[#414d70] focus:border-cyan-400 focus:outline-none px-4 py-2.5 text-sm sm:text-base text-white placeholder:text-slate-500"
+                    />
+                    <button
+                      type="submit"
+                      disabled={voiceChantTyped.trim().length < 2}
+                      className="pixel-btn inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-cyan-400 hover:bg-cyan-300 text-[#121624] text-sm font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <Zap className="w-4 h-4" />
+                      <span>Tung Chú Ngữ</span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* Toggle Mic <-> Quick Type */}
+            <div className="flex justify-center pt-1 border-t border-[#2c3654]">
+              <button
+                type="button"
+                onClick={() => {
+                  voiceRec.stopListening();
+                  bgm.duck(false);
+                  playClick();
+                  setVoiceChantMode((m) => (m === 'mic' ? 'type' : 'mic'));
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300 hover:text-amber-200 underline cursor-pointer pt-2"
+              >
+                {voiceChantMode === 'mic' ? (
+                  <>
+                    <Keyboard className="w-3.5 h-3.5" />
+                    <span>Không có Mic? Chuyển sang Gõ Nhanh</span>
+                  </>
+                ) : (
+                  <>
+                    <Mic className="w-3.5 h-3.5" />
+                    <span>Quay lại chế độ Micro (Nhấn Để Đọc)</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* === PHASE SYNTAX WEAVER: GHÉP CỔ NGỮ PHÁ GIÁP (ELITE / BOSS <= 50% HP) === */}
+        {bossIntroDone &&
+          phase === 'SYNTAX_WEAVER' &&
+          activeSyntaxPuzzle &&
+          !outcome && (
+            <div className="space-y-3">
+              <div className="px-4 py-2.5 bg-amber-950/60 border-2 border-amber-400 text-amber-200 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 text-center animate-pulse">
+                <ShieldAlert className="w-4 h-4 text-amber-300 shrink-0" />
+                <span>Kẻ địch dựng Giáp Cổ Ngữ! Hãy ghép đúng câu để phá giáp!</span>
+              </div>
+              <SyntaxWeaverMiniGame
+                puzzle={activeSyntaxPuzzle}
+                enemyNameVi={encounter.nameVi}
+                enemyKind={encounter.kind === 'boss' ? 'boss' : 'elite'}
+                durationSec={12}
+                onResolve={handleSyntaxWeaverResolve}
+              />
+            </div>
+          )}
 
         {/* === PHASE ULTIMATE: SPEAKING CHALLENGE === */}
         {bossIntroDone && phase === 'SPEAKING_ULTIMATE' && !outcome && (
@@ -3222,16 +3977,63 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
           )}
 
-        {/* Speaking Ultimate Feedback when activeChallenge is null */}
+        {/* Special Skills Feedback (Voice Chant / Speaking Ultimate / Syntax Weaver) when activeChallenge is null */}
         {phase === 'TURN_FEEDBACK' && !activeChallenge && turnFeedback && !outcome && (
-          <div className="p-4 border-2 bg-emerald-950/40 border-emerald-500/60 space-y-3">
+          <div
+            className={`p-4 border-2 space-y-3 ${
+              turnFeedback.correct
+                ? 'bg-emerald-950/40 border-emerald-500/60'
+                : 'bg-rose-950/40 border-rose-500/60'
+            }`}
+          >
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
               <div className="space-y-2">
-                <div className="flex items-center gap-2 font-semibold text-sm text-emerald-300">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <div
+                  className={`flex items-center gap-2 font-semibold text-sm ${
+                    turnFeedback.correct ? 'text-emerald-300' : 'text-rose-300'
+                  }`}
+                >
+                  {turnFeedback.correct ? (
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  ) : (
+                    <XCircle className="w-4 h-4 shrink-0" />
+                  )}
                   <span>{turnFeedback.headline}</span>
                 </div>
                 <p className="text-sm text-slate-200">{turnFeedback.detailVi}</p>
+
+                {turnFeedback.correctedSentence && (
+                  <p className="text-xs sm:text-sm text-amber-200">
+                    <span className="text-slate-400">Câu chuẩn: </span>
+                    {turnFeedback.correctedSentence}
+                  </p>
+                )}
+
+                {turnFeedback.voiceScore && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
+                    {turnFeedback.voiceScore.matchedWords.map((w, idx) => (
+                      <span
+                        key={`m_${w}_${idx}`}
+                        className="px-2 py-0.5 bg-emerald-950/70 border border-emerald-400/70 text-emerald-200 font-semibold"
+                      >
+                        ✓ {w}
+                      </span>
+                    ))}
+                    {turnFeedback.voiceScore.missingWords.map((w, idx) => (
+                      <button
+                        key={`x_${w}_${idx}`}
+                        type="button"
+                        onClick={() => speakSingleWord(w)}
+                        title="Bấm nghe phát âm chuẩn từ bị thiếu"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-950/75 border border-rose-400 text-rose-200 font-semibold cursor-pointer"
+                      >
+                        <Volume2 className="w-3 h-3" />
+                        <span>{w}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {turnFeedback.pronunciation && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {turnFeedback.pronunciation.words.map((w, idx) => (
@@ -3259,7 +4061,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 onClick={handleContinueAfterFeedback}
                 className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Kẻ địch phản công!
+                {nextPhaseAfterFeedback === 'ENEMY'
+                  ? nextEnemyIntent === 'dodge'
+                    ? 'Đỡ Trọng Kích địch!'
+                    : 'Kẻ địch phản công!'
+                  : 'Tới lượt bạn'}
               </button>
             </div>
           </div>
@@ -3267,7 +4073,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
           <span>
-            Phím tắt PC: [1] Đánh Thường · [2] Trọng Kích · [1–4] Chọn đáp án A–D
+            Phím tắt PC: [1] Đánh Thường · [2] Trọng Kích{!isTutorial ? ' · [3] Hô Chú Ngữ' : ''} · [1–4] Chọn đáp án A–D
           </span>
           <span>[Space] Phát lại Audio · [Enter] Tiếp tục</span>
         </div>
