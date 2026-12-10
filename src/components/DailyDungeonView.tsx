@@ -39,6 +39,7 @@ import {
   type TowerWeeklyApiResponse,
   type TowerWeeklyLeaderboardRow,
 } from '../utils/dailyDungeonClient';
+import { resolveBadgesFromIds } from '../utils/achievements';
 import { getHeroClassSpec } from '../utils/tacticalBuild';
 import { GearPixelIcon } from './PixelSprites';
 
@@ -119,6 +120,9 @@ function parseLoadoutSnapshot(
     heroClass: obj.heroClass,
     stats: obj.stats,
     equipped: Array.isArray(obj.equipped) ? obj.equipped : [],
+    equippedBadgeIds: Array.isArray(obj.equippedBadgeIds)
+      ? obj.equippedBadgeIds.filter((id): id is string => typeof id === 'string').slice(0, 3)
+      : [],
   };
 }
 
@@ -639,6 +643,9 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
               <div className="space-y-2">
                 {dailyData.leaderboard.map((row, idx) => {
                   const isMe = row.player_id === myPlayerId;
+                  const rowBadges = resolveBadgesFromIds(
+                    parseLoadoutSnapshot(row.loadout_snapshot)?.equippedBadgeIds
+                  );
                   return (
                     <div
                       key={`${row.player_id}-${row.run_date}`}
@@ -664,6 +671,19 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
                                     Bạn
                                   </span>
                                 )}
+                                {rowBadges.map((badge) => (
+                                  <span
+                                    key={badge.id}
+                                    title={badge.titleVi}
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border shrink-0"
+                                    style={{
+                                      color: badge.badgeColor,
+                                      borderColor: badge.badgeColor,
+                                    }}
+                                  >
+                                    <span aria-hidden="true">{badge.badgeIcon}</span>
+                                  </span>
+                                ))}
                               </div>
                             </div>
                           </div>
@@ -764,6 +784,9 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
               <div className="space-y-2">
                 {towerData.leaderboard.map((row, idx) => {
                   const isMe = row.player_id === myPlayerId;
+                  const rowBadges = resolveBadgesFromIds(
+                    parseLoadoutSnapshot(row.loadout_snapshot)?.equippedBadgeIds
+                  );
                   return (
                     <div
                       key={`${row.player_id}-${row.week_key}`}
@@ -787,6 +810,19 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
                                     Bạn
                                   </span>
                                 )}
+                                {rowBadges.map((badge) => (
+                                  <span
+                                    key={badge.id}
+                                    title={badge.titleVi}
+                                    className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border shrink-0"
+                                    style={{
+                                      color: badge.badgeColor,
+                                      borderColor: badge.badgeColor,
+                                    }}
+                                  >
+                                    <span aria-hidden="true">{badge.badgeIcon}</span>
+                                  </span>
+                                ))}
                               </div>
                             </div>
                           </div>
@@ -920,6 +956,32 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
                     </div>
                   )}
                 </div>
+
+                {/* Equipped Badges in Loadout Inspect */}
+                {(() => {
+                  const badges = resolveBadgesFromIds(inspected.loadout?.equippedBadgeIds);
+                  if (badges.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-1.5 p-2.5 bg-[#121624] border border-amber-400/40">
+                      <span className="text-[11px] font-bold text-amber-300 mr-1">
+                        Huy hiệu:
+                      </span>
+                      {badges.map((badge) => (
+                        <span
+                          key={badge.id}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-[#1c2236] border"
+                          style={{
+                            color: badge.badgeColor,
+                            borderColor: badge.badgeColor,
+                          }}
+                        >
+                          <span aria-hidden="true">{badge.badgeIcon}</span>
+                          <span>{badge.titleVi}</span>
+                        </span>
+                      ))}
+                    </div>
+                  );
+                })()}
 
                 {/* Equipped Gear Items & Socketed Gems */}
                 <div className="space-y-3">

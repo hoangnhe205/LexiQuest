@@ -41,6 +41,7 @@ export interface LoadoutSnapshot {
     def: number;
   };
   equipped: LoadoutGearSnapshot[];
+  equippedBadgeIds?: string[];
 }
 
 export interface DailyDungeonLeaderboardRow {
@@ -143,6 +144,7 @@ export function buildLoadoutSnapshot(hero: HeroSaveState): LoadoutSnapshot {
       def: stats.def,
     },
     equipped,
+    equippedBadgeIds: (hero.equippedBadgeIds ?? []).slice(0, 3),
   };
 }
 

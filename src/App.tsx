@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
+import { AudioPodcastModal } from './components/AudioPodcastModal';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BossRushModal, type BossRushRunSummary } from './components/BossRushModal';
 import { CampForgeView } from './components/CampForgeView';
@@ -88,9 +89,16 @@ import {
   getSavedPlayerName,
 } from './utils/community';
 import {
-  countClaimableAchievements,
-  type AchievementDefinition,
-} from './utils/companionsAndAchievements';
+  ACHIEVEMENTS_CATALOG,
+  claimAchievementReward,
+  claimAllAchievementRewards,
+  evaluateAchievements,
+  getAchievementById,
+  normalizeAchievementIdList,
+  normalizeEquippedBadgeIds,
+  toggleEquippedBadge,
+  type AchievementDefinition as Achievement25Definition,
+} from './utils/achievements';
 import {
   countClaimableDailyQuests,
   ensureDailyState,
@@ -165,6 +173,20 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     normalizedInventory
   );
 
+  const normalizedClaimedAchievements = normalizeAchievementIdList(
+    parsed?.claimedAchievementIds
+  );
+  const normalizedUnlockedAchievements = normalizeAchievementIdList([
+    ...(Array.isArray(parsed?.unlockedAchievementIds)
+      ? parsed.unlockedAchievementIds
+      : []),
+    ...normalizedClaimedAchievements,
+  ]);
+  const normalizedEquippedBadges = normalizeEquippedBadgeIds(
+    parsed?.equippedBadgeIds,
+    normalizedUnlockedAchievements
+  );
+
   return {
     ...INITIAL_HERO_STATE,
     ...(parsed ?? {}),
@@ -190,7 +212,9 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     bgmEnabled: parsed?.bgmEnabled ?? true,
     bgmVolume: parsed?.bgmVolume ?? 0.35,
     companionId: parsed?.companionId,
-    claimedAchievementIds: parsed?.claimedAchievementIds ?? [],
+    unlockedAchievementIds: normalizedUnlockedAchievements,
+    claimedAchievementIds: normalizedClaimedAchievements,
+    equippedBadgeIds: normalizedEquippedBadges,
     equippedTitleId: parsed?.equippedTitleId ?? null,
     guildCode: parsed?.guildCode ?? null,
     guildChestClaims: parsed?.guildChestClaims ?? {},
@@ -356,6 +380,11 @@ export default function App() {
   const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
+  const [audioPodcastModalOpen, setAudioPodcastModalOpen] = useState(false);
+  const [achievementToastQueue, setAchievementToastQueue] = useState<
+    Achievement25Definition[]
+  >([]);
+  const achievementsInitializedRef = useRef(false);
   const [guildModalOpen, setGuildModalOpen] = useState(false);
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
@@ -487,6 +516,58 @@ export default function App() {
     const timer = window.setTimeout(() => setGemDropToast(null), 4000);
     return () => window.clearTimeout(timer);
   }, [gemDropToast]);
+
+  // Tự động quét 25 Thành Tựu khi trạng thái người chơi thay đổi
+  useEffect(() => {
+    const evalResult = evaluateAchievements(hero);
+    if (evalResult.newlyUnlockedIds.length === 0) {
+      if (!achievementsInitializedRef.current) {
+        achievementsInitializedRef.current = true;
+      }
+      return;
+    }
+
+    const isFirstSync = !achievementsInitializedRef.current;
+    achievementsInitializedRef.current = true;
+
+    setHero((prev) => {
+      const merged = normalizeAchievementIdList([
+        ...(prev.unlockedAchievementIds ?? []),
+        ...evalResult.newlyUnlockedIds,
+      ]);
+      if (merged.length === (prev.unlockedAchievementIds ?? []).length) {
+        return prev;
+      }
+      return {
+        ...prev,
+        unlockedAchievementIds: merged,
+      };
+    });
+
+    if (!isFirstSync) {
+      playLevelUp();
+      const newlyUnlockedDefs = evalResult.newlyUnlockedIds
+        .map((id) => getAchievementById(id))
+        .filter((item): item is Achievement25Definition => Boolean(item));
+      if (newlyUnlockedDefs.length > 0) {
+        setAchievementToastQueue((prev) => {
+          const existingIds = new Set(prev.map((a) => a.id));
+          const toAppend = newlyUnlockedDefs.filter((a) => !existingIds.has(a.id));
+          return toAppend.length > 0 ? [...prev, ...toAppend] : prev;
+        });
+      }
+    }
+  }, [hero]);
+
+  const activeAchievementToast = achievementToastQueue[0] ?? null;
+
+  useEffect(() => {
+    if (!activeAchievementToast) return;
+    const timer = window.setTimeout(() => {
+      setAchievementToastQueue((prev) => prev.slice(1));
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [activeAchievementToast]);
 
   const handleStartTowerFloor = (floor: number, resetRun = false) => {
     playClick();
@@ -813,24 +894,30 @@ export default function App() {
     }));
   };
 
-  const handleClaimAchievement = (ach: AchievementDefinition) => {
-    playLevelUp();
+  const handleClaimAchievement = (achievementId: string) => {
     setHero((prev) => {
-      const claimed = prev.claimedAchievementIds ?? [];
-      if (claimed.includes(ach.id)) return prev;
-      return {
-        ...prev,
-        gold: prev.gold + ach.rewardGold,
-        runeShards: prev.runeShards + ach.rewardShards,
-        claimedAchievementIds: [...claimed, ach.id],
-        equippedTitleId: prev.equippedTitleId ?? ach.id,
-      };
+      const result = claimAchievementReward(prev, achievementId);
+      if (!result.claimed) return prev;
+      playLevelUp();
+      return result.hero;
     });
   };
 
-  const handleEquipTitle = (achievementId: string | null) => {
+  const handleClaimAllAchievements = () => {
+    setHero((prev) => {
+      const result = claimAllAchievementRewards(prev);
+      if (result.claimedIds.length === 0) return prev;
+      playLevelUp();
+      return result.hero;
+    });
+  };
+
+  const handleToggleBadge = (achievementId: string) => {
     playClick();
-    setHero((prev) => ({ ...prev, equippedTitleId: achievementId }));
+    setHero((prev) => {
+      const result = toggleEquippedBadge(prev, achievementId);
+      return result.changed ? result.hero : prev;
+    });
   };
 
   const handleClaimDailyQuest = (quest: DailyQuestDef) => {
@@ -1300,7 +1387,9 @@ export default function App() {
 
   const availableSkillPts = getAvailableSkillPoints(hero);
   const claimableDailyCount = countClaimableDailyQuests(hero);
-  const claimableAchCount = countClaimableAchievements(hero);
+  const achievementEval = evaluateAchievements(hero);
+  const unlockedAchCount = achievementEval.unlockedIds.length;
+  const claimableAchCount = achievementEval.claimableIds.length;
   const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
 
   return (
@@ -1352,6 +1441,17 @@ export default function App() {
           playClick();
           setLearningAnalyticsOpen(true);
         }}
+        onOpenAudioPodcast={() => {
+          playClick();
+          setAudioPodcastModalOpen(true);
+        }}
+        onOpenAchievements={() => {
+          playClick();
+          setAchievementsModalOpen(true);
+        }}
+        unlockedAchievementsCount={unlockedAchCount}
+        totalAchievementsCount={ACHIEVEMENTS_CATALOG.length}
+        claimableAchievements={claimableAchCount}
         onOpenCloudSync={() => {
           playClick();
           setCloudModalOpen(true);
@@ -1452,6 +1552,10 @@ export default function App() {
             onOpenAchievements={() => {
               sfx.click(hero.soundEnabled);
               setAchievementsModalOpen(true);
+            }}
+            onOpenAudioPodcast={() => {
+              playClick();
+              setAudioPodcastModalOpen(true);
             }}
             onOpenGuild={() => {
               sfx.click(hero.soundEnabled);
@@ -1627,12 +1731,44 @@ export default function App() {
         )}
       </main>
 
+      {/* Floating Achievement Unlocked Pixel Toast (Top-Right, Non-blocking) */}
+      {activeAchievementToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-18 right-3 sm:right-4 z-[65] pointer-events-none max-w-xs sm:max-w-sm"
+        >
+          <div
+            className="pixel-panel bg-[#121624]/95 border-2 px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.75)] flex items-center gap-3 backdrop-blur-xs"
+            style={{ borderColor: activeAchievementToast.badgeColor }}
+          >
+            <div
+              className="w-10 h-10 bg-[#1c2236] border-2 flex items-center justify-center text-lg shrink-0"
+              style={{ borderColor: activeAchievementToast.badgeColor }}
+            >
+              <span aria-hidden="true">{activeAchievementToast.badgeIcon}</span>
+            </div>
+            <div className="min-w-0">
+              <div className="font-pixel text-[10px] uppercase tracking-wider text-amber-300">
+                Mở Khóa Thành Tựu!
+              </div>
+              <div className="text-xs sm:text-sm font-bold text-white truncate">
+                {activeAchievementToast.titleVi}
+              </div>
+              <div className="text-[11px] text-slate-300 truncate">
+                Mở bảng Thành Tựu để nhận thưởng &amp; ghim Huy Hiệu
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Gem Drop Toast */}
       {gemDropToast && (
         <div
           role="status"
           aria-live="polite"
-          className="fixed top-20 right-4 z-[60] flex items-center gap-2 rounded-xl border-2 border-cyan-400/80 bg-[#121624]/95 px-4 py-3 text-xs sm:text-sm font-bold text-cyan-200 shadow-2xl backdrop-blur"
+          className={`fixed ${activeAchievementToast ? 'top-38' : 'top-20'} right-4 z-[60] pointer-events-none flex items-center gap-2 rounded-xl border-2 border-cyan-400/80 bg-[#121624]/95 px-4 py-3 text-xs sm:text-sm font-bold text-cyan-200 shadow-2xl backdrop-blur`}
         >
           <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
           <span>{gemDropToast}</span>
@@ -1944,8 +2080,16 @@ export default function App() {
         <AchievementsModal
           hero={hero}
           onClaimAchievement={handleClaimAchievement}
-          onEquipTitle={handleEquipTitle}
+          onClaimAllAchievements={handleClaimAllAchievements}
+          onToggleBadge={handleToggleBadge}
           onClose={() => setAchievementsModalOpen(false)}
+        />
+      )}
+
+      {audioPodcastModalOpen && (
+        <AudioPodcastModal
+          hero={hero}
+          onClose={() => setAudioPodcastModalOpen(false)}
         />
       )}
 

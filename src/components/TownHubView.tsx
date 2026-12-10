@@ -12,6 +12,7 @@ import {
   Film,
   Flame,
   Hammer,
+  Headphones,
   Layers,
   MessageSquare,
   ScrollText,
@@ -46,12 +47,16 @@ import {
 } from '../data/loreDiaries';
 import { getArenaRank, getCurrentWeekInfo } from '../utils/community';
 import {
-  ACHIEVEMENTS,
   COMPANIONS,
   countGoldMasteryWords,
   getCompanionStage,
   getEquippedTitle,
 } from '../utils/companionsAndAchievements';
+import {
+  ACHIEVEMENTS_CATALOG,
+  evaluateAchievements,
+  getEquippedBadges,
+} from '../utils/achievements';
 import { CompanionSprite } from './CompanionModal';
 
 interface TownHubViewProps {
@@ -68,6 +73,7 @@ interface TownHubViewProps {
   onOpenCloudSync: () => void;
   onOpenCompanion: () => void;
   onOpenAchievements: () => void;
+  onOpenAudioPodcast?: () => void;
   onOpenGuild: () => void;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
@@ -102,6 +108,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenCloudSync,
   onOpenCompanion,
   onOpenAchievements,
+  onOpenAudioPodcast,
   onOpenGuild,
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
@@ -124,7 +131,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const petStage = getCompanionStage(goldWords);
   const activePet = hero.companionId ? COMPANIONS[hero.companionId] : null;
   const equippedTitle = getEquippedTitle(hero);
-  const claimedAchCount = hero.claimedAchievementIds?.length ?? 0;
+  const achievementEval = evaluateAchievements(hero);
+  const unlockedAchCount = achievementEval.unlockedIds.length;
+  const equippedBadges = getEquippedBadges(hero);
   const collectedDiaryCount = new Set(hero.collectedDiaryIds ?? []).size;
   const unlockedSecretCutscenes = getUnlockedSecretCutscenes(
     hero.collectedDiaryIds ?? []
@@ -242,6 +251,38 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <p className="text-xs text-slate-300 leading-relaxed">
               {activeHeroClass.shortDescVi}
             </p>
+            {/* Pinned Badges Showcase (up to 3) */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <span className="text-[11px] text-amber-300 font-semibold">
+                Huy hiệu:
+              </span>
+              {equippedBadges.length > 0 ? (
+                equippedBadges.map((badge) => (
+                  <button
+                    key={badge.id}
+                    type="button"
+                    onClick={onOpenAchievements}
+                    title={badge.descriptionVi}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-[#121624] border hover:opacity-85 cursor-pointer"
+                    style={{
+                      color: badge.badgeColor,
+                      borderColor: badge.badgeColor,
+                    }}
+                  >
+                    <span aria-hidden="true">{badge.badgeIcon}</span>
+                    <span>{badge.titleVi}</span>
+                  </button>
+                ))
+              ) : (
+                <button
+                  type="button"
+                  onClick={onOpenAchievements}
+                  className="text-[11px] text-slate-400 hover:text-amber-300 underline cursor-pointer"
+                >
+                  Chưa ghim (mở Thành Tựu để chọn tối đa 3 huy hiệu)
+                </button>
+              )}
+            </div>
             {activeSetSummary.activeTiers.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-semibold">
@@ -556,16 +597,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <Crown className="w-6 h-6" />
               </div>
               <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-yellow-400/50 text-yellow-300">
-                {claimedAchCount}/{ACHIEVEMENTS.length} mốc
+                {unlockedAchCount}/{ACHIEVEMENTS_CATALOG.length} mốc
               </span>
             </div>
 
             <div className="space-y-1">
               <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-yellow-300 transition-colors">
-                Thành Tựu & Danh Hiệu
+                Thành Tựu &amp; Huy Hiệu
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Nhận Vàng, Mảnh Cổ Ngữ và đeo Danh Hiệu màu sắc hiển thị nổi bật trên mọi Bảng Xếp Hạng.
+                Hoàn thành 25 mốc nhận Vàng, Mảnh Cổ Ngữ, Cuộn Triệu Hồi và ghim tối đa 3 Huy Hiệu nổi bật trên PvP &amp; BXH.
               </p>
             </div>
           </div>
@@ -573,7 +614,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           <div className="text-xs font-mono-num text-yellow-300 font-semibold border-t border-[#2c3654] pt-3">
             {claimableAchievements > 0
               ? `Nhận ngay ${claimableAchievements} thành tựu →`
-              : 'Xem bảng thành tựu & danh hiệu →'}
+              : 'Xem 25 thành tựu & ghim huy hiệu →'}
           </div>
         </button>
 
@@ -842,9 +883,40 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </div>
       </section>
 
-      {/* Bottom Utility Bars: Memory Library & Cloud Sync */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className="pixel-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-violet-500/50">
+      {/* Bottom Utility Bars: Audio Podcast, Memory Library & Cloud Sync */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {onOpenAudioPodcast && (
+          <section className="pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4 border-cyan-400/60 bg-gradient-to-br from-[#121624] via-[#152434] to-[#121624]">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 bg-cyan-950/70 border border-cyan-400/60 flex items-center justify-center text-cyan-300 shrink-0">
+                <Headphones className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-sm text-white">
+                    Nghe Rảnh Tay (Podcast)
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-pixel bg-[#121624] border border-cyan-400/60 text-cyan-300">
+                    LEXI-FM
+                  </span>
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">
+                  Đài Cassette Pixel tự đọc từ vựng, dừng tự nhớ nghĩa &amp; hỗ trợ màn hình khóa điện thoại.
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenAudioPodcast}
+              className="pixel-btn w-full px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 border-cyan-200 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+            >
+              Mở Đài Nghe Rảnh Tay →
+            </button>
+          </section>
+        )}
+
+        <section className="pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4 border-violet-500/50">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-violet-950/70 border border-violet-400/60 flex items-center justify-center text-violet-300 shrink-0">
               <Film className="w-5 h-5" aria-hidden="true" />
@@ -873,7 +945,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </button>
         </section>
 
-        <section className="pixel-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-sky-500/40">
+        <section className="pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4 border-sky-500/40">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-sky-950/70 border border-sky-400/50 flex items-center justify-center text-sky-300 shrink-0">
               <Cloud className="w-5 h-5" />

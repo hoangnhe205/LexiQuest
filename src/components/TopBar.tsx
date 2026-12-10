@@ -13,12 +13,14 @@ import {
   Download,
   Flame,
   Globe2,
+  Headphones,
   LineChart,
   Skull,
   Sparkles,
   Swords,
   Ticket,
   TowerControl,
+  Trophy,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
 
@@ -37,6 +39,11 @@ interface TopBarProps {
   discoveredItemsCount?: number;
   summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
+  onOpenAudioPodcast?: () => void;
+  onOpenAchievements?: () => void;
+  unlockedAchievementsCount?: number;
+  totalAchievementsCount?: number;
+  claimableAchievements?: number;
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
@@ -131,6 +138,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   discoveredItemsCount = 0,
   summonTickets = 0,
   onOpenLearningAnalytics,
+  onOpenAudioPodcast,
+  onOpenAchievements,
+  unlockedAchievementsCount = 0,
+  totalAchievementsCount = 25,
+  claimableAchievements = 0,
   onOpenCloudSync,
   streakCount,
   claimableQuests,
@@ -213,7 +225,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   const activeMeta = ACTIVE_VIEW_META[activeView] ?? ACTIVE_VIEW_META.MAP;
   const ActiveIcon = activeMeta.icon;
-  const hasTownAlert = claimableQuests > 0 || townAlerts > 0;
+  const hasTownAlert =
+    claimableQuests > 0 || townAlerts > 0 || claimableAchievements > 0;
 
   const adventureItems: DropdownMenuItem[] = [
     {
@@ -295,6 +308,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenAudioPodcast
+      ? [
+          {
+            id: 'audio_podcast',
+            label: 'Nghe Rảnh Tay (Podcast)',
+            desc: 'Máy Cassette ôn từ vựng khi di chuyển',
+            icon: Headphones,
+            accentClass: 'text-cyan-300',
+            badge: 'FM',
+            onSelect: onOpenAudioPodcast,
+          },
+        ]
+      : []),
   ];
 
   const systemItems: DropdownMenuItem[] = [
@@ -362,6 +388,20 @@ export const TopBar: React.FC<TopBarProps> = ({
       active: activeView === 'ANALYTICS',
       onSelect: () => onNavigate('ANALYTICS'),
     },
+    ...(onOpenAchievements
+      ? [
+          {
+            id: 'achievements_25',
+            label: `Thành Tựu (${unlockedAchievementsCount}/${totalAchievementsCount})`,
+            desc: '25 mốc vinh quang & Ghim 3 Huy Hiệu',
+            icon: Trophy,
+            accentClass: 'text-amber-300',
+            badge: `${unlockedAchievementsCount}/${totalAchievementsCount}`,
+            alertDot: claimableAchievements > 0,
+            onSelect: onOpenAchievements,
+          },
+        ]
+      : []),
     {
       id: 'cloud_save',
       label: 'Cloud Save',

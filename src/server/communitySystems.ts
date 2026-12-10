@@ -44,6 +44,7 @@ export interface PvpGhostSnapshot {
   maxHp?: number;
   def?: number;
   weaponNameVi?: string | null;
+  equippedBadgeIds?: string[];
 }
 
 export interface PvpRegisterInput {
@@ -241,6 +242,18 @@ function sanitizePvpSnapshot(raw: unknown): PvpGhostSnapshot {
   const def = Number(obj.def);
   if (Number.isFinite(def) && def >= 0) {
     snap.def = Math.min(1000, Math.round(def));
+  }
+  if (Array.isArray(obj.equippedBadgeIds)) {
+    const badges = Array.from(
+      new Set(
+        obj.equippedBadgeIds
+          .filter((b): b is string => typeof b === 'string' && b.trim().length > 0)
+          .map((b) => b.trim().slice(0, 48))
+      )
+    ).slice(0, 3);
+    if (badges.length > 0) {
+      snap.equippedBadgeIds = badges;
+    }
   }
   return snap;
 }

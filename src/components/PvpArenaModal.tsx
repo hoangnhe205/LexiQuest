@@ -31,6 +31,7 @@ import {
   pickArenaQuestions,
   savePlayerName,
 } from '../utils/community';
+import { getEquippedBadges, resolveBadgesFromIds } from '../utils/achievements';
 import { playClick, playCrit, playDamage, playDefeat, playHit, playVictory } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
 import {
@@ -127,6 +128,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
     () => COMPANION_CATALOG.find((c) => c.id === hero.equippedCompanion) ?? null,
     [hero.equippedCompanion]
   );
+  const myEquippedBadges = useMemo(() => getEquippedBadges(hero), [hero]);
 
   const currentRating = hero.pvpRating ?? 1000;
   const currentWins = hero.pvpWins ?? 0;
@@ -242,6 +244,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
       maxHp: stats.maxHp,
       def: stats.def,
       weaponNameVi: stats.equippedItems.weapon?.nameVi ?? null,
+      equippedBadgeIds: myEquippedBadges.map((b) => b.id),
     };
 
     try {
@@ -746,6 +749,26 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                       Linh Thú: {equippedCompanionDef ? equippedCompanionDef.nameVi : 'Chưa trang bị'}
                     </span>
                   </div>
+                  {myEquippedBadges.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] text-amber-300 font-semibold">
+                        Huy hiệu đính kèm:
+                      </span>
+                      {myEquippedBadges.map((badge) => (
+                        <span
+                          key={badge.id}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border"
+                          style={{
+                            color: badge.badgeColor,
+                            borderColor: badge.badgeColor,
+                          }}
+                        >
+                          <span aria-hidden="true">{badge.badgeIcon}</span>
+                          <span>{badge.titleVi}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -831,6 +854,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                 {opponents.map((opp) => {
                   const clsMeta = getHeroClassLabel(opp.heroClass);
                   const oppRank = getArenaRank(opp.rating);
+                  const oppBadges = resolveBadgesFromIds(opp.snapshot.equippedBadgeIds);
                   return (
                     <div
                       key={opp.syncCode}
@@ -884,6 +908,24 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                               </span>
                             </div>
                           )}
+                          {oppBadges.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 pt-1">
+                              {oppBadges.map((badge) => (
+                                <span
+                                  key={badge.id}
+                                  title={badge.titleVi}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border"
+                                  style={{
+                                    color: badge.badgeColor,
+                                    borderColor: badge.badgeColor,
+                                  }}
+                                >
+                                  <span aria-hidden="true">{badge.badgeIcon}</span>
+                                  <span className="truncate max-w-[110px]">{badge.titleVi}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -914,6 +956,9 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                   leaderboard.slice(0, 15).map((entry, idx) => {
                     const clsMeta = getHeroClassLabel(entry.heroClass);
                     const isMe = entry.syncCode === syncCode;
+                    const entryBadges = resolveBadgesFromIds(
+                      entry.snapshot.equippedBadgeIds
+                    );
                     return (
                       <div
                         key={`${entry.syncCode}_${idx}`}
@@ -946,6 +991,20 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                                   BẠN
                                 </span>
                               )}
+                              {entryBadges.map((badge) => (
+                                <span
+                                  key={badge.id}
+                                  title={badge.titleVi}
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border shrink-0"
+                                  style={{
+                                    color: badge.badgeColor,
+                                    borderColor: badge.badgeColor,
+                                  }}
+                                >
+                                  <span aria-hidden="true">{badge.badgeIcon}</span>
+                                  <span className="hidden sm:inline">{badge.titleVi}</span>
+                                </span>
+                              ))}
                             </div>
                             <div className="text-[11px] text-slate-400 truncate">
                               <span style={{ color: clsMeta.color }}>

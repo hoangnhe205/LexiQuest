@@ -591,7 +591,9 @@ export interface HeroSaveState {
   gachaHistory?: GachaHistoryEntry[];
   discoveredItemIds?: string[];
   gachaDuplicateCounts?: Partial<Record<GachaRarity, number>>;
+  unlockedAchievementIds?: string[];
   claimedAchievementIds?: string[];
+  equippedBadgeIds?: string[];
   equippedTitleId?: string | null;
   guildCode?: string | null;
   guildChestClaims?: Record<string, string[]>;
@@ -627,6 +629,7 @@ export interface PvpGhostSnapshot {
   maxHp?: number;
   def?: number;
   weaponNameVi?: string | null;
+  equippedBadgeIds?: string[];
 }
 
 export interface PvpGhostProfile {
