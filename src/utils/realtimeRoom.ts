@@ -152,7 +152,7 @@ function isMultipleChoiceChallenge(
   ch: unknown
 ): ch is ReadingChallenge | ListeningChallenge {
   if (!ch || typeof ch !== 'object') return false;
-  const obj = ch as Partial<ReadingChallenge & ListeningChallenge>;
+  const obj = ch as Record<string, unknown>;
   return (
     (obj.skill === 'reading' || obj.skill === 'listening') &&
     Array.isArray(obj.options) &&

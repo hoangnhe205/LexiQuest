@@ -22,6 +22,8 @@ import {
   Ticket,
   TowerControl,
   Trophy,
+  Users,
+  Wifi,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
 
@@ -35,7 +37,10 @@ interface TopBarProps {
   hasActiveLabyrinthRun?: boolean;
   onOpenBossRush?: () => void;
   onOpenPvpArena?: () => void;
+  onOpenRealtimeRoom?: () => void;
   onOpenGlobalRaid?: () => void;
+  onOpenStudyGuild?: () => void;
+  guildBuffPercent?: number;
   pvpRating?: number;
   onOpenGachaAltar?: () => void;
   onOpenEncyclopedia?: () => void;
@@ -138,7 +143,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   hasActiveLabyrinthRun = false,
   onOpenBossRush,
   onOpenPvpArena,
+  onOpenRealtimeRoom,
   onOpenGlobalRaid,
+  onOpenStudyGuild,
+  guildBuffPercent = 0,
   pvpRating = 1000,
   onOpenGachaAltar,
   onOpenEncyclopedia,
@@ -306,6 +314,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenRealtimeRoom
+      ? [
+          {
+            id: 'realtime_room',
+            label: 'Phòng Đấu 1v1 / Co-op',
+            desc: 'Ghép mã 4 ký tự · 1v1 & Co-op Boss',
+            icon: Wifi,
+            accentClass: 'text-cyan-300',
+            badge: 'LIVE',
+            onSelect: onOpenRealtimeRoom,
+          },
+        ]
+      : []),
     ...(onOpenPvpArena
       ? [
           {
@@ -357,6 +378,19 @@ export const TopBar: React.FC<TopBarProps> = ({
       alertDot: hasTownAlert,
       onSelect: () => onNavigate('TOWN'),
     },
+    ...(onOpenStudyGuild
+      ? [
+          {
+            id: 'study_guild',
+            label: 'Bang Hội Học Tập',
+            desc: 'Chuỗi Bang, Điểm Danh & Buff +10–15%',
+            icon: Users,
+            accentClass: 'text-indigo-300',
+            badge: guildBuffPercent > 0 ? `+${guildBuffPercent}%` : 'GUILD',
+            onSelect: onOpenStudyGuild,
+          },
+        ]
+      : []),
     ...(onOpenRoleplayTavern
       ? [
           {
@@ -506,14 +540,14 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label="Menu điều hướng LexiQuest"
                 className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[560px] z-50"
               >
-                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-3 space-y-2.5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2.5 overflow-visible">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {/* Column 1: Phiêu Lưu & Chiến Đấu */}
                     <div className="space-y-1">
-                      <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-amber-300 border-b border-[#343e5c]">
+                      <div className="px-2 py-0.5 text-[10px] font-pixel tracking-wider uppercase text-amber-300 border-b border-[#343e5c]">
                         Phiêu Lưu &amp; Chiến Đấu
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {adventureItems.map((item) => {
                           const Icon = item.icon;
                           return (
@@ -522,22 +556,22 @@ export const TopBar: React.FC<TopBarProps> = ({
                               type="button"
                               role="menuitem"
                               onClick={() => runAndClose(item.onSelect)}
-                              className={`w-full text-left px-2.5 py-1.5 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              className={`w-full text-left px-2 py-1 border flex items-center gap-2 transition-colors cursor-pointer ${
                                 item.active
                                   ? 'bg-[#262e47] border-amber-400/80 text-white'
                                   : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-amber-400/60 text-slate-200'
                               }`}
                             >
-                              <div className="w-7 h-7 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
-                                <Icon className={`w-4 h-4 ${item.accentClass}`} />
+                              <div className="w-6 h-6 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
+                                <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
                               </div>
-                              <div className="min-w-0 flex-1">
+                              <div className="min-w-0 flex-1 leading-tight">
                                 <div className="flex items-center justify-between gap-1.5">
-                                  <span className="text-xs font-bold truncate">
+                                  <span className="text-[11px] font-bold truncate">
                                     {item.label}
                                   </span>
                                   {item.badge && (
-                                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-300 shrink-0">
+                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-300 shrink-0 leading-none">
                                       {item.badge}
                                     </span>
                                   )}
@@ -557,10 +591,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
                     {/* Column 2: Kho Tàng & Hệ Thống */}
                     <div className="space-y-1">
-                      <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-sky-300 border-b border-[#343e5c]">
+                      <div className="px-2 py-0.5 text-[10px] font-pixel tracking-wider uppercase text-sky-300 border-b border-[#343e5c]">
                         Kho Tàng &amp; Hệ Thống
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-0.5">
                         {systemItems.map((item) => {
                           const Icon = item.icon;
                           return (
@@ -569,22 +603,22 @@ export const TopBar: React.FC<TopBarProps> = ({
                               type="button"
                               role="menuitem"
                               onClick={() => runAndClose(item.onSelect)}
-                              className={`w-full text-left px-2.5 py-1.5 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              className={`w-full text-left px-2 py-1 border flex items-center gap-2 transition-colors cursor-pointer ${
                                 item.active
                                   ? 'bg-[#262e47] border-amber-400/80 text-white'
                                   : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-sky-400/60 text-slate-200'
                               }`}
                             >
-                              <div className="w-7 h-7 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
-                                <Icon className={`w-4 h-4 ${item.accentClass}`} />
+                              <div className="w-6 h-6 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
+                                <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
                               </div>
-                              <div className="min-w-0 flex-1">
+                              <div className="min-w-0 flex-1 leading-tight">
                                 <div className="flex items-center justify-between gap-1.5">
-                                  <span className="text-xs font-bold truncate">
+                                  <span className="text-[11px] font-bold truncate">
                                     {item.label}
                                   </span>
                                   {item.badge && (
-                                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
+                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0 leading-none">
                                       {item.badge}
                                     </span>
                                   )}

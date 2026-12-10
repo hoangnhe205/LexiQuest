@@ -24,6 +24,7 @@ import {
   Ticket,
   Trophy,
   Users,
+  Wifi,
   X,
 } from 'lucide-react';
 import type { HeroSaveState, TacticalHeroClassId } from '../types/game';
@@ -76,6 +77,7 @@ interface TownHubViewProps {
   onOpenAchievements: () => void;
   onOpenAudioPodcast?: () => void;
   onOpenGuild: () => void;
+  onOpenRealtimeRoom?: () => void;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
   onOpenGachaAltar: () => void;
@@ -113,6 +115,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenAchievements,
   onOpenAudioPodcast,
   onOpenGuild,
+  onOpenRealtimeRoom,
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
   onOpenGachaAltar,
@@ -551,38 +554,74 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </button>
       )}
 
+      {/* Featured Banner: Phòng Đấu Thời Gian Thực (1v1 & Co-op Boss) */}
+      {onOpenRealtimeRoom && (
+        <button
+          type="button"
+          onClick={onOpenRealtimeRoom}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-cyan-400/85 bg-gradient-to-r from-[#121d30] via-[#1c2236] to-[#122634] hover:border-cyan-300 transition-colors cursor-pointer group shadow-[0_0_24px_rgba(34,211,238,0.16)]"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
+              <Wifi className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-cyan-300 group-hover:text-cyan-200 transition-colors">
+                  Phòng Đấu Bạn Bè 1v1 &amp; Co-op Boss
+                </h2>
+                <span className="px-2 py-0.5 text-[11px] font-pixel font-bold bg-cyan-500 text-[#121624] border border-cyan-200">
+                  REALTIME
+                </span>
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300">
+                  Thắng: {hero.realtimeWins ?? 0} · +100V &amp; +3 Mảnh
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Tạo mã phòng 4 ký tự đấu trực tiếp 1v1 (đua tốc độ ra đòn) hoặc hợp sức hạ Boss Siêu Khó kích hoạt <strong>Đòn Hợp Kích 1.6x</strong>!
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-cyan-500 group-hover:bg-cyan-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            Mở Phòng Đấu Realtime →
+          </span>
+        </button>
+      )}
+
       {/* Main Activity Grid (3x3 cân đối) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {/* 1. Bang Hội / Lớp Học */}
+        {/* 1. Bang Hội Học Tập (Study Guilds) */}
         <button
           type="button"
           onClick={onOpenGuild}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-indigo-400/60 hover:border-indigo-300 transition-colors cursor-pointer group"
+          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-indigo-400/70 hover:border-indigo-300 transition-colors cursor-pointer group"
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-indigo-950/70 border border-indigo-400/60 flex items-center justify-center text-indigo-300">
                 <Users className="w-6 h-6" />
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-indigo-400/50 text-indigo-300">
-                {hero.guildCode ? `Mã: ${hero.guildCode}` : 'MỚI · Đua XP Tuần'}
+              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-indigo-400/60 text-indigo-300">
+                {(hero.guildBuffPercent ?? 0) > 0
+                  ? `Buff +${hero.guildBuffPercent}% Vàng/EXP`
+                  : 'Buff +10–15% Vàng/EXP'}
               </span>
             </div>
 
             <div className="space-y-1">
               <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-indigo-300 transition-colors">
-                Bang Hội & Lớp Học
+                Bang Hội Học Tập
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                {hero.guildCode
-                  ? `Đang thuộc Bang Hội mã ${hero.guildCode}. Mọi trận thắng đều cộng XP mở 3 Rương Tuần cùng đồng đội!`
-                  : 'Lập nhóm học chung hoặc nhập mã 6 ký tự từ bạn bè để đua Top XP tuần và mở Rương Bang Hội.'}
+                {hero.guildName
+                  ? `Đang thuộc Bang "${hero.guildName}" (Buff +${hero.guildBuffPercent ?? 10}% Vàng & EXP). Điểm danh mỗi ngày giữ Chuỗi Bang và nâng mốc 500 điểm tuần!`
+                  : 'Lập Bang Hội với 6 huy hiệu pixel hoặc nhập mã mời 6 ký tự để điểm danh giữ chuỗi và nhận Buff +10% đến +15% Vàng & EXP!'}
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-indigo-300 font-semibold border-t border-[#2c3654] pt-3">
-            {hero.guildCode ? 'Mở sảnh Bang Hội & Rương Tuần →' : 'Lập hoặc Gia nhập Bang Hội →'}
+            {hero.guildName ? 'Mở Đại Sảnh Bang Hội →' : 'Tìm Bang hoặc Lập Bang Mới →'}
           </div>
         </button>
 

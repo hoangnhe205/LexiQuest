@@ -1525,7 +1525,7 @@ export const RealtimeRoomModal: React.FC<RealtimeRoomModalProps> = ({
                   {coopBoss && (
                     <div className="p-4 bg-gradient-to-r from-[#24162b] via-[#1c2236] to-[#24162b] border-2 border-rose-500/80 flex flex-col sm:flex-row sm:items-center gap-4">
                       <div className="w-16 h-16 bg-[#121624] border-2 border-rose-400 flex items-center justify-center shrink-0 mx-auto sm:mx-0">
-                        <MonsterSprite type={coopBoss.sprite} size={56} />
+                        <MonsterSprite sprite={coopBoss.sprite} size={56} />
                       </div>
                       <div className="flex-1 space-y-2 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -31,7 +31,15 @@ import {
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
 import { MemoryLibraryModal } from './components/MemoryLibraryModal';
-import { PvpArenaModal } from './components/PvpArenaModal';
+import { PvpArenaModal, getOrCreateCommunitySyncCode } from './components/PvpArenaModal';
+import {
+  RealtimeRoomModal,
+  type RealtimeMatchRewardPayload,
+} from './components/RealtimeRoomModal';
+import {
+  StudyGuildModal,
+  type StudyGuildSyncPayload,
+} from './components/StudyGuildModal';
 import {
   RoleplayTavernModal,
   type RoleplayCompletionPayload,
@@ -378,6 +386,33 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
       typeof parsed?.labyrinthLastRewardDate === 'string'
         ? parsed.labyrinthLastRewardDate
         : null,
+    guildId:
+      typeof parsed?.guildId === 'string' && parsed.guildId.trim().length > 0
+        ? parsed.guildId.trim()
+        : null,
+    guildName:
+      typeof parsed?.guildName === 'string' && parsed.guildName.trim().length > 0
+        ? parsed.guildName.trim()
+        : null,
+    guildBuffPercent:
+      typeof parsed?.guildBuffPercent === 'number' &&
+      Number.isFinite(parsed.guildBuffPercent)
+        ? Math.max(0, Math.min(25, Math.round(parsed.guildBuffPercent)))
+        : 0,
+    realtimeWins:
+      typeof parsed?.realtimeWins === 'number' &&
+      Number.isFinite(parsed.realtimeWins)
+        ? Math.max(0, Math.floor(parsed.realtimeWins))
+        : 0,
+    realtimeRewardDate:
+      typeof parsed?.realtimeRewardDate === 'string'
+        ? parsed.realtimeRewardDate
+        : null,
+    realtimeRewardsClaimedToday:
+      typeof parsed?.realtimeRewardsClaimedToday === 'number' &&
+      Number.isFinite(parsed.realtimeRewardsClaimedToday)
+        ? Math.max(0, Math.min(10, Math.floor(parsed.realtimeRewardsClaimedToday)))
+        : 0,
   };
 }
 
@@ -450,6 +485,8 @@ export default function App() {
   const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
   const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
+  const [realtimeRoomModalOpen, setRealtimeRoomModalOpen] = useState(false);
+  const [studyGuildModalOpen, setStudyGuildModalOpen] = useState(false);
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [audioPodcastModalOpen, setAudioPodcastModalOpen] = useState(false);
@@ -508,6 +545,36 @@ export default function App() {
   );
 
   // Tự động đọc link chia sẻ ?challenge=XXXXXX hoặc ?guild=XXXXXX
+  useEffect(() => {
+    const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
+    fetch(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || data.supabaseConfigured === false) return;
+        const g = data.guild;
+        setHero((prev) => {
+          const nextId = g?.id ?? null;
+          const nextName = g?.name ?? null;
+          const nextBuff = g ? Number(g.buffPercent) || 10 : 0;
+          if (
+            prev.guildId === nextId &&
+            prev.guildName === nextName &&
+            (prev.guildBuffPercent ?? 0) === nextBuff
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            guildId: nextId,
+            guildName: nextName,
+            guildBuffPercent: nextBuff,
+          };
+        });
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hero.cloudSyncCode]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const chCode = params.get('challenge')?.trim().toUpperCase();
@@ -1759,10 +1826,19 @@ export default function App() {
           playClick();
           setPvpArenaModalOpen(true);
         }}
+        onOpenRealtimeRoom={() => {
+          playClick();
+          setRealtimeRoomModalOpen(true);
+        }}
         onOpenGlobalRaid={() => {
           playClick();
           setGlobalRaidModalOpen(true);
         }}
+        onOpenStudyGuild={() => {
+          playClick();
+          setStudyGuildModalOpen(true);
+        }}
+        guildBuffPercent={hero.guildBuffPercent ?? 0}
         pvpRating={hero.pvpRating ?? 1000}
         onOpenGachaAltar={() => {
           playClick();
@@ -1911,7 +1987,11 @@ export default function App() {
             }}
             onOpenGuild={() => {
               sfx.click(hero.soundEnabled);
-              setGuildModalOpen(true);
+              setStudyGuildModalOpen(true);
+            }}
+            onOpenRealtimeRoom={() => {
+              playClick();
+              setRealtimeRoomModalOpen(true);
             }}
             onOpenDailyDungeon={() => {
               sfx.click(hero.soundEnabled);
@@ -2471,6 +2551,45 @@ export default function App() {
             }));
           }}
           onClose={() => setPvpArenaModalOpen(false)}
+        />
+      )}
+
+      {realtimeRoomModalOpen && (
+        <RealtimeRoomModal
+          hero={hero}
+          onMatchComplete={(payload: RealtimeMatchRewardPayload) => {
+            setHero((prev) => {
+              const sameDate = prev.realtimeRewardDate === payload.dateKey;
+              const prevClaimed = sameDate
+                ? Math.max(0, prev.realtimeRewardsClaimedToday ?? 0)
+                : 0;
+              return {
+                ...prev,
+                gold: prev.gold + payload.goldReward,
+                runeShards: prev.runeShards + payload.shardsReward,
+                realtimeWins: (prev.realtimeWins ?? 0) + (payload.won ? 1 : 0),
+                realtimeRewardDate: payload.dateKey,
+                realtimeRewardsClaimedToday:
+                  prevClaimed + (payload.rewardClaimed ? 1 : 0),
+              };
+            });
+          }}
+          onClose={() => setRealtimeRoomModalOpen(false)}
+        />
+      )}
+
+      {studyGuildModalOpen && (
+        <StudyGuildModal
+          hero={hero}
+          onGuildSync={(sync: StudyGuildSyncPayload) => {
+            setHero((prev) => ({
+              ...prev,
+              guildId: sync.guildId,
+              guildName: sync.guildName,
+              guildBuffPercent: sync.guildBuffPercent,
+            }));
+          }}
+          onClose={() => setStudyGuildModalOpen(false)}
         />
       )}
 
