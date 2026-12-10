@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import { healthCheckHandler } from './src/server/health';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -326,6 +327,8 @@ function pcmBase64ToWavBase64(pcmBase64: string, sampleRate = 24000): string {
 
 const ttsCache = new Map<string, string>();
 const MAX_TTS_CACHE = 80;
+
+app.get('/health', healthCheckHandler);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
