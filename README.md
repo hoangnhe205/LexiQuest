@@ -1,11 +1,11 @@
-# ⚔️ LexiQuest — Game RPG Pixel Học Từ Vựng Tiếng Anh
+# ⚔️ LexiQuest — Game RPG Pixel Học Tiếng Anh 4 Kỹ Năng
 
 ![Status](https://img.shields.io/badge/Status-Live%20on%20Render-10b981?style=for-the-badge)
 ![Tests](https://img.shields.io/badge/Vitest-Passed-38bdf8?style=for-the-badge)
 ![TypeScript](https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-Ready-a78bfa?style=for-the-badge)
 
-**LexiQuest** là ứng dụng web game nhập vai phong cách **Pixel RPG** kết hợp **AI (Google Gemini)** và **Supabase**, biến việc học và rèn luyện tiếng Anh toàn diện 4 kỹ năng (**Nghe – Nói – Đọc – Viết**) theo chuẩn CEFR (A1–B2) thành hành trình chiến đấu, rèn trang bị, triệu hồi linh thú, leo Tháp Vô Tận và đua top bảng xếp hạng mỗi ngày.
+**LexiQuest** là ứng dụng web trò chơi nhập vai phong cách **Pixel RPG** kết hợp **AI (Google Gemini)** và **Supabase (PostgreSQL + Realtime)**, biến việc học và rèn luyện tiếng Anh toàn diện 4 kỹ năng (**Nghe – Nói – Đọc – Viết**) theo chuẩn CEFR (A1–B2) thành một hệ sinh thái RPG có chiều sâu: chiến dịch cốt truyện đa kết cục, 300 vật phẩm Gacha, Mê Cung Roguelike, đấu phòng bạn bè 1v1/Co-op thời gian thực, Bang Hội và các công cụ học tập thực chiến.
 
 🌐 **Trải nghiệm trực tiếp:** [https://lexiquest-1.onrender.com](https://lexiquest-1.onrender.com)  
 🩺 **Health Check:** [https://lexiquest-1.onrender.com/health](https://lexiquest-1.onrender.com/health)
@@ -14,59 +14,74 @@
 
 ## ✨ Tính Năng Nổi Bật
 
-### 🎮 1. Lối Chơi RPG Cốt Lõi & 4 Kỹ Năng (Nghe – Nói – Đọc – Viết)
-* **Chiến Đấu Học Tiếng Anh:** Hạ gục quái vật bằng cách trả lời nghĩa từ, đọc hiểu ngữ cảnh, nghe hội thoại, đỡ đòn (**Parry**), né đòn (**Dodge**) và tung đòn **Trọng Kích (Crit)** bằng cách viết câu tiếng Anh được Gemini AI chấm điểm & phản hồi tức thì.
-* **Luyện Nói Chiến Đấu (*Voice Chant*):** Tích hợp **Web Speech API (`SpeechRecognition`)** để đọc to từ hoặc câu tiếng Anh kích hoạt đòn Cộng Hưởng & Chí Mạng; luôn có chế độ **Gõ Nhanh** dự phòng khi chơi ở nơi ồn hoặc thiết bị không có micro.
-* **Ghép Cổ Ngữ (*Syntax Weaver*):** Mini-game sắp xếp mảnh từ/cấu trúc câu trong giới hạn thời gian để phá vỡ **Giáp Cổ Ngữ**, gây sát thương nổ và làm choáng Quái Tinh Anh cũng như Boss.
-* **Lò Rèn & Khảm Ngọc:** Cường hóa Vũ khí, Giáp, Mũ, Cổ vật; tẩy dòng thuộc tính, khảm Ngọc tăng chỉ số và lưu sẵn các bộ trang bị (**Loadout Presets**).
-* **Đa Dạng Chế Độ Chơi:** Chiến dịch 3 chương × 36 ải (108 ải), **Tháp Vô Tận (Endless Tower)**, **World Boss**, **Flashcard Blitz** và ôn tập ngắt quãng (**SRS Flashcard**).
+### 🎮 1. Chiến Đấu 4 Kỹ Năng & Chiều Sâu Chiến Thuật
+* **Chiến Dịch 3 Chương · 108 Ải (A1 – B2):** *Thảo Nguyên Thì Thầm* (A1–A2), *Chợ Đồng Hồ Cổ* (A2–B1) và *Thành Trì Hắc Diện Thạch* (B1–B2), kết hợp **Đánh Thường**, **Trọng Kích** (viết câu tiếng Anh do Gemini AI chấm điểm & phản hồi tức thì), **Parry** và **Né Đòn (Dodge)**.
+* **Luyện Nói Chiến Đấu (*Voice Chant*):** Tích hợp **Web Speech API (`SpeechRecognition`)** để đọc to câu/từ tiếng Anh kích hoạt đòn Cộng Hưởng & Chí Mạng; luôn có chế độ **Gõ Nhanh** dự phòng cho nơi ồn hoặc thiết bị không có micro.
+* **Ghép Cổ Ngữ (*Syntax Weaver*):** Mini-game sắp xếp mảnh câu trong 12 giây để phá vỡ **Giáp Cổ Ngữ**, gây sát thương nổ và làm choáng Quái Tinh Anh cũng như Boss.
+* **3 Chức Nghiệp, Set Bonus & Điểm Yếu Kỹ Năng (*Skill Break*):**
+  * Chuyển đổi linh hoạt giữa **Kiếm Sĩ Phản Xạ** (`duelist`), **Pháp Sư Cổ Ngữ** (`arcanist`) và **Học Giả Bền Bỉ** (`scholar`).
+  * Kích hoạt **Set Bonus (2/4 món)** theo chủ đề trang bị (*Thảo Nguyên, Đồng Hồ, Hắc Diện, Tinh Tú*) và cơ chế **Phá Vỡ Điểm Yếu Kỹ Năng** (Nghe / Đọc / Viết / Nói) làm choáng kẻ địch và nhân `1.5x` sát thương.
 
-### 📖 2. Cốt Truyện 3 Hồi, Cảnh Phim & Chiều Sâu Thế Giới (*Bản Giao Ước Câm Lặng*)
-* **In-Engine Pixel Cutscene:** Hệ thống cảnh phim điện ảnh khung Letterbox, chữ chạy Typewriter kèm âm thanh 8-bit, hiệu ứng rung màn hình/chớp sáng, hỗ trợ **Bỏ qua (Skip)** và xem lại trong **Thư Viện Ký Ức**.
-* **Cốt Truyện 3 Hồi Sâu Sắc:** Theo chân Hiệp Sĩ Học Giả qua *Thảo Nguyên Thì Thầm* (sắc lệnh cướp động từ của Vua Slime Gelato), *Chợ Đồng Hồ Cổ* (ám ảnh hiệu suất và tội lỗi sau vụ sập Tháp Trung Tâm của Chúa Tể Chronos) và *Thành Trì Hắc Diện Thạch* (cuộc đối thoại triết lý với Rồng Cổ Ngữ Malakor về bản chất của ngôn ngữ sống).
-* **Đa Kết Cục (3 Endings):** Chọn phán quyết cuối cùng sau khi hạ Malakor (*Ánh Sáng — Ngôn Ngữ Sống*, *Trật Tự — Vương Miện Tĩnh Lặng*, và *Kết Cục Ẩn — Người Khắc Chữ Thứ Hai* khi thu thập đủ 9/9 Mảnh Nhật Ký và thanh tẩy sạch từ bị nguyền).
-* **9 Mảnh Nhật Ký Thất Lạc & Tuyến Thoại NPC:** Nhặt nhật ký song ngữ Anh – Việt rơi từ Quái Tinh Anh/Boss để mở khóa **3 cảnh phim ký ức ẩn**; theo dõi tiến trình hội thoại của **Ông Thợ Rèn** (giảm 15% chi phí Vàng tại Lò Rèn khi lấy lại giọng nói) và **Thủ Thư Lưu Đày** tại Thị Trấn.
+### 📖 2. Cốt Truyện 3 Hồi, Đa Kết Cục & Quán Trọ Nhập Vai AI
+* **In-Engine Pixel Cutscene:** Cảnh phim điện ảnh khung Letterbox, chữ chạy Typewriter kèm âm thanh 8-bit, rung màn hình/chớp sáng và lưu lại trong **Thư Viện Ký Ức**.
+* **Đa Kết Cục (3 Endings) & 9 Mảnh Nhật Ký Thất Lạc:** Chọn phán quyết cuối cùng trước Rồng Cổ Ngữ Malakor (*Ánh Sáng*, *Trật Tự*, và *Kết Cục Ẩn* khi gom đủ 9/9 Mảnh Nhật Ký + thanh tẩy sạch từ bị nguyền). Gom đủ 3 mảnh mỗi chương mở khóa **3 cảnh phim ký ức ẩn**.
+* **Tuyến Thoại NPC Thị Trấn:** Theo dõi tiến trình hội thoại của **Ông Thợ Rèn** (giảm 15% chi phí Vàng tại Lò Rèn khi lấy lại giọng nói) và **Thủ Thư Lưu Đày**.
+* **Quán Trọ Nhập Vai AI (*AI Roleplay Tavern*):** Đối thoại **5 lượt liên tiếp** bằng giọng nói hoặc gõ phím với NPC do Gemini đóng vai qua 3 kịch bản (*Thương Nhân Chợ Đồng Hồ*, *Hội Đồng Hiệp Sĩ IT*, *Vệ Binh Cổng Thành*); chấm điểm từng lượt và gợi ý cách diễn đạt tự nhiên hơn.
 
-### 🎰 3. Đài Triệu Hồi Cổ Ngữ (Gacha) & Linh Thú Cổ Ngữ
-* **Cơ Chế "Học Để Quay":** Sử dụng Cuộn Triệu Hồi (kiếm qua Daily Dungeon, hạ Boss chương, mốc Streak hoặc quy đổi Vàng) để quay **x1** hoặc **x10** (bảo hiểm tối thiểu bậc `Rare`).
-* **Soft Pity, Hard Pity & Tách Đồ Trùng:** Tăng dần tỉ lệ từ mốc 40, **chắc chắn nổ Huyền Thoại ở lượt thứ 50**, và tự động quy đổi trang bị/linh thú trùng lặp thành Mảnh Cổ Ngữ (`runeShards`).
-* **4 Trang Bị Huyền Thoại & 4 Linh Thú Đồng Hành:** Triệu hồi và xuất trận cùng *Tiểu Long Mực*, *Cú Đồng Hồ Chronos*, *Hồ Ly Từ Điển* hoặc *Slime Mực Xanh* với các nội tại hỗ trợ sát thương, thời gian Parry/Né, hồi HP, gợi ý miễn phí và thưởng Vàng/EXP.
+### 🎰 3. Kho 300 Vật Phẩm Gacha, Linh Thú Thức Tỉnh & Hào Quang
+* **Đài Triệu Hồi Cổ Ngữ (300 Vật Phẩm · 5 Bậc):** Phân bổ chuẩn gồm **158 Sơ cấp**, **70 Trung cấp**, **50 Cao cấp**, **20 Sử thi** và **2 Huyền thoại độc nhất** (*Thánh Kiếm Phá Ngữ — Wordbreaker* & *Vương Miện Toàn Tri — Crown of Lexiconia*). Hỗ trợ quay x1/x10, **Soft Pity (45)**, **Hard Pity (60)**, tự động tách đồ trùng thành Mảnh Cổ Ngữ.
+* **Bách Khoa Vật Phẩm (X/300) & Lò Hợp Thành (5→1):** Mở khóa chỉ số vĩnh viễn theo các mốc sưu tầm (`30 / 80 / 150 / 250 / 300`) và hợp thành 5 món dư cùng bậc lên bậc cao hơn.
+* **Tiến Hóa & Tuyệt Chiêu Linh Thú:** Nâng cấp 4 Linh Thú (*Tiểu Long Mực*, *Cú Đồng Hồ Chronos*, *Hồ Ly Từ Điển*, *Slime Mực Xanh*) qua 3 bậc (*Gốc → Tinh Anh → Thức Tỉnh*) và tích **Thanh Nộ** để tung **Tuyệt Chiêu** trong trận.
+* **Hào Quang Ngoại Trang (*Visual Aura*):** Mặc trang bị Huyền Thoại hoặc đủ Set 4/4 sẽ kích hoạt hiệu ứng hạt pixel quanh nhân vật trong trận, ở Thị Trấn và trên thẻ Bóng Ma PvP.
 
-### 🏆 4. Daily Dungeon, Bảng Xếp Hạng & Endgame
-* **Hầm Ngục Ngày & Bảng Xếp Hạng (Supabase + Anti-Cheat):** Sinh đề theo hạt giống ngày (**Mulberry32**, múi giờ `UTC+7`), đua top điểm Hầm Ngục Ngày và kỷ lục tầng Tháp Vô Tận theo tuần (`YYYY-Www`), hỗ trợ **"Soi Đồ"** `loadout_snapshot` và kiểm duyệt chống gian lận phía server dưới **Row Level Security**.
-* **Hầm Ngục Tự Tạo Bằng Gemini AI (*Biển Vô Tự*):** Nhập chủ đề hoặc dán đoạn văn tiếng Anh để AI sinh Hầm Ngục + Boss riêng (lưu tối đa 10 bộ cục bộ, tự động nạp từ vựng vào từ điển cá nhân và nối mạch ngoại truyện *Biển Vô Tự*).
-* **Boss Rush (*Tử Chiến Thức Tỉnh*):** Đấu liên tiếp 3 Boss Thức Tỉnh không tự hồi máu giữa các trận, chọn **Bùa Chú (Augments)** sau mỗi chiến thắng và lưu kỷ lục cá nhân.
-* **Lộ Trình Mục Tiêu 30 Ngày:** Chọn mục tiêu (*TOEIC 650+*, *IELTS Band 7.0*, *Phỏng vấn IT*) với 3 nhiệm vụ mỗi ngày và phần thưởng mốc tuần (7 / 14 / 21 / 30 ngày).
+### 🗺️ 4. Endgame: Mê Cung Roguelike, Boss Rush & Tháp Vô Tận
+* **Mê Cung Cổ Ngữ (*Lexicon Labyrinth*):** Chế độ Roguelike phân nhánh **3 tầng** kiểu *Slay the Spire* (lưu tiến độ giữa chừng) với 6 loại phòng (*Quái Thường, Tinh Anh, Sự Kiện Tiếng Anh, Lửa Trại, Thương Nhân, Boss Tầng*), **12 Di Vật** (nâng cấp `+1`) và **4 Lời Nguyền**.
+* **Boss Rush (*Tử Chiến Thức Tỉnh*):** Đấu liên tiếp 3 Boss Thức Tỉnh không tự hồi máu giữa các trận, chọn **Bùa Chú (Augments)** sau mỗi chiến thắng.
+* **Tháp Vô Tận & Daily Dungeon:** Hầm ngục theo hạt giống ngày (**Mulberry32**, `UTC+7`), đua top tuần (`YYYY-Www`) kèm tính năng **"Soi Đồ"** `loadout_snapshot` và kiểm duyệt chống gian lận phía server.
 
-### 🔊 5. Âm Thanh 8-Bit, PWA, Cloud Save & Tối Ưu Hệ Thống
-* **Chiptune SFX & Đóng Gói PWA:** Tổng hợp âm thanh 8-bit trực tiếp qua Web Audio API (không cần file MP3 ngoài); cài đặt ứng dụng toàn màn hình (`standalone`) qua `vite-plugin-pwa` (Workbox) với quy tắc loại trừ `/api/*` và `/health` khỏi cache.
-* **Cloud Save Đa Thiết Bị:** Đồng bộ trạng thái nhân vật giữa PC và điện thoại qua Supabase bằng **Mã Đồng Bộ 6 ký tự**.
-* **Bảng Phân Tích Học Tập & Tối Ưu Backend:** Biểu đồ nhiệt hoạt động 12 tuần (kiểu GitHub), chuỗi ngày học (**Streak**), **Top 5 từ hay sai nhất** (kèm nút ôn nhanh Flashcard Blitz), kết hợp **TTS LRU Cache** (header `X-TTS-Cache: HIT/MISS`) và **Sliding Window Rate Limiter**.
+### 🌐 5. Multiplayer Thời Gian Thực & Cộng Đồng (Supabase)
+* **Phòng Đấu Bạn Bè 1v1 & Co-op Boss (Supabase Realtime):** Tạo phòng mã 4 ký tự qua **Supabase Realtime (`Presence` + `Broadcast`)** (kèm fallback `BroadcastChannel` để test 2 tab cục bộ). Hỗ trợ **1v1 Tốc Độ** và **Co-op Diệt Boss** có thanh **Combo Hợp Kích (`1.6x`)**.
+* **Bang Hội Học Tập (*Study Guilds*):** Lập/gia nhập Bang tối đa 20 người, điểm danh giữ **Guild Streak**, đua Top 20 Bang Hội theo tuần và kích hoạt **Buff toàn bang (+10% → +15% Vàng & EXP)**.
+* **Đấu Trường Bóng Ma (Async PvP), Chợ Hầm Ngục AI & Global Raid:** Thách đấu bản sao nhân vật người chơi khác tính điểm Elo, chia sẻ/tải bộ từ vựng AI cộng đồng và cùng toàn server hạ **World Boss tuần (`250,000 HP`)**.
+
+### 🎓 6. Vũ Khí Học Tập Thực Chiến (EdTech) & Tiện Ích
+* **Hầm Ngục AI Đa Nguồn (*Biển Vô Tự*):** Tạo hầm ngục + Boss từ chủ đề tự nhập, đoạn văn bản, **Chụp Ảnh Sách / Slide (Gemini Vision OCR)**, hoặc **Nhập trực tiếp file CSV / TSV / Anki / Quizlet** (chạy cục bộ 100%, dùng được offline).
+* **Sát Hạch CEFR & Xuất Thẻ Chứng Chỉ PNG:** Thi thử nghiêm túc 10 phút đủ 5 phần (*Đọc – Ngữ pháp – Nghe – Nói – Viết*), xếp hạng `A1 / A2 / B1 / B2 / B2+`, phân tích kỹ năng yếu nhất và xuất **Thẻ Chứng Chỉ Hiệp Sĩ PNG (`1200×675`)** bằng HTML5 Canvas.
+* **Nghe Rảnh Tay (*Audio Podcast Mode*):** Tự động đọc nối tiếp từ vựng → dừng nhẩm nghĩa → đọc câu ví dụ (tận dụng TTS LRU Cache + fallback `speechSynthesis` offline), hỗ trợ **Media Session API** trên màn hình khóa điện thoại và hẹn giờ tắt.
+* **Lộ Trình Mục Tiêu 30 Ngày, Phân Tích Học Tập & 25 Thành Tựu:** Chọn mục tiêu (*TOEIC 650+*, *IELTS 7.0*, *Phỏng vấn IT*), theo dõi biểu đồ nhiệt 12 tuần, Top 5 từ hay sai và mở khóa **25 Thành Tựu** (ghim tối đa 3 Huy Hiệu).
+
+### 🔊 7. Âm Thanh 8-Bit Động, PWA & Cloud Save
+* **Nhạc Nền 8-Bit Động (*Dynamic Procedural BGM*) & SFX Chiptune:** Tổng hợp trực tiếp bằng Web Audio API với 5 bản phối riêng theo vùng đất/Boss, tự đẩy nhịp độ `1.18x` khi máu dưới 30% và tự giảm âm lượng (ducking) khi phát TTS/Voice Chant.
+* **Giao Diện TopBar Hover Menu & PWA:** Thanh điều hướng gọn gàng dạng Hover Dropdown 2 cột không thanh cuộn; đóng gói PWA (`vite-plugin-pwa` / Workbox) cài đặt toàn màn hình trên PC & điện thoại.
+* **Cloud Save Đa Thiết Bị:** Đồng bộ trọn bộ tiến trình giữa các thiết bị qua Supabase bằng **Mã Đồng Bộ 6 ký tự**.
 
 ---
 
 ## 🏗️ Kiến Trúc Hệ Thống
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                     Frontend (React + Vite + PWA)               │
-│  Pixel RPG UI • Cutscene Engine • Voice/Syntax • Gacha • Cloud  │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ REST API (/api/*)
-┌───────────────────────────────▼─────────────────────────────────┐
-│                    Backend (Node.js + Express)                  │
-│  • Anti-Cheat Validator & Seeded Daily Dungeon (Mulberry32)     │
-│  • Gemini AI Integration (Custom Dungeon, Writing Eval, TTS)    │
-│  • LRU Cache (TTS), Rate Limiter & Cloud Save Sync              │
-│  • Healthcheck Endpoint (/health) ← UptimeRobot (5-min ping)    │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ Service Role Key (Server-side)
-┌───────────────────────────────▼─────────────────────────────────┐
-│                     Database (Supabase Postgres)                │
-│  • daily_dungeon_runs (RLS: Public Read, Server Write)          │
-│  • tower_leaderboard  (RLS: Public Read, Server Write)          │
-│  • hero_saves         (RLS Enabled, Server-side Sync Code)      │
-└─────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────┐
+│                      Frontend (React + Vite + PWA)                     │
+│  Pixel RPG UI • Cutscene • Voice/Syntax • 300 Gacha • Labyrinth        │
+│  Dynamic BGM/SFX • Podcast • CEFR Canvas PNG • Realtime Client         │
+└───────────────────┬────────────────────────────────────┬───────────────┘
+                    │ REST API (/api/*)                  │ WebSocket
+┌───────────────────▼──────────────────────┐   ┌─────────▼───────────────┐
+│         Backend (Node.js + Express)      │   │   Supabase Realtime     │
+│  • Anti-Cheat & Seeded Daily Dungeon     │   │  • Presence & Broadcast │
+│  • Gemini AI (Writing, Vision OCR,       │   │    (Phòng 1v1 & Co-op)  │
+│    Roleplay Tavern, Custom Dungeon, TTS) │   └─────────────────────────┘
+│  • TTS LRU Cache & Sliding Rate Limiter  │
+│  • Cloud Save, PvP, Guilds, Global Raid  │
+│  • Healthcheck (/health) ← UptimeRobot   │
+└───────────────────┬──────────────────────┘
+                    │ Service Role Key (Server-side)
+┌───────────────────▼────────────────────────────────────────────────────┐
+│                     Database (Supabase PostgreSQL + RLS)               │
+│  • daily_dungeon_runs   • tower_leaderboard   • hero_saves             │
+│  • pvp_ghosts           • community_dungeons  • global_raid_boss       │
+│  • study_guilds         • guild_members                                │
+└────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -75,9 +90,9 @@
 
 | Lớp | Công nghệ |
 | :--- | :--- |
-| **Frontend** | React, TypeScript, Tailwind CSS, Vite, `vite-plugin-pwa`, Web Audio API, Web Speech API |
-| **Backend** | Node.js, Express, TypeScript |
-| **AI & Database** | Google Gemini API, Supabase (PostgreSQL + Row Level Security) |
+| **Frontend** | React, TypeScript, Tailwind CSS, Vite, `vite-plugin-pwa`, Web Audio API, Web Speech API, HTML5 Canvas, Media Session API |
+| **Backend** | Node.js, Express, TypeScript (`tsx`) |
+| **AI & Database** | Google Gemini API (Text, Multimodal Vision OCR, TTS), Supabase (PostgreSQL, Row Level Security, Realtime Broadcast/Presence) |
 | **Kiểm thử & CI/CD** | Vitest, Postman Collections, GitHub Actions |
 | **Triển khai & Giám sát** | Render (Web Service), UptimeRobot (`/health`) |
 
@@ -93,19 +108,24 @@ npm install
 ```
 
 ### 2. Cấu hình biến môi trường
-Tạo file `.env` ở thư mục gốc (tham khảo `.env.example`):
+Tạo file `.env` ở thư mục gốc:
 
 ```env
 PORT=3000
 GEMINI_API_KEY=your_gemini_api_key
 
-# Supabase (bắt buộc cho Daily Dungeon, Leaderboard & Cloud Save)
+# Supabase Server-side (Daily Dungeon, Leaderboard, Cloud Save, PvP, Guilds, Raid)
 SUPABASE_URL=https://your-project-id.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=your_supabase_secret_or_service_role_key
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+
+# Supabase Client-side Public (Realtime 1v1 & Co-op Boss)
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_public_anon_key
 ```
 
 ### 3. Khởi tạo bảng trên Supabase
-Mở **Supabase Dashboard → SQL Editor** và chạy script tạo các bảng `daily_dungeon_runs`, `tower_leaderboard` và `hero_saves` kèm chính sách RLS và quyền `GRANT` phù hợp cho `service_role` / `anon` / `authenticated`.
+Mở **Supabase Dashboard → SQL Editor** và tạo 8 bảng kèm chính sách RLS & quyền `GRANT`:
+`daily_dungeon_runs`, `tower_leaderboard`, `hero_saves`, `pvp_ghosts`, `community_dungeons`, `global_raid_boss`, `study_guilds`, `guild_members`.
 
 ### 4. Chạy môi trường phát triển
 ```bash
@@ -120,23 +140,27 @@ Truy cập ứng dụng tại `http://localhost:3000`.
 | Method | Endpoint | Mô tả |
 | :--- | :--- | :--- |
 | `GET` | `/health` | Kiểm tra trạng thái server (`status`, `uptime`, `timestamp`) dùng cho Render & UptimeRobot. |
-| `GET` | `/api/daily-dungeon` | Lấy cấu hình Hầm Ngục Ngày (`seed`, `modifier`, đếm ngược reset) và Top 20 bảng xếp hạng. |
-| `POST` | `/api/daily-dungeon/submit` | Nộp điểm Hầm Ngục Ngày (có kiểm duyệt anti-cheat trước khi ghi vào Supabase). |
-| `GET` | `/api/leaderboard/tower` | Lấy Top 20 bảng xếp hạng Tháp Vô Tận của tuần hiện tại (`YYYY-Www`). |
-| `POST` | `/api/leaderboard/tower` | Cập nhật kỷ lục tầng cao nhất Tháp Vô Tận kèm `loadoutSnapshot`. |
-| `POST` | `/api/dungeon/generate` | Gọi Gemini AI sinh Hầm Ngục & bộ từ vựng từ chủ đề hoặc đoạn văn bản. |
+| `POST` | `/api/writing/evaluate` | Chấm điểm câu Trọng Kích & phần Viết Sát Hạch CEFR bằng Gemini AI. |
 | `POST` | `/api/audio/tts` | Phát âm từ vựng (tích hợp LRU Cache trả header `X-TTS-Cache: HIT/MISS` và Rate Limit). |
-| `POST` | `/api/cloud-save/push` | Đồng bộ trạng thái nhân vật lên Supabase và trả về mã đồng bộ 6 ký tự. |
-| `GET` | `/api/cloud-save/:code` | Tải dữ liệu save nhân vật từ Supabase theo mã đồng bộ 6 ký tự. |
+| `POST` | `/api/dungeon/generate` | Gọi Gemini AI sinh Hầm Ngục & bộ từ vựng từ chủ đề hoặc đoạn văn bản. |
+| `POST` | `/api/dungeon/generate-from-image` | Gọi Gemini Vision OCR đọc ảnh chụp sách/slide để dựng Hầm Ngục AI. |
+| `POST` | `/api/roleplay/turn` | Xử lý lượt đối thoại nhập vai với NPC tại Quán Trọ AI (chấm điểm & gợi ý tự nhiên). |
+| `GET/POST` | `/api/daily-dungeon` | Lấy đề Hầm Ngục Ngày (`seed`, `modifier`) và nộp điểm (có Anti-Cheat). |
+| `GET/POST` | `/api/leaderboard/tower` | Lấy/cập nhật bảng xếp hạng Tháp Vô Tận theo tuần kèm `loadoutSnapshot`. |
+| `POST/GET` | `/api/cloud-save/push`, `/:code` | Đồng bộ và tải dữ liệu nhân vật đa thiết bị qua mã 6 ký tự. |
+| `GET/POST` | `/api/pvp/*` | Đăng ký Bóng Ma, tìm đối thủ ngang Elo và ghi nhận kết quả Đấu Trường PvP. |
+| `GET/POST` | `/api/community-dungeons/*` | Tìm kiếm, chia sẻ, thả tim và thống kê lượt chơi Hầm Ngục Cộng Đồng. |
+| `GET/POST` | `/api/global-raid/*` | Lấy trạng thái World Boss tuần và gửi sát thương trừ máu chung toàn server. |
+| `GET/POST` | `/api/guilds/*` | Tạo/gia nhập/rời Bang Hội Học Tập, điểm danh, cống hiến tuần và BXH Top 20 Bang. |
 
 ---
 
 ## 🧪 Kiểm Thử & Chất Lượng Mã Nguồn
 
-Dự án tích hợp bộ kiểm thử đơn vị bằng **Vitest** cùng **Postman Collections** nằm trong thư mục `src/postman/`:
+Dự án tích hợp hệ thống kiểm thử đơn vị toàn diện bằng **Vitest** cùng **Postman Collections** trong `src/postman/`:
 
 ```bash
-# Chạy toàn bộ unit test (healthcheck, dailyDungeon, sfx8bit, customDungeon, ttsCache, cutscenes, lore, gacha, endgame...)
+# Chạy toàn bộ unit test (chiến đấu, voice/syntax, gacha 300, lore, endgame, build, community, labyrinth, realtime/guilds, OCR/CEFR/BGM...)
 npm test
 
 # Kiểm tra lỗi kiểu TypeScript
@@ -152,7 +176,7 @@ npm run build
 
 * **Hosting:** Tự động deploy lên **Render** mỗi khi push code lên nhánh `main`.
 * **Health Check Path:** Cấu hình `/health` trong phần **Settings → Health Checks** của Render.
-* **Uptime Monitoring:** Giám sát 24/7 bằng **UptimeRobot** với chu kỳ 5 phút/lần vào `https://lexiquest-1.onrender.com/health` để nhận cảnh báo sự cố qua email và duy trì server luôn sẵn sàng.
+* **Uptime Monitoring:** Giám sát 24/7 bằng **UptimeRobot** với chu kỳ 5 phút/lần vào `https://lexiquest-1.onrender.com/health`.
 
 ---
 
