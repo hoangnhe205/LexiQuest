@@ -70,12 +70,27 @@ const RARITY_META: Record<
   { labelVi: string; borderClass: string; textClass: string }
 > = {
   common: {
-    labelVi: 'Thường',
+    labelVi: 'Sơ Cấp',
     borderClass: 'border-slate-500/60',
     textClass: 'text-slate-300',
   },
+  basic: {
+    labelVi: 'Sơ Cấp',
+    borderClass: 'border-slate-500/60',
+    textClass: 'text-slate-300',
+  },
+  intermediate: {
+    labelVi: 'Trung Cấp',
+    borderClass: 'border-emerald-400/70',
+    textClass: 'text-emerald-300',
+  },
   rare: {
-    labelVi: 'Hiếm',
+    labelVi: 'Cao Cấp',
+    borderClass: 'border-sky-400/70',
+    textClass: 'text-sky-300',
+  },
+  advanced: {
+    labelVi: 'Cao Cấp',
     borderClass: 'border-sky-400/70',
     textClass: 'text-sky-300',
   },

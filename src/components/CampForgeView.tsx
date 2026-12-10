@@ -101,8 +101,11 @@ const SLOT_LABELS: Record<GearSlot, string> = {
 };
 
 const RARITY_LABELS: Record<GearItem['rarity'], { text: string; color: string }> = {
-  common: { text: 'Thường', color: 'text-slate-300' },
-  rare: { text: 'Hiếm', color: 'text-sky-400' },
+  common: { text: 'Sơ Cấp', color: 'text-slate-300' },
+  basic: { text: 'Sơ Cấp', color: 'text-slate-300' },
+  intermediate: { text: 'Trung Cấp', color: 'text-emerald-400' },
+  rare: { text: 'Cao Cấp', color: 'text-sky-400' },
+  advanced: { text: 'Cao Cấp', color: 'text-sky-400' },
   epic: { text: 'Sử Thi', color: 'text-purple-400' },
   legendary: { text: 'Huyền Thoại', color: 'text-amber-300' },
 };

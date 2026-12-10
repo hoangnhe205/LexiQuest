@@ -62,12 +62,12 @@ export const CHAPTERS: ChapterDefinition[] = [
 ];
 
 export const GEAR_CATALOG: GearItem[] = [
-  // Bộ Lữ Hành Học Giả (Common)
+  // Bộ Lữ Hành Học Giả (Sơ Cấp)
   {
     id: 'weapon_wooden_quill',
     nameVi: 'Kiếm Bút Chì Gỗ',
     slot: 'weapon',
-    rarity: 'common',
+    rarity: 'basic',
     setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 8,
@@ -80,7 +80,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'helm_traveler_hood',
     nameVi: 'Mũ Trùm Lữ Hành',
     slot: 'helm',
-    rarity: 'common',
+    rarity: 'basic',
     setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 0,
@@ -93,7 +93,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'armor_linen_tunic',
     nameVi: 'Áo Vải Học Giả',
     slot: 'armor',
-    rarity: 'common',
+    rarity: 'basic',
     setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 0,
@@ -106,7 +106,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'relic_brass_compass',
     nameVi: 'La Bàn Từ Vựng',
     slot: 'relic',
-    rarity: 'common',
+    rarity: 'basic',
     setId: 'scholar',
     upgradeLevel: 0,
     baseAtk: 3,
@@ -116,12 +116,12 @@ export const GEAR_CATALOG: GearItem[] = [
     perk: { extraGoldPercent: 0.18 },
   },
 
-  // Bộ Thời Không Mực Bạc (Rare)
+  // Bộ Thời Không Mực Bạc (Cao Cấp)
   {
     id: 'weapon_silver_fountain',
     nameVi: 'Trường Kiếm Mực Bạc',
     slot: 'weapon',
-    rarity: 'rare',
+    rarity: 'advanced',
     setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 16,
@@ -134,7 +134,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'helm_echo_visor',
     nameVi: 'Kính Tinh Thính Đồng Hồ',
     slot: 'helm',
-    rarity: 'rare',
+    rarity: 'advanced',
     setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 4,
@@ -147,7 +147,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'armor_context_cloak',
     nameVi: 'Áo Choàng Soi Ngữ Cảnh',
     slot: 'armor',
-    rarity: 'rare',
+    rarity: 'advanced',
     setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 2,
@@ -160,7 +160,7 @@ export const GEAR_CATALOG: GearItem[] = [
     id: 'relic_memory_prism',
     nameVi: 'Lăng Kính Hồi Ức',
     slot: 'relic',
-    rarity: 'rare',
+    rarity: 'advanced',
     setId: 'clockwork',
     upgradeLevel: 0,
     baseAtk: 6,
@@ -329,7 +329,7 @@ export const COMPANION_CATALOG: CompanionDefinition[] = [
     id: 'azure_slime',
     nameVi: 'Slime Mực Xanh',
     titleEn: 'Azure Ink Slime',
-    rarity: 'rare',
+    rarity: 'advanced',
     sprite: 'azure_slime',
     accentColor: '#38bdf8',
     perkLabelVi: 'Giảm 12% sát thương khi trả lời sai, +10% EXP',
@@ -420,4 +420,6 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   ownedCompanions: [],
   equippedCompanion: null,
   gachaHistory: [],
+  discoveredItemIds: [],
+  gachaDuplicateCounts: {},
 };

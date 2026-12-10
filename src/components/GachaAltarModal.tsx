@@ -1,11 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
+  BookOpen,
   Check,
   Coins,
   Crown,
   FastForward,
   Gem,
   History,
+  Layers,
   Lock,
   ScrollText,
   Shield,
@@ -14,18 +17,40 @@ import {
   Ticket,
   X,
 } from 'lucide-react';
-import { COMPANION_CATALOG, GEAR_CATALOG } from '../data/gameData';
-import type { CompanionId, GearRarity, HeroSaveState } from '../types/game';
+import { COMPANION_CATALOG } from '../data/gameData';
 import {
+  GACHA_CATALOG_300,
+  GACHA_RARITY_META,
+  GACHA_RARITY_ORDER,
+  LEGENDARY_GACHA_ITEMS,
+} from '../data/gachaCatalog300';
+import {
+  normalizeGearRarity,
+  type CompanionId,
+  type GachaRarity,
+  type GearSlot,
+  type HeroSaveState,
+} from '../types/game';
+import {
+  ADVANCED_BASE_RATE,
   BASE_LEGENDARY_RATE,
+  BASIC_BASE_RATE,
+  computeEncyclopediaBonuses,
   DUPLICATE_SHARDS_REWARD,
+  ENCYCLOPEDIA_MILESTONES,
   EPIC_BASE_RATE,
+  executeGachaFusion,
   executeGachaPull,
+  FUSABLE_RARITIES,
+  FUSION_REQUIRED_COUNT,
+  getFusionMaterialSummary,
   getLegendaryRate,
   HARD_PITY_MAX,
-  RARE_BASE_RATE,
+  INTERMEDIATE_BASE_RATE,
+  normalizeDiscoveredItemIds,
   SINGLE_PULL_GOLD_COST,
   SOFT_PITY_START,
+  SOFT_PITY_STEP,
   TEN_PULL_GOLD_COST,
   type GachaPullResultItem,
 } from '../utils/gachaSystem';
@@ -37,20 +62,25 @@ import {
 } from '../utils/sfx8bit';
 import { GachaCompanionSprite, GearPixelIcon } from './PixelSprites';
 
+export type GachaAltarTab = 'summon' | 'encyclopedia' | 'companions' | 'rates';
+
 interface GachaAltarModalProps {
   hero: HeroSaveState;
+  initialTab?: GachaAltarTab;
   onApplyGachaState: (nextState: HeroSaveState) => void;
   onEquipCompanion: (companionId: CompanionId | null) => void;
   onClose: () => void;
 }
 
-type AltarTab = 'summon' | 'companions' | 'rates';
 type PaymentPreference = 'auto' | 'gold';
+type RarityFilter = 'all' | GachaRarity;
+type SlotFilter = 'all' | GearSlot;
 
 const RARITY_UI: Record<
-  GearRarity,
+  GachaRarity,
   {
     labelVi: string;
+    hex: string;
     textClass: string;
     borderClass: string;
     bgClass: string;
@@ -58,38 +88,58 @@ const RARITY_UI: Record<
     glowClass: string;
   }
 > = {
-  common: {
-    labelVi: 'Thường',
+  basic: {
+    labelVi: 'Sơ Cấp',
+    hex: '#94a3b8',
     textClass: 'text-slate-300',
-    borderClass: 'border-slate-500/70',
+    borderClass: 'border-slate-400/70',
     bgClass: 'bg-slate-900/70',
     flashColor: 'rgba(148, 163, 184, 0.45)',
     glowClass: '',
   },
-  rare: {
-    labelVi: 'Hiếm',
+  intermediate: {
+    labelVi: 'Trung Cấp',
+    hex: '#10b981',
+    textClass: 'text-emerald-300',
+    borderClass: 'border-emerald-400/75',
+    bgClass: 'bg-emerald-950/40',
+    flashColor: 'rgba(16, 185, 129, 0.5)',
+    glowClass: 'shadow-[0_0_14px_rgba(16,185,129,0.2)]',
+  },
+  advanced: {
+    labelVi: 'Cao Cấp',
+    hex: '#38bdf8',
     textClass: 'text-sky-300',
     borderClass: 'border-sky-400/80',
     bgClass: 'bg-sky-950/45',
     flashColor: 'rgba(56, 189, 248, 0.55)',
-    glowClass: 'shadow-[0_0_16px_rgba(56,189,248,0.22)]',
+    glowClass: 'shadow-[0_0_16px_rgba(56,189,248,0.24)]',
   },
   epic: {
     labelVi: 'Sử Thi',
+    hex: '#a855f7',
     textClass: 'text-purple-300',
     borderClass: 'border-purple-400/85',
     bgClass: 'bg-purple-950/45',
-    flashColor: 'rgba(192, 132, 252, 0.65)',
-    glowClass: 'shadow-[0_0_18px_rgba(192,132,252,0.28)]',
+    flashColor: 'rgba(168, 85, 247, 0.65)',
+    glowClass: 'shadow-[0_0_18px_rgba(168,85,247,0.3)]',
   },
   legendary: {
     labelVi: 'Huyền Thoại',
+    hex: '#f59e0b',
     textClass: 'text-amber-300',
     borderClass: 'border-amber-400',
     bgClass: 'bg-amber-950/50',
-    flashColor: 'rgba(251, 191, 36, 0.85)',
-    glowClass: 'shadow-[0_0_24px_rgba(251,191,36,0.45)]',
+    flashColor: 'rgba(245, 158, 11, 0.85)',
+    glowClass: 'shadow-[0_0_24px_rgba(245,158,11,0.45)]',
   },
+};
+
+const SLOT_LABELS: Record<GearSlot, string> = {
+  weapon: 'Vũ khí',
+  helm: 'Mũ',
+  armor: 'Giáp',
+  relic: 'Thánh vật',
 };
 
 function formatHistoryTime(ts: number): string {
@@ -107,19 +157,32 @@ function formatHistoryTime(ts: number): string {
 
 export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   hero,
+  initialTab = 'summon',
   onApplyGachaState,
   onEquipCompanion,
   onClose,
 }) => {
-  const [activeTab, setActiveTab] = useState<AltarTab>('summon');
+  const [activeTab, setActiveTab] = useState<GachaAltarTab>(initialTab);
   const [paymentPref, setPaymentPref] = useState<PaymentPreference>('auto');
   const [isAnimating, setIsAnimating] = useState(false);
-  const [flashRarity, setFlashRarity] = useState<GearRarity | null>(null);
+  const [flashRarity, setFlashRarity] = useState<GachaRarity | null>(null);
   const [shakeLegendary, setShakeLegendary] = useState(false);
   const [lastResults, setLastResults] = useState<GachaPullResultItem[]>([]);
-  const [lastHighestRarity, setLastHighestRarity] = useState<GearRarity>('common');
+  const [lastHighestRarity, setLastHighestRarity] =
+    useState<GachaRarity>('basic');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [fusionNotice, setFusionNotice] = useState<{
+    item: GachaPullResultItem;
+    sourceLabel: string;
+  } | null>(null);
+  const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
+  const [slotFilter, setSlotFilter] = useState<SlotFilter>('all');
+  const [onlyDiscovered, setOnlyDiscovered] = useState(false);
   const animTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   const tickets = hero.summonTickets ?? 0;
   const pityCount = hero.gachaPityCount ?? 0;
@@ -128,8 +191,52 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   const equippedCompanion = hero.equippedCompanion ?? null;
   const history = hero.gachaHistory ?? [];
 
+  const discoveredIds = useMemo(
+    () => normalizeDiscoveredItemIds(hero.discoveredItemIds, hero.inventory),
+    [hero.discoveredItemIds, hero.inventory]
+  );
+  const discoveredSet = useMemo(() => new Set(discoveredIds), [discoveredIds]);
+  const encyclopediaSummary = useMemo(
+    () => computeEncyclopediaBonuses(discoveredIds),
+    [discoveredIds]
+  );
+
+  const fusionSummaries = useMemo(
+    () => FUSABLE_RARITIES.map((tier) => getFusionMaterialSummary(hero, tier)),
+    [hero]
+  );
+  const anyFusionReady = fusionSummaries.some((s) => s.canFuse);
+
+  const discoveredByRarity = useMemo(() => {
+    const counts: Record<GachaRarity, number> = {
+      basic: 0,
+      intermediate: 0,
+      advanced: 0,
+      epic: 0,
+      legendary: 0,
+    };
+    for (const item of GACHA_CATALOG_300) {
+      if (discoveredSet.has(item.id)) {
+        counts[item.rarity] += 1;
+      }
+    }
+    return counts;
+  }, [discoveredSet]);
+
+  const filteredCatalog = useMemo(() => {
+    return GACHA_CATALOG_300.filter((item) => {
+      if (rarityFilter !== 'all' && item.rarity !== rarityFilter) return false;
+      if (slotFilter !== 'all' && item.slot !== slotFilter) return false;
+      if (onlyDiscovered && !discoveredSet.has(item.id)) return false;
+      return true;
+    });
+  }, [rarityFilter, slotFilter, onlyDiscovered, discoveredSet]);
+
   const currentLegRate = getLegendaryRate(pityCount);
-  const pityPercent = Math.min(100, Math.round((pityCount / HARD_PITY_MAX) * 100));
+  const pityPercent = Math.min(
+    100,
+    Math.round((pityCount / HARD_PITY_MAX) * 100)
+  );
   const isSoftPityActive = pityCount >= SOFT_PITY_START - 1;
   const pullsToHardPity = Math.max(1, HARD_PITY_MAX - pityCount);
 
@@ -149,7 +256,9 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   const canAfford = (count: 1 | 10): boolean => {
     const method = resolvePaymentMethod(count);
     if (method === 'ticket') return tickets >= count;
-    return hero.gold >= (count === 10 ? TEN_PULL_GOLD_COST : SINGLE_PULL_GOLD_COST);
+    return (
+      hero.gold >= (count === 10 ? TEN_PULL_GOLD_COST : SINGLE_PULL_GOLD_COST)
+    );
   };
 
   const finishAnimationNow = () => {
@@ -162,13 +271,13 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
     setShakeLegendary(false);
   };
 
-  const triggerPullSfx = (rarity: GearRarity) => {
+  const triggerPullSfx = (rarity: GachaRarity) => {
     if (rarity === 'legendary') {
       playLevelUp();
       window.setTimeout(() => playForgeSuccess(), 220);
     } else if (rarity === 'epic') {
       playForgeSuccess();
-    } else if (rarity === 'rare') {
+    } else if (rarity === 'advanced' || rarity === 'intermediate') {
       playGemSocket();
     } else {
       playClick();
@@ -178,6 +287,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   const handlePull = (count: 1 | 10) => {
     if (isAnimating) return;
     setErrorMsg(null);
+    setFusionNotice(null);
 
     const payment = resolvePaymentMethod(count);
     const outcome = executeGachaPull(hero, count, payment);
@@ -217,9 +327,21 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
     }, animMs);
   };
 
-  const legendaryGearPool = GEAR_CATALOG.filter((g) => g.rarity === 'legendary');
-  const epicGearPool = GEAR_CATALOG.filter((g) => g.rarity === 'epic');
-  const rareGearPool = GEAR_CATALOG.filter((g) => g.rarity === 'rare');
+  const handleFusion = (sourceRarity: GachaRarity) => {
+    setErrorMsg(null);
+    const outcome = executeGachaFusion(hero, sourceRarity);
+    if (!outcome.ok || !outcome.resultItem) {
+      setErrorMsg(outcome.error ?? 'Không đủ vật phẩm để Hợp Thành 5→1.');
+      return;
+    }
+
+    onApplyGachaState(outcome.nextState);
+    triggerPullSfx(outcome.resultItem.rarity);
+    setFusionNotice({
+      item: outcome.resultItem,
+      sourceLabel: GACHA_RARITY_META[sourceRarity].labelVi,
+    });
+  };
 
   const singleMethod = resolvePaymentMethod(1);
   const tenMethod = resolvePaymentMethod(10);
@@ -257,12 +379,14 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                   ? '★ ÁNH SÁNG HUYỀN THOẠI! ★'
                   : flashRarity === 'epic'
                     ? '✦ SỬ THI GIÁNG LÂM! ✦'
-                    : flashRarity === 'rare'
-                      ? '◆ CỔ NGỮ HIẾM PHÁT SÁNG ◆'
-                      : 'ĐANG TRIỆU HỒI CỔ NGỮ...'}
+                    : flashRarity === 'advanced'
+                      ? '◆ CAO CẤP PHÁT SÁNG ◆'
+                      : flashRarity === 'intermediate'
+                        ? '◇ TRUNG CẤP HIỆN HÌNH ◇'
+                        : 'ĐANG TRIỆU HỒI CỔ NGỮ...'}
               </div>
               <p className="text-xs sm:text-sm text-slate-200">
-                Đài Triệu Hồi Cổ Ngữ đang cộng hưởng...
+                Đài Triệu Hồi 300 Cổ Vật đang cộng hưởng...
               </p>
               <button
                 type="button"
@@ -290,10 +414,14 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 id="gacha-altar-title"
                 className="font-pixel text-sm sm:text-lg text-amber-300 truncate"
               >
-                Đài Triệu Hồi Cổ Ngữ (Gacha)
+                Đài Triệu Hồi 300 Cổ Vật (Gacha)
               </h2>
               <p className="text-[11px] sm:text-xs text-slate-300 truncate">
-                Triệu hồi Trang Bị Thần Thoại &amp; Linh Thú Cổ Ngữ · Tổng đã quay:{' '}
+                Kho 300 vật phẩm 5 bậc · Bách Khoa:{' '}
+                <span className="font-mono-num text-emerald-300 font-bold">
+                  {encyclopediaSummary.discoveredCount}/300
+                </span>{' '}
+                · Tổng quay:{' '}
                 <span className="font-mono-num text-amber-300 font-bold">
                   {totalPulls}
                 </span>
@@ -333,11 +461,11 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
           </div>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs (4 tabs) */}
         <div
           role="tablist"
           aria-label="Mục Đài Triệu Hồi"
-          className="grid grid-cols-3 gap-2 px-4 sm:px-6 py-3 bg-[#171c2e] border-b-2 border-[#343e5c]"
+          className="grid grid-cols-2 sm:grid-cols-4 gap-2 px-4 sm:px-6 py-3 bg-[#171c2e] border-b-2 border-[#343e5c]"
         >
           <button
             type="button"
@@ -347,7 +475,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
               playClick();
               setActiveTab('summon');
             }}
-            className={`pixel-btn py-2 px-2 sm:px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`pixel-btn py-2 px-2 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'summon'
                 ? 'bg-amber-500 text-[#121624]'
                 : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
@@ -360,12 +488,38 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'encyclopedia'}
+            onClick={() => {
+              playClick();
+              setActiveTab('encyclopedia');
+            }}
+            className={`pixel-btn relative py-2 px-2 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              activeTab === 'encyclopedia'
+                ? 'bg-emerald-500 text-[#121624]'
+                : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+            }`}
+          >
+            <BookOpen className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              Bách Khoa ({encyclopediaSummary.discoveredCount}/300)
+            </span>
+            {anyFusionReady && (
+              <span
+                title="Đủ nguyên liệu Hợp Thành 5→1"
+                className="w-2 h-2 rounded-full bg-amber-400 shrink-0"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'companions'}
             onClick={() => {
               playClick();
               setActiveTab('companions');
             }}
-            className={`pixel-btn py-2 px-2 sm:px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`pixel-btn py-2 px-2 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'companions'
                 ? 'bg-purple-500 text-white'
                 : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
@@ -385,7 +539,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
               playClick();
               setActiveTab('rates');
             }}
-            className={`pixel-btn py-2 px-2 sm:px-4 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`pixel-btn py-2 px-2 sm:px-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'rates'
                 ? 'bg-sky-500 text-[#121624]'
                 : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
@@ -407,36 +561,39 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                   <div className="space-y-1.5">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 text-[11px] font-bold bg-amber-500/20 border border-amber-400/70 text-amber-300">
                       <Star className="w-3.5 h-3.5 fill-amber-300" />
-                      <span>BANNER THẦN THOẠI · BỘ KHỞI NGUYÊN &amp; LINH THÚ</span>
+                      <span>KHO 300 CỔ VẬT · 5 BẬC PHẨM CHẤT</span>
                     </div>
                     <h3 className="font-pixel text-base sm:text-xl text-white">
-                      Triệu Hồi Thần Khí &amp; Linh Thú Cổ Ngữ
+                      Triệu Hồi Thánh Khí Lexiconia
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                      Cơ hội nhận 4 món Trang Bị <strong className="text-amber-300">Huyền Thoại</strong> (Bộ Thần Thoại Khởi Nguyên) và 4 <strong className="text-purple-300">Linh Thú Cổ Ngữ</strong> mang nội tại chiến đấu mạnh mẽ.
+                      Sưu tầm đủ <strong className="text-emerald-300">300 vật phẩm</strong> để nhận chỉ số vĩnh viễn và săn 2 bảo vật{' '}
+                      <strong className="text-amber-300">Huyền Thoại Độc Nhất</strong>:{' '}
+                      <span className="text-amber-200">Thánh Kiếm Phá Ngữ</span> &amp;{' '}
+                      <span className="text-amber-200">Vương Miện Toàn Tri</span>.
                     </p>
                   </div>
 
-                  {/* Featured Legendary Previews */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="p-2 bg-[#121624] border border-amber-400/70 flex flex-col items-center">
-                      <GachaCompanionSprite companionId="ink_drake" size={40} />
-                      <span className="text-[10px] text-amber-300 font-semibold mt-1">
-                        Tiểu Long Mực
-                      </span>
-                    </div>
-                    <div className="p-2 bg-[#121624] border border-amber-400/70 flex flex-col items-center">
-                      <GachaCompanionSprite companionId="chrono_owl" size={40} />
-                      <span className="text-[10px] text-amber-300 font-semibold mt-1">
-                        Cú Chronos
-                      </span>
-                    </div>
-                    <div className="p-2 bg-[#121624] border border-amber-400/70 flex flex-col items-center">
-                      <GearPixelIcon slot="weapon" rarity="legendary" size={40} />
-                      <span className="text-[10px] text-amber-300 font-semibold mt-1">
-                        Thần Kiếm
-                      </span>
-                    </div>
+                  {/* Featured 2 Legendary Previews */}
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    {LEGENDARY_GACHA_ITEMS.map((leg) => (
+                      <div
+                        key={leg.id}
+                        className="p-2.5 bg-[#121624] border-2 border-amber-400/80 flex flex-col items-center text-center max-w-[140px]"
+                      >
+                        <GearPixelIcon
+                          slot={leg.slot}
+                          rarity="legendary"
+                          size={40}
+                        />
+                        <span className="text-[10px] text-amber-300 font-bold mt-1 leading-tight line-clamp-2">
+                          {leg.nameVi}
+                        </span>
+                        <span className="text-[9px] font-mono-num text-slate-400 mt-0.5">
+                          ATK {leg.baseAtk} · HP {leg.baseHp}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
 
@@ -444,7 +601,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 <div className="p-3.5 bg-[#121624] border border-amber-400/45 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono-num">
                     <span className="text-amber-300 font-bold">
-                      Bảo Hiểm Pity: {pityCount} / {HARD_PITY_MAX} — Chắc chắn Huyền Thoại
+                      Bảo Hiểm Pity: {pityCount} / {HARD_PITY_MAX} — Chắc chắn 1 trong 2 Huyền Thoại
                     </span>
                     <span className="text-slate-300">
                       Tỉ lệ Huyền Thoại lượt kế:{' '}
@@ -464,16 +621,19 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                   </div>
                   <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
                     <div
-                      className="h-full bg-gradient-to-r from-sky-400 via-purple-400 to-amber-400 transition-all duration-300"
+                      className="h-full bg-gradient-to-r from-emerald-400 via-sky-400 via-purple-400 to-amber-400 transition-all duration-300"
                       style={{ width: `${pityPercent}%` }}
                     />
                   </div>
                   <div className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-400">
                     <span>
-                      Soft Pity kích hoạt từ lượt {SOFT_PITY_START} (+7.5%/lượt)
+                      Soft Pity kích hoạt từ lượt {SOFT_PITY_START} (+
+                      {(SOFT_PITY_STEP * 100).toFixed(1)}%/lượt)
                     </span>
                     <span>
-                      Còn tối đa <strong className="text-amber-300">{pullsToHardPity}</strong> lượt chạm mốc chắc chắn Huyền Thoại
+                      Còn tối đa{' '}
+                      <strong className="text-amber-300">{pullsToHardPity}</strong>{' '}
+                      lượt chạm Hard Pity {HARD_PITY_MAX}
                     </span>
                   </div>
                 </div>
@@ -545,9 +705,26 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                   </div>
                 </div>
 
-                <p className="text-[11px] text-slate-400">
-                  ★ Triệu Hồi x10 giảm 10% giá Vàng ({TEN_PULL_GOLD_COST.toLocaleString('vi-VN')}V) &amp; <strong className="text-sky-300">đảm bảo ít nhất 1 vật phẩm Hiếm trở lên</strong>!
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                  <span>
+                    ★ Triệu Hồi x10 giảm 10% giá Vàng ({TEN_PULL_GOLD_COST.toLocaleString('vi-VN')}V) &amp;{' '}
+                    <strong className="text-sky-300">
+                      cam kết tối thiểu 1 món Cao Cấp (Advanced) trở lên
+                    </strong>
+                    !
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setActiveTab('encyclopedia');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#121624] hover:bg-[#262e47] border border-emerald-400/60 text-emerald-300 font-bold cursor-pointer"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Hợp Thành 5→1 &amp; Bách Khoa</span>
+                  </button>
+                </div>
               </div>
 
               {errorMsg && (
@@ -588,12 +765,12 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                           className={`p-3 border-2 flex flex-col justify-between gap-2.5 transition-transform ${rStyle.borderClass} ${rStyle.bgClass} ${rStyle.glowClass}`}
                         >
                           <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
-                            <span className={rStyle.textClass}>
+                            <span style={{ color: rStyle.hex }}>
                               {rStyle.labelVi}
                             </span>
                             {item.isDuplicate ? (
                               <span className="px-1.5 py-0.5 bg-amber-950/80 border border-amber-400/60 text-amber-200 font-mono-num">
-                                TÁCH +{item.duplicateShards} Mảnh
+                                +1 Phôi · +{item.duplicateShards}M
                               </span>
                             ) : (
                               <span className="px-1.5 py-0.5 bg-emerald-950/80 border border-emerald-400/60 text-emerald-300">
@@ -628,19 +805,19 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                             <div className="font-semibold text-xs text-white leading-snug">
                               {item.nameVi}
                             </div>
-                            <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">
+                            {item.gear && (
+                              <div className="text-[10px] font-mono-num text-slate-300">
+                                ATK {item.gear.baseAtk} · HP {item.gear.baseHp} · DEF{' '}
+                                {item.gear.baseDef}
+                              </div>
+                            )}
+                            <div className="text-[10px] text-slate-400 leading-tight line-clamp-2">
                               {item.subtitleVi}
                             </div>
                           </div>
 
                           <div className="text-[10px] text-center text-slate-400 border-t border-white/10 pt-1.5">
-                            {item.rewardType === 'companion'
-                              ? 'Linh Thú Cổ Ngữ'
-                              : item.rewardType === 'gear'
-                                ? 'Trang Bị'
-                                : item.rewardType === 'gem'
-                                  ? 'Ngọc Khảm Lò Rèn'
-                                  : 'Tài Nguyên'}
+                            {item.gear ? SLOT_LABELS[item.gear.slot] : 'Trang Bị'}
                           </div>
                         </div>
                       );
@@ -651,7 +828,397 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
             </>
           )}
 
-          {/* TAB 2: LINH THÚ CỔ NGỮ */}
+          {/* TAB 2: BÁCH KHOA VẬT PHẨM (X/300) + HỢP THÀNH 5→1 */}
+          {activeTab === 'encyclopedia' && (
+            <div className="space-y-5">
+              {/* Collection Progress & Permanent Milestones */}
+              <div className="pixel-panel p-4 sm:p-5 bg-[#1c2236] border-emerald-400/60 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="font-pixel text-sm sm:text-base text-emerald-300">
+                      Bách Khoa Vật Phẩm ({encyclopediaSummary.discoveredCount}/
+                      {encyclopediaSummary.totalCount})
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Mỗi vật phẩm mới mở khóa vĩnh viễn trong Bách Khoa — đạt mốc để cộng chỉ số toàn diện cho Hiệp sĩ!
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-mono-num bg-[#121624] border border-emerald-400/45 px-3 py-1.5">
+                    <span className="text-rose-300 font-bold">
+                      +{encyclopediaSummary.bonusAtk} ATK
+                    </span>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-emerald-300 font-bold">
+                      +{encyclopediaSummary.bonusHp} HP
+                    </span>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-sky-300 font-bold">
+                      +{encyclopediaSummary.bonusDef} DEF
+                    </span>
+                    {encyclopediaSummary.extraGoldPercent > 0 && (
+                      <>
+                        <span className="text-slate-600">·</span>
+                        <span className="text-amber-300 font-bold">
+                          +{Math.round(encyclopediaSummary.extraGoldPercent * 100)}% Vàng
+                        </span>
+                      </>
+                    )}
+                    {encyclopediaSummary.critRateBonus > 0 && (
+                      <>
+                        <span className="text-slate-600">·</span>
+                        <span className="text-purple-300 font-bold">
+                          +{Math.round(encyclopediaSummary.critRateBonus * 100)}% Crit
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-mono-num">
+                    <span className="text-slate-300">
+                      Tiến độ sưu tầm:{' '}
+                      <strong className="text-emerald-300">
+                        {encyclopediaSummary.progressPercent}%
+                      </strong>
+                    </span>
+                    {encyclopediaSummary.nextMilestone ? (
+                      <span className="text-slate-400">
+                        Mốc tiếp theo:{' '}
+                        <strong className="text-amber-300">
+                          {encyclopediaSummary.nextMilestone.threshold}/300
+                        </strong>{' '}
+                        ({encyclopediaSummary.nextMilestone.descriptionVi})
+                      </span>
+                    ) : (
+                      <span className="text-amber-300 font-bold">
+                        ★ Đã chinh phục toàn bộ 300/300 Cổ Vật!
+                      </span>
+                    )}
+                  </div>
+                  <div className="h-3.5 bg-[#121624] border border-[#343e5c] overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-500 via-sky-400 to-amber-400 transition-all duration-300"
+                      style={{ width: `${encyclopediaSummary.progressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 5 Milestone Badges */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {ENCYCLOPEDIA_MILESTONES.map((m) => {
+                    const unlocked =
+                      encyclopediaSummary.discoveredCount >= m.threshold;
+                    return (
+                      <div
+                        key={m.threshold}
+                        className={`p-2.5 border text-[11px] space-y-1 ${
+                          unlocked
+                            ? 'bg-emerald-950/45 border-emerald-400/80 text-emerald-100'
+                            : 'bg-[#121624] border-[#343e5c] text-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between font-mono-num font-bold">
+                          <span className={unlocked ? 'text-emerald-300' : 'text-slate-300'}>
+                            {m.threshold} món
+                          </span>
+                          {unlocked ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Lock className="w-3 h-3 text-slate-500" />
+                          )}
+                        </div>
+                        <div className="text-[10px] leading-snug">
+                          {m.descriptionVi}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Hợp Thành 5→1 Panel */}
+              <div className="pixel-panel p-4 sm:p-5 bg-[#1c2236] border-purple-400/65 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-4 h-4 text-purple-300 shrink-0" />
+                    <h3 className="font-pixel text-xs sm:text-sm text-purple-200">
+                      Hợp Thành 5→1 (Đổi 5 món trùng/dư → 1 món bậc kế tiếp)
+                    </h3>
+                  </div>
+                  <span className="text-[11px] text-slate-400">
+                    Tối đa nâng lên bậc <strong className="text-purple-300">Sử Thi (Epic)</strong> · Không dùng đồ đang mặc
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {fusionSummaries.map((summary) => {
+                    const srcUi = RARITY_UI[summary.sourceRarity];
+                    const dstUi = summary.targetRarity
+                      ? RARITY_UI[summary.targetRarity]
+                      : null;
+
+                    return (
+                      <div
+                        key={summary.sourceRarity}
+                        className="p-3 bg-[#121624] border border-[#343e5c] flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                            <span className="inline-flex items-center gap-1.5">
+                              <span style={{ color: srcUi.hex }}>
+                                5 {srcUi.labelVi}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+                              {dstUi && (
+                                <span style={{ color: dstUi.hex }}>
+                                  1 {dstUi.labelVi}
+                                </span>
+                              )}
+                            </span>
+                            <span
+                              className={`font-mono-num px-1.5 py-0.5 text-[10px] border ${
+                                summary.canFuse
+                                  ? 'border-emerald-400 text-emerald-300 bg-emerald-950/50'
+                                  : 'border-[#343e5c] text-slate-400 bg-[#1c2236]'
+                              }`}
+                            >
+                              {summary.totalAvailable}/{FUSION_REQUIRED_COUNT}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-400 font-mono-num">
+                            Phôi trùng: {summary.duplicateCount} · Dư trong túi:{' '}
+                            {summary.surplusInventoryCount}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!summary.canFuse}
+                          onClick={() => handleFusion(summary.sourceRarity)}
+                          className="pixel-btn w-full py-2 px-3 bg-purple-600 hover:bg-purple-500 border-purple-300/70 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Layers className="w-3.5 h-3.5" />
+                          <span>Hợp Thành 5→1</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {errorMsg && (
+                  <div
+                    role="alert"
+                    className="p-2.5 bg-rose-950/60 border border-rose-500/70 text-rose-200 text-xs font-semibold"
+                  >
+                    {errorMsg}
+                  </div>
+                )}
+
+                {fusionNotice && (
+                  <div
+                    className={`p-3 border-2 flex flex-wrap items-center justify-between gap-3 ${RARITY_UI[fusionNotice.item.rarity].borderClass} ${RARITY_UI[fusionNotice.item.rarity].bgClass}`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {fusionNotice.item.gear && (
+                        <div className="w-11 h-11 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
+                          <GearPixelIcon
+                            slot={fusionNotice.item.gear.slot}
+                            rarity={fusionNotice.item.gear.rarity}
+                            size={34}
+                          />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="text-[11px] text-emerald-300 font-bold">
+                          ★ Hợp Thành 5 {fusionNotice.sourceLabel} thành công!
+                        </div>
+                        <div className="text-sm font-bold text-white truncate">
+                          {fusionNotice.item.nameVi}{' '}
+                          <span
+                            className="text-xs"
+                            style={{ color: RARITY_UI[fusionNotice.item.rarity].hex }}
+                          >
+                            ({RARITY_UI[fusionNotice.item.rarity].labelVi})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-300">
+                          {fusionNotice.item.subtitleVi}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setFusionNotice(null)}
+                      className="px-2 py-1 text-xs bg-[#121624] border border-[#343e5c] text-slate-300 hover:text-white cursor-pointer"
+                    >
+                      Ẩn
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* 5-Tier Rarity & Slot Filters */}
+              <div className="space-y-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playClick();
+                      setRarityFilter('all');
+                    }}
+                    className={`px-3 py-1.5 text-xs font-bold border cursor-pointer ${
+                      rarityFilter === 'all'
+                        ? 'bg-amber-500 text-[#121624] border-amber-300'
+                        : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    Tất cả ({encyclopediaSummary.discoveredCount}/300)
+                  </button>
+
+                  {GACHA_RARITY_ORDER.map((rarity) => {
+                    const meta = GACHA_RARITY_META[rarity];
+                    const active = rarityFilter === rarity;
+                    return (
+                      <button
+                        key={rarity}
+                        type="button"
+                        onClick={() => {
+                          playClick();
+                          setRarityFilter(rarity);
+                        }}
+                        style={
+                          active
+                            ? {
+                                backgroundColor: meta.color,
+                                borderColor: meta.color,
+                                color: '#121624',
+                              }
+                            : { borderColor: `${meta.color}80`, color: meta.color }
+                        }
+                        className={`px-3 py-1.5 text-xs font-bold border cursor-pointer transition-colors ${
+                          active ? '' : 'bg-[#1c2236] hover:bg-[#262e47]'
+                        }`}
+                      >
+                        {meta.labelVi} ({discoveredByRarity[rarity]}/
+                        {meta.targetCount})
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(['all', 'weapon', 'helm', 'armor', 'relic'] as SlotFilter[]).map(
+                      (slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setSlotFilter(slot);
+                          }}
+                          className={`px-2.5 py-1 border font-semibold cursor-pointer ${
+                            slotFilter === slot
+                              ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                              : 'bg-[#121624] border-[#343e5c] text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {slot === 'all' ? 'Mọi loại' : SLOT_LABELS[slot]}
+                        </button>
+                      )
+                    )}
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={onlyDiscovered}
+                      onChange={(e) => setOnlyDiscovered(e.target.checked)}
+                      className="accent-emerald-400 cursor-pointer"
+                    />
+                    <span>Chỉ hiện món đã mở khóa</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* 300-Item Encyclopedia Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+                {filteredCatalog.map((item) => {
+                  const isUnlocked = discoveredSet.has(item.id);
+                  const ui = RARITY_UI[item.rarity];
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        borderColor: isUnlocked ? ui.hex : '#2a324d',
+                      }}
+                      className={`p-2.5 border-2 flex flex-col justify-between gap-2 ${
+                        isUnlocked
+                          ? `${ui.bgClass}`
+                          : 'bg-[#141826] opacity-70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-[10px] font-mono-num">
+                        <span className="text-slate-400">
+                          #{String(item.catalogIndex).padStart(3, '0')}
+                        </span>
+                        <span
+                          className="font-bold"
+                          style={{ color: ui.hex }}
+                        >
+                          {ui.labelVi}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className={`w-10 h-10 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0 ${
+                            isUnlocked ? '' : 'grayscale opacity-45'
+                          }`}
+                        >
+                          <GearPixelIcon
+                            slot={item.slot}
+                            rarity={item.rarity}
+                            size={32}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-white leading-tight line-clamp-2">
+                            {isUnlocked ? item.nameVi : '??? (Chưa mở khóa)'}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {SLOT_LABELS[item.slot]}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[10px] font-mono-num text-slate-300 border-t border-white/10 pt-1.5 flex items-center justify-between">
+                        <span>ATK {item.baseAtk}</span>
+                        <span>HP {item.baseHp}</span>
+                        <span>DEF {item.baseDef}</span>
+                      </div>
+
+                      {isUnlocked && item.perkLabelVi && (
+                        <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">
+                          {item.perkLabelVi}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {filteredCatalog.length === 0 && (
+                <div className="p-6 text-center bg-[#1c2236] border border-[#343e5c] text-xs sm:text-sm text-slate-400">
+                  Không có vật phẩm nào khớp bộ lọc hiện tại.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: LINH THÚ CỔ NGỮ */}
           {activeTab === 'companions' && (
             <div className="space-y-4">
               <div className="p-3.5 bg-[#1c2236] border border-purple-400/50 text-xs sm:text-sm text-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -661,7 +1228,10 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 {equippedCompanion && (
                   <span className="font-mono-num text-xs px-2.5 py-1 bg-[#121624] border border-emerald-400/60 text-emerald-300 font-bold">
                     Đang xuất trận:{' '}
-                    {COMPANION_CATALOG.find((c) => c.id === equippedCompanion)?.nameVi}
+                    {
+                      COMPANION_CATALOG.find((c) => c.id === equippedCompanion)
+                        ?.nameVi
+                    }
                   </span>
                 )}
               </div>
@@ -670,7 +1240,8 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 {COMPANION_CATALOG.map((pet) => {
                   const isOwned = ownedCompanions.includes(pet.id);
                   const isEquipped = equippedCompanion === pet.id;
-                  const rStyle = RARITY_UI[pet.rarity];
+                  const normalizedRarity = normalizeGearRarity(pet.rarity);
+                  const rStyle = RARITY_UI[normalizedRarity];
 
                   return (
                     <div
@@ -691,8 +1262,17 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                 isOwned ? rStyle.borderClass : 'border-[#343e5c]'
                               }`}
                             >
-                              <div className={isOwned ? 'animate-sprite-bob' : 'grayscale opacity-50'}>
-                                <GachaCompanionSprite companionId={pet.id} size={52} />
+                              <div
+                                className={
+                                  isOwned
+                                    ? 'animate-sprite-bob'
+                                    : 'grayscale opacity-50'
+                                }
+                              >
+                                <GachaCompanionSprite
+                                  companionId={pet.id}
+                                  size={52}
+                                />
                               </div>
                             </div>
                             <div>
@@ -718,7 +1298,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                 ) : (
                                   <span className="text-slate-400 inline-flex items-center gap-1">
                                     <Lock className="w-3 h-3" />
-                                    Chưa mở khóa (Triệu hồi tại Đài Gacha)
+                                    Chưa mở khóa
                                   </span>
                                 )}
                               </div>
@@ -780,92 +1360,95 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: TỈ LỆ & LỊCH SỬ */}
+          {/* TAB 4: TỈ LỆ & LỊCH SỬ */}
           {activeTab === 'rates' && (
             <div className="space-y-5">
-              {/* Transparent Drop Rates Table */}
+              {/* Transparent 5-Tier Drop Rates Table */}
               <div className="pixel-panel p-4 sm:p-5 bg-[#1c2236] space-y-4">
                 <h3 className="font-pixel text-sm sm:text-base text-amber-300">
-                  Bảng Tỉ Lệ Minh Bạch &amp; Cơ Chế Bảo Hiểm (Pity)
+                  Bảng Tỉ Lệ 5 Bậc Minh Bạch &amp; Bảo Hiểm (Pity)
                 </h3>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                  <div className="p-3 bg-[#121624] border-2 border-amber-400/80 space-y-1">
-                    <div className="flex items-center justify-between font-bold text-amber-300">
-                      <span>Huyền Thoại</span>
-                      <span className="font-mono-num">
-                        {(BASE_LEGENDARY_RATE * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      4 Trang Bị Thần Thoại ({legendaryGearPool.map((g) => g.nameVi).join(', ')}) &amp; 2 Linh Thú Huyền Thoại (Tiểu Long Mực, Cú Đồng Hồ Chronos).
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-[#121624] border-2 border-purple-400/75 space-y-1">
-                    <div className="flex items-center justify-between font-bold text-purple-300">
-                      <span>Sử Thi</span>
-                      <span className="font-mono-num">
-                        {(EPIC_BASE_RATE * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      {epicGearPool.length} Trang Bị Sử Thi, Linh Thú Hồ Ly Từ Điển, hoặc Ngọc Khảm Cấp 3.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-[#121624] border-2 border-sky-400/75 space-y-1">
-                    <div className="flex items-center justify-between font-bold text-sky-300">
-                      <span>Hiếm</span>
-                      <span className="font-mono-num">
-                        {(RARE_BASE_RATE * 100).toFixed(1)}%
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      {rareGearPool.length} Trang Bị Hiếm, Linh Thú Slime Mực Xanh, hoặc Ngọc Khảm Cấp 2.
-                    </p>
-                  </div>
-
-                  <div className="p-3 bg-[#121624] border-2 border-slate-500/70 space-y-1">
-                    <div className="flex items-center justify-between font-bold text-slate-300">
-                      <span>Thường</span>
-                      <span className="font-mono-num">
-                        {(
-                          (1 -
-                            BASE_LEGENDARY_RATE -
-                            EPIC_BASE_RATE -
-                            RARE_BASE_RATE) *
-                          100
-                        ).toFixed(1)}
-                        %
-                      </span>
-                    </div>
-                    <p className="text-slate-300 leading-relaxed">
-                      Ngọc Khảm Cấp 1, +2 Cuộn Gợi Ý, hoặc +3 Mảnh Cổ Ngữ.
-                    </p>
-                  </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                  {(
+                    [
+                      {
+                        rarity: 'legendary' as GachaRarity,
+                        rate: BASE_LEGENDARY_RATE,
+                        desc: '2 món độc nhất: Thánh Kiếm Phá Ngữ & Vương Miện Toàn Tri (ATK 55–68).',
+                      },
+                      {
+                        rarity: 'epic' as GachaRarity,
+                        rate: EPIC_BASE_RATE,
+                        desc: '20 vật phẩm Sử Thi mang nội tại chiến đấu mạnh (ATK 30–42).',
+                      },
+                      {
+                        rarity: 'advanced' as GachaRarity,
+                        rate: ADVANCED_BASE_RATE,
+                        desc: '50 vật phẩm Cao Cấp tinh luyện (ATK 19–28, HP 45–68).',
+                      },
+                      {
+                        rarity: 'intermediate' as GachaRarity,
+                        rate: INTERMEDIATE_BASE_RATE,
+                        desc: '70 vật phẩm Trung Cấp cân bằng (ATK 11–18, HP 25–42).',
+                      },
+                      {
+                        rarity: 'basic' as GachaRarity,
+                        rate: BASIC_BASE_RATE,
+                        desc: '158 vật phẩm Sơ Cấp khởi đầu (ATK 4–10, dùng Hợp Thành 5→1).',
+                      },
+                    ] as const
+                  ).map((row) => {
+                    const ui = RARITY_UI[row.rarity];
+                    return (
+                      <div
+                        key={row.rarity}
+                        style={{ borderColor: ui.hex }}
+                        className="p-3 bg-[#121624] border-2 space-y-1.5"
+                      >
+                        <div
+                          className="flex items-center justify-between font-bold"
+                          style={{ color: ui.hex }}
+                        >
+                          <span>{ui.labelVi}</span>
+                          <span className="font-mono-num">
+                            {(row.rate * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <p className="text-slate-300 leading-relaxed text-[11px]">
+                          {row.desc}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <ul className="text-xs text-slate-300 space-y-1.5 list-disc pl-5">
                   <li>
                     <strong className="text-amber-300">Soft Pity:</strong> Từ lượt thứ{' '}
                     <span className="font-mono-num">{SOFT_PITY_START}</span> không ra Huyền Thoại, tỉ lệ Huyền Thoại tăng thêm{' '}
-                    <span className="font-mono-num">+7.5%</span> mỗi lượt.
+                    <span className="font-mono-num">
+                      +{(SOFT_PITY_STEP * 100).toFixed(1)}%
+                    </span>{' '}
+                    mỗi lượt.
                   </li>
                   <li>
                     <strong className="text-amber-300">Hard Pity:</strong> Chạm mốc{' '}
                     <span className="font-mono-num">{HARD_PITY_MAX}</span> lượt chắc chắn{' '}
-                    <span className="font-mono-num">100%</span> nhận vật phẩm Huyền Thoại và reset bộ đếm về 0.
+                    <span className="font-mono-num">100%</span> nổ 1 trong 2 bảo vật Huyền Thoại và reset bộ đếm về 0.
                   </li>
                   <li>
-                    <strong className="text-sky-300">Bảo hiểm x10:</strong> Khi Triệu Hồi x10, nếu 9 lượt đầu toàn Thường thì lượt thứ 10 chắc chắn nâng cấp lên tối thiểu{' '}
-                    <strong>Hiếm</strong>.
+                    <strong className="text-sky-300">Bảo hiểm x10:</strong> Khi Triệu Hồi x10, nếu 9 lượt đầu chỉ ra Sơ Cấp/Trung Cấp thì lượt thứ 10 chắc chắn tối thiểu bậc{' '}
+                    <strong>Cao Cấp (Advanced)</strong>.
                   </li>
                   <li>
-                    <strong className="text-emerald-300">Chống trùng tự động:</strong> Trang bị hoặc Linh Thú trùng tự động tách thành Mảnh Cổ Ngữ: Hiếm{' '}
-                    <span className="font-mono-num">+{DUPLICATE_SHARDS_REWARD.rare}</span>, Sử Thi{' '}
-                    <span className="font-mono-num">+{DUPLICATE_SHARDS_REWARD.epic}</span>, Huyền Thoại{' '}
-                    <span className="font-mono-num">+{DUPLICATE_SHARDS_REWARD.legendary}</span>.
+                    <strong className="text-purple-300">Hợp Thành 5→1 &amp; Chống trùng:</strong>{' '}
+                    Vật phẩm trùng tích lũy thành <strong>Phôi Hợp Thành</strong> để nâng bậc (tối đa lên Sử Thi) và tặng thêm Mảnh Cổ Ngữ (Sơ Cấp{' '}
+                    +{DUPLICATE_SHARDS_REWARD.basic} / Trung Cấp +
+                    {DUPLICATE_SHARDS_REWARD.intermediate} / Cao Cấp +
+                    {DUPLICATE_SHARDS_REWARD.advanced} / Sử Thi +
+                    {DUPLICATE_SHARDS_REWARD.epic} / Huyền Thoại +
+                    {DUPLICATE_SHARDS_REWARD.legendary}).
                   </li>
                 </ul>
               </div>
@@ -888,7 +1471,8 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 ) : (
                   <div className="max-h-72 overflow-y-auto divide-y divide-[#2c3654] bg-[#121624] border border-[#343e5c]">
                     {history.map((entry) => {
-                      const rStyle = RARITY_UI[entry.rarity];
+                      const normalized = normalizeGearRarity(entry.rarity);
+                      const rStyle = RARITY_UI[normalized];
                       return (
                         <div
                           key={entry.id}
@@ -896,7 +1480,11 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                         >
                           <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`px-1.5 py-0.5 text-[10px] font-bold border shrink-0 ${rStyle.borderClass} ${rStyle.textClass}`}
+                              style={{
+                                borderColor: rStyle.hex,
+                                color: rStyle.hex,
+                              }}
+                              className="px-1.5 py-0.5 text-[10px] font-bold border shrink-0"
                             >
                               {rStyle.labelVi}
                             </span>
@@ -905,7 +1493,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                             </span>
                             {entry.isDuplicate && (
                               <span className="text-[10px] font-mono-num text-amber-300 shrink-0">
-                                (Tách +{entry.duplicateShards ?? 0} Mảnh)
+                                (+1 Phôi · +{entry.duplicateShards ?? 0} Mảnh)
                               </span>
                             )}
                           </div>

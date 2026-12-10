@@ -60,23 +60,32 @@ const VALID_GEAR_SLOTS: GearSlot[] = ['weapon', 'helm', 'armor', 'relic'];
 
 const RARITY_STYLE: Record<RarityTier, string> = {
   common: 'text-slate-200 border-[#47557a] bg-[#171d2f]',
+  basic: 'text-slate-200 border-[#47557a] bg-[#171d2f]',
+  intermediate: 'text-emerald-200 border-emerald-500/60 bg-emerald-950/35',
   rare: 'text-sky-200 border-sky-500/60 bg-sky-950/35',
+  advanced: 'text-sky-200 border-sky-500/60 bg-sky-950/35',
   epic: 'text-purple-200 border-purple-500/60 bg-purple-950/35',
   legendary: 'text-amber-200 border-amber-400/70 bg-amber-950/35',
 };
 
 const RARITY_BADGE_STYLE: Record<RarityTier, string> = {
   common: 'text-slate-300 border-slate-500/60 bg-[#121624]',
+  basic: 'text-slate-300 border-slate-500/60 bg-[#121624]',
+  intermediate: 'text-emerald-300 border-emerald-400/60 bg-[#121624]',
   rare: 'text-sky-300 border-sky-400/60 bg-[#121624]',
+  advanced: 'text-sky-300 border-sky-400/60 bg-[#121624]',
   epic: 'text-purple-300 border-purple-400/60 bg-[#121624]',
   legendary: 'text-amber-300 border-amber-400/70 bg-[#121624]',
 };
 
 const RARITY_LABEL: Record<RarityTier, string> = {
-  common: 'Thường',
-  rare: 'Hiếm',
+  common: 'Sơ Cấp',
+  basic: 'Sơ Cấp',
+  intermediate: 'Trung Cấp',
+  rare: 'Cao Cấp',
+  advanced: 'Cao Cấp',
   epic: 'Sử Thi',
-  legendary: 'Truyền Thuyết',
+  legendary: 'Huyền Thoại',
 };
 
 const FOCUS_RING =
@@ -85,8 +94,9 @@ const FOCUS_RING =
 function toIconRarity(rarity?: RarityTier): Rarity {
   if (rarity === 'legendary') return 'legendary';
   if (rarity === 'epic') return 'epic';
-  if (rarity === 'rare') return 'rare';
-  return 'common';
+  if (rarity === 'advanced' || rarity === 'rare') return 'advanced';
+  if (rarity === 'intermediate') return 'intermediate';
+  return 'basic';
 }
 
 function isGearSlot(slot: string): slot is GearSlot {

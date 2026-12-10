@@ -15,7 +15,10 @@ const STAT_KEYS = Object.keys(AFFIX_META) as AffixStatKey[];
 
 const TIER_MULTIPLIER: Record<RarityTier, number> = {
   common: 0.45,
+  basic: 0.45,
+  intermediate: 0.58,
   rare: 0.7,
+  advanced: 0.72,
   epic: 0.9,
   legendary: 1.15,
 };

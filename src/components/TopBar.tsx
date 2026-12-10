@@ -1,5 +1,23 @@
-import React from 'react';
-import { BarChart3, Cloud, Download, Flame, Sparkles, Ticket } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Anvil,
+  BarChart3,
+  BookMarked,
+  BookOpen,
+  CalendarClock,
+  Castle,
+  ChevronDown,
+  Cloud,
+  Compass,
+  Download,
+  Flame,
+  LineChart,
+  Skull,
+  Sparkles,
+  Swords,
+  Ticket,
+  TowerControl,
+} from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -7,7 +25,11 @@ interface TopBarProps {
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
   onOpenCustomDungeon?: () => void;
+  onOpenTower?: () => void;
+  onOpenBossRush?: () => void;
   onOpenGachaAltar?: () => void;
+  onOpenEncyclopedia?: () => void;
+  discoveredItemsCount?: number;
   summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
   onOpenCloudSync: () => void;
@@ -21,14 +43,21 @@ interface TopBarProps {
   onInstallPwa?: () => void;
 }
 
-const NAV_ITEMS: { view: GameView; label: string }[] = [
-  { view: 'MAP', label: 'Bản đồ' },
-  { view: 'DAILY_DUNGEON', label: 'Hầm Ngục' },
-  { view: 'TOWN', label: 'Thị Trấn' },
-  { view: 'FORGE', label: 'Trang bị' },
-  { view: 'LEXICON', label: 'Sổ từ vựng' },
-  { view: 'ANALYTICS', label: 'Thống kê' },
-];
+interface ActiveViewMeta {
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const ACTIVE_VIEW_META: Record<GameView, ActiveViewMeta> = {
+  TITLE: { label: 'Menu', icon: Compass },
+  MAP: { label: 'Bản đồ', icon: Compass },
+  DAILY_DUNGEON: { label: 'Daily Dungeon', icon: CalendarClock },
+  TOWN: { label: 'Thị Trấn', icon: Castle },
+  BATTLE: { label: 'Chiến đấu', icon: Swords },
+  FORGE: { label: 'Trang bị', icon: Anvil },
+  LEXICON: { label: 'Sổ từ vựng', icon: BookMarked },
+  ANALYTICS: { label: 'Thống kê', icon: LineChart },
+};
 
 /** Icon loa 8-bit phong cách Pixel RPG (16x16 crisp edges) */
 const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
@@ -48,7 +77,6 @@ const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
     <rect x="7" y="3" width="2" height="10" />
     {muted ? (
       <>
-        {/* Pixel X mute mark */}
         <rect x="11" y="5" width="1" height="1" />
         <rect x="14" y="5" width="1" height="1" />
         <rect x="12" y="6" width="2" height="1" />
@@ -62,7 +90,6 @@ const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
       </>
     ) : (
       <>
-        {/* Pixel sound waves */}
         <rect x="11" y="6" width="1" height="4" />
         <rect x="13" y="4" width="1" height="2" />
         <rect x="14" y="6" width="1" height="4" />
@@ -72,12 +99,28 @@ const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
   </svg>
 );
 
+interface DropdownMenuItem {
+  id: string;
+  label: string;
+  desc: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accentClass: string;
+  active?: boolean;
+  badge?: string;
+  alertDot?: boolean;
+  onSelect: () => void;
+}
+
 export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
   onQuickBattle,
   onOpenCustomDungeon,
+  onOpenTower,
+  onOpenBossRush,
   onOpenGachaAltar,
+  onOpenEncyclopedia,
+  discoveredItemsCount = 0,
   summonTickets = 0,
   onOpenLearningAnalytics,
   onOpenCloudSync,
@@ -90,63 +133,378 @@ export const TopBar: React.FC<TopBarProps> = ({
   canInstallPwa = false,
   onInstallPwa,
 }) => {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
+  const lastHoverOpenTsRef = useRef<number>(0);
+
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutsidePointer = (e: PointerEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutsidePointer);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutsidePointer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  const handleMouseEnter = () => {
+    clearCloseTimer();
+    if (!menuOpen) {
+      lastHoverOpenTsRef.current = Date.now();
+      setMenuOpen(true);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    clearCloseTimer();
+    closeTimerRef.current = window.setTimeout(() => {
+      setMenuOpen(false);
+      closeTimerRef.current = null;
+    }, 160);
+  };
+
+  const handleToggleClick = () => {
+    clearCloseTimer();
+    // Tránh đóng nhầm khi PC vừa hover mở menu rồi bấm chuột ngay lập tức
+    if (menuOpen && Date.now() - lastHoverOpenTsRef.current < 250) {
+      return;
+    }
+    setMenuOpen((prev) => !prev);
+  };
+
+  const runAndClose = (action: () => void) => {
+    clearCloseTimer();
+    setMenuOpen(false);
+    action();
+  };
+
+  const activeMeta = ACTIVE_VIEW_META[activeView] ?? ACTIVE_VIEW_META.MAP;
+  const ActiveIcon = activeMeta.icon;
+  const hasTownAlert = claimableQuests > 0 || townAlerts > 0;
+
+  const adventureItems: DropdownMenuItem[] = [
+    {
+      id: 'map',
+      label: 'Bản đồ',
+      desc: 'Chiến dịch 3 chương (108 ải)',
+      icon: Compass,
+      accentClass: 'text-amber-300',
+      active: activeView === 'MAP',
+      onSelect: () => onNavigate('MAP'),
+    },
+    ...(onOpenCustomDungeon
+      ? [
+          {
+            id: 'ai_dungeon',
+            label: 'Hầm Ngục AI',
+            desc: 'Triệu hồi ải tự tạo bằng Gemini',
+            icon: Sparkles,
+            accentClass: 'text-emerald-300',
+            onSelect: onOpenCustomDungeon,
+          },
+        ]
+      : []),
+    {
+      id: 'daily_dungeon',
+      label: 'Daily Dungeon',
+      desc: 'Hầm ngục biến thể mỗi ngày',
+      icon: CalendarClock,
+      accentClass: 'text-cyan-300',
+      active: activeView === 'DAILY_DUNGEON',
+      onSelect: () => onNavigate('DAILY_DUNGEON'),
+    },
+    ...(onOpenTower
+      ? [
+          {
+            id: 'endless_tower',
+            label: 'Tháp Vô Tận',
+            desc: 'Leo tầng vô hạn & Lõi nâng cấp',
+            icon: TowerControl,
+            accentClass: 'text-violet-300',
+            onSelect: onOpenTower,
+          },
+        ]
+      : []),
+    ...(onOpenBossRush
+      ? [
+          {
+            id: 'boss_rush',
+            label: 'Boss Rush',
+            desc: 'Liên chiến 3 Đại Boss tốc độ',
+            icon: Skull,
+            accentClass: 'text-rose-300',
+            onSelect: onOpenBossRush,
+          },
+        ]
+      : []),
+    {
+      id: 'town',
+      label: 'Thị Trấn',
+      desc: 'Quảng trường, Bang hội & Đấu trường',
+      icon: Castle,
+      accentClass: 'text-orange-300',
+      active: activeView === 'TOWN',
+      alertDot: hasTownAlert,
+      onSelect: () => onNavigate('TOWN'),
+    },
+  ];
+
+  const systemItems: DropdownMenuItem[] = [
+    ...(onOpenEncyclopedia || onOpenGachaAltar
+      ? [
+          {
+            id: 'encyclopedia_300',
+            label: 'Bách Khoa 300 Món',
+            desc: 'Bộ sưu tập Gacha & Hợp Thành 5→1',
+            icon: BookOpen,
+            accentClass: 'text-amber-300',
+            badge: `${discoveredItemsCount}/300`,
+            onSelect: onOpenEncyclopedia ?? onOpenGachaAltar!,
+          },
+        ]
+      : []),
+    {
+      id: 'forge',
+      label: 'Trang bị & Lò Rèn',
+      desc: 'Cường hóa, Khảm ngọc & Kỹ năng',
+      icon: Anvil,
+      accentClass: 'text-sky-300',
+      active: activeView === 'FORGE',
+      onSelect: () => onNavigate('FORGE'),
+    },
+    {
+      id: 'lexicon',
+      label: 'Sổ Từ Vựng',
+      desc: 'Ôn tập SRS & Flashcard Blitz',
+      icon: BookMarked,
+      accentClass: 'text-emerald-300',
+      active: activeView === 'LEXICON',
+      onSelect: () => onNavigate('LEXICON'),
+    },
+    {
+      id: 'learning_analytics',
+      label: 'Phân Tích',
+      desc: 'Heatmap học tập & Từ hay sai',
+      icon: BarChart3,
+      accentClass: 'text-cyan-300',
+      onSelect: () => {
+        if (onOpenLearningAnalytics) {
+          onOpenLearningAnalytics();
+        } else {
+          onNavigate('ANALYTICS');
+        }
+      },
+    },
+    {
+      id: 'analytics_view',
+      label: 'Thống Kê',
+      desc: 'Hồ sơ kỹ năng & Lịch sử viết',
+      icon: LineChart,
+      accentClass: 'text-indigo-300',
+      active: activeView === 'ANALYTICS',
+      onSelect: () => onNavigate('ANALYTICS'),
+    },
+    {
+      id: 'cloud_save',
+      label: 'Cloud Save',
+      desc: 'Đồng bộ file lưu đa thiết bị',
+      icon: Cloud,
+      accentClass: 'text-sky-400',
+      onSelect: onOpenCloudSync,
+    },
+  ];
+
   return (
-    <header className="sticky top-0 z-30 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-5">
-        <button
-          type="button"
-          onClick={() => onNavigate('MAP')}
-          className="font-pixel text-base sm:text-xl tracking-wide text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
-        >
-          LexiQuest
-        </button>
+    <header className="sticky top-0 z-40 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+        {/* Left: Logo + Hover/Click 2-Column RPG Menu */}
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onNavigate('MAP')}
+            className="font-pixel text-xs sm:text-lg tracking-wide text-amber-400 hover:text-amber-300 uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            LEXIQUEST
+          </button>
 
-        <nav
-          aria-label="Điều hướng chính"
-          className="flex items-center gap-3.5 sm:gap-6 overflow-x-auto"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeView === item.view;
-            const showTownDot =
-              item.view === 'TOWN' && (claimableQuests > 0 || townAlerts > 0);
-            return (
-              <button
-                key={item.view}
-                type="button"
-                onClick={() => onNavigate(item.view)}
-                className={`relative py-2 text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-400 hover:text-slate-100'
+          <div
+            ref={menuContainerRef}
+            className="relative"
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={handleToggleClick}
+              className={`pixel-btn relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                menuOpen
+                  ? 'bg-[#262e47] border-amber-400 text-amber-200'
+                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#43507a] text-slate-100'
+              }`}
+            >
+              <ActiveIcon
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="max-w-[92px] sm:max-w-[140px] truncate">
+                {activeMeta.label}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-300 shrink-0 transition-transform duration-150 ${
+                  menuOpen ? 'rotate-180 text-amber-300' : ''
                 }`}
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  {item.label}
-                  {showTownDot && (
-                    <span className="w-2 h-2 rounded-full bg-rose-500 inline-block" />
-                  )}
-                </span>
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-[2px] h-[2px] bg-amber-400"
-                  />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+                aria-hidden="true"
+              />
+              {hasTownAlert && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-rose-500 border border-[#121624]"
+                />
+              )}
+            </button>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Hover-Safe Bridge Wrapper (pt-2 eliminates hover gap) */}
+            {menuOpen && (
+              <div
+                role="menu"
+                aria-label="Menu điều hướng LexiQuest"
+                className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[540px] z-50"
+              >
+                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-3 sm:p-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Column 1: Phiêu Lưu & Chiến Đấu */}
+                    <div className="space-y-1.5">
+                      <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-amber-300 border-b border-[#343e5c]">
+                        Phiêu Lưu &amp; Chiến Đấu
+                      </div>
+                      <div className="space-y-1">
+                        {adventureItems.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => runAndClose(item.onSelect)}
+                              className={`w-full text-left px-2.5 py-2 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                item.active
+                                  ? 'bg-[#262e47] border-amber-400/80 text-white'
+                                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-amber-400/60 text-slate-200'
+                              }`}
+                            >
+                              <div className="w-7 h-7 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
+                                <Icon className={`w-4 h-4 ${item.accentClass}`} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-xs font-bold truncate">
+                                    {item.label}
+                                  </span>
+                                  {item.alertDot && (
+                                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {item.desc}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Column 2: Kho Tàng & Hệ Thống */}
+                    <div className="space-y-1.5">
+                      <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-sky-300 border-b border-[#343e5c]">
+                        Kho Tàng &amp; Hệ Thống
+                      </div>
+                      <div className="space-y-1">
+                        {systemItems.map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              role="menuitem"
+                              onClick={() => runAndClose(item.onSelect)}
+                              className={`w-full text-left px-2.5 py-2 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                                item.active
+                                  ? 'bg-[#262e47] border-amber-400/80 text-white'
+                                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-sky-400/60 text-slate-200'
+                              }`}
+                            >
+                              <div className="w-7 h-7 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
+                                <Icon className={`w-4 h-4 ${item.accentClass}`} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="text-xs font-bold truncate">
+                                    {item.label}
+                                  </span>
+                                  {item.badge && (
+                                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-slate-400 truncate">
+                                  {item.desc}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Right: Compact Single-Row Action Bar (No Scrollbar) */}
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           {canInstallPwa && onInstallPwa && (
             <button
               type="button"
               onClick={onInstallPwa}
               title="Cài ứng dụng LexiQuest PWA lên thiết bị"
-              className="pixel-btn font-pixel inline-flex items-center gap-1.5 px-2.5 py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="pixel-btn font-pixel inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
-              <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Cài App</span>
+              <Download
+                className="w-3.5 h-3.5 text-amber-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden md:inline">Cài App</span>
             </button>
           )}
 
@@ -156,15 +514,17 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onToggleSfxMute}
               aria-pressed={!sfxMuted}
               aria-label={sfxMuted ? 'Bật âm thanh 8-bit' : 'Tắt âm thanh 8-bit'}
-              title={sfxMuted ? 'Bật âm thanh 8-bit (SFX)' : 'Tắt âm thanh 8-bit (SFX)'}
-              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              title={
+                sfxMuted ? 'Bật âm thanh 8-bit (SFX)' : 'Tắt âm thanh 8-bit (SFX)'
+              }
+              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 sfxMuted
                   ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
                   : 'bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-300'
               }`}
             >
               <PixelSpeakerIcon muted={sfxMuted} />
-              <span className="hidden xl:inline font-pixel text-[10px]">
+              <span className="hidden lg:inline font-pixel text-[10px]">
                 {sfxMuted ? 'TẮT' : '8-BIT'}
               </span>
             </button>
@@ -174,10 +534,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenDailyQuests}
             title="Nhiệm vụ ngày & Chuỗi lửa"
-            className="pixel-btn relative inline-flex items-center gap-1 px-2.5 py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn relative inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
-            <Flame className="w-4 h-4 text-orange-400" />
-            <span>{streakCount}</span>
+            <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400 shrink-0" />
+            <span className="font-mono-num">{streakCount}</span>
             {claimableQuests > 0 && (
               <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
                 {claimableQuests}
@@ -189,55 +549,24 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={onOpenGachaAltar}
-              title="Mở Đài Triệu Hồi Cổ Ngữ (Gacha)"
-              className="pixel-btn relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              title="Mở Đài Triệu Hồi 300 Cổ Vật (Gacha)"
+              className="pixel-btn relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
-              <Ticket className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Triệu Hồi</span>
+              <Ticket
+                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="hidden md:inline">Triệu Hồi</span>
               <span className="font-mono-num px-1 py-0.5 text-[10px] bg-amber-500/20 border border-amber-400/60 text-amber-200 leading-none">
                 {summonTickets}
               </span>
             </button>
           )}
 
-          {onOpenLearningAnalytics && (
-            <button
-              type="button"
-              onClick={onOpenLearningAnalytics}
-              title="Mở Bảng Phân Tích Học Tập (Heatmap & Từ Hay Sai)"
-              className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] border-cyan-400/60 text-cyan-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
-            >
-              <BarChart3 className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden sm:inline">Phân tích</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenCloudSync}
-            title="Cloud Save đa thiết bị (Supabase)"
-            className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-400 text-xs font-bold whitespace-nowrap cursor-pointer"
-          >
-            <Cloud className="w-4 h-4" />
-            <span className="hidden md:inline">Cloud Save</span>
-          </button>
-
-          {onOpenCustomDungeon && (
-            <button
-              type="button"
-              onClick={onOpenCustomDungeon}
-              title="Triệu hồi Hầm Ngục Tự Tạo bằng Gemini AI"
-              className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
-            >
-              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>Hầm Ngục AI</span>
-            </button>
-          )}
-
           <button
             type="button"
             onClick={onQuickBattle}
-            className="pixel-btn px-3 sm:px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-btn px-2.5 sm:px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             Vào trận
           </button>

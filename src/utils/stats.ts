@@ -15,7 +15,9 @@ import type {
 import { getTowerAugmentEffects } from './endlessTower';
 import { getCompanionPassives } from './companionsAndAchievements';
 import { computeForgeBonuses } from './forgeSystem';
+import { computeEncyclopediaBonuses } from './gachaSystem';
 import type { ForgeStatBonuses } from '../types/forge';
+import { normalizeGearRarity } from '../types/game';
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
   reflex_blade: {
     id: 'reflex_blade',
@@ -340,14 +342,17 @@ export function getGearStats(item: GearItem): { atk: number; hp: number; def: nu
 }
 
 export function getUpgradeCost(item: GearItem): { gold: number; shards: number } {
+  const normalized = normalizeGearRarity(item.rarity);
   const tierFactor =
-    item.rarity === 'legendary'
+    normalized === 'legendary'
       ? 2.1
-      : item.rarity === 'epic'
+      : normalized === 'epic'
         ? 1.6
-        : item.rarity === 'rare'
+        : normalized === 'advanced'
           ? 1.25
-          : 1;
+          : normalized === 'intermediate'
+            ? 1.12
+            : 1;
   const nextLv = item.upgradeLevel + 1;
   return {
     gold: Math.round(35 * nextLv * tierFactor),
@@ -506,6 +511,14 @@ export function computeHeroStats(
   perks.critDamageBonus += petPassives.critDamageBonus;
   perks.parryTimeBonusSec += petPassives.parryTimeBonusSec;
   perks.dodgeTimeBonusSec += petPassives.dodgeTimeBonusSec;
+  // 3.75. Thưởng vĩnh viễn từ Bách Khoa Vật Phẩm (30 / 80 / 150 / 250 / 300 món)
+  const encyclopediaBonuses = computeEncyclopediaBonuses(hero.discoveredItemIds);
+  bonusAtk += encyclopediaBonuses.bonusAtk;
+  bonusHp += encyclopediaBonuses.bonusHp;
+  bonusDef += encyclopediaBonuses.bonusDef;
+  perks.extraGoldPercent += encyclopediaBonuses.extraGoldPercent;
+  perks.critRateBonus += encyclopediaBonuses.critRateBonus;
+
   // 4. Lõi Nâng Cấp Tháp Vô Tận (nếu đang leo Tháp)
   const aug = getTowerAugmentEffects(activeTowerAugmentIds);
   bonusHp += aug.bonusHp;

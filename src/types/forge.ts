@@ -8,7 +8,14 @@ export type AffixStatKey =
   | 'goldBonus'
   | 'xpBonus';
 
-export type RarityTier = 'common' | 'rare' | 'epic' | 'legendary';
+export type RarityTier =
+  | 'common'
+  | 'rare'
+  | 'basic'
+  | 'intermediate'
+  | 'advanced'
+  | 'epic'
+  | 'legendary';
 
 export interface EquipmentAffix {
   id: string;

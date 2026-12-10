@@ -16,9 +16,37 @@ export type GearSlot = 'weapon' | 'helm' | 'armor' | 'relic';
 
 export type GearSetId = 'scholar' | 'clockwork' | 'obsidian' | 'mythic';
 
-export type GearRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export type GachaRarity =
+  | 'basic'
+  | 'intermediate'
+  | 'advanced'
+  | 'epic'
+  | 'legendary';
+
+export type LegacyGearRarity = 'common' | 'rare';
+
+export type GearRarity = GachaRarity | LegacyGearRarity;
 
 export type Rarity = GearRarity;
+
+export function normalizeGearRarity(rarity?: string | null): GachaRarity {
+  switch (rarity) {
+    case 'basic':
+    case 'common':
+      return 'basic';
+    case 'intermediate':
+      return 'intermediate';
+    case 'advanced':
+    case 'rare':
+      return 'advanced';
+    case 'epic':
+      return 'epic';
+    case 'legendary':
+      return 'legendary';
+    default:
+      return 'basic';
+  }
+}
 
 export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
@@ -77,7 +105,7 @@ export interface CompanionDefinition {
   id: CompanionId;
   nameVi: string;
   titleEn: string;
-  rarity: 'rare' | 'epic' | 'legendary';
+  rarity: 'advanced' | 'rare' | 'epic' | 'legendary';
   sprite: CompanionId;
   accentColor: string;
   perkLabelVi: string;
@@ -555,6 +583,8 @@ export interface HeroSaveState {
   ownedCompanions?: CompanionId[];
   equippedCompanion?: CompanionId | null;
   gachaHistory?: GachaHistoryEntry[];
+  discoveredItemIds?: string[];
+  gachaDuplicateCounts?: Partial<Record<GachaRarity, number>>;
   claimedAchievementIds?: string[];
   equippedTitleId?: string | null;
   guildCode?: string | null;

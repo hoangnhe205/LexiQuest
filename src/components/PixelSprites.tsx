@@ -335,20 +335,24 @@ export const GearPixelIcon: React.FC<{ slot: GearSlot; rarity: string; size?: nu
 }) => {
   const accent =
     rarity === 'legendary'
-      ? '#fbbf24'
+      ? '#f59e0b'
       : rarity === 'epic'
         ? '#a855f7'
-        : rarity === 'rare'
+        : rarity === 'advanced' || rarity === 'rare'
           ? '#38bdf8'
-          : '#94a3b8';
+          : rarity === 'intermediate'
+            ? '#10b981'
+            : '#94a3b8';
   const secondary =
     rarity === 'legendary'
-      ? '#fef9c3'
+      ? '#fef3c7'
       : rarity === 'epic'
         ? '#e9d5ff'
-        : rarity === 'rare'
+        : rarity === 'advanced' || rarity === 'rare'
           ? '#bae6fd'
-          : '#e2e8f0';
+          : rarity === 'intermediate'
+            ? '#a7f3d0'
+            : '#e2e8f0';
 
   return (
     <svg

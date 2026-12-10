@@ -1,50 +1,141 @@
-import { COMPANION_CATALOG, GEAR_CATALOG } from '../data/gameData';
+import { COMPANION_CATALOG } from '../data/gameData';
 import {
-  AFFIX_META,
-  GEM_META,
-  type GemItem,
-  type GemTier,
-  type GemType,
-} from '../types/forge';
-import type {
-  CompanionDefinition,
-  CompanionId,
-  GachaHistoryEntry,
-  GearItem,
-  GearRarity,
-  HeroSaveState,
+  GACHA_CATALOG_300,
+  GACHA_CATALOG_300_ID_SET,
+  GACHA_RARITY_META,
+  type GachaCatalogItem,
+} from '../data/gachaCatalog300';
+import type { GemItem } from '../types/forge';
+import {
+  normalizeGearRarity,
+  type CompanionDefinition,
+  type CompanionId,
+  type GachaHistoryEntry,
+  type GachaRarity,
+  type GearItem,
+  type HeroSaveState,
 } from '../types/game';
-import { createGem, ensureForgeFields } from './forgeSystem';
+import { ensureForgeFields } from './forgeSystem';
 
 export const SINGLE_PULL_GOLD_COST = 120;
 export const TEN_PULL_GOLD_COST = 1080;
-export const SOFT_PITY_START = 40;
-export const HARD_PITY_MAX = 50;
+export const SOFT_PITY_START = 45;
+export const HARD_PITY_MAX = 60;
 export const MAX_GACHA_HISTORY = 50;
+export const FUSION_REQUIRED_COUNT = 5;
 
-export const BASE_LEGENDARY_RATE = 0.025;
-export const SOFT_PITY_STEP = 0.075;
-export const EPIC_BASE_RATE = 0.1;
-export const RARE_BASE_RATE = 0.25;
+// 5-tier drop rates (sum = 100%)
+export const BASE_LEGENDARY_RATE = 0.01; // 1.0%
+export const EPIC_BASE_RATE = 0.065; // 6.5%
+export const ADVANCED_BASE_RATE = 0.165; // 16.5%
+export const INTERMEDIATE_BASE_RATE = 0.26; // 26.0%
+export const BASIC_BASE_RATE = 0.5; // 50.0%
+export const SOFT_PITY_STEP = 0.06; // +6.0% mỗi lượt từ lượt 45..59, lượt 60 = 100%
 
-export const DUPLICATE_SHARDS_REWARD: Record<'rare' | 'epic' | 'legendary', number> = {
-  rare: 4,
+export const DUPLICATE_SHARDS_REWARD: Record<GachaRarity, number> = {
+  basic: 1,
+  intermediate: 2,
+  advanced: 4,
   epic: 10,
   legendary: 25,
 };
 
-const GEM_TYPES: GemType[] = ['ruby', 'emerald', 'sapphire', 'topaz'];
-
-const RARITY_RANK: Record<GearRarity, number> = {
-  common: 0,
-  rare: 1,
-  epic: 2,
-  legendary: 3,
+export const FUSION_NEXT_RARITY: Partial<Record<GachaRarity, GachaRarity>> = {
+  basic: 'intermediate',
+  intermediate: 'advanced',
+  advanced: 'epic',
 };
+
+export const FUSABLE_RARITIES: GachaRarity[] = [
+  'basic',
+  'intermediate',
+  'advanced',
+];
+
+const RARITY_RANK: Record<GachaRarity, number> = {
+  basic: 0,
+  intermediate: 1,
+  advanced: 2,
+  epic: 3,
+  legendary: 4,
+};
+
+export interface EncyclopediaMilestone {
+  threshold: 30 | 80 | 150 | 250 | 300;
+  titleVi: string;
+  bonusAtk: number;
+  bonusHp: number;
+  bonusDef: number;
+  extraGoldPercent?: number;
+  critRateBonus?: number;
+  descriptionVi: string;
+}
+
+export const ENCYCLOPEDIA_MILESTONES: EncyclopediaMilestone[] = [
+  {
+    threshold: 30,
+    titleVi: 'Nhà Sưu Tầm Tập Sự',
+    bonusAtk: 4,
+    bonusHp: 20,
+    bonusDef: 2,
+    descriptionVi: '+4 ATK, +20 HP, +2 DEF vĩnh viễn',
+  },
+  {
+    threshold: 80,
+    titleVi: 'Thủ Thư Cổ Ngữ',
+    bonusAtk: 8,
+    bonusHp: 40,
+    bonusDef: 5,
+    extraGoldPercent: 0.05,
+    descriptionVi: '+8 ATK, +40 HP, +5 DEF, +5% Vàng vĩnh viễn',
+  },
+  {
+    threshold: 150,
+    titleVi: 'Bậc Thầy Kho Tàng',
+    bonusAtk: 14,
+    bonusHp: 70,
+    bonusDef: 8,
+    critRateBonus: 0.03,
+    descriptionVi: '+14 ATK, +70 HP, +8 DEF, +3% Chí Mạng vĩnh viễn',
+  },
+  {
+    threshold: 250,
+    titleVi: 'Đại Học Giả Lexiconia',
+    bonusAtk: 22,
+    bonusHp: 110,
+    bonusDef: 12,
+    extraGoldPercent: 0.1,
+    critRateBonus: 0.05,
+    descriptionVi: '+22 ATK, +110 HP, +12 DEF, +10% Vàng, +5% Chí Mạng vĩnh viễn',
+  },
+  {
+    threshold: 300,
+    titleVi: 'Toàn Tri Cổ Vật (300/300)',
+    bonusAtk: 35,
+    bonusHp: 180,
+    bonusDef: 20,
+    extraGoldPercent: 0.15,
+    critRateBonus: 0.08,
+    descriptionVi: '+35 ATK, +180 HP, +20 DEF, +15% Vàng, +8% Chí Mạng vĩnh viễn',
+  },
+];
+
+export interface EncyclopediaBonusSummary {
+  discoveredCount: number;
+  totalCount: number;
+  progressPercent: number;
+  unlockedMilestones: EncyclopediaMilestone[];
+  nextMilestone: EncyclopediaMilestone | null;
+  bonusAtk: number;
+  bonusHp: number;
+  bonusDef: number;
+  extraGoldPercent: number;
+  critRateBonus: number;
+}
 
 export interface GachaPullResultItem {
   id: string;
-  rarity: GearRarity;
+  rarity: GachaRarity;
   rewardType: 'gear' | 'companion' | 'gem' | 'scrolls' | 'shards';
   itemId?: string;
   nameVi: string;
@@ -54,6 +145,7 @@ export interface GachaPullResultItem {
   gem?: GemItem;
   quantity?: number;
   isDuplicate: boolean;
+  isNewlyDiscovered: boolean;
   duplicateShards: number;
 }
 
@@ -62,7 +154,25 @@ export interface GachaPullOutcome {
   error?: string;
   nextState: HeroSaveState;
   results: GachaPullResultItem[];
-  highestRarity: GearRarity;
+  highestRarity: GachaRarity;
+}
+
+export interface FusionMaterialSummary {
+  sourceRarity: GachaRarity;
+  targetRarity: GachaRarity | null;
+  duplicateCount: number;
+  surplusInventoryCount: number;
+  totalAvailable: number;
+  canFuse: boolean;
+}
+
+export interface GachaFusionOutcome {
+  ok: boolean;
+  error?: string;
+  nextState: HeroSaveState;
+  resultItem?: GachaPullResultItem;
+  consumedDuplicates: number;
+  consumedInventoryIds: string[];
 }
 
 export interface EquippedCompanionPerks {
@@ -97,10 +207,82 @@ function pickFromArray<T>(items: T[], rng: () => number): T {
 }
 
 /**
+ * Chuẩn hóa danh sách ID vật phẩm đã khám phá trong Bách Khoa 300 Món.
+ */
+export function normalizeDiscoveredItemIds(
+  savedIds?: string[],
+  inventory?: GearItem[]
+): string[] {
+  const result = new Set<string>();
+  if (Array.isArray(savedIds)) {
+    for (const id of savedIds) {
+      if (typeof id === 'string' && GACHA_CATALOG_300_ID_SET.has(id)) {
+        result.add(id);
+      }
+    }
+  }
+  if (Array.isArray(inventory)) {
+    for (const item of inventory) {
+      if (item && GACHA_CATALOG_300_ID_SET.has(item.id)) {
+        result.add(item.id);
+      }
+    }
+  }
+  return Array.from(result);
+}
+
+/**
+ * Tính chỉ số cộng thêm vĩnh viễn từ Bách Khoa Vật Phẩm theo các mốc 30 / 80 / 150 / 250 / 300.
+ */
+export function computeEncyclopediaBonuses(
+  discoveredItemIds?: string[]
+): EncyclopediaBonusSummary {
+  const validIds = normalizeDiscoveredItemIds(discoveredItemIds);
+  const discoveredCount = validIds.length;
+  const totalCount = GACHA_CATALOG_300.length;
+
+  const unlockedMilestones = ENCYCLOPEDIA_MILESTONES.filter(
+    (m) => discoveredCount >= m.threshold
+  );
+  const nextMilestone =
+    ENCYCLOPEDIA_MILESTONES.find((m) => discoveredCount < m.threshold) ?? null;
+
+  let bonusAtk = 0;
+  let bonusHp = 0;
+  let bonusDef = 0;
+  let extraGoldPercent = 0;
+  let critRateBonus = 0;
+
+  for (const m of unlockedMilestones) {
+    bonusAtk += m.bonusAtk;
+    bonusHp += m.bonusHp;
+    bonusDef += m.bonusDef;
+    extraGoldPercent += m.extraGoldPercent ?? 0;
+    critRateBonus += m.critRateBonus ?? 0;
+  }
+
+  return {
+    discoveredCount,
+    totalCount,
+    progressPercent: Math.min(
+      100,
+      Number(((discoveredCount / Math.max(1, totalCount)) * 100).toFixed(1))
+    ),
+    unlockedMilestones,
+    nextMilestone,
+    bonusAtk,
+    bonusHp,
+    bonusDef,
+    extraGoldPercent: Number(extraGoldPercent.toFixed(4)),
+    critRateBonus: Number(critRateBonus.toFixed(4)),
+  };
+}
+
+/**
  * Tỉ lệ rơi Huyền Thoại theo số lượt bảo hiểm hiện tại (pityCount):
- * - pityCount < 39 (lượt 1..39): 2.5% (0.025)
- * - pityCount >= 39 (từ lượt 40 trở đi - Soft Pity): +7.5% (0.075) mỗi lượt
- * - pityCount >= 49 (lượt 50 - Hard Pity): 100% (1)
+ * - pityCount < 44 (lượt 1..44): 1.0% (0.01)
+ * - pityCount 44..58 (lượt 45..59 - Soft Pity): +6.0% mỗi lượt (7% -> 91%)
+ * - pityCount >= 59 (lượt 60 - Hard Pity): 100% (1) chắc chắn nổ 1 trong 2 món Huyền Thoại
  */
 export function getLegendaryRate(pityCount: number): number {
   const safePity = Number.isFinite(pityCount) ? Math.floor(pityCount) : 0;
@@ -111,81 +293,58 @@ export function getLegendaryRate(pityCount: number): number {
     return BASE_LEGENDARY_RATE;
   }
   const softSteps = safePity - (SOFT_PITY_START - 2);
-  return Number(Math.min(1, BASE_LEGENDARY_RATE + softSteps * SOFT_PITY_STEP).toFixed(4));
+  return Number(
+    Math.min(1, BASE_LEGENDARY_RATE + softSteps * SOFT_PITY_STEP).toFixed(4)
+  );
 }
 
-function rollSingleRarity(
+export function rollSingleRarity(
   pityCount: number,
-  forceAtLeastRare: boolean,
+  forceAtLeastAdvanced: boolean,
   rng: () => number
-): GearRarity {
+): GachaRarity {
   const legendaryRate = getLegendaryRate(pityCount);
   const r = clampUnit(rng());
 
-  let rarity: GearRarity;
+  let rarity: GachaRarity;
   if (r < legendaryRate) {
     rarity = 'legendary';
   } else if (r < legendaryRate + EPIC_BASE_RATE) {
     rarity = 'epic';
-  } else if (r < legendaryRate + EPIC_BASE_RATE + RARE_BASE_RATE) {
-    rarity = 'rare';
+  } else if (r < legendaryRate + EPIC_BASE_RATE + ADVANCED_BASE_RATE) {
+    rarity = 'advanced';
+  } else if (
+    r <
+    legendaryRate + EPIC_BASE_RATE + ADVANCED_BASE_RATE + INTERMEDIATE_BASE_RATE
+  ) {
+    rarity = 'intermediate';
   } else {
-    rarity = 'common';
+    rarity = 'basic';
   }
 
-  if (forceAtLeastRare && rarity === 'common') {
-    return 'rare';
+  if (
+    forceAtLeastAdvanced &&
+    (rarity === 'basic' || rarity === 'intermediate')
+  ) {
+    return 'advanced';
   }
   return rarity;
 }
 
-type PoolCandidate =
-  | { kind: 'gear'; item: GearItem }
-  | { kind: 'companion'; item: CompanionDefinition }
-  | { kind: 'gem'; tier: GemTier }
-  | { kind: 'scrolls'; quantity: number }
-  | { kind: 'shards'; quantity: number };
+const POOL_BY_RARITY: Record<GachaRarity, GachaCatalogItem[]> = {
+  basic: GACHA_CATALOG_300.filter((item) => item.rarity === 'basic'),
+  intermediate: GACHA_CATALOG_300.filter((item) => item.rarity === 'intermediate'),
+  advanced: GACHA_CATALOG_300.filter((item) => item.rarity === 'advanced'),
+  epic: GACHA_CATALOG_300.filter((item) => item.rarity === 'epic'),
+  legendary: GACHA_CATALOG_300.filter((item) => item.rarity === 'legendary'),
+};
 
-function buildPoolForRarity(rarity: GearRarity): PoolCandidate[] {
-  if (rarity === 'legendary') {
-    const gears = GEAR_CATALOG.filter((g) => g.rarity === 'legendary').map(
-      (item): PoolCandidate => ({ kind: 'gear', item })
-    );
-    const companions = COMPANION_CATALOG.filter((c) => c.rarity === 'legendary').map(
-      (item): PoolCandidate => ({ kind: 'companion', item })
-    );
-    return [...gears, ...companions];
-  }
-
-  if (rarity === 'epic') {
-    const gears = GEAR_CATALOG.filter((g) => g.rarity === 'epic').map(
-      (item): PoolCandidate => ({ kind: 'gear', item })
-    );
-    const companions = COMPANION_CATALOG.filter((c) => c.rarity === 'epic').map(
-      (item): PoolCandidate => ({ kind: 'companion', item })
-    );
-    return [...gears, ...companions, { kind: 'gem', tier: 3 }];
-  }
-
-  if (rarity === 'rare') {
-    const gears = GEAR_CATALOG.filter((g) => g.rarity === 'rare').map(
-      (item): PoolCandidate => ({ kind: 'gear', item })
-    );
-    const companions = COMPANION_CATALOG.filter((c) => c.rarity === 'rare').map(
-      (item): PoolCandidate => ({ kind: 'companion', item })
-    );
-    return [...gears, ...companions, { kind: 'gem', tier: 2 }];
-  }
-
-  return [
-    { kind: 'gem', tier: 1 },
-    { kind: 'scrolls', quantity: 2 },
-    { kind: 'shards', quantity: 3 },
-  ];
+export function getGachaPoolByRarity(rarity: GachaRarity): GachaCatalogItem[] {
+  return POOL_BY_RARITY[rarity];
 }
 
 /**
- * Thực thi lượt triệu hồi x1 hoặc x10 (thuần hàm, không mutate state đầu vào).
+ * Thực thi lượt triệu hồi x1 hoặc x10 từ kho 300 vật phẩm (thuần hàm, không mutate state đầu vào).
  */
 export function executeGachaPull(
   state: HeroSaveState,
@@ -202,7 +361,7 @@ export function executeGachaPull(
       error: `Không đủ Cuộn Triệu Hồi! Cần ${count} cuộn (hiện có ${currentTickets}).`,
       nextState: state,
       results: [],
-      highestRarity: 'common',
+      highestRarity: 'basic',
     };
   }
 
@@ -212,28 +371,33 @@ export function executeGachaPull(
       error: `Không đủ Vàng! Cần ${goldCost} Vàng (hiện có ${state.gold}).`,
       nextState: state,
       results: [],
-      highestRarity: 'common',
+      highestRarity: 'basic',
     };
   }
 
-  let nextTickets = payment === 'ticket' ? currentTickets - count : currentTickets;
-  let nextGold = payment === 'gold' ? state.gold - goldCost : state.gold;
+  const nextTickets =
+    payment === 'ticket' ? currentTickets - count : currentTickets;
+  const nextGold = payment === 'gold' ? state.gold - goldCost : state.gold;
   let nextRuneShards = state.runeShards;
-  let nextHintScrolls = state.hintScrolls;
   let nextPity = Math.max(0, state.gachaPityCount ?? 0);
   const nextInventory: GearItem[] = [...state.inventory];
-  const nextGems: GemItem[] = [...(state.gems ?? [])];
-  const nextOwnedCompanions: CompanionId[] = [...(state.ownedCompanions ?? [])];
+  const discoveredSet = new Set<string>(
+    normalizeDiscoveredItemIds(state.discoveredItemIds, state.inventory)
+  );
+  const nextDuplicateCounts: Partial<Record<GachaRarity, number>> = {
+    ...(state.gachaDuplicateCounts ?? {}),
+  };
   const newHistoryEntries: GachaHistoryEntry[] = [];
   const results: GachaPullResultItem[] = [];
 
-  let highestRarity: GearRarity = 'common';
-  let hasAtLeastRareInBatch = false;
+  let highestRarity: GachaRarity = 'basic';
+  let hasAtLeastAdvancedInBatch = false;
   const nowBase = Date.now();
 
   for (let i = 0; i < count; i += 1) {
-    const forceAtLeastRare = count === 10 && i === 9 && !hasAtLeastRareInBatch;
-    const rarity = rollSingleRarity(nextPity, forceAtLeastRare, rng);
+    const forceAtLeastAdvanced =
+      count === 10 && i === 9 && !hasAtLeastAdvancedInBatch;
+    const rarity = rollSingleRarity(nextPity, forceAtLeastAdvanced, rng);
 
     if (rarity === 'legendary') {
       nextPity = 0;
@@ -241,127 +405,53 @@ export function executeGachaPull(
       nextPity += 1;
     }
 
-    if (rarity !== 'common') {
-      hasAtLeastRareInBatch = true;
+    if (RARITY_RANK[rarity] >= RARITY_RANK.advanced) {
+      hasAtLeastAdvancedInBatch = true;
     }
     if (RARITY_RANK[rarity] > RARITY_RANK[highestRarity]) {
       highestRarity = rarity;
     }
 
-    const pool = buildPoolForRarity(rarity);
+    const pool = getGachaPoolByRarity(rarity);
     const picked = pickFromArray(pool, rng);
     const pullId = nextPullId('gacha');
 
+    const wasDiscovered = discoveredSet.has(picked.id);
+    discoveredSet.add(picked.id);
+    const isNewlyDiscovered = !wasDiscovered;
+
+    const alreadyOwned = nextInventory.some((g) => g.id === picked.id);
+
     let resultItem: GachaPullResultItem;
-
-    if (picked.kind === 'gear') {
-      const alreadyOwned = nextInventory.some((g) => g.id === picked.item.id);
-      const dupRarity: 'rare' | 'epic' | 'legendary' =
-        picked.item.rarity === 'legendary'
-          ? 'legendary'
-          : picked.item.rarity === 'epic'
-            ? 'epic'
-            : 'rare';
-
-      if (alreadyOwned) {
-        const shards = DUPLICATE_SHARDS_REWARD[dupRarity];
-        nextRuneShards += shards;
-        resultItem = {
-          id: pullId,
-          rarity,
-          rewardType: 'gear',
-          itemId: picked.item.id,
-          nameVi: picked.item.nameVi,
-          subtitleVi: `Trang bị · Tách trùng +${shards} Mảnh Cổ Ngữ`,
-          gear: picked.item,
-          isDuplicate: true,
-          duplicateShards: shards,
-        };
-      } else {
-        const forgedGear = ensureForgeFields({ ...picked.item });
-        nextInventory.push(forgedGear);
-        resultItem = {
-          id: pullId,
-          rarity,
-          rewardType: 'gear',
-          itemId: forgedGear.id,
-          nameVi: forgedGear.nameVi,
-          subtitleVi: forgedGear.perkLabelVi,
-          gear: forgedGear,
-          isDuplicate: false,
-          duplicateShards: 0,
-        };
-      }
-    } else if (picked.kind === 'companion') {
-      const alreadyOwned = nextOwnedCompanions.includes(picked.item.id);
-      if (alreadyOwned) {
-        const shards = DUPLICATE_SHARDS_REWARD[picked.item.rarity];
-        nextRuneShards += shards;
-        resultItem = {
-          id: pullId,
-          rarity,
-          rewardType: 'companion',
-          itemId: picked.item.id,
-          nameVi: picked.item.nameVi,
-          subtitleVi: `Linh Thú · Tách trùng +${shards} Mảnh Cổ Ngữ`,
-          companion: picked.item,
-          isDuplicate: true,
-          duplicateShards: shards,
-        };
-      } else {
-        nextOwnedCompanions.push(picked.item.id);
-        resultItem = {
-          id: pullId,
-          rarity,
-          rewardType: 'companion',
-          itemId: picked.item.id,
-          nameVi: picked.item.nameVi,
-          subtitleVi: picked.item.perkLabelVi,
-          companion: picked.item,
-          isDuplicate: false,
-          duplicateShards: 0,
-        };
-      }
-    } else if (picked.kind === 'gem') {
-      const gemType = pickFromArray(GEM_TYPES, rng);
-      const gem = createGem(gemType, picked.tier);
-      nextGems.push(gem);
-      const meta = GEM_META[gemType];
-      const affixMeta = AFFIX_META[meta.stat];
-      const gemVal = meta.tierValues[picked.tier];
+    if (alreadyOwned) {
+      const shards = DUPLICATE_SHARDS_REWARD[rarity];
+      nextRuneShards += shards;
+      nextDuplicateCounts[rarity] = (nextDuplicateCounts[rarity] ?? 0) + 1;
       resultItem = {
         id: pullId,
         rarity,
-        rewardType: 'gem',
-        itemId: gem.id,
-        nameVi: `${meta.name} Cấp ${picked.tier}`,
-        subtitleVi: `Ngọc Khảm · +${gemVal}${affixMeta.suffix} ${affixMeta.label}`,
-        gem,
-        isDuplicate: false,
-        duplicateShards: 0,
-      };
-    } else if (picked.kind === 'scrolls') {
-      nextHintScrolls += picked.quantity;
-      resultItem = {
-        id: pullId,
-        rarity,
-        rewardType: 'scrolls',
-        nameVi: `+${picked.quantity} Cuộn Gợi Ý`,
-        subtitleVi: 'Vật phẩm hỗ trợ trong chiến đấu',
-        quantity: picked.quantity,
-        isDuplicate: false,
-        duplicateShards: 0,
+        rewardType: 'gear',
+        itemId: picked.id,
+        nameVi: picked.nameVi,
+        subtitleVi: `Trùng · +1 Phôi Hợp Thành & +${shards} Mảnh Cổ Ngữ`,
+        gear: picked,
+        isDuplicate: true,
+        isNewlyDiscovered,
+        duplicateShards: shards,
       };
     } else {
-      nextRuneShards += picked.quantity;
+      const forgedGear = ensureForgeFields({ ...picked });
+      nextInventory.push(forgedGear);
       resultItem = {
         id: pullId,
         rarity,
-        rewardType: 'shards',
-        nameVi: `+${picked.quantity} Mảnh Cổ Ngữ`,
-        subtitleVi: 'Nguyên liệu cường hóa & tẩy dòng Lò Rèn',
-        quantity: picked.quantity,
+        rewardType: 'gear',
+        itemId: forgedGear.id,
+        nameVi: forgedGear.nameVi,
+        subtitleVi: forgedGear.perkLabelVi,
+        gear: forgedGear,
         isDuplicate: false,
+        isNewlyDiscovered,
         duplicateShards: 0,
       };
     }
@@ -375,26 +465,28 @@ export function executeGachaPull(
       itemId: resultItem.itemId,
       nameVi: resultItem.nameVi,
       isDuplicate: resultItem.isDuplicate,
-      duplicateShards: resultItem.duplicateShards > 0 ? resultItem.duplicateShards : undefined,
-      quantity: resultItem.quantity,
+      duplicateShards:
+        resultItem.duplicateShards > 0 ? resultItem.duplicateShards : undefined,
     });
   }
 
   const prevHistory = state.gachaHistory ?? [];
-  const nextHistory = [...newHistoryEntries, ...prevHistory].slice(0, MAX_GACHA_HISTORY);
+  const nextHistory = [...newHistoryEntries, ...prevHistory].slice(
+    0,
+    MAX_GACHA_HISTORY
+  );
 
   const nextState: HeroSaveState = {
     ...state,
     gold: nextGold,
     runeShards: nextRuneShards,
-    hintScrolls: nextHintScrolls,
     inventory: nextInventory,
-    gems: nextGems,
     summonTickets: nextTickets,
     gachaPityCount: nextPity,
     gachaTotalPulls: (state.gachaTotalPulls ?? 0) + count,
-    ownedCompanions: nextOwnedCompanions,
     gachaHistory: nextHistory,
+    discoveredItemIds: Array.from(discoveredSet),
+    gachaDuplicateCounts: nextDuplicateCounts,
   };
 
   return {
@@ -402,6 +494,199 @@ export function executeGachaPull(
     nextState,
     results,
     highestRarity,
+  };
+}
+
+function getSurplusInventoryForRarity(
+  state: HeroSaveState,
+  sourceRarity: GachaRarity
+): GearItem[] {
+  const equippedIds = new Set(
+    Object.values(state.equipped).filter((id): id is string => Boolean(id))
+  );
+  return state.inventory
+    .filter(
+      (item) =>
+        normalizeGearRarity(item.rarity) === sourceRarity &&
+        !equippedIds.has(item.id)
+    )
+    .sort((a, b) => {
+      if (a.upgradeLevel !== b.upgradeLevel) {
+        return a.upgradeLevel - b.upgradeLevel;
+      }
+      const powerA = a.baseAtk + a.baseHp + a.baseDef;
+      const powerB = b.baseAtk + b.baseHp + b.baseDef;
+      return powerA - powerB;
+    });
+}
+
+/**
+ * Thống kê số lượng món trùng/dư đủ điều kiện Hợp Thành 5→1 theo bậc.
+ */
+export function getFusionMaterialSummary(
+  state: HeroSaveState,
+  sourceRarity: GachaRarity
+): FusionMaterialSummary {
+  const targetRarity = FUSION_NEXT_RARITY[sourceRarity] ?? null;
+  const duplicateCount = Math.max(
+    0,
+    Math.floor(state.gachaDuplicateCounts?.[sourceRarity] ?? 0)
+  );
+  const surplusInventoryCount = getSurplusInventoryForRarity(
+    state,
+    sourceRarity
+  ).length;
+  const totalAvailable = duplicateCount + surplusInventoryCount;
+
+  return {
+    sourceRarity,
+    targetRarity,
+    duplicateCount,
+    surplusInventoryCount,
+    totalAvailable,
+    canFuse: Boolean(targetRarity) && totalAvailable >= FUSION_REQUIRED_COUNT,
+  };
+}
+
+/**
+ * Hợp Thành 5→1: đổi 5 món trùng/dư cùng bậc thành 1 món bậc kế tiếp (tối đa lên Epic).
+ * Không bao giờ tiêu thụ trang bị đang mặc và luôn bảo toàn tiến độ Bách Khoa đã mở khóa.
+ */
+export function executeGachaFusion(
+  state: HeroSaveState,
+  sourceRarity: GachaRarity,
+  rng: () => number = Math.random
+): GachaFusionOutcome {
+  const targetRarity = FUSION_NEXT_RARITY[sourceRarity];
+  if (!targetRarity) {
+    return {
+      ok: false,
+      error: 'Hợp Thành 5→1 chỉ hỗ trợ nâng bậc tối đa lên Sử Thi (Epic).',
+      nextState: state,
+      consumedDuplicates: 0,
+      consumedInventoryIds: [],
+    };
+  }
+
+  const duplicateCount = Math.max(
+    0,
+    Math.floor(state.gachaDuplicateCounts?.[sourceRarity] ?? 0)
+  );
+  const surplusItems = getSurplusInventoryForRarity(state, sourceRarity);
+  const totalAvailable = duplicateCount + surplusItems.length;
+
+  if (totalAvailable < FUSION_REQUIRED_COUNT) {
+    const label = GACHA_RARITY_META[sourceRarity].labelVi;
+    return {
+      ok: false,
+      error: `Cần đủ ${FUSION_REQUIRED_COUNT} món trùng/dư bậc ${label} để Hợp Thành (hiện có ${totalAvailable}/${FUSION_REQUIRED_COUNT}).`,
+      nextState: state,
+      consumedDuplicates: 0,
+      consumedInventoryIds: [],
+    };
+  }
+
+  const consumedDuplicates = Math.min(duplicateCount, FUSION_REQUIRED_COUNT);
+  const neededFromInventory = FUSION_REQUIRED_COUNT - consumedDuplicates;
+  const consumedInventoryIds = surplusItems
+    .slice(0, neededFromInventory)
+    .map((item) => item.id);
+  const removeSet = new Set(consumedInventoryIds);
+
+  const nextInventory = state.inventory.filter(
+    (item) => !removeSet.has(item.id)
+  );
+  const nextDuplicateCounts: Partial<Record<GachaRarity, number>> = {
+    ...(state.gachaDuplicateCounts ?? {}),
+    [sourceRarity]: duplicateCount - consumedDuplicates,
+  };
+
+  const discoveredSet = new Set<string>(
+    normalizeDiscoveredItemIds(state.discoveredItemIds, state.inventory)
+  );
+
+  // Ưu tiên món bậc kế tiếp chưa có trong Bách Khoa để phần thưởng Hợp Thành hấp dẫn hơn
+  const targetPool = getGachaPoolByRarity(targetRarity);
+  const undiscoveredTargetPool = targetPool.filter(
+    (item) => !discoveredSet.has(item.id)
+  );
+  const candidatePool =
+    undiscoveredTargetPool.length > 0 ? undiscoveredTargetPool : targetPool;
+  const craftedTemplate = pickFromArray(candidatePool, rng);
+
+  const wasDiscovered = discoveredSet.has(craftedTemplate.id);
+  discoveredSet.add(craftedTemplate.id);
+  const isNewlyDiscovered = !wasDiscovered;
+
+  let nextRuneShards = state.runeShards;
+  const alreadyOwned = nextInventory.some((g) => g.id === craftedTemplate.id);
+  const pullId = nextPullId('fusion');
+
+  let resultItem: GachaPullResultItem;
+  if (alreadyOwned) {
+    const shards = DUPLICATE_SHARDS_REWARD[targetRarity];
+    nextRuneShards += shards;
+    nextDuplicateCounts[targetRarity] =
+      (nextDuplicateCounts[targetRarity] ?? 0) + 1;
+    resultItem = {
+      id: pullId,
+      rarity: targetRarity,
+      rewardType: 'gear',
+      itemId: craftedTemplate.id,
+      nameVi: craftedTemplate.nameVi,
+      subtitleVi: `Hợp Thành 5→1 (Trùng) · +1 Phôi & +${shards} Mảnh Cổ Ngữ`,
+      gear: craftedTemplate,
+      isDuplicate: true,
+      isNewlyDiscovered,
+      duplicateShards: shards,
+    };
+  } else {
+    const forgedGear = ensureForgeFields({ ...craftedTemplate });
+    nextInventory.push(forgedGear);
+    resultItem = {
+      id: pullId,
+      rarity: targetRarity,
+      rewardType: 'gear',
+      itemId: forgedGear.id,
+      nameVi: forgedGear.nameVi,
+      subtitleVi: `Hợp Thành 5→1 · ${forgedGear.perkLabelVi}`,
+      gear: forgedGear,
+      isDuplicate: false,
+      isNewlyDiscovered,
+      duplicateShards: 0,
+    };
+  }
+
+  const historyEntry: GachaHistoryEntry = {
+    id: pullId,
+    timestamp: Date.now(),
+    rarity: targetRarity,
+    rewardType: 'gear',
+    itemId: craftedTemplate.id,
+    nameVi: `[Hợp Thành] ${craftedTemplate.nameVi}`,
+    isDuplicate: resultItem.isDuplicate,
+    duplicateShards:
+      resultItem.duplicateShards > 0 ? resultItem.duplicateShards : undefined,
+  };
+
+  const nextState: HeroSaveState = {
+    ...state,
+    runeShards: nextRuneShards,
+    inventory: nextInventory,
+    discoveredItemIds: Array.from(discoveredSet),
+    gachaDuplicateCounts: nextDuplicateCounts,
+    gachaHistory: [historyEntry, ...(state.gachaHistory ?? [])].slice(
+      0,
+      MAX_GACHA_HISTORY
+    ),
+  };
+
+  return {
+    ok: true,
+    nextState,
+    resultItem,
+    consumedDuplicates,
+    consumedInventoryIds,
   };
 }
 

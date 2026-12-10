@@ -4697,9 +4697,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         ? 'Huyền Thoại'
                         : outcome.droppedItem.rarity === 'epic'
                           ? 'Sử Thi'
-                          : outcome.droppedItem.rarity === 'rare'
-                            ? 'Hiếm'
-                            : 'Thường'}
+                          : outcome.droppedItem.rarity === 'advanced' ||
+                              outcome.droppedItem.rarity === 'rare'
+                            ? 'Cao Cấp'
+                            : outcome.droppedItem.rarity === 'intermediate'
+                              ? 'Trung Cấp'
+                              : 'Sơ Cấp'}
                     </div>
                     <div className="font-semibold text-white truncate">
                       {outcome.droppedItem.nameVi}

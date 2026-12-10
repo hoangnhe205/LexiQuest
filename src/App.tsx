@@ -18,7 +18,7 @@ import { DailyDungeonView } from './components/DailyDungeonView';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndingChoiceModal } from './components/EndingChoiceModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
-import { GachaAltarModal } from './components/GachaAltarModal';
+import { GachaAltarModal, type GachaAltarTab } from './components/GachaAltarModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
 import { GoalTrackModal } from './components/GoalTrackModal';
 import { GuildModal } from './components/GuildModal';
@@ -51,21 +51,24 @@ import {
 } from './data/cutscenes';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import { ENDING_CHOICES, hasCompletedMainStory } from './data/loreDiaries';
-import type {
-  BlitzCompletionPayload,
-  BlitzRewardOutcome,
-  BossRushAugmentId,
-  ChapterId,
-  CompanionId,
-  CutsceneId,
-  EncounterNode,
-  EndingId,
-  GameView,
-  GoalTrackId,
-  HeroClassId,
-  HeroSaveState,
-  LegacyCompanionId,
+import {
+  normalizeGearRarity,
+  type BlitzCompletionPayload,
+  type BlitzRewardOutcome,
+  type BossRushAugmentId,
+  type ChapterId,
+  type CompanionId,
+  type CutsceneId,
+  type EncounterNode,
+  type EndingId,
+  type GachaRarity,
+  type GameView,
+  type GoalTrackId,
+  type HeroClassId,
+  type HeroSaveState,
+  type LegacyCompanionId,
 } from './types/game';
+import { normalizeDiscoveredItemIds } from './utils/gachaSystem';
 import {
   buildBossRushEncounters,
   calculateBossRushRewards,
@@ -123,11 +126,39 @@ import {
 const STORAGE_KEY = 'lexiquest_save_v2';
 const CUSTOM_CLEARED_KEY = 'lexiquest_custom_cleared_v1';
 
-function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
+export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
   const rawInventory = Array.isArray(parsed?.inventory)
     ? parsed.inventory
     : INITIAL_HERO_STATE.inventory;
-  const normalizedInventory = rawInventory.map((item) => ensureForgeFields({ ...item }));
+  const normalizedInventory = rawInventory.map((item) =>
+    ensureForgeFields({
+      ...item,
+      rarity: normalizeGearRarity(item.rarity),
+    })
+  );
+
+  const normalizedGachaHistory = Array.isArray(parsed?.gachaHistory)
+    ? parsed.gachaHistory.slice(0, 50).map((entry) => ({
+        ...entry,
+        rarity: normalizeGearRarity(entry.rarity),
+      }))
+    : [];
+
+  const normalizedDuplicateCounts: Partial<Record<GachaRarity, number>> = {};
+  if (parsed?.gachaDuplicateCounts && typeof parsed.gachaDuplicateCounts === 'object') {
+    for (const [rawKey, rawVal] of Object.entries(parsed.gachaDuplicateCounts)) {
+      if (typeof rawVal === 'number' && Number.isFinite(rawVal) && rawVal > 0) {
+        const key = normalizeGearRarity(rawKey);
+        normalizedDuplicateCounts[key] =
+          (normalizedDuplicateCounts[key] ?? 0) + Math.floor(rawVal);
+      }
+    }
+  }
+
+  const normalizedDiscoveredItemIds = normalizeDiscoveredItemIds(
+    parsed?.discoveredItemIds,
+    normalizedInventory
+  );
 
   return {
     ...INITIAL_HERO_STATE,
@@ -190,9 +221,9 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
       ? parsed.ownedCompanions
       : [],
     equippedCompanion: parsed?.equippedCompanion ?? null,
-    gachaHistory: Array.isArray(parsed?.gachaHistory)
-      ? parsed.gachaHistory.slice(0, 50)
-      : [],
+    gachaHistory: normalizedGachaHistory,
+    discoveredItemIds: normalizedDiscoveredItemIds,
+    gachaDuplicateCounts: normalizedDuplicateCounts,
     cloudSyncCode:
       typeof parsed?.cloudSyncCode === 'string' &&
       parsed.cloudSyncCode.trim().length > 0
@@ -293,6 +324,7 @@ export default function App() {
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
   const [gachaModalOpen, setGachaModalOpen] = useState(false);
+  const [gachaModalTab, setGachaModalTab] = useState<GachaAltarTab>('summon');
   const [goalTrackModalOpen, setGoalTrackModalOpen] = useState(false);
   const [bossRushModalOpen, setBossRushModalOpen] = useState(false);
   const [bossRushRun, setBossRushRun] = useState<{
@@ -1248,10 +1280,28 @@ export default function App() {
           playClick();
           setCustomDungeonModalOpen(true);
         }}
+        onOpenTower={() => {
+          playClick();
+          setTowerModalOpen(true);
+        }}
+        onOpenBossRush={() => {
+          playClick();
+          setBossRushSummary(null);
+          setBossRushModalOpen(true);
+        }}
         onOpenGachaAltar={() => {
           playClick();
+          setGachaModalTab('summon');
           setGachaModalOpen(true);
         }}
+        onOpenEncyclopedia={() => {
+          playClick();
+          setGachaModalTab('encyclopedia');
+          setGachaModalOpen(true);
+        }}
+        discoveredItemsCount={
+          normalizeDiscoveredItemIds(hero.discoveredItemIds, hero.inventory).length
+        }
         summonTickets={hero.summonTickets ?? 0}
         onOpenLearningAnalytics={() => {
           playClick();
@@ -1372,6 +1422,7 @@ export default function App() {
             }}
             onOpenGachaAltar={() => {
               playClick();
+              setGachaModalTab('summon');
               setGachaModalOpen(true);
             }}
             onOpenGoalTrack={() => {
@@ -1823,6 +1874,7 @@ export default function App() {
       {gachaModalOpen && (
         <GachaAltarModal
           hero={hero}
+          initialTab={gachaModalTab}
           onApplyGachaState={(nextState) => setHero(nextState)}
           onEquipCompanion={handleEquipGachaCompanion}
           onClose={() => setGachaModalOpen(false)}
