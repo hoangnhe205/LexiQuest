@@ -10,6 +10,7 @@ import { registerCustomDungeonRoutes } from './src/server/customDungeon';
 import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
+import { registerStudyGuildRoutes } from './src/server/studyGuilds';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -1356,6 +1357,9 @@ registerCommunitySystemRoutes(app);
 
 // 13. AI Roleplay Tavern API (đặt phía trên SPA fallback)
 registerRoleplayTavernRoutes(app);
+
+// 14. Study Guilds API (Bang Hội Học Tập, đặt phía trên SPA fallback)
+registerStudyGuildRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

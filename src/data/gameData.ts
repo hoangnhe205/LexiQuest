@@ -438,4 +438,10 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   labyrinthClears: 0,
   labyrinthBestFloor: 0,
   labyrinthLastRewardDate: null,
+  guildId: null,
+  guildName: null,
+  guildBuffPercent: 0,
+  realtimeWins: 0,
+  realtimeRewardDate: null,
+  realtimeRewardsClaimedToday: 0,
 };

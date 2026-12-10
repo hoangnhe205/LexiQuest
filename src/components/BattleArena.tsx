@@ -1430,15 +1430,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     bgm.duck(false);
     setFinalRemainingHp(remainingHp);
 
+    const guildBuffRatio =
+      hero.guildBuffPercent && hero.guildBuffPercent > 0
+        ? hero.guildBuffPercent / 100
+        : 0;
     const goldMult =
       1 +
       stats.perks.extraGoldPercent +
       companionPerks.extraGoldPercent +
       companionGoldBonusPct +
+      guildBuffRatio +
       (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
     const xpMult =
       1 +
       stats.perks.extraXpPercent +
+      guildBuffRatio +
       (victory ? companionPerks.extraXpPercent : 0);
     const baseXp = victory
       ? encounter.rewardXp
@@ -5427,6 +5433,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               </div>
             </div>
+
+            {(hero.guildBuffPercent ?? 0) > 0 && (
+              <div className="px-3.5 py-2 bg-indigo-950/60 border border-indigo-400/70 text-indigo-200 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-indigo-300 flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                  Buff Bang Hội +{hero.guildBuffPercent}%
+                </span>
+                <span className="text-[11px] sm:text-xs text-slate-300">
+                  {hero.guildName ? `[${hero.guildName}] · ` : ''}Đã tự động cộng thêm +{hero.guildBuffPercent}% Vàng &amp; EXP
+                  {outcome.victory && hero.guildId ? ' (+10 điểm cống hiến Bang)' : ''}
+                </span>
+              </div>
+            )}
 
             {/* Custom Deck AI Lexicon Saved Banner */}
             {outcome.victory &&

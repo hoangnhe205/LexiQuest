@@ -769,6 +769,13 @@ export interface HeroSaveState {
   labyrinthClears?: number;
   labyrinthBestFloor?: number;
   labyrinthLastRewardDate?: string | null;
+  // Đợt 10: Bang Hội Học Tập (Study Guilds) & Phòng Đấu Thời Gian Thực (1v1 / Co-op)
+  guildId?: string | null;
+  guildName?: string | null;
+  guildBuffPercent?: number;
+  realtimeWins?: number;
+  realtimeRewardDate?: string | null;
+  realtimeRewardsClaimedToday?: number;
 }
 
 export interface PvpGhostSnapshot {

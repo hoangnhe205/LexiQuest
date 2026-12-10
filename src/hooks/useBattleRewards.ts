@@ -19,6 +19,7 @@ import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { recordGoalTrackActivity } from '../utils/goalTrack';
 import { recordDailyLearningActivity } from '../utils/learningAnalytics';
 import { contributeGuildXp } from '../utils/social';
+import { getOrCreateCommunitySyncCode } from '../components/PvpArenaModal';
 import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
 
@@ -453,7 +454,7 @@ export function useBattleRewards({
       );
     }
 
-    // Tự động đóng góp XP tuần cho Bang Hội khi thắng trận
+    // Tự động đóng góp XP tuần cho Bang Hội khi thắng trận (hệ thống cũ nếu có)
     if (payload.victory && hero.guildCode && payload.xpGained > 0) {
       contributeGuildXp(
         hero.guildCode,
@@ -461,6 +462,32 @@ export function useBattleRewards({
         hero.level,
         payload.xpGained
       ).catch(() => {});
+    }
+
+    // Đợt 10: Tự động cống hiến nền +10 điểm cho Bang Hội Học Tập (Study Guilds) khi thắng trận hoặc Daily Dungeon
+    if (payload.victory && hero.guildId && payload.encounter.kind !== 'tutorial') {
+      const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
+      fetch('/api/guilds/contribute', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          syncCode,
+          points: 10,
+          isCheckin: false,
+        }),
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          const nextBuff = Number(data?.guild?.buffPercent);
+          if (Number.isFinite(nextBuff) && nextBuff > 0) {
+            setHero((prev) =>
+              prev.guildId && prev.guildBuffPercent !== nextBuff
+                ? { ...prev, guildBuffPercent: nextBuff }
+                : prev
+            );
+          }
+        })
+        .catch(() => {});
     }
 
     if (payload.encounter.id.startsWith('world_boss_')) {

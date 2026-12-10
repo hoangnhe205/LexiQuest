@@ -112,6 +112,41 @@ CREATE TABLE IF NOT EXISTS public.global_raid_boss (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 10. Bảng Bang Hội Học Tập (Study Guilds - Đợt 10)
+CREATE TABLE IF NOT EXISTS public.study_guilds (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 3 AND 32),
+  motto TEXT NOT NULL DEFAULT '' CHECK (char_length(motto) <= 80),
+  emblem TEXT NOT NULL DEFAULT 'shield',
+  invite_code TEXT NOT NULL UNIQUE,
+  leader_sync_code TEXT NOT NULL,
+  member_count INT NOT NULL DEFAULT 1 CHECK (member_count >= 0),
+  max_members INT NOT NULL DEFAULT 20 CHECK (max_members >= 1),
+  weekly_points INT NOT NULL DEFAULT 0 CHECK (weekly_points >= 0),
+  week_key TEXT NOT NULL,
+  guild_streak INT NOT NULL DEFAULT 1 CHECK (guild_streak >= 0),
+  last_active_date TEXT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Bảng thành viên Bang Hội Học Tập (guild_members cho Study Guilds)
+-- Lưu ý: nếu DB đang dùng bảng guild_members cũ, bổ sung các cột cho Study Guilds:
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS guild_id UUID REFERENCES public.study_guilds(id) ON DELETE CASCADE;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS sync_code TEXT;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS player_name TEXT;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS hero_class TEXT DEFAULT 'duelist';
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS level INT DEFAULT 1;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'member';
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS weekly_contribution INT DEFAULT 0;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS week_key TEXT;
+ALTER TABLE public.guild_members ADD COLUMN IF NOT EXISTS last_checkin_date TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_study_guilds_weekly_points ON public.study_guilds (weekly_points DESC, guild_streak DESC);
+CREATE INDEX IF NOT EXISTS idx_study_guilds_invite_code ON public.study_guilds (invite_code);
+CREATE INDEX IF NOT EXISTS idx_guild_members_study_sync ON public.guild_members (sync_code);
+CREATE INDEX IF NOT EXISTS idx_guild_members_study_guild ON public.guild_members (guild_id, weekly_contribution DESC);
+
 -- Index tối ưu truy vấn Bảng xếp hạng Tháp Vô Tận, Hầm Ngục Ngày & Bang hội
 CREATE INDEX IF NOT EXISTS idx_hero_saves_tower_best ON public.hero_saves (tower_best_floor DESC, level DESC);
 CREATE INDEX IF NOT EXISTS idx_guilds_weekly_xp ON public.guilds (weekly_xp DESC);
