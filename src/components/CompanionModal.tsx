@@ -1,6 +1,6 @@
 import React from 'react';
 import { Check, Sparkles, Star, X } from 'lucide-react';
-import type { CompanionId, HeroSaveState } from '../types/game';
+import type { HeroSaveState, LegacyCompanionId } from '../types/game';
 import {
   COMPANION_LIST,
   COMPANION_STAGE_THRESHOLDS,
@@ -10,7 +10,7 @@ import {
 } from '../utils/companionsAndAchievements';
 
 export const CompanionSprite: React.FC<{
-  companionId: CompanionId;
+  companionId: LegacyCompanionId;
   stage: CompanionStage;
   size?: number;
 }> = ({ companionId, stage, size = 64 }) => {
@@ -132,7 +132,7 @@ export const CompanionSprite: React.FC<{
 
 interface CompanionModalProps {
   hero: HeroSaveState;
-  onSelectCompanion: (id: CompanionId) => void;
+  onSelectCompanion: (id: LegacyCompanionId) => void;
   onClose: () => void;
 }
 

@@ -82,8 +82,9 @@ const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400';
 
 function toIconRarity(rarity?: RarityTier): Rarity {
+  if (rarity === 'legendary') return 'legendary';
+  if (rarity === 'epic') return 'epic';
   if (rarity === 'rare') return 'rare';
-  if (rarity === 'epic' || rarity === 'legendary') return 'epic';
   return 'common';
 }
 

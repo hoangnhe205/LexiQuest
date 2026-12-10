@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Cloud, Download, Flame, Sparkles } from 'lucide-react';
+import { BarChart3, Cloud, Download, Flame, Sparkles, Ticket } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -7,6 +7,8 @@ interface TopBarProps {
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
   onOpenCustomDungeon?: () => void;
+  onOpenGachaAltar?: () => void;
+  summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
   onOpenCloudSync: () => void;
   streakCount: number;
@@ -75,6 +77,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNavigate,
   onQuickBattle,
   onOpenCustomDungeon,
+  onOpenGachaAltar,
+  summonTickets = 0,
   onOpenLearningAnalytics,
   onOpenCloudSync,
   streakCount,
@@ -180,6 +184,21 @@ export const TopBar: React.FC<TopBarProps> = ({
               </span>
             )}
           </button>
+
+          {onOpenGachaAltar && (
+            <button
+              type="button"
+              onClick={onOpenGachaAltar}
+              title="Mở Đài Triệu Hồi Cổ Ngữ (Gacha)"
+              className="pixel-btn relative inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <Ticket className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Triệu Hồi</span>
+              <span className="font-mono-num px-1 py-0.5 text-[10px] bg-amber-500/20 border border-amber-400/60 text-amber-200 leading-none">
+                {summonTickets}
+              </span>
+            </button>
+          )}
 
           {onOpenLearningAnalytics && (
             <button

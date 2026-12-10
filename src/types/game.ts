@@ -14,9 +14,11 @@ export type ChallengeTier = 'normal' | 'heavy' | 'parry' | 'dodge';
 
 export type GearSlot = 'weapon' | 'helm' | 'armor' | 'relic';
 
-export type GearSetId = 'scholar' | 'clockwork' | 'obsidian';
+export type GearSetId = 'scholar' | 'clockwork' | 'obsidian' | 'mythic';
 
-export type Rarity = 'common' | 'rare' | 'epic';
+export type GearRarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+export type Rarity = GearRarity;
 
 export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
@@ -34,7 +36,47 @@ export type CutsceneId =
 
 export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
 
-export type CompanionId = 'rune_owl' | 'echo_cat' | 'ink_dragon';
+export type LegacyCompanionId = 'rune_owl' | 'echo_cat' | 'ink_dragon';
+
+export type CompanionId =
+  | 'ink_drake'
+  | 'chrono_owl'
+  | 'lexi_fox'
+  | 'azure_slime';
+
+export interface CompanionPerk {
+  heavyAndVoiceBonus?: number;
+  critBonus?: number;
+  extraParryDodgeSec?: number;
+  parryHeal?: number;
+  freeHintPerBattle?: boolean;
+  extraGoldPercent?: number;
+  mistakeShieldPercent?: number;
+  extraXpPercent?: number;
+}
+
+export interface CompanionDefinition {
+  id: CompanionId;
+  nameVi: string;
+  titleEn: string;
+  rarity: 'rare' | 'epic' | 'legendary';
+  sprite: CompanionId;
+  accentColor: string;
+  perkLabelVi: string;
+  perk: CompanionPerk;
+}
+
+export interface GachaHistoryEntry {
+  id: string;
+  timestamp: number;
+  rarity: GearRarity;
+  rewardType: 'gear' | 'companion' | 'gem' | 'scrolls' | 'shards';
+  itemId?: string;
+  nameVi: string;
+  isDuplicate: boolean;
+  duplicateShards?: number;
+  quantity?: number;
+}
 export interface HeroClassDefinition {
   id: HeroClassId;
   nameVi: string;
@@ -446,7 +488,13 @@ export interface HeroSaveState {
   towerBestFloor?: number;
   towerRunAugments?: string[];
   towerCurrentFloor?: number;
-  companionId?: CompanionId;
+  companionId?: LegacyCompanionId;
+  summonTickets?: number;
+  gachaPityCount?: number;
+  gachaTotalPulls?: number;
+  ownedCompanions?: CompanionId[];
+  equippedCompanion?: CompanionId | null;
+  gachaHistory?: GachaHistoryEntry[];
   claimedAchievementIds?: string[];
   equippedTitleId?: string | null;
   guildCode?: string | null;

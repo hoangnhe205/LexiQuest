@@ -1,9 +1,9 @@
-import type { CompanionId, HeroSaveState } from '../types/game';
+import type { HeroSaveState, LegacyCompanionId } from '../types/game';
 
 export type CompanionStage = 1 | 2 | 3;
 
-export interface CompanionDefinition {
-  id: CompanionId;
+export interface LegacyCompanionDefinition {
+  id: LegacyCompanionId;
   nameVi: string;
   stageNamesVi: [string, string, string];
   roleVi: string;
@@ -15,7 +15,7 @@ export interface CompanionDefinition {
 
 export const COMPANION_STAGE_THRESHOLDS: [number, number, number] = [0, 8, 20];
 
-export const COMPANIONS: Record<CompanionId, CompanionDefinition> = {
+export const COMPANIONS: Record<LegacyCompanionId, LegacyCompanionDefinition> = {
   rune_owl: {
     id: 'rune_owl',
     nameVi: 'Cú Cổ Ngữ',
@@ -63,7 +63,7 @@ export const COMPANIONS: Record<CompanionId, CompanionDefinition> = {
   },
 };
 
-export const COMPANION_LIST: CompanionDefinition[] = [
+export const COMPANION_LIST: LegacyCompanionDefinition[] = [
   COMPANIONS.rune_owl,
   COMPANIONS.echo_cat,
   COMPANIONS.ink_dragon,

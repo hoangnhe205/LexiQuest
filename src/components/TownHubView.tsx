@@ -13,6 +13,7 @@ import {
   ScrollText,
   Skull,
   Sparkles,
+  Ticket,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -44,6 +45,7 @@ interface TownHubViewProps {
   onOpenGuild: () => void;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
+  onOpenGachaAltar: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -73,6 +75,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenGuild,
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
+  onOpenGachaAltar,
 }) => {
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
@@ -89,6 +92,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const unlockedCutsceneCount = CUTSCENE_ORDER.filter((id) =>
     (hero.seenCutscenes ?? []).includes(id)
   ).length;
+  const summonTickets = hero.summonTickets ?? 0;
+  const gachaPityCount = hero.gachaPityCount ?? 0;
+  const ownedGachaCompanions = hero.ownedCompanions?.length ?? 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -131,8 +137,46 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <ScrollText className="w-4 h-4" />
             {hero.hintScrolls} Cuộn
           </span>
+          <span className="text-slate-600">|</span>
+          <span className="flex items-center gap-1.5 text-yellow-300 font-bold">
+            <Ticket className="w-4 h-4" />
+            {summonTickets} Triệu Hồi
+          </span>
         </div>
       </div>
+
+      {/* Featured Banner: Đài Triệu Hồi (Gacha) & Linh Thú Cổ Ngữ */}
+      <button
+        type="button"
+        onClick={onOpenGachaAltar}
+        className="pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400 bg-gradient-to-r from-[#1c2236] via-[#221c38] to-[#2a2018] hover:border-yellow-300 transition-colors cursor-pointer group shadow-[0_0_24px_rgba(251,191,36,0.16)]"
+      >
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
+            <Ticket className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                Đài Triệu Hồi (Gacha) &amp; Linh Thú Cổ Ngữ
+              </h2>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-mono-num font-bold bg-amber-500 text-[#121624] border border-yellow-200">
+                <Ticket className="w-3 h-3" />
+                {summonTickets} Cuộn Triệu Hồi
+              </span>
+              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-purple-400/60 text-purple-300">
+                Pity {gachaPityCount}/50 · {ownedGachaCompanions}/4 Linh Thú
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-300">
+              Triệu hồi Bộ Trang Bị Huyền Thoại Khởi Nguyên &amp; 4 Linh Thú Cổ Ngữ mang nội tại chiến đấu mạnh mẽ. Chắc chắn nổ Huyền Thoại ở lượt 50!
+            </p>
+          </div>
+        </div>
+        <span className="pixel-btn px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-400 group-hover:from-amber-400 group-hover:to-yellow-300 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+          Mở Đài Triệu Hồi →
+        </span>
+      </button>
 
       {/* Featured Banner: Daily Dungeon & Leaderboard */}
       <button

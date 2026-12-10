@@ -16,6 +16,7 @@ import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { DailyDungeonView } from './components/DailyDungeonView';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
+import { GachaAltarModal } from './components/GachaAltarModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
 import { GuildModal } from './components/GuildModal';
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
@@ -53,6 +54,7 @@ import type {
   GameView,
   HeroClassId,
   HeroSaveState,
+  LegacyCompanionId,
 } from './types/game';
 import {
   buildWorldBossEncounter,
@@ -138,6 +140,25 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     gearLoadouts: parsed?.gearLoadouts,
     learningActivity: parsed?.learningActivity ?? {},
     seenCutscenes: Array.isArray(parsed?.seenCutscenes) ? parsed.seenCutscenes : [],
+    summonTickets:
+      typeof parsed?.summonTickets === 'number' && Number.isFinite(parsed.summonTickets)
+        ? Math.max(0, Math.floor(parsed.summonTickets))
+        : 3,
+    gachaPityCount:
+      typeof parsed?.gachaPityCount === 'number' && Number.isFinite(parsed.gachaPityCount)
+        ? Math.max(0, Math.floor(parsed.gachaPityCount))
+        : 0,
+    gachaTotalPulls:
+      typeof parsed?.gachaTotalPulls === 'number' && Number.isFinite(parsed.gachaTotalPulls)
+        ? Math.max(0, Math.floor(parsed.gachaTotalPulls))
+        : 0,
+    ownedCompanions: Array.isArray(parsed?.ownedCompanions)
+      ? parsed.ownedCompanions
+      : [],
+    equippedCompanion: parsed?.equippedCompanion ?? null,
+    gachaHistory: Array.isArray(parsed?.gachaHistory)
+      ? parsed.gachaHistory.slice(0, 50)
+      : [],
   };
 }
 
@@ -175,6 +196,10 @@ export default function App() {
   const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
   const [lastBattleGemDrop, setLastBattleGemDrop] = useState<{ labelVi: string } | null>(null);
+  const [lastBattleTicketReward, setLastBattleTicketReward] = useState<{
+    count: number;
+    reasonVi: string;
+  } | null>(null);
   const [hasSavedProgress, setHasSavedProgress] = useState<boolean>(
     initial.hasSaved &&
       (initial.hero.clearedNodeIds.length > 0 ||
@@ -205,6 +230,7 @@ export default function App() {
   const [guildModalOpen, setGuildModalOpen] = useState(false);
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
+  const [gachaModalOpen, setGachaModalOpen] = useState(false);
   const [activeCutscene, setActiveCutscene] = useState<{
     id: CutsceneId;
     onAfterClose?: () => void;
@@ -331,6 +357,7 @@ export default function App() {
       }));
     }
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
     setTowerStartHp(undefined);
     const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -368,6 +395,7 @@ export default function App() {
     }
 
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
     setTowerStartHp(carriedHp);
     const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -388,6 +416,7 @@ export default function App() {
     }));
     setPendingTowerEvent(null);
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
     setTowerStartHp(res.finalHp);
     const towerNode = buildTowerEncounter(res.nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -400,6 +429,7 @@ export default function App() {
     setWorldBossPlayerName(playerName);
     setLastWorldBossNotice(null);
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
     setTowerStartHp(undefined);
     const bossNode = buildWorldBossEncounter(ENCOUNTERS);
     setActiveEncounter(bossNode);
@@ -479,9 +509,19 @@ export default function App() {
     }));
   };
 
-  const handleSelectCompanion = (companionId: CompanionId) => {
+  const handleSelectCompanion = (companionId: LegacyCompanionId) => {
     playLevelUp();
     setHero((prev) => ({ ...prev, companionId }));
+  };
+
+  const handleEquipGachaCompanion = (companionId: CompanionId | null) => {
+    setHero((prev) => ({
+      ...prev,
+      equippedCompanion:
+        companionId && (prev.ownedCompanions ?? []).includes(companionId)
+          ? companionId
+          : null,
+    }));
   };
 
   const handleClaimAchievement = (ach: AchievementDefinition) => {
@@ -772,6 +812,7 @@ export default function App() {
   const launchEncounterDirectly = (encounter: EncounterNode) => {
     playClick();
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
@@ -830,6 +871,7 @@ export default function App() {
     setLastWorldBossNotice,
     setLastDailyDungeonNotice,
     setLastBattleGemDrop,
+    setLastBattleTicketReward,
     setGemDropToast,
   });
 
@@ -942,6 +984,11 @@ export default function App() {
           playClick();
           setCustomDungeonModalOpen(true);
         }}
+        onOpenGachaAltar={() => {
+          playClick();
+          setGachaModalOpen(true);
+        }}
+        summonTickets={hero.summonTickets ?? 0}
         onOpenLearningAnalytics={() => {
           playClick();
           setLearningAnalyticsOpen(true);
@@ -1058,6 +1105,10 @@ export default function App() {
               playClick();
               setMemoryLibraryOpen(true);
             }}
+            onOpenGachaAltar={() => {
+              playClick();
+              setGachaModalOpen(true);
+            }}
           />
         )}
 
@@ -1069,6 +1120,7 @@ export default function App() {
             activeTowerAugments={hero.towerRunAugments ?? []}
             initialHeroHp={towerStartHp}
             droppedGem={lastBattleGemDrop}
+            summonTicketReward={lastBattleTicketReward}
             onComplete={handleBattleCompleteWithCutscene}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
@@ -1100,6 +1152,12 @@ export default function App() {
               setHero((prev) => ({
                 ...prev,
                 gold: Math.max(0, prev.gold - amount),
+              }))
+            }
+            onConsumeHintScroll={() =>
+              setHero((prev) => ({
+                ...prev,
+                hintScrolls: Math.max(0, prev.hintScrolls - 1),
               }))
             }
             onUpdateBattleTelemetry={(delta) =>
@@ -1395,6 +1453,15 @@ export default function App() {
           seenCutscenes={hero.seenCutscenes ?? []}
           onWatchCutscene={handleReplayCutscene}
           onClose={() => setMemoryLibraryOpen(false)}
+        />
+      )}
+
+      {gachaModalOpen && (
+        <GachaAltarModal
+          hero={hero}
+          onApplyGachaState={(nextState) => setHero(nextState)}
+          onEquipCompanion={handleEquipGachaCompanion}
+          onClose={() => setGachaModalOpen(false)}
         />
       )}
 

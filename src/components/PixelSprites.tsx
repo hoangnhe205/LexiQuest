@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ARTWORK } from '../data/gameData';
-import type { GearSlot, SpriteType } from '../types/game';
+import type { CompanionId, GearSlot, SpriteType } from '../types/game';
 
 interface PixelImageProps {
   src: string;
@@ -334,9 +334,21 @@ export const GearPixelIcon: React.FC<{ slot: GearSlot; rarity: string; size?: nu
   size = 36,
 }) => {
   const accent =
-    rarity === 'epic' ? '#f59e0b' : rarity === 'rare' ? '#38bdf8' : '#94a3b8';
+    rarity === 'legendary'
+      ? '#fbbf24'
+      : rarity === 'epic'
+        ? '#a855f7'
+        : rarity === 'rare'
+          ? '#38bdf8'
+          : '#94a3b8';
   const secondary =
-    rarity === 'epic' ? '#fef08a' : rarity === 'rare' ? '#bae6fd' : '#e2e8f0';
+    rarity === 'legendary'
+      ? '#fef9c3'
+      : rarity === 'epic'
+        ? '#e9d5ff'
+        : rarity === 'rare'
+          ? '#bae6fd'
+          : '#e2e8f0';
 
   return (
     <svg
@@ -382,6 +394,128 @@ export const GearPixelIcon: React.FC<{ slot: GearSlot; rarity: string; size?: nu
           <rect x="6" y="6" width="4" height="4" fill={accent} />
           <rect x="7" y="7" width="2" height="2" fill="#ffffff" />
           <rect x="6" y="12" width="4" height="2" fill={accent} />
+        </>
+      )}
+    </svg>
+  );
+};
+
+export const GachaCompanionSprite: React.FC<{
+  companionId: CompanionId;
+  size?: number;
+}> = ({ companionId, size = 48 }) => {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      className="pixel-art shrink-0"
+      aria-hidden="true"
+    >
+      {companionId === 'ink_drake' && (
+        <>
+          {/* Golden aura sparkle */}
+          <rect x="1" y="2" width="1" height="1" fill="#fde047" />
+          <rect x="14" y="3" width="1" height="1" fill="#fde047" />
+          {/* Horns */}
+          <rect x="4" y="1" width="1" height="3" fill="#fbbf24" />
+          <rect x="11" y="1" width="1" height="3" fill="#fbbf24" />
+          {/* Wings */}
+          <rect x="1" y="5" width="3" height="5" fill="#7c3aed" />
+          <rect x="12" y="5" width="3" height="5" fill="#7c3aed" />
+          <rect x="2" y="6" width="1" height="3" fill="#c084fc" />
+          <rect x="13" y="6" width="1" height="3" fill="#c084fc" />
+          {/* Body */}
+          <rect x="4" y="4" width="8" height="9" fill="#1e1b4b" />
+          <rect x="5" y="4" width="6" height="8" fill="#312e81" />
+          <rect x="6" y="8" width="4" height="4" fill="#fde68a" />
+          {/* Glowing Eyes */}
+          <rect x="5" y="6" width="2" height="2" fill="#fbbf24" />
+          <rect x="9" y="6" width="2" height="2" fill="#fbbf24" />
+          <rect x="6" y="6" width="1" height="1" fill="#0f172a" />
+          <rect x="10" y="6" width="1" height="1" fill="#0f172a" />
+          {/* Feet & Flame tail */}
+          <rect x="4" y="13" width="2" height="2" fill="#fbbf24" />
+          <rect x="10" y="13" width="2" height="2" fill="#fbbf24" />
+          <rect x="12" y="11" width="2" height="2" fill="#f59e0b" />
+          <rect x="14" y="10" width="1" height="2" fill="#fef08a" />
+        </>
+      )}
+
+      {companionId === 'chrono_owl' && (
+        <>
+          {/* Clock halo */}
+          <rect x="6" y="1" width="4" height="1" fill="#fde047" />
+          <rect x="7" y="0" width="2" height="2" fill="#fbbf24" />
+          {/* Ear tufts */}
+          <rect x="3" y="3" width="2" height="2" fill="#d97706" />
+          <rect x="11" y="3" width="2" height="2" fill="#d97706" />
+          {/* Body */}
+          <rect x="4" y="4" width="8" height="9" fill="#b45309" />
+          <rect x="5" y="5" width="6" height="7" fill="#f59e0b" />
+          {/* Clock belly */}
+          <rect x="6" y="9" width="4" height="3" fill="#fef3c7" />
+          <rect x="7" y="10" width="2" height="1" fill="#1e293b" />
+          <rect x="8" y="9" width="1" height="2" fill="#1e293b" />
+          {/* Wings */}
+          <rect x="2" y="6" width="2" height="5" fill="#fbbf24" />
+          <rect x="12" y="6" width="2" height="5" fill="#fbbf24" />
+          {/* Glowing Eyes */}
+          <rect x="5" y="5" width="2" height="2" fill="#38bdf8" />
+          <rect x="9" y="5" width="2" height="2" fill="#38bdf8" />
+          <rect x="6" y="6" width="1" height="1" fill="#ffffff" />
+          <rect x="10" y="6" width="1" height="1" fill="#ffffff" />
+          {/* Beak & Talons */}
+          <rect x="7" y="7" width="2" height="1" fill="#fde047" />
+          <rect x="5" y="13" width="2" height="2" fill="#fbbf24" />
+          <rect x="9" y="13" width="2" height="2" fill="#fbbf24" />
+        </>
+      )}
+
+      {companionId === 'lexi_fox' && (
+        <>
+          {/* Fox ears */}
+          <rect x="3" y="2" width="2" height="3" fill="#a855f7" />
+          <rect x="11" y="2" width="2" height="3" fill="#a855f7" />
+          <rect x="4" y="3" width="1" height="2" fill="#f5d0fe" />
+          <rect x="11" y="3" width="1" height="2" fill="#f5d0fe" />
+          {/* Head & Body */}
+          <rect x="3" y="5" width="10" height="7" fill="#9333ea" />
+          <rect x="4" y="6" width="8" height="6" fill="#c084fc" />
+          {/* White snout & chest */}
+          <rect x="5" y="9" width="6" height="3" fill="#faf5ff" />
+          {/* Eyes & Glasses */}
+          <rect x="5" y="7" width="2" height="2" fill="#0f172a" />
+          <rect x="9" y="7" width="2" height="2" fill="#0f172a" />
+          <rect x="5" y="7" width="1" height="1" fill="#fde047" />
+          <rect x="9" y="7" width="1" height="1" fill="#fde047" />
+          <rect x="7" y="9" width="2" height="1" fill="#1e1b4b" />
+          {/* Fluffy tail & paws */}
+          <rect x="12" y="8" width="3" height="4" fill="#d8b4fe" />
+          <rect x="13" y="8" width="2" height="2" fill="#ffffff" />
+          <rect x="4" y="12" width="2" height="2" fill="#581c87" />
+          <rect x="10" y="12" width="2" height="2" fill="#581c87" />
+        </>
+      )}
+
+      {companionId === 'azure_slime' && (
+        <>
+          {/* Slime dome */}
+          <rect x="5" y="4" width="6" height="2" fill="#38bdf8" />
+          <rect x="3" y="6" width="10" height="3" fill="#0ea5e9" />
+          <rect x="2" y="9" width="12" height="4" fill="#0284c7" />
+          <rect x="3" y="13" width="10" height="1" fill="#0369a1" />
+          {/* Glossy highlight */}
+          <rect x="5" y="5" width="2" height="2" fill="#bae6fd" />
+          <rect x="4" y="7" width="1" height="1" fill="#e0f2fe" />
+          {/* Cute eyes */}
+          <rect x="5" y="9" width="2" height="2" fill="#0f172a" />
+          <rect x="9" y="9" width="2" height="2" fill="#0f172a" />
+          <rect x="5" y="9" width="1" height="1" fill="#ffffff" />
+          <rect x="9" y="9" width="1" height="1" fill="#ffffff" />
+          {/* Little ink drop */}
+          <rect x="12" y="4" width="2" height="2" fill="#7dd3fc" />
         </>
       )}
     </svg>

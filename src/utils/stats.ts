@@ -83,6 +83,10 @@ export const GEAR_ITEM_SET_MAP: Record<string, GearSetId> = {
   helm_chronos_monocle: 'obsidian',
   armor_obsidian_aegis: 'obsidian',
   relic_dragon_lexicon: 'obsidian',
+  weapon_origin_blade: 'mythic',
+  helm_astral_crown: 'mythic',
+  armor_starlight_mail: 'mythic',
+  relic_infinite_codex: 'mythic',
 };
 
 export const GEAR_SETS: Record<GearSetId, GearSetDefinition> = {
@@ -146,6 +150,29 @@ export const GEAR_SETS: Record<GearSetId, GearSetDefinition> = {
         critDamageBonus: 0.25,
         speakingDmgBonus: 0.25,
         comboHeal: 16,
+      },
+    ],
+  },
+  mythic: {
+    id: 'mythic',
+    nameVi: 'Bộ Thần Thoại Khởi Nguyên',
+    accentColor: '#fbbf24',
+    bonuses: [
+      {
+        piecesRequired: 2,
+        labelVi: '(2 món) +22 ATK, +70 HP, +2s cửa sổ Parry & +1.5s Né đòn',
+        bonusAtk: 22,
+        bonusHp: 70,
+        parryTimeBonusSec: 2,
+        dodgeTimeBonusSec: 1.5,
+      },
+      {
+        piecesRequired: 4,
+        labelVi: '(4 món) +35% sát thương Chí Mạng & Tuyệt Kỹ Nói, +25% Vàng & EXP',
+        critDamageBonus: 0.35,
+        speakingDmgBonus: 0.35,
+        extraGoldPercent: 0.25,
+        extraXpPercent: 0.25,
       },
     ],
   },
@@ -313,7 +340,14 @@ export function getGearStats(item: GearItem): { atk: number; hp: number; def: nu
 }
 
 export function getUpgradeCost(item: GearItem): { gold: number; shards: number } {
-  const tierFactor = item.rarity === 'epic' ? 1.6 : item.rarity === 'rare' ? 1.25 : 1;
+  const tierFactor =
+    item.rarity === 'legendary'
+      ? 2.1
+      : item.rarity === 'epic'
+        ? 1.6
+        : item.rarity === 'rare'
+          ? 1.25
+          : 1;
   const nextLv = item.upgradeLevel + 1;
   return {
     gold: Math.round(35 * nextLv * tierFactor),
@@ -361,6 +395,7 @@ export function computeHeroStats(
     scholar: 0,
     clockwork: 0,
     obsidian: 0,
+    mythic: 0,
   };
 
   // 1. Trang bị đang mặc

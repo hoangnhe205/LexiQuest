@@ -29,7 +29,12 @@ export function applyBattleRewardsToHero(
   prev: HeroSaveState,
   payload: BattleCompletionPayload,
   gemDrop: BattleGemDropResult | null
-): { nextHero: HeroSaveState; leveledUp: boolean } {
+): {
+  nextHero: HeroSaveState;
+  leveledUp: boolean;
+  summonTicketGained: number;
+  summonTicketReasonVi: string | null;
+} {
   const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
   const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
@@ -256,6 +261,27 @@ export function applyBattleRewardsToHero(
     };
   }
 
+  const isChapterBossFirstClear =
+    payload.victory &&
+    payload.encounter.kind === 'boss' &&
+    !isTutorialBattle &&
+    !isTowerBattle &&
+    !isWorldBossBattle &&
+    !isDailyDungeon &&
+    !payload.encounter.isAiGenerated &&
+    !prev.clearedNodeIds.includes(payload.encounter.id);
+
+  const isDailyDungeonFirstClearToday =
+    payload.victory && isDailyDungeon && !dailyAlreadyRewarded;
+
+  const summonTicketGained =
+    isChapterBossFirstClear || isDailyDungeonFirstClearToday ? 1 : 0;
+  const summonTicketReasonVi = isChapterBossFirstClear
+    ? 'Hạ Boss Chương lần đầu'
+    : isDailyDungeonFirstClearToday
+      ? 'Hoàn thành Hầm Ngục Ngày'
+      : null;
+
   const nextHero: HeroSaveState = {
     ...prev,
     level: nextLevel,
@@ -264,6 +290,7 @@ export function applyBattleRewardsToHero(
     xpToNext: nextXpToNext,
     gold: prev.gold + goldEarned,
     runeShards: prev.runeShards + shardsEarned + extraShardsFromDup,
+    summonTickets: (prev.summonTickets ?? 0) + summonTicketGained,
     tutorialCompleted:
       prev.tutorialCompleted || (isTutorialBattle && payload.victory),
     inventory: nextInventory,
@@ -286,7 +313,7 @@ export function applyBattleRewardsToHero(
       isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
   };
 
-  return { nextHero, leveledUp };
+  return { nextHero, leveledUp, summonTicketGained, summonTicketReasonVi };
 }
 
 interface UseBattleRewardsParams {
@@ -298,6 +325,9 @@ interface UseBattleRewardsParams {
   setLastWorldBossNotice: Dispatch<SetStateAction<string | null>>;
   setLastDailyDungeonNotice?: Dispatch<SetStateAction<string | null>>;
   setLastBattleGemDrop: Dispatch<SetStateAction<{ labelVi: string } | null>>;
+  setLastBattleTicketReward?: Dispatch<
+    SetStateAction<{ count: number; reasonVi: string } | null>
+  >;
   setGemDropToast: Dispatch<SetStateAction<string | null>>;
 }
 
@@ -310,6 +340,7 @@ export function useBattleRewards({
   setLastWorldBossNotice,
   setLastDailyDungeonNotice,
   setLastBattleGemDrop,
+  setLastBattleTicketReward,
   setGemDropToast,
 }: UseBattleRewardsParams) {
   const handleBattleComplete = (payload: BattleCompletionPayload) => {
@@ -417,8 +448,39 @@ export function useBattleRewards({
           })
         : null;
 
+    const dailyRunDate =
+      payload.encounter.dailyRunDate ??
+      (isDailyDungeon ? payload.encounter.id.replace('daily_dungeon_', '') : undefined);
+    const dailyAlreadyRewarded =
+      isDailyDungeon &&
+      Boolean(dailyRunDate && hero.dailyDungeonState?.lastRewardedDate === dailyRunDate);
+    const isChapterBossFirstClear =
+      payload.victory &&
+      payload.encounter.kind === 'boss' &&
+      !isTowerBattle &&
+      !payload.encounter.id.startsWith('world_boss_') &&
+      !isDailyDungeon &&
+      !payload.encounter.isAiGenerated &&
+      !hero.clearedNodeIds.includes(payload.encounter.id);
+    const isDailyDungeonFirstClearToday =
+      payload.victory && isDailyDungeon && !dailyAlreadyRewarded;
+    const ticketRewardInfo = isChapterBossFirstClear
+      ? { count: 1, reasonVi: 'Hạ Boss Chương lần đầu' }
+      : isDailyDungeonFirstClearToday
+        ? { count: 1, reasonVi: 'Hoàn thành Hầm Ngục Ngày' }
+        : null;
+
     setLastBattleGemDrop(gemDrop ? { labelVi: gemDrop.labelVi } : null);
-    if (gemDrop) {
+    setLastBattleTicketReward?.(ticketRewardInfo);
+    if (ticketRewardInfo && gemDrop) {
+      setGemDropToast(
+        `+${ticketRewardInfo.count} Cuộn Triệu Hồi (${ticketRewardInfo.reasonVi}) & Ngọc ${gemDrop.labelVi}!`
+      );
+    } else if (ticketRewardInfo) {
+      setGemDropToast(
+        `Nhận +${ticketRewardInfo.count} Cuộn Triệu Hồi (${ticketRewardInfo.reasonVi})!`
+      );
+    } else if (gemDrop) {
       setGemDropToast(`Nhặt được ngọc khảm: ${gemDrop.labelVi}!`);
     }
 

@@ -23,6 +23,7 @@ import {
   Shuffle,
   Sparkles,
   Swords,
+  Ticket,
   Volume2,
   Wind,
   X,
@@ -78,12 +79,18 @@ import {
 } from '../utils/sfx8bit';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
+import { getEquippedCompanionPerks } from '../utils/gachaSystem';
 import {
   calculateDailyDungeonScore,
   formatClearTimeMs,
 } from '../utils/dailyDungeonClient';
 import { CompanionSprite } from './CompanionModal';
-import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
+import {
+  GachaCompanionSprite,
+  GearPixelIcon,
+  MonsterSprite,
+  PixelImage,
+} from './PixelSprites';
 import {
   SyntaxWeaverMiniGame,
   type SyntaxWeaverResult,
@@ -135,6 +142,7 @@ interface BattleArenaProps {
   activeTowerAugments?: string[];
   initialHeroHp?: number;
   droppedGem?: { labelVi: string } | null;
+  summonTicketReward?: { count: number; reasonVi: string } | null;
   onComplete: (payload: BattleCompletionPayload) => void;
   onAdvanceTowerFloor?: (
     nextFloor: number,
@@ -151,6 +159,7 @@ interface BattleArenaProps {
     monsterSourceVi: string;
   }) => void;
   onSpendGold?: (amount: number) => void;
+  onConsumeHintScroll?: () => void;
   onUpdateBattleTelemetry?: (delta: BattleTelemetryDelta) => void;
   onRetreat: () => void;
   onReplay: () => void;
@@ -182,11 +191,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   activeTowerAugments = [],
   initialHeroHp,
   droppedGem = null,
+  summonTicketReward = null,
   onComplete,
   onAdvanceTowerFloor,
   onEquipItemImmediately,
   onSaveWordToLexicon,
   onSpendGold,
+  onConsumeHintScroll,
   onUpdateBattleTelemetry,
   onRetreat,
   onReplay,
@@ -204,6 +215,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const stats = useMemo(
     () => computeHeroStats(hero, towerAugIds),
     [hero, towerAugIds]
+  );
+  const companionPerks = useMemo(
+    () => getEquippedCompanionPerks(hero),
+    [hero]
+  );
+  const activeGachaCompanion = companionPerks.companion;
+  const effectiveMistakeShield = Math.max(
+    -0.25,
+    Math.min(0.85, stats.perks.mistakeShieldPercent + companionPerks.mistakeShieldPercent)
   );
   const towerAug = useMemo(
     () => getTowerAugmentEffects(towerAugIds),
@@ -240,14 +260,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const parryLimit = Math.max(
     6,
     (encounter.parryTimeSec ?? 15) +
-      stats.perks.parryTimeBonusSec -
+      stats.perks.parryTimeBonusSec +
+      companionPerks.extraParryDodgeSec -
       (isChronosBoss ? 2 : 0) -
       (bossEnraged ? 1 : 0)
   );
   const dodgeLimit = Math.max(
     5,
     (encounter.dodgeTimeSec ?? 10) +
-      stats.perks.dodgeTimeBonusSec -
+      stats.perks.dodgeTimeBonusSec +
+      companionPerks.extraParryDodgeSec -
       (isChronosBoss ? 2 : 0) -
       (bossEnraged ? 1 : 0)
   );
@@ -262,6 +284,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const activeCompanion = hero.companionId ? COMPANIONS[hero.companionId] : null;
   const equippedTitle = useMemo(() => getEquippedTitle(hero), [hero]);
   const [petSkillUsed, setPetSkillUsed] = useState(false);
+  const [freeCompanionHintUsed, setFreeCompanionHintUsed] = useState(false);
+  const [turnHintUsed, setTurnHintUsed] = useState(false);
   const [eliminatedOptions, setEliminatedOptions] = useState<number[]>([]);
   const [dragonBuffActive, setDragonBuffActive] = useState(false);
 
@@ -545,7 +569,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const counterDmg = Math.max(
       6,
       Math.round(
-        effectiveEnemyAtk * 0.55 * (1 - stats.perks.mistakeShieldPercent)
+        effectiveEnemyAtk * 0.55 * (1 - effectiveMistakeShield)
       )
     );
     const nextHeroHp = Math.max(0, heroHp - counterDmg);
@@ -713,7 +737,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     if (isHit) {
       const tierMult = VOICE_CHANT_MULTIPLIERS[score.tier];
-      const speakingMult = 1 + stats.perks.speakingDmgBonus;
+      const speakingMult =
+        1 + stats.perks.speakingDmgBonus + companionPerks.heavyAndVoiceBonus;
       let dmg = Math.max(12, Math.round(stats.atk * tierMult * speakingMult));
       let shieldNote = '';
 
@@ -789,7 +814,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const chipDmg = Math.max(
       5,
       Math.round(
-        effectiveEnemyAtk * 0.45 * (1 - stats.perks.mistakeShieldPercent)
+        effectiveEnemyAtk * 0.45 * (1 - effectiveMistakeShield)
       )
     );
     nextHeroHp = Math.max(0, heroHp - chipDmg);
@@ -960,6 +985,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setDictationInput('');
     setPronunciationEval(null);
     setEliminatedOptions([]);
+    setTurnHintUsed(false);
     setLookupResult(null);
     setLookupError(null);
   };
@@ -975,8 +1001,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const goldMult =
       1 +
       stats.perks.extraGoldPercent +
+      companionPerks.extraGoldPercent +
       (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
-    const xpMult = 1 + stats.perks.extraXpPercent;
+    const xpMult =
+      1 +
+      stats.perks.extraXpPercent +
+      (victory ? companionPerks.extraXpPercent : 0);
     const baseXp = victory
       ? encounter.rewardXp
       : Math.round(encounter.rewardXp * 0.45);
@@ -1176,6 +1206,43 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
+  const hasFreeFoxHint =
+    companionPerks.freeHintPerBattle && !freeCompanionHintUsed;
+  const canUseBattleHint =
+    Boolean(activeChallenge) &&
+    (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+    !outcome &&
+    !turnHintUsed &&
+    (hasFreeFoxHint || hero.hintScrolls > 0);
+
+  const handleUseBattleHint = () => {
+    if (!canUseBattleHint || !activeChallenge) return;
+    playClick();
+    if (hasFreeFoxHint) {
+      setFreeCompanionHintUsed(true);
+      pushBanner('hero', 'HỒ LY: GỢI Ý MIỄN PHÍ!', 'heal');
+    } else {
+      onConsumeHintScroll?.();
+    }
+    setTurnHintUsed(true);
+
+    if (
+      challengeMode === 'standard' &&
+      (activeChallenge.skill === 'reading' || activeChallenge.skill === 'listening')
+    ) {
+      const wrongIndices = activeChallenge.options
+        .map((_, idx) => idx)
+        .filter((idx) => idx !== activeChallenge.correctIndex && !eliminatedOptions.includes(idx));
+      const toHide = wrongIndices.slice(0, 2);
+      if (toHide.length > 0) {
+        setEliminatedOptions((prev) => Array.from(new Set([...prev, ...toHide])));
+      }
+      if (activeChallenge.skill === 'reading') {
+        setClueRevealed(true);
+      }
+    }
+  };
+
   const handleStartSpeakingUltimate = () => {
     if (phase !== 'PLAYER_SELECT' || ultimateCharge < 100 || outcome || !bossIntroDone)
       return;
@@ -1355,7 +1422,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       (isHeavy ? 0.45 : 0.15) +
       (dodgeCritBuff ? 0.15 : 0) +
       stats.perks.writingCritBonus * 0.35 +
-      stats.perks.critRateBonus;
+      stats.perks.critRateBonus +
+      companionPerks.critBonus;
     const rolledCrit =
       params.correct &&
       (params.forceCrit || Math.random() < Math.min(0.95, baseCritChance));
@@ -1366,7 +1434,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let extraHeadlineNotes = '';
 
     if (params.baseMultiplier > 0) {
-      const stanceMult = isHeavy ? 1.75 : 1.0;
+      const stanceMult = isHeavy
+        ? 1.75 * (1 + companionPerks.heavyAndVoiceBonus)
+        : 1.0;
       const critMult = rolledCrit ? 1.45 + stats.perks.critDamageBonus : 1.0;
       const skillClassMult =
         activeChallenge.skill === 'reading'
@@ -1447,7 +1517,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const chipDmg = Math.max(
         5,
         Math.round(
-          effectiveEnemyAtk * 0.45 * (1 - stats.perks.mistakeShieldPercent)
+          effectiveEnemyAtk * 0.45 * (1 - effectiveMistakeShield)
         )
       );
       nextHeroHp = Math.max(isTutorial ? 20 : 0, heroHp - chipDmg);
@@ -1636,6 +1706,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerAnim('enemy', 'shake');
         pushBanner('enemy', `-${counterDmg} PARRY PHẢN CÔNG!`, 'parry');
         playParry();
+        if (companionPerks.parryHeal > 0) {
+          const healed = Math.min(stats.maxHp - nextHeroHp, companionPerks.parryHeal);
+          if (healed > 0) {
+            nextHeroHp += healed;
+            setHeroHp(nextHeroHp);
+            pushBanner(
+              'hero',
+              `+${healed} HP (${activeGachaCompanion?.nameVi ?? 'Parry'})`,
+              'heal'
+            );
+          }
+        }
       }
     } else {
       const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
@@ -1643,7 +1725,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         6,
         Math.round(
           Math.max(8, rawEnemyAtk - Math.floor(stats.def * 0.45)) *
-            (1 - stats.perks.mistakeShieldPercent)
+            (1 - effectiveMistakeShield)
         )
       );
       nextHeroHp = Math.max(isTutorial ? 15 : 0, heroHp - mitigated);
@@ -2531,6 +2613,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </span>
               </div>
             )}
+
+            {activeGachaCompanion && (
+              <div
+                title={`${activeGachaCompanion.nameVi}: ${activeGachaCompanion.perkLabelVi}`}
+                className={`absolute ${
+                  activeCompanion
+                    ? '-left-14 sm:-left-16'
+                    : '-right-16 sm:-right-20'
+                } bottom-0 flex flex-col items-center animate-sprite-bob`}
+              >
+                <div className="p-0.5 bg-[#121624]/85 border border-amber-400/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]">
+                  <GachaCompanionSprite
+                    companionId={activeGachaCompanion.id}
+                    size={42}
+                  />
+                </div>
+                <span
+                  className="mt-0.5 max-w-[92px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/95 border border-amber-400/60"
+                  style={{ color: activeGachaCompanion.accentColor }}
+                >
+                  {activeGachaCompanion.nameVi}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Center Phase Cue */}
@@ -2672,6 +2778,43 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* Gacha Companion Passive Strip */}
+        {bossIntroDone && activeGachaCompanion && !outcome && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#121624] border border-amber-400/50 text-xs">
+            <div className="flex items-center gap-2.5">
+              <GachaCompanionSprite
+                companionId={activeGachaCompanion.id}
+                size={26}
+              />
+              <div>
+                <span
+                  className="font-bold"
+                  style={{ color: activeGachaCompanion.accentColor }}
+                >
+                  {activeGachaCompanion.nameVi}
+                </span>
+                <span className="text-slate-300">
+                  {' '}
+                  · {activeGachaCompanion.perkLabelVi}
+                </span>
+              </div>
+            </div>
+            {companionPerks.freeHintPerBattle && (
+              <span
+                className={`px-2 py-0.5 text-[11px] font-bold border ${
+                  freeCompanionHintUsed
+                    ? 'bg-slate-900 border-slate-600 text-slate-400'
+                    : 'bg-purple-950/70 border-purple-400/70 text-purple-200'
+                }`}
+              >
+                {freeCompanionHintUsed
+                  ? 'Đã dùng Gợi Ý Hồ Ly'
+                  : 'Miễn phí từ Hồ Ly (1/1)'}
+              </span>
+            )}
           </div>
         )}
 
@@ -2819,7 +2962,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     Đòn Trọng Kích
                   </span>
                   <span className="text-xs font-mono-num text-rose-300">
-                    1.75x ATK · {45 + (dodgeCritBuff ? 15 : 0)}% Chí Mạng
+                    {(1.75 * (1 + companionPerks.heavyAndVoiceBonus)).toFixed(2)}x ATK ·{' '}
+                    {Math.round(
+                      (0.45 +
+                        (dodgeCritBuff ? 0.15 : 0) +
+                        companionPerks.critBonus) *
+                        100
+                    )}
+                    % Chí Mạng
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">
@@ -3306,13 +3456,67 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 </div>
 
-                <div className="text-xs text-slate-400">
-                  Từ trọng tâm:{' '}
-                  <span className="text-amber-300 font-semibold">
-                    {activeChallenge.focusWord}
+                <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
+                  <span>
+                    Từ trọng tâm:{' '}
+                    <span className="text-amber-300 font-semibold">
+                      {activeChallenge.focusWord}
+                    </span>
                   </span>
+
+                  {(phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') && (
+                    <button
+                      type="button"
+                      disabled={!canUseBattleHint}
+                      onClick={handleUseBattleHint}
+                      className={`pixel-btn inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        hasFreeFoxHint
+                          ? 'bg-purple-600 hover:bg-purple-500 border-purple-300/70 text-white'
+                          : 'bg-[#262e47] hover:bg-[#323d5e] border-amber-400/60 text-amber-200'
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3 shrink-0" />
+                      <span>
+                        {turnHintUsed
+                          ? 'Đã dùng Gợi Ý'
+                          : hasFreeFoxHint
+                            ? 'Gợi Ý · Miễn phí từ Hồ Ly'
+                            : `Dùng Gợi Ý (${hero.hintScrolls})`}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {turnHintUsed && (
+                <div className="p-3 bg-purple-950/45 border border-purple-400/60 text-xs text-purple-100 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <strong className="text-amber-300">Gợi Ý Cổ Ngữ:</strong>{' '}
+                    Từ khóa <strong>{activeChallenge.focusWord}</strong> nghĩa là{' '}
+                    <strong className="text-emerald-300">
+                      &ldquo;{activeChallenge.focusMeaningVi}&rdquo;
+                    </strong>
+                    {activeChallenge.skill === 'writing' && (
+                      <span>
+                        {' '}
+                        · Từ bắt buộc:{' '}
+                        <strong className="text-sky-300">
+                          {activeChallenge.targetKeywords.join(', ')}
+                        </strong>
+                      </span>
+                    )}
+                    {challengeMode === 'dictation' && dictationData && (
+                      <span>
+                        {' '}
+                        · Chữ cái đầu:{' '}
+                        <strong className="text-sky-300">
+                          {dictationData.missingWord.slice(0, 2)}...
+                        </strong>
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* SENTENCE SCRAMBLE UI */}
               {challengeMode === 'scramble' && scrambleData && (
@@ -4272,11 +4476,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <div className="min-w-0">
                     <div className="text-xs text-amber-400 font-semibold">
                       Nhặt được trang bị ·{' '}
-                      {outcome.droppedItem.rarity === 'epic'
-                        ? 'Sử Thi'
-                        : outcome.droppedItem.rarity === 'rare'
-                          ? 'Hiếm'
-                          : 'Thường'}
+                      {outcome.droppedItem.rarity === 'legendary'
+                        ? 'Huyền Thoại'
+                        : outcome.droppedItem.rarity === 'epic'
+                          ? 'Sử Thi'
+                          : outcome.droppedItem.rarity === 'rare'
+                            ? 'Hiếm'
+                            : 'Thường'}
                     </div>
                     <div className="font-semibold text-white truncate">
                       {outcome.droppedItem.nameVi}
@@ -4308,6 +4514,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
                 <span className="text-[11px] text-cyan-300/80 font-mono-num shrink-0">
                   Đã cất vào Lò Rèn
+                </span>
+              </div>
+            )}
+
+            {outcome.victory && summonTicketReward && (
+              <div className="p-3.5 bg-amber-950/55 border-2 border-amber-400 flex items-center justify-between gap-3 text-xs sm:text-sm text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.22)]">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Ticket className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>
+                    Thưởng +{summonTicketReward.count} Cuộn Triệu Hồi ({summonTicketReward.reasonVi})!
+                  </span>
+                </div>
+                <span className="text-[11px] text-amber-300 font-mono-num shrink-0">
+                  Dùng tại Đài Gacha
                 </span>
               </div>
             )}

@@ -98,7 +98,8 @@ const SLOT_LABELS: Record<GearSlot, string> = {
 const RARITY_LABELS: Record<GearItem['rarity'], { text: string; color: string }> = {
   common: { text: 'Thường', color: 'text-slate-300' },
   rare: { text: 'Hiếm', color: 'text-sky-400' },
-  epic: { text: 'Sử Thi', color: 'text-amber-400' },
+  epic: { text: 'Sử Thi', color: 'text-purple-400' },
+  legendary: { text: 'Huyền Thoại', color: 'text-amber-300' },
 };
 
 const BRANCH_ORDER: HeroClassId[] = ['reflex_blade', 'wordweaver', 'lore_scholar'];

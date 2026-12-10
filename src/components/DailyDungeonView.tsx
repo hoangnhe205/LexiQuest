@@ -81,7 +81,12 @@ const RARITY_META: Record<
   },
   epic: {
     labelVi: 'Sử Thi',
-    borderClass: 'border-amber-400/80',
+    borderClass: 'border-purple-400/80',
+    textClass: 'text-purple-300',
+  },
+  legendary: {
+    labelVi: 'Huyền Thoại',
+    borderClass: 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.28)]',
     textClass: 'text-amber-300',
   },
 };
