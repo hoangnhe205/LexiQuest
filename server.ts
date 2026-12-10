@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { healthCheckHandler } from './src/server/health';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
+import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -1343,6 +1344,9 @@ registerDailyDungeonRoutes(app);
 
 // 10. Custom Deck Dungeon Generator API (đặt phía trên SPA fallback)
 registerCustomDungeonRoutes(app);
+
+// 11. Multi-Device Cloud Save API (Supabase, đặt phía trên SPA fallback)
+registerCloudSaveRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

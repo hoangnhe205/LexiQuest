@@ -215,11 +215,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenCloudSync}
-            title="Đồng bộ tiến độ Cloud"
+            title="Cloud Save đa thiết bị (Supabase)"
             className="pixel-btn inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 bg-[#1c2236] hover:bg-[#27304d] text-sky-400 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Cloud className="w-4 h-4" />
-            <span className="hidden md:inline">Cloud</span>
+            <span className="hidden md:inline">Cloud Save</span>
           </button>
 
           {onOpenCustomDungeon && (

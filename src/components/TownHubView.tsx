@@ -15,11 +15,14 @@ import {
   ScrollText,
   Skull,
   Sparkles,
+  Swords,
+  Target,
   Ticket,
   Trophy,
   Users,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { GOAL_TRACKS, getGoalTrackDailySummary } from '../utils/goalTrack';
 import { CUTSCENE_ORDER } from '../data/cutscenes';
 import {
   ENDING_CHOICES,
@@ -45,6 +48,7 @@ interface TownHubViewProps {
   hero: HeroSaveState;
   claimableQuests: number;
   claimableAchievements: number;
+  claimableGoalTrackRewards?: number;
   onOpenWorldBoss: () => void;
   onOpenGhostArena: () => void;
   onOpenTower: () => void;
@@ -58,6 +62,8 @@ interface TownHubViewProps {
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
   onOpenGachaAltar: () => void;
+  onOpenGoalTrack: () => void;
+  onOpenBossRush: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -75,6 +81,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   hero,
   claimableQuests,
   claimableAchievements,
+  claimableGoalTrackRewards = 0,
   onOpenWorldBoss,
   onOpenGhostArena,
   onOpenTower,
@@ -88,6 +95,8 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
   onOpenGachaAltar,
+  onOpenGoalTrack,
+  onOpenBossRush,
 }) => {
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
@@ -119,6 +128,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const summonTickets = hero.summonTickets ?? 0;
   const gachaPityCount = hero.gachaPityCount ?? 0;
   const ownedGachaCompanions = hero.ownedCompanions?.length ?? 0;
+  const activeGoalTrackDef = hero.goalTrack
+    ? GOAL_TRACKS[hero.goalTrack.trackId]
+    : null;
+  const goalTrackSummary = hero.goalTrack
+    ? getGoalTrackDailySummary(hero.goalTrack)
+    : null;
+  const bossRushBestClears = hero.bossRushBestClears ?? 0;
+  const bossRushBestTurns = hero.bossRushBestTurns ?? null;
+  const clearedChapter1 = hero.clearedNodeIds.includes('meadow-stage-36');
   const [activeNpcId, setActiveNpcId] = useState<TownNpcId>('blacksmith');
   const storyStage = getStoryProgressStage(hero);
   const blacksmithDiscountActive = hasBlacksmithVoiceDiscount(hero);
@@ -240,6 +258,97 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           Vào Hầm Ngục &amp; BXH →
         </span>
       </button>
+
+      {/* Endgame Spotlight Row: Boss Rush (Tử Chiến Thức Tỉnh) & Lộ Trình 30 Ngày */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Boss Rush (Tử Chiến Thức Tỉnh) */}
+        <button
+          type="button"
+          onClick={onOpenBossRush}
+          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-rose-500/80 bg-gradient-to-r from-[#1c2236] via-[#261829] to-[#1c2236] hover:border-rose-400 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(244,63,94,0.16)]"
+        >
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 bg-rose-950/80 border-2 border-rose-400 flex items-center justify-center text-rose-300 shrink-0">
+              <Swords className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-rose-300 group-hover:text-rose-200 transition-colors">
+                  Boss Rush (Tử Chiến)
+                </h2>
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-rose-400/60 text-rose-200">
+                  3 Boss Thức Tỉnh
+                </span>
+                {!clearedChapter1 && (
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-950/70 border border-amber-400/60 text-amber-300">
+                    Độ khó cao
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Liên chiến 3 Boss cuối chương (+30% HP, +20% ATK), giữ nguyên HP giữa trận &amp; chọn Bùa Chú chiến thuật. Thưởng tới +300 Vàng, +12 Mảnh, +2 Cuộn Triệu Hồi!
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs font-mono-num border-t border-[#2c3654] pt-3">
+            <span className="text-slate-300">
+              Phá đảo: <strong className="text-amber-300">{bossRushBestClears}</strong>
+              {bossRushBestTurns ? ` · Kỷ lục ${bossRushBestTurns} lượt` : ''}
+            </span>
+            <span className="text-rose-300 font-bold">Vào Tử Chiến →</span>
+          </div>
+        </button>
+
+        {/* Lộ Trình Mục Tiêu 30 Ngày (Goal Track) */}
+        <button
+          type="button"
+          onClick={onOpenGoalTrack}
+          className="pixel-panel relative p-5 text-left flex flex-col justify-between gap-4 border-emerald-400/80 bg-gradient-to-r from-[#1c2236] via-[#15282c] to-[#1c2236] hover:border-emerald-300 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(16,185,129,0.14)]"
+        >
+          {claimableGoalTrackRewards > 0 && (
+            <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
+              +{claimableGoalTrackRewards} thưởng!
+            </span>
+          )}
+
+          <div className="flex items-start gap-4">
+            <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
+              <Target className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
+                  Lộ Trình Mục Tiêu 30 Ngày
+                </h2>
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                  {activeGoalTrackDef && goalTrackSummary
+                    ? `${activeGoalTrackDef.shortLabelVi} · ${goalTrackSummary.synced.completedDays.length}/30`
+                    : 'TOEIC · IELTS · IT'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {activeGoalTrackDef && goalTrackSummary
+                  ? `Hôm nay hoàn thành ${goalTrackSummary.tasksCompleted}/3 nhiệm vụ. Đủ 3/3 nhận +80 Vàng, chạm mốc 7/14/21/30 nhận Cuộn Triệu Hồi & Mảnh Cổ Ngữ!`
+                  : 'Chọn mục tiêu TOEIC 650+, IELTS 7.0 hoặc Phỏng vấn IT để theo dõi tiến độ 30 ngày và nhận rương mốc tuần.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs font-mono-num border-t border-[#2c3654] pt-3">
+            <span className="text-slate-300">
+              {goalTrackSummary
+                ? `Hôm nay: ${goalTrackSummary.tasksCompleted}/3 nhiệm vụ`
+                : 'Chưa chọn mục tiêu'}
+            </span>
+            <span className="text-emerald-300 font-bold">
+              {claimableGoalTrackRewards > 0
+                ? 'Nhận thưởng lộ trình →'
+                : 'Mở Lộ Trình 30 Ngày →'}
+            </span>
+          </div>
+        </button>
+      </div>
 
       {/* Main Activity Grid (3x3 cân đối) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -692,11 +801,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               <Cloud className="w-5 h-5" />
             </div>
             <div>
-              <div className="font-semibold text-sm text-white">
-                Đồng Bộ Tiến Độ Đám Mây (Supabase Cloud Sync)
+              <div className="font-semibold text-sm text-white flex flex-wrap items-center gap-2">
+                <span>Cloud Save Đa Thiết Bị (Supabase)</span>
+                {hero.cloudSyncCode && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-amber-300">
+                    Mã: {hero.cloudSyncCode}
+                  </span>
+                )}
               </div>
               <div className="text-xs text-slate-400">
-                Lưu nhân vật, bang hội, linh thú, thành tựu, trang bị và sổ từ vựng để chơi tiếp trên thiết bị khác.
+                Đẩy bản lưu lên đám mây nhận mã 6 ký tự và tải về trên mọi thiết bị khác.
               </div>
             </div>
           </div>
@@ -706,7 +820,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             onClick={onOpenCloudSync}
             className="pixel-btn px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Mở Đồng Bộ Cloud
+            Cloud Save
           </button>
         </section>
       </div>

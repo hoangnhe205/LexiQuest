@@ -7,9 +7,10 @@ import { Download, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
+import { BossRushModal, type BossRushRunSummary } from './components/BossRushModal';
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
-import { CloudSyncModal } from './components/CloudSyncModal';
+import { CloudSaveModal } from './components/CloudSaveModal';
 import { CompanionModal } from './components/CompanionModal';
 import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
@@ -19,6 +20,7 @@ import { EndingChoiceModal } from './components/EndingChoiceModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GachaAltarModal } from './components/GachaAltarModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
+import { GoalTrackModal } from './components/GoalTrackModal';
 import { GuildModal } from './components/GuildModal';
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
@@ -52,16 +54,30 @@ import { ENDING_CHOICES, hasCompletedMainStory } from './data/loreDiaries';
 import type {
   BlitzCompletionPayload,
   BlitzRewardOutcome,
+  BossRushAugmentId,
   ChapterId,
   CompanionId,
   CutsceneId,
   EncounterNode,
   EndingId,
   GameView,
+  GoalTrackId,
   HeroClassId,
   HeroSaveState,
   LegacyCompanionId,
 } from './types/game';
+import {
+  buildBossRushEncounters,
+  calculateBossRushRewards,
+} from './utils/bossRush';
+import {
+  claimGoalTrackDailyReward,
+  claimGoalTrackMilestone,
+  countClaimableGoalTrackRewards,
+  createGoalTrackState,
+  normalizeGoalTrackState,
+  recordGoalTrackActivity,
+} from './utils/goalTrack';
 import {
   buildWorldBossEncounter,
   getSavedPlayerName,
@@ -177,6 +193,31 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     gachaHistory: Array.isArray(parsed?.gachaHistory)
       ? parsed.gachaHistory.slice(0, 50)
       : [],
+    cloudSyncCode:
+      typeof parsed?.cloudSyncCode === 'string' &&
+      parsed.cloudSyncCode.trim().length > 0
+        ? parsed.cloudSyncCode.trim().toUpperCase()
+        : null,
+    cloudLastSyncedAt:
+      typeof parsed?.cloudLastSyncedAt === 'string'
+        ? parsed.cloudLastSyncedAt
+        : null,
+    goalTrack: normalizeGoalTrackState(parsed?.goalTrack),
+    bossRushBestClears:
+      typeof parsed?.bossRushBestClears === 'number' &&
+      Number.isFinite(parsed.bossRushBestClears)
+        ? Math.max(0, Math.floor(parsed.bossRushBestClears))
+        : 0,
+    bossRushBestTurns:
+      typeof parsed?.bossRushBestTurns === 'number' &&
+      Number.isFinite(parsed.bossRushBestTurns) &&
+      parsed.bossRushBestTurns > 0
+        ? Math.floor(parsed.bossRushBestTurns)
+        : null,
+    bossRushLastRewardDate:
+      typeof parsed?.bossRushLastRewardDate === 'string'
+        ? parsed.bossRushLastRewardDate
+        : null,
   };
 }
 
@@ -252,6 +293,16 @@ export default function App() {
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
   const [gachaModalOpen, setGachaModalOpen] = useState(false);
+  const [goalTrackModalOpen, setGoalTrackModalOpen] = useState(false);
+  const [bossRushModalOpen, setBossRushModalOpen] = useState(false);
+  const [bossRushRun, setBossRushRun] = useState<{
+    bossIndex: number;
+    encounters: EncounterNode[];
+    pickedAugmentIds: BossRushAugmentId[];
+    totalTurns: number;
+  } | null>(null);
+  const [bossRushSummary, setBossRushSummary] =
+    useState<BossRushRunSummary | null>(null);
   const [activeCutscene, setActiveCutscene] = useState<{
     id: CutsceneId;
     onAfterClose?: () => void;
@@ -300,7 +351,8 @@ export default function App() {
 
   const currentBgmTheme: BgmTheme =
     view === 'BATTLE' && activeEncounter
-      ? activeEncounter.id.startsWith('tower_floor_')
+      ? activeEncounter.id.startsWith('tower_floor_') ||
+        activeEncounter.id.startsWith('boss_rush_')
         ? 'tower'
         : activeEncounter.chapterId
       : selectedChapter;
@@ -446,6 +498,150 @@ export default function App() {
     setActiveEncounter(towerNode);
     setBattleSessionKey((k) => k + 1);
     setView('BATTLE');
+  };
+
+  const handleStartBossRush = () => {
+    sfx.heavyCharge(hero.soundEnabled);
+    const encounters = buildBossRushEncounters(ENCOUNTERS);
+    setBossRushSummary(null);
+    setBossRushModalOpen(false);
+    setBossRushRun({
+      bossIndex: 0,
+      encounters,
+      pickedAugmentIds: [],
+      totalTurns: 0,
+    });
+    setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
+    setTowerStartHp(undefined);
+    setActiveEncounter(encounters[0]);
+    setBattleSessionKey((k) => k + 1);
+    setView('BATTLE');
+  };
+
+  const handleAdvanceBossRush = (
+    pickedAugmentId: BossRushAugmentId,
+    carriedHp: number,
+    turnsUsed: number
+  ) => {
+    if (!bossRushRun) return;
+    sfx.augmentPick(hero.soundEnabled);
+    const nextIndex = bossRushRun.bossIndex + 1;
+    const nextAugments = [...bossRushRun.pickedAugmentIds, pickedAugmentId];
+    const nextTurns = bossRushRun.totalTurns + turnsUsed;
+    const nextBoss = bossRushRun.encounters[nextIndex];
+    if (!nextBoss) return;
+
+    setBossRushRun({
+      ...bossRushRun,
+      bossIndex: nextIndex,
+      pickedAugmentIds: nextAugments,
+      totalTurns: nextTurns,
+    });
+    setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
+    setTowerStartHp(carriedHp);
+    setActiveEncounter(nextBoss);
+    setBattleSessionKey((k) => k + 1);
+    setView('BATTLE');
+  };
+
+  const handleFinishBossRush = (
+    victory: boolean,
+    bossesCleared: number,
+    turnsUsed: number
+  ) => {
+    const todayKey = getLocalDateKey();
+    const totalTurns = (bossRushRun?.totalTurns ?? 0) + turnsUsed;
+    const pickedAugmentIds = bossRushRun?.pickedAugmentIds ?? [];
+    const alreadyClaimedFullToday = hero.bossRushLastRewardDate === todayKey;
+    const rewards = calculateBossRushRewards({
+      bossesDefeated: bossesCleared,
+      alreadyClaimedFullToday,
+    });
+    const isFullClear = victory && bossesCleared >= 3;
+    const prevBestTurns = hero.bossRushBestTurns ?? null;
+    const isNewBestTurns =
+      isFullClear && (prevBestTurns === null || totalTurns < prevBestTurns);
+
+    if (isFullClear) {
+      playLevelUp();
+    } else {
+      playClick();
+    }
+
+    setHero((prev) => {
+      const nextBestClears = isFullClear
+        ? (prev.bossRushBestClears ?? 0) + 1
+        : prev.bossRushBestClears ?? 0;
+      const nextBestTurns = isFullClear
+        ? prev.bossRushBestTurns
+          ? Math.min(prev.bossRushBestTurns, totalTurns)
+          : totalTurns
+        : prev.bossRushBestTurns ?? null;
+
+      return {
+        ...prev,
+        gold: prev.gold + rewards.gold,
+        runeShards: prev.runeShards + rewards.runeShards,
+        summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
+        bossRushBestClears: nextBestClears,
+        bossRushBestTurns: nextBestTurns,
+        bossRushLastRewardDate: isFullClear
+          ? todayKey
+          : prev.bossRushLastRewardDate ?? null,
+      };
+    });
+
+    setBossRushRun(null);
+    setActiveEncounter(null);
+    setTowerStartHp(undefined);
+    setBossRushSummary({
+      victory: isFullClear,
+      bossesDefeated: bossesCleared,
+      totalTurns,
+      pickedAugmentIds,
+      rewards,
+      isNewBestTurns,
+    });
+    setView('TOWN');
+    setBossRushModalOpen(true);
+  };
+
+  const handleSelectGoalTrack = (trackId: GoalTrackId) => {
+    setHero((prev) => ({
+      ...prev,
+      goalTrack: createGoalTrackState(trackId, getLocalDateKey(), prev.goalTrack),
+    }));
+  };
+
+  const handleClaimGoalTrackDaily = () => {
+    setHero((prev) => {
+      if (!prev.goalTrack) return prev;
+      const res = claimGoalTrackDailyReward(prev.goalTrack, getLocalDateKey());
+      if (!res.claimed) return prev;
+      return {
+        ...prev,
+        gold: prev.gold + res.goldReward,
+        goalTrack: res.nextState,
+      };
+    });
+  };
+
+  const handleClaimGoalTrackMilestone = (milestoneDay: number) => {
+    setHero((prev) => {
+      if (!prev.goalTrack) return prev;
+      const res = claimGoalTrackMilestone(prev.goalTrack, milestoneDay);
+      if (!res.claimed) return prev;
+      return {
+        ...prev,
+        summonTickets: (prev.summonTickets ?? 0) + res.summonTicketsReward,
+        runeShards: prev.runeShards + res.runeShardsReward,
+        goalTrack: res.nextState,
+      };
+    });
   };
 
   const handleStartWorldBossRaid = (playerName: string) => {
@@ -715,6 +911,13 @@ export default function App() {
           : prev.gems ?? [],
         lexicon: nextLexicon,
         learningActivity: nextLearningActivity,
+        goalTrack: recordGoalTrackActivity(
+          prev.goalTrack,
+          {
+            reviewOrAiDungeonCount: payload.wordResults.length > 0 ? 1 : 0,
+          },
+          todayKey
+        ),
         blitzState: {
           dateKey: todayKey,
           rewardedRunsToday: canReceiveFullReward
@@ -836,6 +1039,7 @@ export default function App() {
 
   const launchEncounterDirectly = (encounter: EncounterNode) => {
     playClick();
+    setBossRushRun(null);
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
     setLastBattleDiaryDrop(null);
@@ -962,6 +1166,8 @@ export default function App() {
     setLastBattleDiaryDrop(null);
     setEndingChoiceOpen(false);
     setTowerStartHp(undefined);
+    setBossRushRun(null);
+    setBossRushSummary(null);
     setView('MAP');
     triggerCutsceneOnce('opening');
   };
@@ -1027,6 +1233,7 @@ export default function App() {
   const availableSkillPts = getAvailableSkillPoints(hero);
   const claimableDailyCount = countClaimableDailyQuests(hero);
   const claimableAchCount = countClaimableAchievements(hero);
+  const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
 
   return (
     <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col">
@@ -1056,7 +1263,7 @@ export default function App() {
         }}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={claimableDailyCount}
-        townAlerts={claimableAchCount}
+        townAlerts={claimableAchCount + claimableGoalTrackCount}
         onOpenDailyQuests={() => {
           playClick();
           setDailyModalOpen(true);
@@ -1114,6 +1321,7 @@ export default function App() {
             hero={hero}
             claimableQuests={claimableDailyCount}
             claimableAchievements={claimableAchCount}
+            claimableGoalTrackRewards={claimableGoalTrackCount}
             onOpenWorldBoss={() => {
               sfx.click(hero.soundEnabled);
               setWorldBossModalOpen(true);
@@ -1166,6 +1374,15 @@ export default function App() {
               playClick();
               setGachaModalOpen(true);
             }}
+            onOpenGoalTrack={() => {
+              playClick();
+              setGoalTrackModalOpen(true);
+            }}
+            onOpenBossRush={() => {
+              playClick();
+              setBossRushSummary(null);
+              setBossRushModalOpen(true);
+            }}
           />
         )}
 
@@ -1175,12 +1392,23 @@ export default function App() {
             hero={hero}
             encounter={activeEncounter}
             activeTowerAugments={hero.towerRunAugments ?? []}
+            bossRushContext={
+              bossRushRun && activeEncounter.id.startsWith('boss_rush_')
+                ? {
+                    bossNumber: bossRushRun.bossIndex + 1,
+                    totalBosses: bossRushRun.encounters.length,
+                    activeAugmentIds: bossRushRun.pickedAugmentIds,
+                  }
+                : undefined
+            }
             initialHeroHp={towerStartHp}
             droppedGem={lastBattleGemDrop}
             summonTicketReward={lastBattleTicketReward}
             droppedDiary={lastBattleDiaryDrop}
             onComplete={handleBattleCompleteWithCutscene}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
+            onAdvanceBossRush={handleAdvanceBossRush}
+            onFinishBossRush={handleFinishBossRush}
             onEquipItemImmediately={handleEquipItem}
             onSaveWordToLexicon={(entry) => {
               const wordKey = entry.word.toLowerCase();
@@ -1221,6 +1449,12 @@ export default function App() {
             onUpdateBattleTelemetry={(delta) =>
               setHero((prev) => ({
                 ...prev,
+                goalTrack:
+                  (delta.speakingTotal ?? 0) > 0
+                    ? recordGoalTrackActivity(prev.goalTrack, {
+                        writingOrVoiceCount: delta.speakingTotal ?? 0,
+                      })
+                    : prev.goalTrack,
                 telemetry: {
                   ...prev.telemetry,
                   speaking: {
@@ -1239,6 +1473,14 @@ export default function App() {
             }
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
+              if (activeEncounter.id.startsWith('boss_rush_')) {
+                setBossRushRun(null);
+                setActiveEncounter(null);
+                setTowerStartHp(undefined);
+                setView('TOWN');
+                setBossRushModalOpen(true);
+                return;
+              }
               if (activeEncounter.id.startsWith('daily_dungeon_')) {
                 setView('DAILY_DUNGEON');
                 return;
@@ -1390,13 +1632,66 @@ export default function App() {
       )}
 
       {cloudModalOpen && (
-        <CloudSyncModal
+        <CloudSaveModal
           hero={hero}
-          onLoadHero={(loaded) => {
-            setHero(normalizeHeroState(loaded));
+          onSyncCodeUpdated={(syncCode, updatedAt) => {
+            setHero((prev) => {
+              const updated: HeroSaveState = {
+                ...prev,
+                cloudSyncCode: syncCode,
+                cloudLastSyncedAt: updatedAt,
+              };
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+              } catch {
+                // ignore quota errors
+              }
+              return updated;
+            });
+          }}
+          onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
+            const normalized = normalizeHeroState({
+              ...rawHeroState,
+              cloudSyncCode: syncCode,
+              cloudLastSyncedAt: updatedAt,
+            });
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+            } catch {
+              // ignore quota errors
+            }
+            setHero(normalized);
+            setHasSavedProgress(
+              normalized.clearedNodeIds.length > 0 ||
+                normalized.xp > 0 ||
+                normalized.tutorialCompleted
+            );
             setCloudModalOpen(false);
           }}
           onClose={() => setCloudModalOpen(false)}
+        />
+      )}
+
+      {goalTrackModalOpen && (
+        <GoalTrackModal
+          hero={hero}
+          onSelectTrack={handleSelectGoalTrack}
+          onClaimDailyReward={handleClaimGoalTrackDaily}
+          onClaimMilestone={handleClaimGoalTrackMilestone}
+          onClose={() => setGoalTrackModalOpen(false)}
+        />
+      )}
+
+      {bossRushModalOpen && (
+        <BossRushModal
+          hero={hero}
+          summary={bossRushSummary}
+          onStartRun={handleStartBossRush}
+          onClearSummary={() => setBossRushSummary(null)}
+          onClose={() => {
+            setBossRushModalOpen(false);
+            setBossRushSummary(null);
+          }}
         />
       )}
 

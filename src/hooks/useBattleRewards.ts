@@ -16,6 +16,7 @@ import {
   submitWeeklyTowerRecord,
 } from '../utils/dailyDungeonClient';
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
+import { recordGoalTrackActivity } from '../utils/goalTrack';
 import { recordDailyLearningActivity } from '../utils/learningAnalytics';
 import { contributeGuildXp } from '../utils/social';
 import { playLevelUp } from '../utils/sfx8bit';
@@ -47,6 +48,7 @@ export function applyBattleRewardsToHero(
   diaryDrop: BattleDiaryDropResult | null;
 } {
   const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+  const isBossRushBattle = payload.encounter.id.startsWith('boss_rush_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
   const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
   const dailyRunDate =
@@ -85,6 +87,7 @@ export function applyBattleRewardsToHero(
     payload.victory &&
     !isTutorialBattle &&
     !isTowerBattle &&
+    !isBossRushBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !payload.encounter.isAiGenerated &&
@@ -277,6 +280,7 @@ export function applyBattleRewardsToHero(
     payload.encounter.kind === 'boss' &&
     !isTutorialBattle &&
     !isTowerBattle &&
+    !isBossRushBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !payload.encounter.isAiGenerated &&
@@ -300,6 +304,7 @@ export function applyBattleRewardsToHero(
   const isMainCampaignBattle =
     !isTutorialBattle &&
     !isTowerBattle &&
+    !isBossRushBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !isCustomAiDungeon &&
@@ -345,6 +350,16 @@ export function applyBattleRewardsToHero(
       ? (prev.unwrittenIslandsCleared ?? 0) + 1
       : (prev.unwrittenIslandsCleared ?? 0);
 
+  const writingTurnsInBattle = payload.turnResults.filter(
+    (t) => t.challenge.skill === 'writing'
+  ).length;
+  const fallbackVoiceTurns = payload.speakingDelta?.total ?? 0;
+  const nextGoalTrack = recordGoalTrackActivity(prev.goalTrack, {
+    battlesWon: payload.victory ? 1 : 0,
+    writingOrVoiceCount: writingTurnsInBattle + fallbackVoiceTurns,
+    reviewOrAiDungeonCount: payload.victory && isCustomAiDungeon ? 1 : 0,
+  });
+
   const nextHero: HeroSaveState = {
     ...prev,
     level: nextLevel,
@@ -363,6 +378,7 @@ export function applyBattleRewardsToHero(
     telemetry: nextTelemetry,
     dailyDungeonState: nextDailyDungeonState,
     learningActivity: nextLearningActivity,
+    goalTrack: nextGoalTrack,
     collectedDiaryIds: nextCollectedDiaryIds,
     seenCutscenes: nextSeenCutscenes,
     unwrittenIslandsCleared: nextUnwrittenIslandsCleared,
@@ -468,6 +484,7 @@ export function useBattleRewards({
     }
 
     const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+    const isBossRushBattle = payload.encounter.id.startsWith('boss_rush_');
     const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
     const isBossBattle =
       payload.encounter.kind === 'boss' ||
@@ -534,6 +551,7 @@ export function useBattleRewards({
       payload.victory &&
       payload.encounter.kind === 'boss' &&
       !isTowerBattle &&
+      !isBossRushBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
       !payload.encounter.isAiGenerated &&
@@ -552,6 +570,7 @@ export function useBattleRewards({
     const isMainCampaignBattle =
       payload.encounter.kind !== 'tutorial' &&
       !isTowerBattle &&
+      !isBossRushBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
       !isCustomAiDungeon &&

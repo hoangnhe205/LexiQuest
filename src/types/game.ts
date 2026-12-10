@@ -473,6 +473,48 @@ export interface BlitzRewardOutcome {
   dailyLimit: number;
 }
 
+export type GoalTrackId = 'toeic' | 'ielts' | 'it_interview';
+
+export interface GoalTrackDailyProgress {
+  date: string; // YYYY-MM-DD
+  battlesWon: number;
+  writingOrVoiceCount: number;
+  reviewOrAiDungeonCount: number;
+  claimed: boolean;
+}
+
+export interface GoalTrackState {
+  trackId: GoalTrackId;
+  startedAt: string; // YYYY-MM-DD
+  completedDays: string[]; // tối đa 30 ngày
+  dailyProgress: GoalTrackDailyProgress;
+  claimedMilestones: number[]; // các mốc 7, 14, 21, 30
+}
+
+export type BossRushAugmentId =
+  | 'rune_spring'
+  | 'grammar_blade'
+  | 'chrono_lens'
+  | 'obsidian_shield'
+  | 'knowledge_leech'
+  | 'crit_burst';
+
+export interface BossRushAugmentDefinition {
+  id: BossRushAugmentId;
+  nameVi: string;
+  tagVi: string;
+  descriptionVi: string;
+  accentColor: string;
+  effects: {
+    instantHealPercent?: number;
+    heavyAndVoiceDmgBonus?: number;
+    extraParryDodgeSec?: number;
+    damageReductionPercent?: number;
+    healOnCorrectAnswer?: number;
+    critRateBonus?: number;
+  };
+}
+
 export interface DailyLearningActivity {
   wordsStudied: number;
   correctCount: number;
@@ -527,6 +569,12 @@ export interface HeroSaveState {
   unlockedEndings?: EndingId[];
   activeTitle?: string | null;
   unwrittenIslandsCleared?: number;
+  cloudSyncCode?: string | null;
+  cloudLastSyncedAt?: string | null;
+  goalTrack?: GoalTrackState | null;
+  bossRushBestClears?: number;
+  bossRushBestTurns?: number | null;
+  bossRushLastRewardDate?: string | null;
 }
 
 export interface WritingEvalResult {
