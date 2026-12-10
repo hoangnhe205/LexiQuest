@@ -15,6 +15,7 @@ import {
   Globe2,
   Headphones,
   LineChart,
+  MessageSquare,
   Skull,
   Sparkles,
   Swords,
@@ -40,6 +41,8 @@ interface TopBarProps {
   summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
   onOpenAudioPodcast?: () => void;
+  onOpenRoleplayTavern?: () => void;
+  clearedRoleplayCount?: number;
   onOpenAchievements?: () => void;
   unlockedAchievementsCount?: number;
   totalAchievementsCount?: number;
@@ -139,6 +142,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   summonTickets = 0,
   onOpenLearningAnalytics,
   onOpenAudioPodcast,
+  onOpenRoleplayTavern,
+  clearedRoleplayCount = 0,
   onOpenAchievements,
   unlockedAchievementsCount = 0,
   totalAchievementsCount = 25,
@@ -318,6 +323,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             accentClass: 'text-cyan-300',
             badge: 'FM',
             onSelect: onOpenAudioPodcast,
+          },
+        ]
+      : []),
+    ...(onOpenRoleplayTavern
+      ? [
+          {
+            id: 'roleplay_tavern',
+            label: 'Quán Trọ AI',
+            desc: 'Nhập vai 3 kịch bản 5 lượt cùng NPC',
+            icon: MessageSquare,
+            accentClass: 'text-amber-300',
+            badge: `${clearedRoleplayCount}/3`,
+            onSelect: onOpenRoleplayTavern,
           },
         ]
       : []),

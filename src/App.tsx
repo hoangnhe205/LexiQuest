@@ -28,6 +28,10 @@ import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
 import { MemoryLibraryModal } from './components/MemoryLibraryModal';
 import { PvpArenaModal } from './components/PvpArenaModal';
+import {
+  RoleplayTavernModal,
+  type RoleplayCompletionPayload,
+} from './components/RoleplayTavernModal';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -251,6 +255,36 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
       ? parsed.ownedCompanions
       : [],
     equippedCompanion: parsed?.equippedCompanion ?? null,
+    companionLevels:
+      parsed?.companionLevels &&
+      typeof parsed.companionLevels === 'object' &&
+      !Array.isArray(parsed.companionLevels)
+        ? Object.fromEntries(
+            Object.entries(parsed.companionLevels)
+              .filter(
+                ([k, v]) =>
+                  typeof k === 'string' &&
+                  typeof v === 'number' &&
+                  Number.isFinite(v) &&
+                  v >= 1
+              )
+              .map(([k, v]) => [k, Math.min(3, Math.max(1, Math.floor(v)))])
+          )
+        : {},
+    clearedRoleplayScenarioIds: Array.isArray(parsed?.clearedRoleplayScenarioIds)
+      ? Array.from(
+          new Set(
+            parsed.clearedRoleplayScenarioIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0
+            )
+          )
+        )
+      : [],
+    roleplaySessionsCompleted:
+      typeof parsed?.roleplaySessionsCompleted === 'number' &&
+      Number.isFinite(parsed.roleplaySessionsCompleted)
+        ? Math.max(0, Math.floor(parsed.roleplaySessionsCompleted))
+        : 0,
     gachaHistory: normalizedGachaHistory,
     discoveredItemIds: normalizedDiscoveredItemIds,
     gachaDuplicateCounts: normalizedDuplicateCounts,
@@ -374,6 +408,7 @@ export default function App() {
   } | null>(null);
   const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
+  const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
   const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
@@ -877,6 +912,29 @@ export default function App() {
       runeShards: Math.max(0, prev.runeShards + shardsDelta),
       hintScrolls: Math.max(0, prev.hintScrolls + scrollsDelta),
     }));
+  };
+
+  const handleCompleteRoleplaySession = (payload: RoleplayCompletionPayload) => {
+    setHero((prev) => {
+      const prevCleared = prev.clearedRoleplayScenarioIds ?? [];
+      const nextCleared =
+        payload.passed && !prevCleared.includes(payload.scenarioId)
+          ? [...prevCleared, payload.scenarioId]
+          : prevCleared;
+      return {
+        ...prev,
+        gold: prev.gold + payload.goldGained,
+        runeShards: prev.runeShards + payload.shardsGained,
+        summonTickets: (prev.summonTickets ?? 0) + payload.ticketsGained,
+        clearedRoleplayScenarioIds: nextCleared,
+        roleplaySessionsCompleted: (prev.roleplaySessionsCompleted ?? 0) + 1,
+      };
+    });
+    if (payload.ticketsGained > 0) {
+      setGemDropToast(
+        `Vượt kịch bản Quán Trọ AI lần đầu: +${payload.goldGained}V, +${payload.shardsGained} Mảnh & +${payload.ticketsGained} Cuộn Triệu Hồi!`
+      );
+    }
   };
 
   const handleSelectCompanion = (companionId: LegacyCompanionId) => {
@@ -1445,6 +1503,13 @@ export default function App() {
           playClick();
           setAudioPodcastModalOpen(true);
         }}
+        onOpenRoleplayTavern={() => {
+          playClick();
+          setRoleplayTavernModalOpen(true);
+        }}
+        clearedRoleplayCount={
+          new Set(hero.clearedRoleplayScenarioIds ?? []).size
+        }
         onOpenAchievements={() => {
           playClick();
           setAchievementsModalOpen(true);
@@ -1536,6 +1601,10 @@ export default function App() {
             onOpenTavern={() => {
               sfx.click(hero.soundEnabled);
               setTavernModalOpen(true);
+            }}
+            onOpenRoleplayTavern={() => {
+              playClick();
+              setRoleplayTavernModalOpen(true);
             }}
             onOpenDailyQuests={() => {
               sfx.click(hero.soundEnabled);
@@ -1645,6 +1714,16 @@ export default function App() {
               setHero((prev) => ({
                 ...prev,
                 hintScrolls: Math.max(0, prev.hintScrolls - 1),
+              }))
+            }
+            onPurifyCursedWord={(cursedWordId) =>
+              setHero((prev) => ({
+                ...prev,
+                cursedQueue: prev.cursedQueue.filter((c) => c.id !== cursedWordId),
+                telemetry: {
+                  ...prev.telemetry,
+                  purifiedCount: prev.telemetry.purifiedCount + 1,
+                },
               }))
             }
             onUpdateBattleTelemetry={(delta) =>
@@ -1987,6 +2066,14 @@ export default function App() {
           hero={hero}
           onPurchaseOrReward={handleTavernPurchaseOrReward}
           onClose={() => setTavernModalOpen(false)}
+        />
+      )}
+
+      {roleplayTavernModalOpen && (
+        <RoleplayTavernModal
+          hero={hero}
+          onCompleteSession={handleCompleteRoleplaySession}
+          onClose={() => setRoleplayTavernModalOpen(false)}
         />
       )}
 

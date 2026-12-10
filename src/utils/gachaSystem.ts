@@ -16,6 +16,10 @@ import {
   type HeroSaveState,
 } from '../types/game';
 import { ensureForgeFields } from './forgeSystem';
+import {
+  getCompanionLevel,
+  getCompanionPassiveMultiplier,
+} from './companionEvolution';
 
 export const SINGLE_PULL_GOLD_COST = 120;
 export const TEN_PULL_GOLD_COST = 1080;
@@ -719,15 +723,20 @@ export function getEquippedCompanionPerks(
   }
 
   const p = companion.perk;
+  const level = Math.max(1, getCompanionLevel(hero, companion.id));
+  const mult = getCompanionPassiveMultiplier(level);
+  const scaleFloat = (val?: number, digits = 4) =>
+    val ? Number((val * mult).toFixed(digits)) : 0;
+
   return {
     companion,
-    heavyAndVoiceBonus: p.heavyAndVoiceBonus ?? 0,
-    critBonus: p.critBonus ?? 0,
-    extraParryDodgeSec: p.extraParryDodgeSec ?? 0,
-    parryHeal: p.parryHeal ?? 0,
+    heavyAndVoiceBonus: scaleFloat(p.heavyAndVoiceBonus, 4),
+    critBonus: scaleFloat(p.critBonus, 4),
+    extraParryDodgeSec: scaleFloat(p.extraParryDodgeSec, 2),
+    parryHeal: p.parryHeal ? Math.round(p.parryHeal * mult) : 0,
     freeHintPerBattle: Boolean(p.freeHintPerBattle),
-    extraGoldPercent: p.extraGoldPercent ?? 0,
-    mistakeShieldPercent: p.mistakeShieldPercent ?? 0,
-    extraXpPercent: p.extraXpPercent ?? 0,
+    extraGoldPercent: scaleFloat(p.extraGoldPercent, 4),
+    mistakeShieldPercent: scaleFloat(p.mistakeShieldPercent, 4),
+    extraXpPercent: scaleFloat(p.extraXpPercent, 4),
   };
 }

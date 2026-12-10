@@ -69,6 +69,7 @@ interface TownHubViewProps {
   onOpenTower: () => void;
   onOpenCustomDungeon: () => void;
   onOpenTavern: () => void;
+  onOpenRoleplayTavern?: () => void;
   onOpenDailyQuests: () => void;
   onOpenCloudSync: () => void;
   onOpenCompanion: () => void;
@@ -104,6 +105,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenTower,
   onOpenCustomDungeon,
   onOpenTavern,
+  onOpenRoleplayTavern,
   onOpenDailyQuests,
   onOpenCloudSync,
   onOpenCompanion,
@@ -152,6 +154,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const summonTickets = hero.summonTickets ?? 0;
   const gachaPityCount = hero.gachaPityCount ?? 0;
   const ownedGachaCompanions = hero.ownedCompanions?.length ?? 0;
+  const clearedRoleplayCount = new Set(hero.clearedRoleplayScenarioIds ?? []).size;
   const activeGoalTrackDef = hero.goalTrack
     ? GOAL_TRACKS[hero.goalTrack.trackId]
     : null;
@@ -468,6 +471,40 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
       </div>
+
+      {/* Featured Banner: Quán Trọ Nhập Vai AI (3 kịch bản 5 lượt) */}
+      {onOpenRoleplayTavern && (
+        <button
+          type="button"
+          onClick={onOpenRoleplayTavern}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/80 bg-gradient-to-r from-[#1c2236] via-[#261d2e] to-[#1c2236] hover:border-amber-300 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(245,158,11,0.14)]"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-amber-950/75 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
+              <MessageSquare className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                  Quán Trọ AI
+                </h2>
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
+                  {clearedRoleplayCount}/3 Kịch Bản
+                </span>
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-amber-500/20 border border-amber-400/60 text-amber-200">
+                  A2–B2 · Mic &amp; TTS
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Nhập vai 5 lượt với Thương Nhân Chợ Đồng Hồ, Hội Đồng Hiệp Sĩ IT &amp; Vệ Binh Cổng Hắc Diện. Đạt ≥65/100 điểm nhận +100 Vàng, +4 Mảnh &amp; +1 Cuộn Triệu Hồi lần đầu!
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            Mở Quán Trọ AI →
+          </span>
+        </button>
+      )}
 
       {/* Main Activity Grid (3x3 cân đối) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

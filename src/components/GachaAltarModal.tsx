@@ -60,6 +60,15 @@ import {
   playGemSocket,
   playLevelUp,
 } from '../utils/sfx8bit';
+import {
+  evolveCompanion,
+  getCompanionLevel,
+  getCompanionLevelBadgeVi,
+  getCompanionPassiveMultiplier,
+  getCompanionUltimateConfig,
+  getEvolutionCost,
+  MAX_COMPANION_LEVEL,
+} from '../utils/companionEvolution';
 import { GachaCompanionSprite, GearPixelIcon } from './PixelSprites';
 
 export type GachaAltarTab = 'summon' | 'encyclopedia' | 'companions' | 'rates';
@@ -175,6 +184,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
     item: GachaPullResultItem;
     sourceLabel: string;
   } | null>(null);
+  const [evolutionNotice, setEvolutionNotice] = useState<string | null>(null);
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('all');
   const [onlyDiscovered, setOnlyDiscovered] = useState(false);
@@ -341,6 +351,34 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
       item: outcome.resultItem,
       sourceLabel: GACHA_RARITY_META[sourceRarity].labelVi,
     });
+  };
+
+  const handleEvolveCompanion = (companionId: CompanionId, nameVi: string) => {
+    setErrorMsg(null);
+    setEvolutionNotice(null);
+    const outcome = evolveCompanion(hero, companionId);
+    if (!outcome.ok) {
+      setErrorMsg(outcome.error ?? 'Không thể tiến hóa Linh Thú lúc này.');
+      return;
+    }
+
+    onApplyGachaState(outcome.nextState);
+    if (outcome.newLevel >= MAX_COMPANION_LEVEL) {
+      playLevelUp();
+      window.setTimeout(() => playForgeSuccess(), 180);
+    } else {
+      playForgeSuccess();
+    }
+    const badge = getCompanionLevelBadgeVi(outcome.newLevel);
+    setEvolutionNotice(
+      `★ ${nameVi} đã tiến hóa lên ${badge}! Nội tại tăng lên ${Math.round(
+        getCompanionPassiveMultiplier(outcome.newLevel) * 100
+      )}%${
+        outcome.newLevel >= MAX_COMPANION_LEVEL
+          ? ' & giảm mốc Chiêu Cuối xuống 80 Nộ!'
+          : '!'
+      }`
+    );
   };
 
   const singleMethod = resolvePaymentMethod(1);
@@ -1223,7 +1261,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
             <div className="space-y-4">
               <div className="p-3.5 bg-[#1c2236] border border-purple-400/50 text-xs sm:text-sm text-slate-200 flex flex-wrap items-center justify-between gap-2">
                 <span>
-                  Chọn 1 <strong className="text-purple-300">Linh Thú Cổ Ngữ</strong> đã sở hữu để xuất trận cùng Hiệp sĩ. Nội tại được kích hoạt tự động trong mọi trận đấu!
+                  Chọn 1 <strong className="text-purple-300">Linh Thú Cổ Ngữ</strong> đã sở hữu để xuất trận, tiến hóa lên <strong className="text-amber-300">Tinh Anh (Lv.2)</strong> / <strong className="text-yellow-300">Thức Tỉnh (Lv.3)</strong> và kích hoạt Chiêu Cuối trong chiến đấu!
                 </span>
                 {equippedCompanion && (
                   <span className="font-mono-num text-xs px-2.5 py-1 bg-[#121624] border border-emerald-400/60 text-emerald-300 font-bold">
@@ -1231,10 +1269,36 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                     {
                       COMPANION_CATALOG.find((c) => c.id === equippedCompanion)
                         ?.nameVi
-                    }
+                    }{' '}
+                    ({getCompanionLevelBadgeVi(Math.max(1, getCompanionLevel(hero, equippedCompanion)))})
                   </span>
                 )}
               </div>
+
+              {errorMsg && (
+                <div
+                  role="alert"
+                  className="p-3 bg-rose-950/60 border-2 border-rose-500/70 text-rose-200 text-xs sm:text-sm font-semibold"
+                >
+                  {errorMsg}
+                </div>
+              )}
+
+              {evolutionNotice && (
+                <div
+                  role="status"
+                  className="p-3 bg-emerald-950/60 border-2 border-emerald-400 text-emerald-200 text-xs sm:text-sm font-bold flex items-center justify-between gap-2"
+                >
+                  <span>{evolutionNotice}</span>
+                  <button
+                    type="button"
+                    onClick={() => setEvolutionNotice(null)}
+                    className="px-2 py-0.5 text-xs bg-[#121624] border border-emerald-400/60 text-emerald-200 cursor-pointer"
+                  >
+                    Ẩn
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {COMPANION_CATALOG.map((pet) => {
@@ -1242,6 +1306,16 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                   const isEquipped = equippedCompanion === pet.id;
                   const normalizedRarity = normalizeGearRarity(pet.rarity);
                   const rStyle = RARITY_UI[normalizedRarity];
+                  const petLevel = isOwned ? Math.max(1, getCompanionLevel(hero, pet.id)) : 1;
+                  const levelBadge = getCompanionLevelBadgeVi(petLevel);
+                  const passiveMult = getCompanionPassiveMultiplier(petLevel);
+                  const evoCost = isOwned ? getEvolutionCost(petLevel) : null;
+                  const ultimate = getCompanionUltimateConfig(pet.id, petLevel);
+                  const canAffordEvo = Boolean(
+                    evoCost &&
+                      hero.gold >= evoCost.gold &&
+                      hero.runeShards >= evoCost.runeShards
+                  );
 
                   return (
                     <div
@@ -1285,6 +1359,19 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                 >
                                   {rStyle.labelVi}
                                 </span>
+                                {isOwned && (
+                                  <span
+                                    className={`px-2 py-0.5 text-[10px] font-mono-num font-bold border ${
+                                      petLevel >= 3
+                                        ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                                        : petLevel === 2
+                                          ? 'bg-sky-500/20 border-sky-400 text-sky-200'
+                                          : 'bg-[#121624] border-[#43507a] text-slate-200'
+                                    }`}
+                                  >
+                                    {levelBadge}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-xs text-slate-400">
                                 {pet.titleEn}
@@ -1293,7 +1380,10 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                 {isOwned ? (
                                   <span className="text-emerald-300 inline-flex items-center gap-1">
                                     <Check className="w-3.5 h-3.5" />
-                                    Đã sở hữu
+                                    Đã sở hữu · Hệ số nội tại{' '}
+                                    <strong className="font-mono-num text-amber-300">
+                                      {passiveMult}x
+                                    </strong>
                                   </span>
                                 ) : (
                                   <span className="text-slate-400 inline-flex items-center gap-1">
@@ -1307,17 +1397,66 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                         </div>
 
                         <div className="p-3 bg-[#121624] border border-[#2c3654] space-y-1.5">
-                          <div className="text-[11px] font-semibold text-amber-300 flex items-center gap-1.5">
-                            <Shield className="w-3.5 h-3.5" />
-                            <span>Nội tại đồng hành:</span>
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-amber-300">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Shield className="w-3.5 h-3.5" />
+                              <span>Nội tại đồng hành:</span>
+                            </span>
+                            {isOwned && petLevel > 1 && (
+                              <span className="font-mono-num text-emerald-300">
+                                +{Math.round((passiveMult - 1) * 100)}% hiệu lực
+                              </span>
+                            )}
                           </div>
                           <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                             {pet.perkLabelVi}
                           </p>
                         </div>
+
+                        {/* Chi tiết Chiêu Cuối */}
+                        <div className="p-3 bg-[#121624] border border-amber-400/45 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <span className="font-bold text-yellow-300 inline-flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              <span>Chiêu Cuối: {ultimate.nameVi}</span>
+                            </span>
+                            <span className="font-mono-num px-1.5 py-0.5 bg-amber-950/70 border border-amber-400/60 text-amber-200 font-bold">
+                              {ultimate.rageCost} Nộ
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-300 leading-relaxed">
+                            {ultimate.descriptionVi}
+                          </p>
+                        </div>
                       </div>
 
-                      <div>
+                      <div className="space-y-2">
+                        {/* Nút Tiến Hóa */}
+                        {isOwned && (
+                          evoCost ? (
+                            <button
+                              type="button"
+                              disabled={!canAffordEvo}
+                              onClick={() =>
+                                handleEvolveCompanion(pet.id, pet.nameVi)
+                              }
+                              className="pixel-btn w-full py-2.5 px-3 bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 border-amber-200 text-[#121624] text-xs font-bold flex flex-wrap items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                            >
+                              <Star className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                Tiến Hóa → Lv.{evoCost.toLevel} ({evoCost.tierNameVi})
+                              </span>
+                              <span className="font-mono-num px-1.5 py-0.5 bg-[#121624]/85 text-amber-300 text-[10px]">
+                                {evoCost.gold}V + {evoCost.runeShards} Mảnh
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="w-full py-2 px-3 bg-amber-950/45 border border-amber-400/75 text-amber-200 text-xs font-bold text-center">
+                              ★ Đã Thức Tỉnh Tối Đa (Lv.3 · 1.5x Nội Tại · 80 Nộ)
+                            </div>
+                          )
+                        )}
+
                         {!isOwned ? (
                           <button
                             type="button"

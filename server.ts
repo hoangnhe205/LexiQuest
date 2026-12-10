@@ -9,6 +9,7 @@ import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
 import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import { registerCommunitySystemRoutes } from './src/server/communitySystems';
+import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -361,6 +362,7 @@ app.use(
     '/api/ai',
     '/api/quest/generate-farm',
     '/api/dungeon/generate',
+    '/api/roleplay',
   ],
   aiRateLimitMiddleware
 );
@@ -1351,6 +1353,9 @@ registerCloudSaveRoutes(app);
 
 // 12. Community Systems API: Async PvP, Community Dungeons & Global Raid (đặt phía trên SPA fallback)
 registerCommunitySystemRoutes(app);
+
+// 13. AI Roleplay Tavern API (đặt phía trên SPA fallback)
+registerRoleplayTavernRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

@@ -588,6 +588,9 @@ export interface HeroSaveState {
   gachaTotalPulls?: number;
   ownedCompanions?: CompanionId[];
   equippedCompanion?: CompanionId | null;
+  companionLevels?: Record<string, number>;
+  clearedRoleplayScenarioIds?: string[];
+  roleplaySessionsCompleted?: number;
   gachaHistory?: GachaHistoryEntry[];
   discoveredItemIds?: string[];
   gachaDuplicateCounts?: Partial<Record<GachaRarity, number>>;

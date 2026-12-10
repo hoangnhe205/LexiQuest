@@ -85,9 +85,17 @@ import {
   playDamage,
   playDefeat,
   playHit,
+  playLevelUp,
   playParry,
   playVictory,
 } from '../utils/sfx8bit';
+import {
+  gainCompanionRage,
+  getCompanionLevel,
+  getCompanionLevelBadgeVi,
+  getCompanionUltimateConfig,
+  type CompanionRageAction,
+} from '../utils/companionEvolution';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
 import {
@@ -199,6 +207,7 @@ interface BattleArenaProps {
   }) => void;
   onSpendGold?: (amount: number) => void;
   onConsumeHintScroll?: () => void;
+  onPurifyCursedWord?: (cursedWordId: string) => void;
   onUpdateBattleTelemetry?: (delta: BattleTelemetryDelta) => void;
   onRetreat: () => void;
   onReplay: () => void;
@@ -241,6 +250,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onSaveWordToLexicon,
   onSpendGold,
   onConsumeHintScroll,
+  onPurifyCursedWord,
   onUpdateBattleTelemetry,
   onRetreat,
   onReplay,
@@ -302,6 +312,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     [hero]
   );
   const activeGachaCompanion = companionPerks.companion;
+  const gachaCompanionLevel = activeGachaCompanion
+    ? Math.max(1, getCompanionLevel(hero, activeGachaCompanion.id))
+    : 0;
+  const companionUltimate = useMemo(
+    () =>
+      activeGachaCompanion
+        ? getCompanionUltimateConfig(activeGachaCompanion.id, gachaCompanionLevel)
+        : null,
+    [activeGachaCompanion, gachaCompanionLevel]
+  );
+  const [companionRage, setCompanionRage] = useState(0);
+  const [companionGoldBonusPct, setCompanionGoldBonusPct] = useState(0);
+  const [enemyStunnedByCompanion, setEnemyStunnedByCompanion] = useState(false);
+  const companionPurifiedIdsRef = useRef<string[]>([]);
+
+  const addCompanionRage = (action: CompanionRageAction) => {
+    if (!companionUltimate) return;
+    setCompanionRage((prev) =>
+      gainCompanionRage(prev, companionUltimate.rageCost, action)
+    );
+  };
   const effectiveMistakeShield = Math.max(
     -0.25,
     Math.min(0.85, stats.perks.mistakeShieldPercent + companionPerks.mistakeShieldPercent)
@@ -1076,6 +1107,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
       setComboStreak(nextStreak);
       setUltimateCharge((prev) => Math.min(100, prev + 34));
+      addCompanionRage('voice');
       if (nextStreak >= 2) {
         sfx.comboUp(hero.soundEnabled, nextStreak);
       }
@@ -1326,6 +1358,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       1 +
       stats.perks.extraGoldPercent +
       companionPerks.extraGoldPercent +
+      companionGoldBonusPct +
       (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
     const xpMult =
       1 +
@@ -1376,10 +1409,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
-    const purifiedWordIds =
+    const basePurifiedWordIds =
       victory && encounter.kind === 'shadow_mimic'
         ? hero.cursedQueue.slice(0, encounter.normalPool.length).map((c) => c.id)
         : [];
+    const purifiedWordIds = onPurifyCursedWord
+      ? basePurifiedWordIds
+      : Array.from(
+          new Set([...basePurifiedWordIds, ...companionPurifiedIdsRef.current])
+        );
 
     if (victory) {
       if (isTower) {
@@ -1535,6 +1573,162 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setPetSkillUsed(true);
       sfx.heavyCharge(hero.soundEnabled);
       pushBanner('hero', 'RỒNG MỰC: +15 ĐIỂM AI & +25% VIẾT!', 'crit');
+    }
+  };
+
+  const canActivateCompanionUltimate = Boolean(
+    activeGachaCompanion &&
+      companionUltimate &&
+      companionRage >= companionUltimate.rageCost &&
+      !outcome &&
+      bossIntroDone
+  );
+
+  const handleActivateCompanionUltimate = () => {
+    if (
+      !activeGachaCompanion ||
+      !companionUltimate ||
+      !canActivateCompanionUltimate
+    ) {
+      return;
+    }
+
+    setCompanionRage(0);
+    playLevelUp();
+
+    if (companionUltimate.effectType === 'ink_drake') {
+      const trueDmg = Math.max(
+        12,
+        Math.round(
+          encounter.maxHp * (companionUltimate.trueDamageMaxHpPercent ?? 0.18)
+        )
+      );
+      const rawNextHp = Math.max(0, enemyHp - trueDmg);
+      const nextEnemyHp =
+        isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
+      setEnemyHp(nextEnemyHp);
+      checkBossEnrageThreshold(nextEnemyHp);
+
+      if (
+        (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+        challengeMode === 'standard' &&
+        activeChallenge &&
+        activeChallenge.skill !== 'writing'
+      ) {
+        const wrongIndices = activeChallenge.options
+          .map((_, idx) => idx)
+          .filter(
+            (idx) =>
+              idx !== activeChallenge.correctIndex &&
+              !eliminatedOptions.includes(idx)
+          );
+        const toRemove = wrongIndices.slice(
+          0,
+          companionUltimate.eliminateWrongCount ?? 2
+        );
+        if (toRemove.length > 0) {
+          setEliminatedOptions((prev) =>
+            Array.from(new Set([...prev, ...toRemove]))
+          );
+        }
+      }
+
+      playCrit();
+      triggerAnim('hero', 'lunge');
+      triggerAnim('enemy', 'shake');
+      triggerScreenShake('crit');
+      pushBanner(
+        'enemy',
+        `-${trueDmg} ${companionUltimate.nameVi.toUpperCase()}!`,
+        'crit'
+      );
+
+      if (nextEnemyHp <= 0) {
+        setTimeout(() => finalizeBattle(true, turnResults, heroHp), 900);
+      }
+      return;
+    }
+
+    if (companionUltimate.effectType === 'chrono_owl') {
+      const healAmt = Math.max(
+        12,
+        Math.round(effectiveMaxHp * (companionUltimate.healMaxHpPercent ?? 0.22))
+      );
+      setHeroHp((prev) => Math.min(effectiveMaxHp, prev + healAmt));
+      playParry();
+
+      if (phase === 'ENEMY_DEFENSE') {
+        pushBanner(
+          'hero',
+          `🦉 +${healAmt} HP · CHOÁNG ĐỊCH 1 LƯỢT!`,
+          'heal'
+        );
+        pushBanner('enemy', '🦉 BỊ CHOÁNG · MẤT LƯỢT!', 'parry');
+        setRoundNumber((r) => r + 1);
+        setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
+        resetChallengeInputs();
+        setActiveChallenge(null);
+        setPhase('PLAYER_SELECT');
+      } else {
+        setEnemyStunnedByCompanion(true);
+        pushBanner(
+          'hero',
+          `🦉 +${healAmt} HP · CHOÁNG ĐỊCH 1 LƯỢT!`,
+          'heal'
+        );
+      }
+      return;
+    }
+
+    if (companionUltimate.effectType === 'lexi_fox') {
+      const goldBonus = companionUltimate.extraBattleGoldPercent ?? 0.3;
+      setCompanionGoldBonusPct((prev) =>
+        Number((prev + goldBonus).toFixed(2))
+      );
+      setClueRevealed(true);
+      if (
+        (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+        challengeMode === 'standard' &&
+        activeChallenge &&
+        activeChallenge.skill !== 'writing'
+      ) {
+        const wrongIdx = activeChallenge.options.findIndex(
+          (_, idx) =>
+            idx !== activeChallenge.correctIndex &&
+            !eliminatedOptions.includes(idx)
+        );
+        if (wrongIdx >= 0) {
+          setEliminatedOptions((prev) =>
+            Array.from(new Set([...prev, wrongIdx]))
+          );
+        }
+      }
+      pushBanner('hero', '🦊 SOI MANH MỐI & +30% VÀNG TRẬN!', 'dodge');
+      return;
+    }
+
+    if (companionUltimate.effectType === 'azure_slime') {
+      const shieldAmt = Math.max(
+        15,
+        Math.round(effectiveMaxHp * (companionUltimate.shieldMaxHpPercent ?? 0.3))
+      );
+      setHeroShield((prev) => prev + shieldAmt);
+      playParry();
+
+      const targetCursed = hero.cursedQueue.find(
+        (w) => !companionPurifiedIdsRef.current.includes(w.id)
+      );
+      if (targetCursed) {
+        companionPurifiedIdsRef.current.push(targetCursed.id);
+        onPurifyCursedWord?.(targetCursed.id);
+        pushBanner(
+          'hero',
+          `💧 +${shieldAmt} KHIÊN & THANH TẨY "${targetCursed.word}"!`,
+          'heal'
+        );
+      } else {
+        pushBanner('hero', `💧 +${shieldAmt} KHIÊN THỦY CỔ NGỮ!`, 'heal');
+      }
     }
   };
 
@@ -1990,6 +2184,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setComboStreak(nextStreak);
     if (params.correct) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
+      addCompanionRage(isHeavy ? 'heavy' : 'normal');
       if (nextStreak >= 2) {
         sfx.comboUp(hero.soundEnabled, nextStreak);
       }
@@ -2259,6 +2454,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setComboStreak(nextStreak);
     if (success) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
+      addCompanionRage(isDodge ? 'dodge' : 'parry');
       if (nextStreak >= 2) {
         sfx.comboUp(hero.soundEnabled, nextStreak);
       }
@@ -2643,6 +2839,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     if (nextPhaseAfterFeedback === 'ENEMY') {
+      if (enemyStunnedByCompanion) {
+        setEnemyStunnedByCompanion(false);
+        playParry();
+        pushBanner('enemy', '🦉 CHOÁNG 1 LƯỢT · BỎ QUA ĐÒN ĐỊCH!', 'parry');
+        const nextRound = roundNumber + 1;
+        setRoundNumber(nextRound);
+        setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
+        resetChallengeInputs();
+        setActiveChallenge(null);
+        setPhase('PLAYER_SELECT');
+        return;
+      }
       startEnemyDefensePhase(nextEnemyIntent);
     } else {
       const nextRound = roundNumber + 1;
@@ -3225,24 +3433,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             {activeGachaCompanion && (
               <div
-                title={`${activeGachaCompanion.nameVi}: ${activeGachaCompanion.perkLabelVi}`}
+                title={`${activeGachaCompanion.nameVi} (${getCompanionLevelBadgeVi(gachaCompanionLevel)}): ${activeGachaCompanion.perkLabelVi}`}
                 className={`absolute ${
                   activeCompanion
                     ? '-left-14 sm:-left-16'
                     : '-right-16 sm:-right-20'
                 } bottom-0 flex flex-col items-center animate-sprite-bob`}
               >
-                <div className="p-0.5 bg-[#121624]/85 border border-amber-400/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]">
+                <div
+                  className={`p-0.5 bg-[#121624]/85 border-2 ${
+                    canActivateCompanionUltimate
+                      ? 'border-yellow-300 shadow-[0_0_18px_rgba(251,191,36,0.85)]'
+                      : 'border-amber-400/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
+                  }`}
+                >
                   <GachaCompanionSprite
                     companionId={activeGachaCompanion.id}
                     size={42}
                   />
                 </div>
                 <span
-                  className="mt-0.5 max-w-[92px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/95 border border-amber-400/60"
+                  className="mt-0.5 max-w-[100px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/95 border border-amber-400/60"
                   style={{ color: activeGachaCompanion.accentColor }}
                 >
-                  {activeGachaCompanion.nameVi}
+                  {activeGachaCompanion.nameVi} · Lv.{gachaCompanionLevel}
                 </span>
               </div>
             )}
@@ -3390,40 +3604,125 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         )}
 
-        {/* Gacha Companion Passive Strip */}
-        {bossIntroDone && activeGachaCompanion && !outcome && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#121624] border border-amber-400/50 text-xs">
-            <div className="flex items-center gap-2.5">
-              <GachaCompanionSprite
-                companionId={activeGachaCompanion.id}
-                size={26}
-              />
-              <div>
-                <span
-                  className="font-bold"
-                  style={{ color: activeGachaCompanion.accentColor }}
-                >
-                  {activeGachaCompanion.nameVi}
-                </span>
-                <span className="text-slate-300">
-                  {' '}
-                  · {activeGachaCompanion.perkLabelVi}
-                </span>
+        {/* Gacha Companion Passive & Ultimate Rage Strip */}
+        {bossIntroDone && activeGachaCompanion && companionUltimate && !outcome && (
+          <div
+            className={`p-3 bg-[#121624] border-2 space-y-2.5 text-xs transition-all ${
+              canActivateCompanionUltimate
+                ? 'border-yellow-300 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
+                : 'border-amber-400/50'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <GachaCompanionSprite
+                  companionId={activeGachaCompanion.id}
+                  size={28}
+                />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="font-bold"
+                      style={{ color: activeGachaCompanion.accentColor }}
+                    >
+                      {activeGachaCompanion.nameVi}
+                    </span>
+                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#1c2236] border border-amber-400/60 text-amber-200">
+                      {getCompanionLevelBadgeVi(gachaCompanionLevel)}
+                    </span>
+                    {enemyStunnedByCompanion && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-bold bg-sky-950/80 border border-sky-400 text-sky-200">
+                        🦉 Địch choáng lượt kế
+                      </span>
+                    )}
+                    {companionGoldBonusPct > 0 && (
+                      <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-amber-950/80 border border-amber-400 text-amber-200">
+                        +{Math.round(companionGoldBonusPct * 100)}% Vàng trận
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    {activeGachaCompanion.perkLabelVi}
+                  </div>
+                </div>
               </div>
+
+              {companionPerks.freeHintPerBattle && (
+                <span
+                  className={`px-2 py-0.5 text-[11px] font-bold border shrink-0 ${
+                    freeCompanionHintUsed
+                      ? 'bg-slate-900 border-slate-600 text-slate-400'
+                      : 'bg-purple-950/70 border-purple-400/70 text-purple-200'
+                  }`}
+                >
+                  {freeCompanionHintUsed
+                    ? 'Đã dùng Gợi Ý Hồ Ly'
+                    : 'Miễn phí từ Hồ Ly (1/1)'}
+                </span>
+              )}
             </div>
-            {companionPerks.freeHintPerBattle && (
-              <span
-                className={`px-2 py-0.5 text-[11px] font-bold border ${
-                  freeCompanionHintUsed
-                    ? 'bg-slate-900 border-slate-600 text-slate-400'
-                    : 'bg-purple-950/70 border-purple-400/70 text-purple-200'
+
+            {/* Thanh Nộ Linh Thú & Nút Kích Hoạt Tuyệt Chiêu */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#262f4b]">
+              <div className="flex-1 space-y-1 min-w-0">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-amber-200 truncate">
+                    Nộ Linh Thú ·{' '}
+                    <strong className="text-yellow-300">
+                      {companionUltimate.nameVi}
+                    </strong>
+                  </span>
+                  <span
+                    className={`font-mono-num font-bold shrink-0 ${
+                      canActivateCompanionUltimate
+                        ? 'text-yellow-300'
+                        : 'text-sky-300'
+                    }`}
+                  >
+                    {companionRage} / {companionUltimate.rageCost}
+                  </span>
+                </div>
+                <div className="h-2.5 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      canActivateCompanionUltimate
+                        ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500'
+                        : 'bg-gradient-to-r from-sky-500 to-amber-400'
+                    }`}
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (companionRage / companionUltimate.rageCost) * 100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-[10px] text-slate-400 leading-snug">
+                  {companionUltimate.descriptionVi}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                disabled={!canActivateCompanionUltimate}
+                onClick={handleActivateCompanionUltimate}
+                title={companionUltimate.descriptionVi}
+                className={`pixel-btn px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 transition-all ${
+                  canActivateCompanionUltimate
+                    ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-yellow-300 hover:to-amber-400 border-yellow-100 text-[#121624] shadow-[0_0_20px_rgba(251,191,36,0.75)] animate-pulse cursor-pointer'
+                    : 'bg-[#1c2236] border-[#343e5c] text-slate-400 opacity-60 cursor-not-allowed'
                 }`}
               >
-                {freeCompanionHintUsed
-                  ? 'Đã dùng Gợi Ý Hồ Ly'
-                  : 'Miễn phí từ Hồ Ly (1/1)'}
-              </span>
-            )}
+                <Zap className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {canActivateCompanionUltimate
+                    ? 'Kích Hoạt Tuyệt Chiêu!'
+                    : `Tích Nộ (${companionRage}/${companionUltimate.rageCost})`}
+                </span>
+              </button>
+            </div>
           </div>
         )}
 
