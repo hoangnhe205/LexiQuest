@@ -142,7 +142,15 @@ export type SpriteType =
   | 'obsidian_dragon'
   | 'shadow_mimic';
 
-export type GameView = 'TITLE' | 'MAP' | 'TOWN' | 'BATTLE' | 'FORGE' | 'LEXICON' | 'ANALYTICS';
+export type GameView =
+  | 'TITLE'
+  | 'MAP'
+  | 'TOWN'
+  | 'DAILY_DUNGEON'
+  | 'BATTLE'
+  | 'FORGE'
+  | 'LEXICON'
+  | 'ANALYTICS';
 
 export interface GearPerk {
   slowAudioFree?: boolean;
@@ -220,6 +228,26 @@ export interface TutorialStepGuide {
   tipVi: string;
 }
 
+export interface DailyDungeonModifierInfo {
+  id: string;
+  nameVi: string;
+  shortTagVi: string;
+  descriptionVi: string;
+  accentColor: string;
+  enemyHpMult: number;
+  enemyAtkMult: number;
+  parryTimeDeltaSec: number;
+  dodgeTimeDeltaSec: number;
+  scoreBonusPct: number;
+}
+
+export interface DailyDungeonSaveState {
+  lastRewardedDate: string; // YYYY-MM-DD (UTC+7)
+  bestScoreDate?: string;
+  bestScore?: number;
+  bestClearTimeMs?: number;
+}
+
 export interface EncounterNode {
   id: string;
   chapterId: ChapterId;
@@ -251,6 +279,8 @@ export interface EncounterNode {
   dodgeTimeSec?: number;
   isAiGenerated?: boolean;
   tutorialSteps?: TutorialStepGuide[];
+  dailyRunDate?: string;
+  dailyModifier?: DailyDungeonModifierInfo;
 }
 
 export interface ChapterDefinition {
@@ -376,6 +406,7 @@ export interface HeroSaveState {
   guildChestClaims?: Record<string, string[]>;
   gems: GemItem[];
   blitzState?: BlitzDailyState;
+  dailyDungeonState?: DailyDungeonSaveState;
   gearLoadouts?: Record<string, { nameVi: string; equipped: HeroSaveState['equipped'] }>;
 }
 

@@ -68,6 +68,10 @@ import {
 } from '../utils/endlessTower';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
+import {
+  calculateDailyDungeonScore,
+  formatClearTimeMs,
+} from '../utils/dailyDungeonClient';
 import { CompanionSprite } from './CompanionModal';
 import { GearPixelIcon, MonsterSprite, PixelImage } from './PixelSprites';
 
@@ -88,6 +92,9 @@ export interface BattleCompletionPayload {
   droppedItem: GearItem | null;
   purifiedWordIds: string[];
   turnResults: BattleTurnRecord[];
+  clearTimeMs?: number;
+  maxCombo?: number;
+  dailyDungeonScore?: number;
 }
 
 interface BattleArenaProps {
@@ -149,6 +156,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onReplay,
 }) => {
   const isTower = encounter.id.startsWith('tower_floor_');
+  const isDailyDungeon = encounter.id.startsWith('daily_dungeon_');
+  const dailyAlreadyRewarded =
+    isDailyDungeon &&
+    Boolean(
+      encounter.dailyRunDate &&
+        hero.dailyDungeonState?.lastRewardedDate === encounter.dailyRunDate
+    );
   const towerAugIds = isTower ? activeTowerAugments : [];
 
   const stats = useMemo(
@@ -240,6 +254,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [heroHp, setHeroHp] = useState(startingHp);
   const [enemyHp, setEnemyHp] = useState(encounter.maxHp);
   const [comboStreak, setComboStreak] = useState(0);
+  const maxComboRef = useRef(0);
+  const battleStartMsRef = useRef<number>(Date.now());
   const [dodgeCritBuff, setDodgeCritBuff] = useState(false);
 
   // Screen shake & Juice
@@ -513,8 +529,25 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       ? encounter.rewardXp
       : Math.round(encounter.rewardXp * 0.45);
     const xpGained = Math.round(baseXp * xpMult);
-    const goldGained = victory ? Math.round(encounter.rewardGold * goldMult) : 0;
-    const shardsGained = victory ? encounter.rewardShards : 0;
+    const goldGained =
+      victory && !(isDailyDungeon && dailyAlreadyRewarded)
+        ? Math.round(encounter.rewardGold * goldMult)
+        : 0;
+    const shardsGained =
+      victory && !(isDailyDungeon && dailyAlreadyRewarded)
+        ? encounter.rewardShards
+        : 0;
+    const clearTimeMs = Math.max(0, Date.now() - battleStartMsRef.current);
+    const maxCombo = maxComboRef.current;
+    const dailyDungeonScore =
+      isDailyDungeon && victory
+        ? calculateDailyDungeonScore({
+            turnResults: finalTurnResults,
+            maxCombo,
+            clearTimeMs,
+            modifier: encounter.dailyModifier,
+          })
+        : undefined;
 
     let droppedItem: GearItem | null = null;
     if (victory && encounter.lootPoolIds.length > 0 && !isTower) {
@@ -563,6 +596,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       droppedItem,
       purifiedWordIds,
       turnResults: finalTurnResults,
+      clearTimeMs,
+      maxCombo,
+      dailyDungeonScore,
     };
 
     setOutcome(payload);
@@ -984,6 +1020,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     setDodgeCritBuff(false);
+    maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
     setComboStreak(nextStreak);
     if (params.correct) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
@@ -1165,6 +1202,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
+    maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
     setComboStreak(nextStreak);
     if (success) {
       setUltimateCharge((prev) => Math.min(100, prev + 34));
@@ -1754,6 +1792,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Daily Dungeon Environmental Modifier Banner */}
+      {isDailyDungeon && encounter.dailyModifier && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181e30] border-2 text-xs"
+          style={{ borderColor: encounter.dailyModifier.accentColor }}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="font-pixel text-[11px] uppercase px-2 py-0.5 bg-[#121624] border"
+              style={{
+                color: encounter.dailyModifier.accentColor,
+                borderColor: encounter.dailyModifier.accentColor,
+              }}
+            >
+              Hầm Ngục Ngày · {encounter.dailyRunDate}
+            </span>
+            <strong className="text-white">{encounter.dailyModifier.nameVi}</strong>
+            <span className="text-slate-300">{encounter.dailyModifier.shortTagVi}</span>
+          </div>
+          {dailyAlreadyRewarded && (
+            <span className="text-[11px] text-amber-300 font-semibold">
+              Chế độ phá kỷ lục điểm (Đã nhận thưởng Vàng/Mảnh hôm nay)
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Active Tower Augments Strip */}
       {isTower && ownedAugments.length > 0 && (
@@ -3221,12 +3286,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {isTutorial
                   ? 'HOÀN THÀNH MÀN HƯỚNG DẪN'
                   : outcome.victory
-                    ? isTower
-                      ? `VƯỢT QUA TẦNG ${encounter.stageNumber ?? 1} THÁP VÔ TẬN`
-                      : 'CHIẾN THẮNG TRẬN ĐẤU'
-                    : isTower
-                      ? 'LƯỢT LEO THÁP KẾT THÚC'
-                      : 'CẦN RÈN LUYỆN THÊM'}
+                    ? isDailyDungeon
+                      ? `CHINH PHỤC HẦM NGỤC NGÀY · ${encounter.dailyRunDate ?? ''}`
+                      : isTower
+                        ? `VƯỢT QUA TẦNG ${encounter.stageNumber ?? 1} THÁP VÔ TẬN`
+                        : 'CHIẾN THẮNG TRẬN ĐẤU'
+                    : isDailyDungeon
+                      ? 'HẦM NGỤC NGÀY THẤT BẠI'
+                      : isTower
+                        ? 'LƯỢT LEO THÁP KẾT THÚC'
+                        : 'CẦN RÈN LUYỆN THÊM'}
               </div>
               <h2
                 id="battle-outcome-title"
@@ -3271,6 +3340,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               </div>
             </div>
+
+            {/* Daily Dungeon Score Summary */}
+            {isDailyDungeon && outcome.victory && outcome.dailyDungeonScore !== undefined && (
+              <div className="p-4 bg-[#121624] border-2 border-amber-400/70 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-pixel text-xs sm:text-sm text-amber-300">
+                    THÀNH TÍCH HẦM NGỤC NGÀY
+                  </span>
+                  <span className="text-[11px] text-slate-400 font-mono-num">
+                    {dailyAlreadyRewarded
+                      ? 'Đã nhận thưởng ngày · Đang cập nhật BXH'
+                      : 'Thưởng ngày lần đầu + Ghi danh BXH'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-3 gap-3 text-center font-mono-num pt-1">
+                  <div className="p-2 bg-[#1c2236] border border-[#343e5c]">
+                    <div className="text-[11px] text-slate-400 font-sans">Điểm số</div>
+                    <div className="text-base sm:text-lg font-bold text-amber-400">
+                      {outcome.dailyDungeonScore.toLocaleString('vi-VN')}
+                    </div>
+                  </div>
+                  <div className="p-2 bg-[#1c2236] border border-[#343e5c]">
+                    <div className="text-[11px] text-slate-400 font-sans">Max Combo</div>
+                    <div className="text-base sm:text-lg font-bold text-sky-300">
+                      x{outcome.maxCombo ?? 0}
+                    </div>
+                  </div>
+                  <div className="p-2 bg-[#1c2236] border border-[#343e5c]">
+                    <div className="text-[11px] text-slate-400 font-sans">Thời gian</div>
+                    <div className="text-base sm:text-lg font-bold text-emerald-300">
+                      {formatClearTimeMs(outcome.clearTimeMs ?? 0)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Roguelike Augment Picker (Tower Victory only) */}
             {outcome.victory && isTower && augmentChoices.length > 0 && (
@@ -3425,7 +3530,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     >
                       <RotateCcw className="w-4 h-4" />
                       <span>
-                        {isTutorial ? 'Luyện lại Hướng dẫn' : 'Đánh lại để Farm'}
+                        {isTutorial
+                          ? 'Luyện lại Hướng dẫn'
+                          : isDailyDungeon
+                            ? 'Chơi lại phá kỷ lục'
+                            : 'Đánh lại để Farm'}
                       </span>
                     </button>
                   )}
@@ -3434,7 +3543,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     onClick={onRetreat}
                     className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
                   >
-                    Về bản đồ
+                    {isDailyDungeon ? 'Về Hầm Ngục & BXH' : 'Về bản đồ'}
                   </button>
                 </>
               )}

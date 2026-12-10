@@ -15,6 +15,7 @@ interface TopBarProps {
 
 const NAV_ITEMS: { view: GameView; label: string }[] = [
   { view: 'MAP', label: 'Bản đồ' },
+  { view: 'DAILY_DUNGEON', label: 'Hầm Ngục' },
   { view: 'TOWN', label: 'Thị Trấn' },
   { view: 'FORGE', label: 'Trang bị' },
   { view: 'LEXICON', label: 'Sổ từ vựng' },

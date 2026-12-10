@@ -3,6 +3,13 @@ import type { BattleCompletionPayload } from '../components/BattleArena';
 import type { GemItem } from '../types/forge';
 import type { HeroSaveState } from '../types/game';
 import { getSavedPlayerName, submitWorldBossDamage } from '../utils/community';
+import {
+  buildLoadoutSnapshot,
+  getEffectivePlayerName,
+  getOrCreatePlayerId,
+  submitDailyDungeonScore,
+  submitWeeklyTowerRecord,
+} from '../utils/dailyDungeonClient';
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { contributeGuildXp } from '../utils/social';
 import { sfx } from '../utils/sound';
@@ -24,6 +31,13 @@ export function applyBattleRewardsToHero(
 ): { nextHero: HeroSaveState; leveledUp: boolean } {
   const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
+  const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
+  const dailyRunDate =
+    payload.encounter.dailyRunDate ??
+    (isDailyDungeon ? payload.encounter.id.replace('daily_dungeon_', '') : undefined);
+  const dailyAlreadyRewarded =
+    isDailyDungeon &&
+    Boolean(dailyRunDate && prev.dailyDungeonState?.lastRewardedDate === dailyRunDate);
 
   let nextLevel = prev.level;
   let nextXp = prev.xp + payload.xpGained;
@@ -55,6 +69,7 @@ export function applyBattleRewardsToHero(
     !isTutorialBattle &&
     !isTowerBattle &&
     !isWorldBossBattle &&
+    !isDailyDungeon &&
     !payload.encounter.isAiGenerated &&
     payload.encounter.kind !== 'shadow_mimic' &&
     !prev.clearedNodeIds.includes(payload.encounter.id)
@@ -160,14 +175,40 @@ export function applyBattleRewardsToHero(
 
   const floorNum = payload.encounter.stageNumber ?? 1;
 
+  const goldEarned =
+    isDailyDungeon && dailyAlreadyRewarded ? 0 : payload.goldGained;
+  const shardsEarned =
+    isDailyDungeon && dailyAlreadyRewarded ? 0 : payload.shardsGained;
+
+  let nextDailyDungeonState = prev.dailyDungeonState;
+  if (isDailyDungeon && payload.victory && dailyRunDate) {
+    const prevSameDay = prev.dailyDungeonState?.bestScoreDate === dailyRunDate;
+    const prevBestScore = prevSameDay ? (prev.dailyDungeonState?.bestScore ?? -1) : -1;
+    const prevBestTime = prevSameDay
+      ? (prev.dailyDungeonState?.bestClearTimeMs ?? Number.MAX_SAFE_INTEGER)
+      : Number.MAX_SAFE_INTEGER;
+    const newScore = payload.dailyDungeonScore ?? 0;
+    const newTime = payload.clearTimeMs ?? 0;
+    const isBetterDaily =
+      newScore > prevBestScore ||
+      (newScore === prevBestScore && newTime < prevBestTime);
+
+    nextDailyDungeonState = {
+      lastRewardedDate: dailyRunDate,
+      bestScoreDate: dailyRunDate,
+      bestScore: isBetterDaily ? newScore : prevBestScore,
+      bestClearTimeMs: isBetterDaily ? newTime : prevBestTime,
+    };
+  }
+
   const nextHero: HeroSaveState = {
     ...prev,
     level: nextLevel,
     gems: gemDrop ? [...(prev.gems ?? []), gemDrop.gem] : prev.gems ?? [],
     xp: nextXp,
     xpToNext: nextXpToNext,
-    gold: prev.gold + payload.goldGained,
-    runeShards: prev.runeShards + payload.shardsGained + extraShardsFromDup,
+    gold: prev.gold + goldEarned,
+    runeShards: prev.runeShards + shardsEarned + extraShardsFromDup,
     tutorialCompleted:
       prev.tutorialCompleted || (isTutorialBattle && payload.victory),
     inventory: nextInventory,
@@ -175,6 +216,7 @@ export function applyBattleRewardsToHero(
     lexicon: nextLexicon,
     cursedQueue: nextCursed,
     telemetry: nextTelemetry,
+    dailyDungeonState: nextDailyDungeonState,
     towerBestFloor:
       payload.victory && isTowerBattle
         ? Math.max(prev.towerBestFloor ?? 0, floorNum)
@@ -198,6 +240,7 @@ interface UseBattleRewardsParams {
   setHasSavedProgress: Dispatch<SetStateAction<boolean>>;
   setCustomClearedIds: Dispatch<SetStateAction<string[]>>;
   setLastWorldBossNotice: Dispatch<SetStateAction<string | null>>;
+  setLastDailyDungeonNotice?: Dispatch<SetStateAction<string | null>>;
   setLastBattleGemDrop: Dispatch<SetStateAction<{ labelVi: string } | null>>;
   setGemDropToast: Dispatch<SetStateAction<string | null>>;
 }
@@ -209,6 +252,7 @@ export function useBattleRewards({
   setHasSavedProgress,
   setCustomClearedIds,
   setLastWorldBossNotice,
+  setLastDailyDungeonNotice,
   setLastBattleGemDrop,
   setGemDropToast,
 }: UseBattleRewardsParams) {
@@ -261,6 +305,7 @@ export function useBattleRewards({
     }
 
     const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+    const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
     const isBossBattle =
       payload.encounter.kind === 'boss' ||
       payload.encounter.id.includes('boss');
@@ -268,6 +313,45 @@ export function useBattleRewards({
     const towerFloor = isTowerBattle
       ? (payload.encounter.stageNumber ?? Number(floorMatch?.[0] ?? 1))
       : null;
+
+    // Tự động gửi điểm lên POST /api/daily-dungeon/submit khi hoàn thành Hầm Ngục Ngày
+    if (payload.victory && isDailyDungeon) {
+      const runDate =
+        payload.encounter.dailyRunDate ??
+        payload.encounter.id.replace('daily_dungeon_', '');
+      const playerId = getOrCreatePlayerId();
+      const playerName = getEffectivePlayerName(hero.level);
+      const loadoutSnapshot = buildLoadoutSnapshot(hero);
+      const score = payload.dailyDungeonScore ?? 0;
+      const clearTimeMs = payload.clearTimeMs ?? 0;
+      const maxCombo = payload.maxCombo ?? 0;
+
+      submitDailyDungeonScore({
+        playerId,
+        playerName,
+        runDate,
+        score,
+        maxCombo,
+        clearTimeMs,
+        loadoutSnapshot,
+      }).then((res) => {
+        setLastDailyDungeonNotice?.(res.message);
+      });
+    }
+
+    // Tự động gửi kỷ lục lên POST /api/leaderboard/tower khi vượt tầng mới ở Tháp Vô Tận
+    if (payload.victory && isTowerBattle && towerFloor !== null && towerFloor >= 1) {
+      const playerId = getOrCreatePlayerId();
+      const playerName = getEffectivePlayerName(hero.level);
+      const loadoutSnapshot = buildLoadoutSnapshot(hero);
+      submitWeeklyTowerRecord({
+        playerId,
+        playerName,
+        highestFloor: towerFloor,
+        heroLevel: hero.level,
+        loadoutSnapshot,
+      }).catch(() => {});
+    }
 
     const gemDrop =
       payload.victory && payload.encounter.kind !== 'tutorial'

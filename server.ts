@@ -5,6 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
 import { healthCheckHandler } from './src/server/health';
+import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1281,6 +1282,9 @@ app.post('/api/ai/define-word', async (req, res) => {
     return res.status(502).json({ error: 'Không thể tra từ lúc này.' });
   }
 });
+
+// 9. Daily Dungeon & Weekly Tower Leaderboard APIs (đặt phía trên SPA fallback)
+registerDailyDungeonRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

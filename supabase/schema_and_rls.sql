@@ -49,9 +49,36 @@ CREATE TABLE IF NOT EXISTS public.pvp_challenges (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Index tối ưu truy vấn Bảng xếp hạng Tháp Vô Tận & Bang hội
+-- 5. Bảng Xếp Hạng Hầm Ngục Ngày (Daily Dungeon Runs)
+CREATE TABLE IF NOT EXISTS public.daily_dungeon_runs (
+  player_id TEXT NOT NULL,
+  run_date TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  score INT NOT NULL DEFAULT 0 CHECK (score >= 0 AND score <= 50000),
+  max_combo INT NOT NULL DEFAULT 0 CHECK (max_combo >= 0),
+  clear_time_ms INT NOT NULL CHECK (clear_time_ms >= 8000),
+  loadout_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, run_date)
+);
+
+-- 6. Bảng Xếp Hạng Tháp Vô Tận Hàng Tuần (Weekly Tower Leaderboard)
+CREATE TABLE IF NOT EXISTS public.tower_leaderboard (
+  player_id TEXT NOT NULL,
+  week_key TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  highest_floor INT NOT NULL DEFAULT 1 CHECK (highest_floor >= 1),
+  hero_level INT NOT NULL DEFAULT 1 CHECK (hero_level >= 1),
+  loadout_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (player_id, week_key)
+);
+
+-- Index tối ưu truy vấn Bảng xếp hạng Tháp Vô Tận, Hầm Ngục Ngày & Bang hội
 CREATE INDEX IF NOT EXISTS idx_hero_saves_tower_best ON public.hero_saves (tower_best_floor DESC, level DESC);
 CREATE INDEX IF NOT EXISTS idx_guilds_weekly_xp ON public.guilds (weekly_xp DESC);
+CREATE INDEX IF NOT EXISTS idx_daily_dungeon_runs_rank ON public.daily_dungeon_runs (run_date, score DESC, clear_time_ms ASC);
+CREATE INDEX IF NOT EXISTS idx_tower_leaderboard_week_rank ON public.tower_leaderboard (week_key, highest_floor DESC, updated_at ASC);
 
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
@@ -60,11 +87,15 @@ ALTER TABLE public.hero_saves ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guilds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.guild_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pvp_challenges ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.daily_dungeon_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tower_leaderboard ENABLE ROW LEVEL SECURITY;
 
 -- Policy cho phép đọc bảng xếp hạng công khai và cập nhật bản ghi hợp lệ
 CREATE POLICY "Public read leaderboard" ON public.hero_saves FOR SELECT USING (true);
 CREATE POLICY "Upsert own save" ON public.hero_saves FOR INSERT WITH CHECK (length(hero_id) >= 4);
 CREATE POLICY "Update own save" ON public.hero_saves FOR UPDATE USING (length(hero_id) >= 4);
+CREATE POLICY "Public read daily dungeon runs" ON public.daily_dungeon_runs FOR SELECT USING (true);
+CREATE POLICY "Public read tower leaderboard" ON public.tower_leaderboard FOR SELECT USING (true);
 
 -- ============================================================================
 -- STORED FUNCTION (RPC): Cộng điểm XP tuần cho Bang hội an toàn (Atomic Update)

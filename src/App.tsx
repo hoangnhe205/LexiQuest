@@ -12,6 +12,7 @@ import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { CompanionModal } from './components/CompanionModal';
 import { CustomDungeonModal } from './components/CustomDungeonModal';
+import { DailyDungeonView } from './components/DailyDungeonView';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
@@ -106,6 +107,7 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     guildCode: parsed?.guildCode ?? null,
     guildChestClaims: parsed?.guildChestClaims ?? {},
     blitzState: parsed?.blitzState,
+    dailyDungeonState: parsed?.dailyDungeonState,
     gearLoadouts: parsed?.gearLoadouts,
   };
 }
@@ -177,6 +179,9 @@ export default function App() {
   const [lastWorldBossNotice, setLastWorldBossNotice] = useState<string | null>(
     null
   );
+  const [lastDailyDungeonNotice, setLastDailyDungeonNotice] = useState<
+    string | null
+  >(null);
   const [customClearedIds, setCustomClearedIds] = useState<string[]>(() =>
     loadCustomCleared()
   );
@@ -652,6 +657,7 @@ export default function App() {
     setHasSavedProgress,
     setCustomClearedIds,
     setLastWorldBossNotice,
+    setLastDailyDungeonNotice,
     setLastBattleGemDrop,
     setGemDropToast,
   });
@@ -739,6 +745,22 @@ export default function App() {
               sfx.click(hero.soundEnabled);
               setView('FORGE');
             }}
+            onOpenDailyDungeon={() => {
+              sfx.click(hero.soundEnabled);
+              setView('DAILY_DUNGEON');
+            }}
+          />
+        )}
+
+        {view === 'DAILY_DUNGEON' && (
+          <DailyDungeonView
+            hero={hero}
+            lastNotice={lastDailyDungeonNotice}
+            onClearNotice={() => setLastDailyDungeonNotice(null)}
+            onStartDailyDungeon={(encounter) => {
+              setLastDailyDungeonNotice(null);
+              startEncounter(encounter);
+            }}
           />
         )}
 
@@ -787,6 +809,10 @@ export default function App() {
               sfx.click(hero.soundEnabled);
               setGuildModalOpen(true);
             }}
+            onOpenDailyDungeon={() => {
+              sfx.click(hero.soundEnabled);
+              setView('DAILY_DUNGEON');
+            }}
           />
         )}
 
@@ -833,6 +859,10 @@ export default function App() {
             }
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
+              if (activeEncounter.id.startsWith('daily_dungeon_')) {
+                setView('DAILY_DUNGEON');
+                return;
+              }
               if (activeEncounter.id.startsWith('world_boss_')) {
                 setWorldBossModalOpen(true);
               }

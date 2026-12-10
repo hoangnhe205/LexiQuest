@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Award,
+  Calendar,
   Camera,
   Cloud,
   Coins,
@@ -39,6 +40,7 @@ interface TownHubViewProps {
   onOpenCompanion: () => void;
   onOpenAchievements: () => void;
   onOpenGuild: () => void;
+  onOpenDailyDungeon: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -66,6 +68,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenCompanion,
   onOpenAchievements,
   onOpenGuild,
+  onOpenDailyDungeon,
 }) => {
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
@@ -123,6 +126,35 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Featured Banner: Daily Dungeon & Leaderboard */}
+      <button
+        type="button"
+        onClick={onOpenDailyDungeon}
+        className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/70 hover:border-amber-300 transition-colors cursor-pointer group"
+      >
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="w-12 h-12 bg-amber-950/70 border-2 border-amber-400/70 flex items-center justify-center text-amber-300 shrink-0">
+            <Calendar className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-amber-200 transition-colors">
+                Hầm Ngục Ngày &amp; Bảng Xếp Hạng Top 20
+              </h2>
+              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-amber-500/20 border border-amber-400/60 text-amber-300">
+                Reset 00:00 UTC+7
+              </span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-300">
+              Thử thách hạt giống chung toàn server với hiệu ứng môi trường mỗi ngày, nhận thưởng Vàng + Mảnh Cổ Ngữ và Soi đồ Top 20 Hầm Ngục &amp; Tháp Tuần.
+            </p>
+          </div>
+        </div>
+        <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+          Vào Hầm Ngục &amp; BXH →
+        </span>
+      </button>
 
       {/* Main Activity Grid (3x3 cân đối) */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
