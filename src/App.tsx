@@ -64,9 +64,9 @@ import {
   type GachaRarity,
   type GameView,
   type GoalTrackId,
-  type HeroClassId,
   type HeroSaveState,
   type LegacyCompanionId,
+  type TacticalHeroClassId,
 } from './types/game';
 import { normalizeDiscoveredItemIds } from './utils/gachaSystem';
 import {
@@ -120,8 +120,11 @@ import {
   canUnlockSkill,
   computeHeroStats,
   getAvailableSkillPoints,
-  HERO_CLASSES,
 } from './utils/stats';
+import {
+  getHeroClassSpec,
+  normalizeHeroClassId,
+} from './utils/tacticalBuild';
 
 const STORAGE_KEY = 'lexiquest_save_v2';
 const CUSTOM_CLEARED_KEY = 'lexiquest_custom_cleared_v1';
@@ -163,6 +166,7 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
   return {
     ...INITIAL_HERO_STATE,
     ...(parsed ?? {}),
+    heroClass: normalizeHeroClassId(parsed?.heroClass),
     equipped: {
       ...INITIAL_HERO_STATE.equipped,
       ...(parsed?.equipped ?? {}),
@@ -997,9 +1001,9 @@ export default function App() {
     }));
   };
 
-  const handleSelectClass = (classId: HeroClassId) => {
+  const handleSelectClass = (classId: TacticalHeroClassId) => {
     playLevelUp();
-    setHero((prev) => ({ ...prev, heroClass: classId }));
+    setHero((prev) => ({ ...prev, heroClass: normalizeHeroClassId(classId) }));
     setShowClassModal(false);
   };
 
@@ -1434,6 +1438,7 @@ export default function App() {
               setBossRushSummary(null);
               setBossRushModalOpen(true);
             }}
+            onSelectHeroClass={handleSelectClass}
           />
         )}
 
@@ -1666,10 +1671,15 @@ export default function App() {
             }}
             className="flex items-center gap-2 rounded-full border border-slate-600 bg-[#181d2f]/95 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-amber-400 cursor-pointer"
           >
-            <span>Hệ phái:</span>
-            <span style={{ color: HERO_CLASSES[hero.heroClass].accentColor }}>
-              {HERO_CLASSES[hero.heroClass].nameVi}
-            </span>
+            <span>Chức nghiệp:</span>
+            {(() => {
+              const cls = getHeroClassSpec(hero.heroClass);
+              return (
+                <span style={{ color: cls.accentColor }}>
+                  {cls.icon} {cls.nameVi}
+                </span>
+              );
+            })()}
           </button>
         </div>
       )}

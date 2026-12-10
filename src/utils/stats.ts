@@ -8,8 +8,8 @@ import type {
   GearSetId,
   GearSlot,
   HeroClassDefinition,
-  HeroClassId,
   HeroSaveState,
+  LegacyHeroClassId,
   SkillNodeDefinition,
 } from '../types/game';
 import { getTowerAugmentEffects } from './endlessTower';
@@ -18,7 +18,7 @@ import { computeForgeBonuses } from './forgeSystem';
 import { computeEncyclopediaBonuses } from './gachaSystem';
 import type { ForgeStatBonuses } from '../types/forge';
 import { normalizeGearRarity } from '../types/game';
-export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
+export const HERO_CLASSES: Record<LegacyHeroClassId, HeroClassDefinition> = {
   reflex_blade: {
     id: 'reflex_blade',
     nameVi: 'Kiếm Sĩ Phản Xạ',
@@ -72,7 +72,9 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
   },
 };
 
-export const GEAR_ITEM_SET_MAP: Record<string, GearSetId> = {
+type ClassicGearSetId = Exclude<GearSetId, 'meadow'>;
+
+export const GEAR_ITEM_SET_MAP: Record<string, ClassicGearSetId> = {
   weapon_wooden_quill: 'scholar',
   helm_traveler_hood: 'scholar',
   armor_linen_tunic: 'scholar',
@@ -91,7 +93,7 @@ export const GEAR_ITEM_SET_MAP: Record<string, GearSetId> = {
   relic_infinite_codex: 'mythic',
 };
 
-export const GEAR_SETS: Record<GearSetId, GearSetDefinition> = {
+export const GEAR_SETS: Record<ClassicGearSetId, GearSetDefinition> = {
   scholar: {
     id: 'scholar',
     nameVi: 'Bộ Lữ Hành Học Giả',
@@ -372,7 +374,10 @@ export function computeHeroStats(
     relic: null,
   };
 
-  const heroClass = hero.heroClass ? HERO_CLASSES[hero.heroClass] : null;
+  const heroClass =
+    hero.heroClass && hero.heroClass in HERO_CLASSES
+      ? HERO_CLASSES[hero.heroClass as LegacyHeroClassId]
+      : null;
 
   let bonusAtk = heroClass?.bonusAtk ?? 0;
   let bonusHp = heroClass?.bonusHp ?? 0;
@@ -396,7 +401,7 @@ export function computeHeroStats(
     purifyGoldBonus: 0,
   };
 
-  const setCounts: Record<GearSetId, number> = {
+  const setCounts: Record<ClassicGearSetId, number> = {
     scholar: 0,
     clockwork: 0,
     obsidian: 0,
@@ -411,7 +416,9 @@ export function computeHeroStats(
     equippedItems[slot] = found;
     if (!found) continue;
 
-    const resolvedSetId = found.setId ?? GEAR_ITEM_SET_MAP[found.id];
+    const rawSetId = found.setId ?? GEAR_ITEM_SET_MAP[found.id];
+    const resolvedSetId: ClassicGearSetId | undefined =
+      rawSetId === 'meadow' ? 'scholar' : rawSetId;
     if (resolvedSetId) {
       setCounts[resolvedSetId] += 1;
     }
@@ -453,7 +460,7 @@ export function computeHeroStats(
   perks.extraXpPercent += forgeBonus.xpBonus / 100;
   // 2. Hiệu ứng Bộ Trang Bị (Set Bonus 2/4 món)
   const activeSets: ActiveGearSetBonus[] = [];
-  (Object.keys(GEAR_SETS) as GearSetId[]).forEach((setId) => {
+  (Object.keys(GEAR_SETS) as ClassicGearSetId[]).forEach((setId) => {
     const count = setCounts[setId];
     if (count <= 0) return;
     const def = GEAR_SETS[setId];

@@ -36,6 +36,7 @@ import type {
   AttackStance,
   BossRushAugmentDefinition,
   BossRushAugmentId,
+  BreakWeaknessSkill,
   Challenge,
   CutsceneId,
   DefenseKind,
@@ -89,6 +90,15 @@ import {
 } from '../utils/sfx8bit';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
+import {
+  applySkillBreakProgress,
+  computeActiveSetBonuses,
+  computeScholarStreakDamageBonus,
+  computeScholarStreakShield,
+  getEnemyWeakness,
+  getHeroClassSpec,
+  getVoiceChantCooldown,
+} from '../utils/tacticalBuild';
 import { getEquippedCompanionPerks } from '../utils/gachaSystem';
 import {
   calculateDailyDungeonScore,
@@ -263,6 +273,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     () => computeHeroStats(hero, towerAugIds),
     [hero, towerAugIds]
   );
+  const heroClassSpec = useMemo(
+    () => getHeroClassSpec(hero.heroClass),
+    [hero.heroClass]
+  );
+  const setBonusSummary = useMemo(
+    () => computeActiveSetBonuses(hero),
+    [hero]
+  );
+  const enemyWeakness = useMemo(
+    () => getEnemyWeakness(encounter),
+    [encounter]
+  );
+  const effectiveMaxHp = Math.max(
+    1,
+    Math.round(stats.maxHp * (1 + setBonusSummary.totals.hpPercent))
+  );
+  const effectiveAtk = Math.max(
+    1,
+    Math.round(stats.atk * (1 + setBonusSummary.totals.atkPercent))
+  );
+  const voiceChantBaseCooldown = getVoiceChantCooldown(heroClassSpec.id, 2);
+  const tacticalParryDodgeBonusSec =
+    heroClassSpec.passives.extraParryDodgeSec +
+    setBonusSummary.totals.extraParryDodgeSec;
   const companionPerks = useMemo(
     () => getEquippedCompanionPerks(hero),
     [hero]
@@ -306,26 +340,44 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const parryLimit = Math.max(
     6,
-    (encounter.parryTimeSec ?? 15) +
-      stats.perks.parryTimeBonusSec +
-      companionPerks.extraParryDodgeSec +
-      bossRushEffects.extraParryDodgeSec -
-      (isChronosBoss ? 2 : 0) -
-      (bossEnraged ? 1 : 0)
+    Number(
+      (
+        (encounter.parryTimeSec ?? 15) +
+        stats.perks.parryTimeBonusSec +
+        tacticalParryDodgeBonusSec +
+        companionPerks.extraParryDodgeSec +
+        bossRushEffects.extraParryDodgeSec -
+        (isChronosBoss ? 2 : 0) -
+        (bossEnraged ? 1 : 0)
+      ).toFixed(1)
+    )
   );
   const dodgeLimit = Math.max(
     5,
-    (encounter.dodgeTimeSec ?? 10) +
-      stats.perks.dodgeTimeBonusSec +
-      companionPerks.extraParryDodgeSec +
-      bossRushEffects.extraParryDodgeSec -
-      (isChronosBoss ? 2 : 0) -
-      (bossEnraged ? 1 : 0)
+    Number(
+      (
+        (encounter.dodgeTimeSec ?? 10) +
+        stats.perks.dodgeTimeBonusSec +
+        tacticalParryDodgeBonusSec +
+        companionPerks.extraParryDodgeSec +
+        bossRushEffects.extraParryDodgeSec -
+        (isChronosBoss ? 2 : 0) -
+        (bossEnraged ? 1 : 0)
+      ).toFixed(1)
+    )
   );
 
-  // Boss mechanics state
+  // Boss mechanics & Tactical Build state (Shield, Mistake Immunity, Skill Break)
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
+  const [heroShield, setHeroShield] = useState(0);
+  const [freeMistakeShieldsLeft, setFreeMistakeShieldsLeft] = useState<number>(
+    () => setBonusSummary.totals.freeMistakeShieldPerBattle
+  );
+  const [enemyBreakShield, setEnemyBreakShield] = useState<number>(
+    () => enemyWeakness.maxShield
+  );
+  const [isEnemyBroken, setIsEnemyBroken] = useState<boolean>(false);
 
   // Companion & Title state
   const goldWordCount = useMemo(() => countGoldMasteryWords(hero), [hero]);
@@ -385,8 +437,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const startingHp =
     initialHeroHp !== undefined
-      ? Math.max(1, Math.min(stats.maxHp, initialHeroHp))
-      : stats.maxHp;
+      ? Math.max(1, Math.min(effectiveMaxHp, initialHeroHp))
+      : effectiveMaxHp;
 
   const [heroHp, setHeroHp] = useState(startingHp);
   const [enemyHp, setEnemyHp] = useState(encounter.maxHp);
@@ -536,6 +588,141 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
+  // Xử lý sát thương nhận vào: ưu tiên Miễn nhiễm 1 lần sai (Bộ Đồng Hồ 4/4) -> Lá chắn Học Giả -> HP
+  const applyHeroIncomingDamage = (
+    rawDmg: number,
+    minHpFloor: number,
+    currentHp: number
+  ): {
+    nextHeroHp: number;
+    hpLost: number;
+    negatedBySet: boolean;
+    absorbedByShield: number;
+    noteVi: string;
+  } => {
+    if (freeMistakeShieldsLeft > 0) {
+      setFreeMistakeShieldsLeft((n) => Math.max(0, n - 1));
+      playParry();
+      pushBanner('hero', '⏳ BỘ ĐỒNG HỒ: MIỄN NHIỄM SAI! (0 DMG)', 'parry');
+      return {
+        nextHeroHp: currentHp,
+        hpLost: 0,
+        negatedBySet: true,
+        absorbedByShield: 0,
+        noteVi:
+          '⏳ Kích hoạt Bộ Đồng Hồ (4/4): Miễn nhiễm 1 lần trả lời sai mỗi trận — không mất HP và giữ nguyên chuỗi!',
+      };
+    }
+
+    if (heroShield > 0) {
+      const absorbed = Math.min(heroShield, rawDmg);
+      const remaining = Math.max(0, rawDmg - absorbed);
+      setHeroShield((s) => Math.max(0, s - absorbed));
+      const nextHeroHp = Math.max(minHpFloor, currentHp - remaining);
+      return {
+        nextHeroHp,
+        hpLost: remaining,
+        negatedBySet: false,
+        absorbedByShield: absorbed,
+        noteVi: `🛡️ Lá chắn Học Giả hấp thụ ${absorbed} sát thương!`,
+      };
+    }
+
+    const nextHeroHp = Math.max(minHpFloor, currentHp - rawDmg);
+    return {
+      nextHeroHp,
+      hpLost: rawDmg,
+      negatedBySet: false,
+      absorbedByShield: 0,
+      noteVi: '',
+    };
+  };
+
+  const maybeGrantScholarShield = (streakReached: number): string => {
+    const shieldAmt = computeScholarStreakShield(
+      heroClassSpec.id,
+      streakReached,
+      effectiveMaxHp
+    );
+    if (shieldAmt <= 0) return '';
+    setHeroShield((prev) => prev + shieldAmt);
+    pushBanner('hero', `🛡️ +${shieldAmt} LÁ CHẮN HỌC GIẢ!`, 'dodge');
+    return ` · 🛡️ +${shieldAmt} Lá chắn Học Giả (Chuỗi 3)`;
+  };
+
+  const computeComboHealAmount = (): number => {
+    const setHeal =
+      setBonusSummary.totals.comboHealPercent > 0
+        ? Math.max(1, Math.round(effectiveMaxHp * setBonusSummary.totals.comboHealPercent))
+        : 0;
+    return stats.perks.comboHeal + setHeal;
+  };
+
+  const evaluateSkillBreakHit = (
+    usedSkill: BreakWeaknessSkill
+  ): {
+    breakDmgMult: number;
+    triggeredBreakNow: boolean;
+    consumedBreakTurn: boolean;
+    note: string;
+  } => {
+    if (isEnemyBroken) {
+      setIsEnemyBroken(false);
+      setEnemyBreakShield(enemyWeakness.maxShield);
+      return {
+        breakDmgMult: 1.5,
+        triggeredBreakNow: false,
+        consumedBreakTurn: true,
+        note: ' · ⚡ 1.5x PHÁ VỠ (BREAK!)',
+      };
+    }
+
+    const progress = applySkillBreakProgress(
+      enemyBreakShield,
+      enemyWeakness.maxShield,
+      usedSkill,
+      enemyWeakness.skill,
+      setBonusSummary.totals.bonusBreakPoints
+    );
+    setEnemyBreakShield(progress.nextShield);
+
+    if (progress.triggeredBreak) {
+      setIsEnemyBroken(true);
+      playCrit();
+      triggerScreenShake('crit');
+      pushBanner('enemy', '⚡ PHÁ VỠ (BREAK!) · CHOÁNG 1 LƯỢT!', 'crit');
+      return {
+        breakDmgMult: 1.0,
+        triggeredBreakNow: true,
+        consumedBreakTurn: false,
+        note: ' · ⚡ PHÁ VỠ (BREAK!) · CHOÁNG 1 LƯỢT (1.5x DMG lượt kế)!',
+      };
+    }
+
+    if (progress.nextShield < enemyBreakShield) {
+      return {
+        breakDmgMult: 1.0,
+        triggeredBreakNow: false,
+        consumedBreakTurn: false,
+        note: ` · ${enemyWeakness.icon} Khắc hệ (${progress.nextShield}/${enemyWeakness.maxShield})`,
+      };
+    }
+
+    return {
+      breakDmgMult: 1.0,
+      triggeredBreakNow: false,
+      consumedBreakTurn: false,
+      note: '',
+    };
+  };
+
+  const recoverEnemyBreakOnMiss = () => {
+    if (isEnemyBroken) {
+      setIsEnemyBroken(false);
+      setEnemyBreakShield(enemyWeakness.maxShield);
+    }
+  };
+
   // Kích hoạt Phase 2 Cuồng Nộ khi Boss tụt xuống dưới 50% HP
   const checkBossEnrageThreshold = (nextHp: number) => {
     if (
@@ -631,18 +818,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           bossRushDamageMult
       )
     );
-    const nextHeroHp = Math.max(0, heroHp - counterDmg);
+    const dmgRes = applyHeroIncomingDamage(counterDmg, 0, heroHp);
+    const nextHeroHp = dmgRes.nextHeroHp;
     setHeroHp(nextHeroHp);
-    triggerAnim('enemy', 'lunge');
-    triggerAnim('hero', 'shake');
-    pushBanner('hero', `-${counterDmg} HP (GIÁP PHẢN ĐÒN)`, 'damage');
+    if (!dmgRes.negatedBySet) {
+      triggerAnim('enemy', 'lunge');
+      triggerAnim('hero', 'shake');
+      pushBanner(
+        'hero',
+        dmgRes.absorbedByShield > 0
+          ? dmgRes.hpLost > 0
+            ? `-${dmgRes.hpLost} HP (Khiên chặn ${dmgRes.absorbedByShield})`
+            : `🛡️ KHIÊN CHẶN ${dmgRes.absorbedByShield} DMG!`
+          : `-${dmgRes.hpLost} HP (GIÁP PHẢN ĐÒN)`,
+        dmgRes.hpLost > 0 ? 'damage' : 'dodge'
+      );
+    }
 
     setTurnFeedback({
       correct: false,
-      headline: result.timedOut
-        ? `HẾT GIỜ PHÁ GIÁP CỔ NGỮ! (-${counterDmg} HP)`
-        : `GHÉP CỔ NGỮ CHƯA ĐÚNG! (-${counterDmg} HP)`,
-      detailVi: `${encounter.nameVi} tung đòn phản công nhẹ từ Giáp Cổ Ngữ (${counterDmg} sát thương) rồi tiếp tục giao chiến.`,
+      headline: dmgRes.negatedBySet
+        ? 'BỘ ĐỒNG HỒ (4/4): MIỄN NHIỄM SAI! (0 HP)'
+        : result.timedOut
+          ? `HẾT GIỜ PHÁ GIÁP CỔ NGỮ! (-${dmgRes.hpLost} HP)`
+          : `GHÉP CỔ NGỮ CHƯA ĐÚNG! (-${dmgRes.hpLost} HP)`,
+      detailVi: dmgRes.negatedBySet
+        ? dmgRes.noteVi
+        : `${encounter.nameVi} tung đòn phản công nhẹ từ Giáp Cổ Ngữ (${dmgRes.hpLost} sát thương) rồi tiếp tục giao chiến.`,
+      bonusNote: dmgRes.noteVi || undefined,
       correctedSentence: activeSyntaxPuzzle?.originalSentence,
     });
     setNextPhaseAfterFeedback(syntaxReturnPhaseRef.current);
@@ -787,8 +990,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       };
     }
 
-    // Hồi chiêu 2 lượt
-    setVoiceChantCooldown(2);
+    // Hồi chiêu Voice Chant (Pháp Sư Cổ Ngữ giảm 1 lượt, tối thiểu 1)
+    setVoiceChantCooldown(voiceChantBaseCooldown);
 
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
@@ -796,21 +999,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     if (isHit) {
       const tierMult = VOICE_CHANT_MULTIPLIERS[score.tier];
+      const scholarStreakMult =
+        1 + computeScholarStreakDamageBonus(heroClassSpec.id, nextStreak);
       const speakingMult =
         1 +
         stats.perks.speakingDmgBonus +
+        heroClassSpec.passives.heavyWritingAndVoiceBonus +
         companionPerks.heavyAndVoiceBonus +
         bossRushEffects.heavyAndVoiceDmgBonus;
-      let dmg = Math.max(12, Math.round(stats.atk * tierMult * speakingMult));
-      let shieldNote = '';
+      const breakRes = evaluateSkillBreakHit('speaking');
+      let dmg = Math.max(
+        12,
+        Math.round(
+          effectiveAtk *
+            tierMult *
+            speakingMult *
+            scholarStreakMult *
+            breakRes.breakDmgMult
+        )
+      );
+      let shieldNote = breakRes.note;
 
       if (isDragonBoss && dragonShield > 0) {
         if (score.tier === 'crit') {
           setDragonShield((s) => Math.max(0, s - 1));
-          shieldNote = ' · PHÁ 1 KHIÊN!';
+          shieldNote += ' · PHÁ 1 KHIÊN!';
         } else {
           dmg = Math.max(6, Math.round(dmg * 0.5));
-          shieldNote = ' (Khiên giảm 50%)';
+          shieldNote += ' (Khiên giảm 50%)';
         }
       }
 
@@ -820,7 +1036,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
-      if (score.tier === 'crit') {
+      if (score.tier === 'crit' || breakRes.consumedBreakTurn) {
         triggerScreenShake('crit');
         playCrit();
         pushBanner(
@@ -833,8 +1049,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         pushBanner('enemy', `-${dmg} CỘNG HƯỞNG! (1.35x)${shieldNote}`, 'hit');
       }
 
-      if (stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
-        const healed = Math.min(stats.maxHp - nextHeroHp, stats.perks.comboHeal);
+      const comboHealAmt = computeComboHealAmount();
+      if (comboHealAmt > 0 && nextStreak % 2 === 0) {
+        const healed = Math.min(effectiveMaxHp - nextHeroHp, comboHealAmt);
         if (healed > 0) {
           nextHeroHp += healed;
           setHeroHp(nextHeroHp);
@@ -844,7 +1061,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       if (bossRushEffects.healOnCorrectAnswer > 0) {
         const leech = Math.min(
-          stats.maxHp - nextHeroHp,
+          effectiveMaxHp - nextHeroHp,
           bossRushEffects.healOnCorrectAnswer
         );
         if (leech > 0) {
@@ -854,6 +1071,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
+      const scholarShieldNote = maybeGrantScholarShield(nextStreak);
+
       maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
       setComboStreak(nextStreak);
       setUltimateCharge((prev) => Math.min(100, prev + 34));
@@ -861,7 +1080,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         sfx.comboUp(hero.soundEnabled, nextStreak);
       }
 
-      if (nextEnemyHp > 0 && maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')) {
+      const nextPhaseAfterChant: 'ENEMY' | 'PLAYER' = breakRes.triggeredBreakNow
+        ? 'PLAYER'
+        : 'ENEMY';
+
+      if (
+        nextEnemyHp > 0 &&
+        maybeTriggerSyntaxWeaver(nextEnemyHp, nextPhaseAfterChant)
+      ) {
         return;
       }
 
@@ -869,14 +1095,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         correct: true,
         headline:
           score.tier === 'crit'
-            ? `CHÍ MẠNG CỘNG HƯỞNG! (1.65x DMG · Chính xác ${pct}%)${shieldNote}`
-            : `CỘNG HƯỞNG THÀNH CÔNG! (1.35x DMG · Chính xác ${pct}%)${shieldNote}`,
+            ? `CHÍ MẠNG CỘNG HƯỞNG! (1.65x DMG · Chính xác ${pct}%)${shieldNote}${scholarShieldNote}`
+            : `CỘNG HƯỞNG THÀNH CÔNG! (1.35x DMG · Chính xác ${pct}%)${shieldNote}${scholarShieldNote}`,
         detailVi: `Bạn đã hô: "${trimmed}" — Gây ${dmg} sát thương phép âm thanh lên ${encounter.nameVi}!`,
         correctedSentence:
           score.missingWords.length > 0 ? voiceChantTarget.sentence : undefined,
         voiceScore: score,
       });
-      setNextPhaseAfterFeedback('ENEMY');
+      setNextPhaseAfterFeedback(nextPhaseAfterChant);
       setPhase('TURN_FEEDBACK');
 
       if (nextEnemyHp <= 0) {
@@ -885,6 +1111,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       return;
     }
 
+    recoverEnemyBreakOnMiss();
     const chipDmg = Math.max(
       5,
       Math.round(
@@ -894,17 +1121,37 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           bossRushDamageMult
       )
     );
-    nextHeroHp = Math.max(0, heroHp - chipDmg);
+    const dmgRes = applyHeroIncomingDamage(chipDmg, 0, heroHp);
+    nextHeroHp = dmgRes.nextHeroHp;
     setHeroHp(nextHeroHp);
-    setComboStreak(0);
-    triggerAnim('hero', 'shake');
-    playDamage();
-    pushBanner('hero', `-${chipDmg} HP (Hô chú ngữ trượt)`, 'damage');
+    if (!dmgRes.negatedBySet) {
+      setComboStreak(0);
+      triggerAnim('hero', 'shake');
+      if (dmgRes.hpLost > 0) {
+        playDamage();
+      } else {
+        playParry();
+      }
+      pushBanner(
+        'hero',
+        dmgRes.absorbedByShield > 0
+          ? dmgRes.hpLost > 0
+            ? `-${dmgRes.hpLost} HP (Khiên chặn ${dmgRes.absorbedByShield})`
+            : `🛡️ KHIÊN CHẶN ${dmgRes.absorbedByShield} DMG!`
+          : `-${dmgRes.hpLost} HP (Hô chú ngữ trượt)`,
+        dmgRes.hpLost > 0 ? 'damage' : 'dodge'
+      );
+    }
 
     setTurnFeedback({
       correct: false,
-      headline: `CHÚ NGỮ ĐỨT QUÃNG! (Chính xác ${pct}% · Cần ≥ 75%)`,
-      detailVi: `Hệ thống nhận được: "${trimmed}". Đòn phép phản ngược gây ${chipDmg} sát thương cho bạn.`,
+      headline: dmgRes.negatedBySet
+        ? `BỘ ĐỒNG HỒ (4/4): MIỄN NHIỄM SAI! (Chính xác ${pct}%)`
+        : `CHÚ NGỮ ĐỨT QUÃNG! (Chính xác ${pct}% · Cần ≥ 75%)`,
+      detailVi: dmgRes.negatedBySet
+        ? `Hệ thống nhận được: "${trimmed}". ${dmgRes.noteVi}`
+        : `Hệ thống nhận được: "${trimmed}". Đòn phép phản ngược gây ${dmgRes.hpLost} sát thương cho bạn.`,
+      bonusNote: dmgRes.noteVi || undefined,
       correctedSentence: voiceChantTarget.sentence,
       voiceScore: score,
     });
@@ -984,7 +1231,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       checkBossEnrageThreshold(nextHp);
     } else {
       const bonusHp = 22;
-      setHeroHp((prev) => Math.min(stats.maxHp + bonusHp, prev + bonusHp));
+      setHeroHp((prev) => Math.min(effectiveMaxHp + bonusHp, prev + bonusHp));
       setUltimateCharge((prev) => Math.min(100, prev + 35));
       sfx.purify(hero.soundEnabled);
       pushBanner('hero', `+${bonusHp} HP & +35% NỘ KHỞI ĐẦU!`, 'heal');
@@ -1266,8 +1513,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (activeCompanion.id === 'echo_cat') {
       const healPct =
         companionStage === 3 ? 0.28 : companionStage === 2 ? 0.22 : 0.18;
-      const healAmount = Math.max(12, Math.round(stats.maxHp * healPct));
-      setHeroHp((prev) => Math.min(stats.maxHp, prev + healAmount));
+      const healAmount = Math.max(12, Math.round(effectiveMaxHp * healPct));
+      setHeroHp((prev) => Math.min(effectiveMaxHp, prev + healAmount));
       if (phase === 'ENEMY_DEFENSE') {
         setTimeLeftMs((prev) => {
           const next = prev + 6000;
@@ -1409,10 +1656,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (success) {
         setUltimateCharge(0);
         const perfectBonus = evalResult.matchRatio >= 0.9 ? 1.15 : 1.0;
+        const scholarStreakMult =
+          1 + computeScholarStreakDamageBonus(heroClassSpec.id, comboStreak + 1);
+        const breakRes = evaluateSkillBreakHit('speaking');
         const ultDmg = Math.max(
           25,
           Math.round(
-            stats.atk * 2.6 * (1 + stats.perks.speakingDmgBonus) * perfectBonus
+            effectiveAtk *
+              2.6 *
+              (1 +
+                stats.perks.speakingDmgBonus +
+                heroClassSpec.passives.heavyWritingAndVoiceBonus) *
+              perfectBonus *
+              scholarStreakMult *
+              breakRes.breakDmgMult
           )
         );
         if (isDragonBoss && dragonShield > 0) {
@@ -1424,10 +1681,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
         triggerScreenShake('crit');
-        pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!`, 'crit');
+        pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!${breakRes.note}`, 'crit');
         playCrit();
 
-        if (nextEnemyHp > 0 && maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')) {
+        const nextPhaseAfterUlt: 'ENEMY' | 'PLAYER' = breakRes.triggeredBreakNow
+          ? 'PLAYER'
+          : 'ENEMY';
+
+        if (
+          nextEnemyHp > 0 &&
+          maybeTriggerSyntaxWeaver(nextEnemyHp, nextPhaseAfterUlt)
+        ) {
           return;
         }
 
@@ -1435,11 +1699,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           correct: true,
           headline: `TUYỆT KỸ NÓI THÀNH CÔNG! (Chuẩn ${evalResult.matchedCount}/${evalResult.totalCount} từ · ${Math.round(
             evalResult.matchRatio * 100
-          )}%)`,
+          )}%)${breakRes.note}`,
           detailVi: `Bạn đọc: "${spoken}" — Gây ${ultDmg} sát thương Chí Mạng! Bấm vào từng từ bên dưới để nghe lại phát âm chuẩn.`,
           pronunciation: evalResult,
         });
-        setNextPhaseAfterFeedback('ENEMY');
+        setNextPhaseAfterFeedback(nextPhaseAfterUlt);
         setPhase('TURN_FEEDBACK');
 
         if (nextEnemyHp <= 0) {
@@ -1516,17 +1780,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
-    const nextStreak = params.correct ? comboStreak + 1 : 0;
+    let nextStreak = params.correct ? comboStreak + 1 : 0;
     let extraHeadlineNotes = '';
+    let tacticalBonusNote = params.bonusNote;
+    let nextPhaseAfterAttack: 'ENEMY' | 'PLAYER' = 'ENEMY';
 
     if (params.baseMultiplier > 0) {
+      const arcanistHeavyWritingBonus =
+        isHeavy && activeChallenge.skill === 'writing'
+          ? heroClassSpec.passives.heavyWritingAndVoiceBonus
+          : 0;
       const stanceMult = isHeavy
         ? 1.75 *
           (1 +
+            arcanistHeavyWritingBonus +
             companionPerks.heavyAndVoiceBonus +
             bossRushEffects.heavyAndVoiceDmgBonus)
         : 1.0;
-      const critMult = rolledCrit ? 1.45 + stats.perks.critDamageBonus : 1.0;
+      const critMult = rolledCrit
+        ? 1.45 +
+          stats.perks.critDamageBonus +
+          setBonusSummary.totals.critDamageBonus
+        : 1.0;
       const skillClassMult =
         activeChallenge.skill === 'reading'
           ? 1 + stats.perks.readingDmgBonus
@@ -1547,27 +1822,47 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           ? 1 + Math.min(5, comboStreak) * towerAug.comboDmgPerStack
           : 1;
 
+      const scholarStreakMult =
+        1 + computeScholarStreakDamageBonus(heroClassSpec.id, nextStreak);
+
+      const breakRes = params.correct
+        ? evaluateSkillBreakHit(activeChallenge.skill)
+        : {
+            breakDmgMult: isEnemyBroken ? 1.5 : 1.0,
+            triggeredBreakNow: false,
+            consumedBreakTurn: false,
+            note: '',
+          };
+      if (!params.correct && isEnemyBroken) {
+        recoverEnemyBreakOnMiss();
+      }
+      if (breakRes.triggeredBreakNow) {
+        nextPhaseAfterAttack = 'PLAYER';
+      }
+
       let dmg = Math.max(
         10,
         Math.round(
-          stats.atk *
+          effectiveAtk *
             stanceMult *
             params.baseMultiplier *
             critMult *
             skillClassMult *
             firstListenMult *
-            comboMult
+            comboMult *
+            scholarStreakMult *
+            breakRes.breakDmgMult
         )
       );
 
-      let shieldNote = '';
+      let shieldNote = breakRes.note;
       if (isDragonBoss && dragonShield > 0) {
         if (isHeavy) {
           setDragonShield((s) => Math.max(0, s - 1));
-          shieldNote = ' · PHÁ 1 KHIÊN!';
+          shieldNote += ' · PHÁ 1 KHIÊN!';
         } else {
           dmg = Math.max(5, Math.round(dmg * 0.5));
-          shieldNote = ' (Khiên giảm 50%)';
+          shieldNote += ' (Khiên giảm 50%)';
         }
       }
 
@@ -1586,7 +1881,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
-      if (rolledCrit || isHeavy) {
+      if (rolledCrit || isHeavy || breakRes.consumedBreakTurn) {
         triggerScreenShake('crit');
       }
       pushBanner(
@@ -1594,15 +1889,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         rolledCrit
           ? `-${dmg} ${isHeavy ? 'TRỌNG KÍCH CHÍ MẠNG!' : 'CHÍ MẠNG!'}${shieldNote}`
           : `-${dmg} ${isHeavy ? 'TRỌNG KÍCH' : 'ĐÁNH THƯỜNG'}${shieldNote}`,
-        rolledCrit ? 'crit' : 'hit'
+        rolledCrit || breakRes.consumedBreakTurn ? 'crit' : 'hit'
       );
 
-      if (rolledCrit || isHeavy) {
+      if (rolledCrit || isHeavy || breakRes.consumedBreakTurn) {
         playCrit();
       } else {
         playHit();
       }
     } else {
+      recoverEnemyBreakOnMiss();
       const chipDmg = Math.max(
         5,
         Math.round(
@@ -1612,15 +1908,47 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             bossRushDamageMult
         )
       );
-      nextHeroHp = Math.max(isTutorial ? 20 : 0, heroHp - chipDmg);
+      const dmgRes = applyHeroIncomingDamage(
+        chipDmg,
+        isTutorial ? 20 : 0,
+        heroHp
+      );
+      nextHeroHp = dmgRes.nextHeroHp;
       setHeroHp(nextHeroHp);
-      triggerAnim('hero', 'shake');
-      pushBanner('hero', `-${chipDmg} HP (Hụt đòn)`, 'damage');
-      playDamage();
+
+      if (dmgRes.negatedBySet) {
+        nextStreak = comboStreak;
+        extraHeadlineNotes += ' · ⏳ MIỄN NHIỄM SAI (Bộ Đồng Hồ 4/4)!';
+        tacticalBonusNote = tacticalBonusNote
+          ? `${tacticalBonusNote} · ${dmgRes.noteVi}`
+          : dmgRes.noteVi;
+      } else {
+        triggerAnim('hero', 'shake');
+        if (dmgRes.hpLost > 0) {
+          playDamage();
+        } else {
+          playParry();
+        }
+        pushBanner(
+          'hero',
+          dmgRes.absorbedByShield > 0
+            ? dmgRes.hpLost > 0
+              ? `-${dmgRes.hpLost} HP (Khiên chặn ${dmgRes.absorbedByShield})`
+              : `🛡️ KHIÊN CHẶN ${dmgRes.absorbedByShield} DMG!`
+            : `-${dmgRes.hpLost} HP (Hụt đòn)`,
+          dmgRes.hpLost > 0 ? 'damage' : 'dodge'
+        );
+        if (dmgRes.noteVi) {
+          tacticalBonusNote = tacticalBonusNote
+            ? `${tacticalBonusNote} · ${dmgRes.noteVi}`
+            : dmgRes.noteVi;
+        }
+      }
     }
 
-    if (params.correct && stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
-      const healed = Math.min(stats.maxHp - nextHeroHp, stats.perks.comboHeal);
+    const comboHealAmt = computeComboHealAmount();
+    if (params.correct && comboHealAmt > 0 && nextStreak % 2 === 0) {
+      const healed = Math.min(effectiveMaxHp - nextHeroHp, comboHealAmt);
       if (healed > 0) {
         nextHeroHp += healed;
         setHeroHp(nextHeroHp);
@@ -1630,7 +1958,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     if (params.correct && bossRushEffects.healOnCorrectAnswer > 0) {
       const leech = Math.min(
-        stats.maxHp - nextHeroHp,
+        effectiveMaxHp - nextHeroHp,
         bossRushEffects.healOnCorrectAnswer
       );
       if (leech > 0) {
@@ -1642,8 +1970,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     if (params.connectorHealTriggered && params.baseMultiplier > 0) {
       const vampHeal = Math.min(
-        stats.maxHp - nextHeroHp,
-        Math.max(8, Math.round(stats.maxHp * towerAug.connectorHealPercent))
+        effectiveMaxHp - nextHeroHp,
+        Math.max(8, Math.round(effectiveMaxHp * towerAug.connectorHealPercent))
       );
       if (vampHeal > 0) {
         nextHeroHp += vampHeal;
@@ -1651,6 +1979,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         pushBanner('hero', `+${vampHeal} HP Huyết Mạch Liên Từ!`, 'heal');
         extraHeadlineNotes += ` · Hồi +${vampHeal} HP (Liên từ)`;
       }
+    }
+
+    if (params.correct) {
+      extraHeadlineNotes += maybeGrantScholarShield(nextStreak);
     }
 
     setDodgeCritBuff(false);
@@ -1678,7 +2010,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (
       nextEnemyHp > 0 &&
       nextHeroHp > 0 &&
-      maybeTriggerSyntaxWeaver(nextEnemyHp, 'ENEMY')
+      maybeTriggerSyntaxWeaver(nextEnemyHp, nextPhaseAfterAttack)
     ) {
       return;
     }
@@ -1690,10 +2022,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }${extraHeadlineNotes}`,
       detailVi: params.detailVi,
       correctedSentence: params.correctedSentence,
-      bonusNote: params.bonusNote,
+      bonusNote: tacticalBonusNote,
       transcript: params.transcript,
     });
-    setNextPhaseAfterFeedback('ENEMY');
+    setNextPhaseAfterFeedback(nextPhaseAfterAttack);
     setPhase('TURN_FEEDBACK');
 
     if (nextEnemyHp <= 0) {
@@ -1777,7 +2109,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const isDodge = activeDefense === 'dodge';
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
-    const nextStreak = success ? comboStreak + 1 : 0;
+    let nextStreak = success ? comboStreak + 1 : 0;
+    let defenseExtraNote = '';
+    let defenseBonusNote: string | undefined;
 
     if (success) {
       if (isDodge) {
@@ -1792,13 +2126,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           setEnemyHp(0);
         }
       } else {
+        const scholarStreakMult =
+          1 + computeScholarStreakDamageBonus(heroClassSpec.id, nextStreak);
+        const breakRes = evaluateSkillBreakHit(activeChallenge.skill);
         const counterDmg = Math.max(
           12,
           Math.round(
-            stats.atk *
+            effectiveAtk *
               0.8 *
               (1 + stats.perks.listeningDmgBonus) *
-              (1 + towerAug.parryCounterBonus)
+              (1 +
+                towerAug.parryCounterBonus +
+                heroClassSpec.passives.parryCounterBonus) *
+              scholarStreakMult *
+              breakRes.breakDmgMult
           )
         );
         const rawNext = Math.max(0, enemyHp - counterDmg);
@@ -1808,10 +2149,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
-        pushBanner('enemy', `-${counterDmg} PARRY PHẢN CÔNG!`, 'parry');
-        playParry();
+        pushBanner(
+          'enemy',
+          `-${counterDmg} PARRY PHẢN CÔNG!${breakRes.note}`,
+          breakRes.triggeredBreakNow || breakRes.consumedBreakTurn
+            ? 'crit'
+            : 'parry'
+        );
+        if (!breakRes.triggeredBreakNow) {
+          playParry();
+        }
+        defenseExtraNote += breakRes.note;
         if (companionPerks.parryHeal > 0) {
-          const healed = Math.min(stats.maxHp - nextHeroHp, companionPerks.parryHeal);
+          const healed = Math.min(
+            effectiveMaxHp - nextHeroHp,
+            companionPerks.parryHeal
+          );
           if (healed > 0) {
             nextHeroHp += healed;
             setHeroHp(nextHeroHp);
@@ -1823,9 +2176,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           }
         }
       }
+
+      const comboHealAmt = computeComboHealAmount();
+      if (comboHealAmt > 0 && nextStreak % 2 === 0) {
+        const healed = Math.min(effectiveMaxHp - nextHeroHp, comboHealAmt);
+        if (healed > 0) {
+          nextHeroHp += healed;
+          setHeroHp(nextHeroHp);
+          pushBanner('hero', `+${healed} HP Hồi phục`, 'heal');
+        }
+      }
+
       if (bossRushEffects.healOnCorrectAnswer > 0) {
         const leech = Math.min(
-          stats.maxHp - nextHeroHp,
+          effectiveMaxHp - nextHeroHp,
           bossRushEffects.healOnCorrectAnswer
         );
         if (leech > 0) {
@@ -1834,6 +2198,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           pushBanner('hero', `+${leech} HP Hấp Huyết`, 'heal');
         }
       }
+
+      defenseExtraNote += maybeGrantScholarShield(nextStreak);
     } else {
       const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
       const mitigated = Math.max(
@@ -1844,21 +2210,44 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             bossRushDamageMult
         )
       );
-      nextHeroHp = Math.max(isTutorial ? 15 : 0, heroHp - mitigated);
-      setHeroHp(nextHeroHp);
-      triggerAnim('enemy', 'lunge');
-      triggerAnim('hero', 'shake');
-      if (isDodge) {
-        triggerScreenShake('heavy');
-      }
-      playDamage();
-      pushBanner(
-        'hero',
-        `-${mitigated} HP ${
-          timedOut ? '(HẾT GIỜ!)' : isDodge ? '(TRỌNG KÍCH!)' : ''
-        }`,
-        'damage'
+      const dmgRes = applyHeroIncomingDamage(
+        mitigated,
+        isTutorial ? 15 : 0,
+        heroHp
       );
+      nextHeroHp = dmgRes.nextHeroHp;
+      setHeroHp(nextHeroHp);
+
+      if (dmgRes.negatedBySet) {
+        nextStreak = comboStreak;
+        defenseExtraNote += ' · ⏳ MIỄN NHIỄM SAI (Bộ Đồng Hồ 4/4)!';
+        defenseBonusNote = dmgRes.noteVi;
+      } else {
+        triggerAnim('enemy', 'lunge');
+        triggerAnim('hero', 'shake');
+        if (isDodge && dmgRes.hpLost > 0) {
+          triggerScreenShake('heavy');
+        }
+        if (dmgRes.hpLost > 0) {
+          playDamage();
+        } else {
+          playParry();
+        }
+        pushBanner(
+          'hero',
+          dmgRes.absorbedByShield > 0
+            ? dmgRes.hpLost > 0
+              ? `-${dmgRes.hpLost} HP (Khiên chặn ${dmgRes.absorbedByShield})`
+              : `🛡️ KHIÊN CHẶN ${dmgRes.absorbedByShield} DMG!`
+            : `-${dmgRes.hpLost} HP ${
+                timedOut ? '(HẾT GIỜ!)' : isDodge ? '(TRỌNG KÍCH!)' : ''
+              }`,
+          dmgRes.hpLost > 0 ? 'damage' : 'dodge'
+        );
+        if (dmgRes.noteVi) {
+          defenseBonusNote = dmgRes.noteVi;
+        }
+      }
 
       if (isTutorial && tutorialStepIdx >= 3) {
         nextEnemyHp = 0;
@@ -1893,20 +2282,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       return;
     }
 
-    const headline = success
-      ? isDodge
-        ? 'NÉ TRỌNG KÍCH HOÀN HẢO! (+15% Chí Mạng lượt kế tiếp)'
-        : 'PARRY THÀNH CÔNG! Chặn 100% sát thương & phản công!'
-      : timedOut
-        ? `HẾT GIỜ ${isDodge ? 'NÉ ĐÒN' : 'PARRY'}! · Đáp án đúng: "${rightAnswerText ?? ''}"`
-        : `${
-            isDodge ? 'Né Trọng Kích thất bại' : 'Parry hụt'
-          } · Đáp án đúng: "${rightAnswerText ?? ''}"`;
+    const headline = `${
+      success
+        ? isDodge
+          ? 'NÉ TRỌNG KÍCH HOÀN HẢO! (+15% Chí Mạng lượt kế tiếp)'
+          : 'PARRY THÀNH CÔNG! Chặn 100% sát thương & phản công!'
+        : timedOut
+          ? `HẾT GIỜ ${isDodge ? 'NÉ ĐÒN' : 'PARRY'}! · Đáp án đúng: "${rightAnswerText ?? ''}"`
+          : `${
+              isDodge ? 'Né Trọng Kích thất bại' : 'Parry hụt'
+            } · Đáp án đúng: "${rightAnswerText ?? ''}"`
+    }${defenseExtraNote}`;
 
     setTurnFeedback({
       correct: success,
       headline,
       detailVi: explanationVi,
+      bonusNote: defenseBonusNote,
       transcript,
     });
     setNextPhaseAfterFeedback('PLAYER');
@@ -2310,7 +2702,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     });
   };
 
-  const heroHpPct = Math.max(0, Math.min(100, (heroHp / stats.maxHp) * 100));
+  const heroHpPct = Math.max(0, Math.min(100, (heroHp / effectiveMaxHp) * 100));
+  const heroShieldPct = Math.max(
+    0,
+    Math.min(100, (heroShield / effectiveMaxHp) * 100)
+  );
+  const liveScholarBonusPct = Math.round(
+    computeScholarStreakDamageBonus(heroClassSpec.id, comboStreak) * 100
+  );
   const enemyHpPct = Math.max(0, Math.min(100, (enemyHp / encounter.maxHp) * 100));
   const timerPct =
     timerMaxMs > 0 ? Math.max(0, Math.min(100, (timeLeftMs / timerMaxMs) * 100)) : 0;
@@ -2586,7 +2985,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10">
           {/* Hero HUD */}
           <div className="bg-[#121624]/88 border border-[#343e5c] p-3 space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between gap-2 text-xs">
               <span className="font-pixel text-sky-300 flex flex-wrap items-center gap-1.5">
                 {equippedTitle && (
                   <span style={{ color: equippedTitle.titleColor }}>
@@ -2594,29 +2993,57 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 )}
                 <span>Hiệp Sĩ · Lv.{hero.level}</span>
+                <span
+                  title={heroClassSpec.shortDescVi}
+                  className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-[#1c2236] border"
+                  style={{
+                    color: heroClassSpec.accentColor,
+                    borderColor: heroClassSpec.accentColor,
+                  }}
+                >
+                  {heroClassSpec.icon} {heroClassSpec.nameVi}
+                </span>
               </span>
-              <span className="font-mono-num text-slate-200">
-                HP {heroHp}/{stats.maxHp} · {heroHpPct > 40 ? 'Ổn định' : 'Nguy cấp'}
+              <span className="font-mono-num text-slate-200 whitespace-nowrap">
+                HP {heroHp}/{effectiveMaxHp}
+                {heroShield > 0 && (
+                  <span className="text-cyan-300 font-bold"> (+{heroShield}🛡️)</span>
+                )}
               </span>
             </div>
-            <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
+            <div className="relative h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
               <div
                 className={`h-full transition-transform duration-300 origin-left ${
                   heroHpPct > 40 ? 'bg-emerald-500' : 'bg-rose-500'
                 }`}
                 style={{ transform: `scaleX(${heroHpPct / 100})` }}
               />
+              {heroShield > 0 && (
+                <div
+                  className="absolute inset-y-0 left-0 bg-cyan-400/70 transition-transform duration-300 origin-left pointer-events-none"
+                  style={{ transform: `scaleX(${heroShieldPct / 100})` }}
+                />
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 text-[11px] text-slate-400 font-mono-num">
-              <span>ATK {stats.atk}</span>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400 font-mono-num">
+              <span>ATK {effectiveAtk}</span>
               <span>DEF {stats.def}</span>
               <span>Chuỗi: {comboStreak}</span>
-              {stats.heroClass && (
+              {liveScholarBonusPct > 0 && (
+                <span className="text-emerald-300 font-semibold">
+                  +{liveScholarBonusPct}% Học Giả
+                </span>
+              )}
+              {setBonusSummary.totals.freeMistakeShieldPerBattle > 0 && (
                 <span
-                  style={{ color: stats.heroClass.accentColor }}
-                  className="font-semibold"
+                  className={
+                    freeMistakeShieldsLeft > 0
+                      ? 'text-sky-300 font-semibold'
+                      : 'text-slate-500 line-through'
+                  }
                 >
-                  {stats.heroClass.nameVi}
+                  ⏳ Miễn sai: {freeMistakeShieldsLeft}/
+                  {setBonusSummary.totals.freeMistakeShieldPerBattle}
                 </span>
               )}
               <span
@@ -2636,10 +3063,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
           </div>
 
-          {/* Enemy HUD + Telegraphed Intent */}
+          {/* Enemy HUD + Skill Break Weakness Bar + Telegraphed Intent */}
           <div
             className={`bg-[#121624]/88 border p-3 space-y-1.5 ${
-              bossEnraged ? 'border-rose-500/80' : 'border-[#343e5c]'
+              isEnemyBroken
+                ? 'border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.35)]'
+                : bossEnraged
+                  ? 'border-rose-500/80'
+                  : 'border-[#343e5c]'
             }`}
           >
             <div className="flex items-center justify-between text-xs">
@@ -2664,6 +3095,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 }`}
                 style={{ transform: `scaleX(${enemyHpPct / 100})` }}
               />
+            </div>
+
+            {/* Thanh Điểm Yếu Kỹ Năng (Skill Break) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 bg-[#1c2236]/90 border border-[#343e5c] text-[11px]">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <span aria-hidden="true">{enemyWeakness.icon}</span>
+                <span style={{ color: enemyWeakness.accentColor }}>
+                  Điểm yếu: {enemyWeakness.labelVi}
+                </span>
+              </div>
+              {isEnemyBroken ? (
+                <span className="font-pixel text-[10px] px-2 py-0.5 bg-amber-500 text-[#121624] animate-pulse">
+                  ⚡ PHÁ VỠ (BREAK!) · 1.5x DMG · CHOÁNG
+                </span>
+              ) : (
+                <div className="flex items-center gap-1.5 font-mono-num">
+                  <div className="flex items-center gap-0.5">
+                    {Array.from({ length: enemyWeakness.maxShield }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className={`inline-block w-2.5 h-2.5 border ${
+                          idx < enemyBreakShield
+                            ? 'bg-amber-400 border-yellow-200'
+                            : 'bg-[#121624] border-[#343e5c]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-amber-300 font-bold">
+                    🛡️ {enemyBreakShield}/{enemyWeakness.maxShield}
+                  </span>
+                </div>
+              )}
             </div>
             {(isSlimeBoss || isChronosBoss || isDragonBoss || bossEnraged) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
@@ -3155,7 +3619,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     >
                       {voiceChantCooldown > 0
                         ? `Hồi chiêu: ${voiceChantCooldown} lượt`
-                        : '1.35x–1.65x · CD 2'}
+                        : `1.35x–1.65x · CD ${voiceChantBaseCooldown}${
+                            heroClassSpec.passives.heavyWritingAndVoiceBonus > 0
+                              ? ' (+25%)'
+                              : ''
+                          }`}
                     </span>
                   </div>
                   <p className="text-sm text-slate-300 leading-relaxed">
@@ -4489,7 +4957,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     ? isBossRush && bossRushContext
                       ? bossRushContext.bossNumber >= bossRushContext.totalBosses
                         ? 'Bạn đã khuất phục toàn bộ 3 Boss Thức Tỉnh! Mở màn hình Vinh Danh để nhận kho báu lớn.'
-                        : `HP còn lại: ${finalRemainingHp}/${stats.maxHp} (không tự hồi đầy). Hãy chọn 1 trong 3 Bùa Chú Thức Tỉnh cho trận Boss kế tiếp!`
+                        : `HP còn lại: ${finalRemainingHp}/${effectiveMaxHp} (không tự hồi đầy). Hãy chọn 1 trong 3 Bùa Chú Thức Tỉnh cho trận Boss kế tiếp!`
                       : isTower
                         ? 'Chọn 1 trong 3 Lõi Nâng Cấp bên dưới để mang lên tầng tiếp theo (hồi sẵn 25% HP tối đa).'
                         : 'Kiến thức tiếng Anh đã chuyển hóa thành kinh nghiệm và chiến lợi phẩm.'
@@ -4589,7 +5057,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       </span>
                     </span>
                     <span className="font-mono-num text-xs text-slate-300">
-                      HP hiện tại: {finalRemainingHp}/{stats.maxHp}
+                      HP hiện tại: {finalRemainingHp}/{effectiveMaxHp}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -4790,7 +5258,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     if (!selectedBossRushAugId) return;
                     const carriedHp = computeBossRushNextHp(
                       finalRemainingHp,
-                      stats.maxHp,
+                      effectiveMaxHp,
                       selectedBossRushAugId
                     );
                     onAdvanceBossRush(
@@ -4845,7 +5313,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       const picked = augmentChoices.find(
                         (a) => a.id === selectedAugmentId
                       );
-                      const nextMaxHp = stats.maxHp + (picked?.effects.bonusHp ?? 0);
+                      const nextMaxHp =
+                        effectiveMaxHp + (picked?.effects.bonusHp ?? 0);
                       const healAmount =
                         Math.round(nextMaxHp * 0.25) +
                         towerAug.floorClearHeal +

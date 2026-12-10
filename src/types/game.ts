@@ -14,7 +14,7 @@ export type ChallengeTier = 'normal' | 'heavy' | 'parry' | 'dodge';
 
 export type GearSlot = 'weapon' | 'helm' | 'armor' | 'relic';
 
-export type GearSetId = 'scholar' | 'clockwork' | 'obsidian' | 'mythic';
+export type GearSetId = 'scholar' | 'meadow' | 'clockwork' | 'obsidian' | 'mythic';
 
 export type GachaRarity =
   | 'basic'
@@ -80,7 +80,13 @@ export type CutsceneId =
   | 'ending_secret'
   | 'ending_true';
 
-export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
+export type TacticalHeroClassId = 'duelist' | 'arcanist' | 'scholar';
+
+export type LegacyHeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
+
+export type HeroClassId = TacticalHeroClassId | LegacyHeroClassId;
+
+export type BreakWeaknessSkill = 'listening' | 'reading' | 'writing' | 'speaking';
 
 export type LegacyCompanionId = 'rune_owl' | 'echo_cat' | 'ink_dragon';
 
@@ -124,7 +130,7 @@ export interface GachaHistoryEntry {
   quantity?: number;
 }
 export interface HeroClassDefinition {
-  id: HeroClassId;
+  id: LegacyHeroClassId;
   nameVi: string;
   titleEn: string;
   descriptionVi: string;
@@ -175,7 +181,7 @@ export interface ActiveGearSetBonus {
 
 export interface SkillNodeDefinition {
   id: string;
-  branch: HeroClassId;
+  branch: LegacyHeroClassId;
   tier: 1 | 2 | 3;
   nameVi: string;
   descriptionVi: string;

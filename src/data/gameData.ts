@@ -361,6 +361,7 @@ export const ENCOUNTERS: EncounterNode[] = [
 ];
 
 export const INITIAL_HERO_STATE: HeroSaveState = {
+  heroClass: 'duelist',
   level: 1,
   xp: 0,
   xpToNext: 100,

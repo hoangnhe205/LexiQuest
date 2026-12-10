@@ -4,6 +4,7 @@ import {
   BookOpen,
   Calendar,
   Camera,
+  Check,
   Cloud,
   Coins,
   Compass,
@@ -11,8 +12,10 @@ import {
   Film,
   Flame,
   Hammer,
+  Layers,
   MessageSquare,
   ScrollText,
+  Shield,
   Skull,
   Sparkles,
   Swords,
@@ -20,8 +23,15 @@ import {
   Ticket,
   Trophy,
   Users,
+  X,
 } from 'lucide-react';
-import type { HeroSaveState } from '../types/game';
+import type { HeroSaveState, TacticalHeroClassId } from '../types/game';
+import {
+  computeActiveSetBonuses,
+  getHeroClassSpec,
+  HERO_CLASSES as TACTICAL_HERO_CLASSES,
+  HERO_CLASS_ORDER,
+} from '../utils/tacticalBuild';
 import { GOAL_TRACKS, getGoalTrackDailySummary } from '../utils/goalTrack';
 import { CUTSCENE_ORDER } from '../data/cutscenes';
 import {
@@ -64,6 +74,7 @@ interface TownHubViewProps {
   onOpenGachaAltar: () => void;
   onOpenGoalTrack: () => void;
   onOpenBossRush: () => void;
+  onSelectHeroClass: (classId: TacticalHeroClassId) => void;
 }
 
 function getLocalArenaRating(): number {
@@ -97,7 +108,11 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenGachaAltar,
   onOpenGoalTrack,
   onOpenBossRush,
+  onSelectHeroClass,
 }) => {
+  const [classTempleOpen, setClassTempleOpen] = useState(false);
+  const activeHeroClass = getHeroClassSpec(hero.heroClass);
+  const activeSetSummary = computeActiveSetBonuses(hero);
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
   const arenaRank = getArenaRank(arenaRating);
@@ -196,6 +211,69 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </span>
         </div>
       </div>
+
+      {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
+      <section className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-4 min-w-0">
+          <div
+            className="w-12 h-12 bg-[#121624] border-2 flex items-center justify-center text-2xl shrink-0"
+            style={{ borderColor: activeHeroClass.accentColor }}
+          >
+            <span aria-hidden="true">{activeHeroClass.icon}</span>
+          </div>
+          <div className="space-y-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-pixel text-xs sm:text-sm text-white">
+                Đền Chức Nghiệp
+              </h2>
+              <span
+                className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border"
+                style={{
+                  color: activeHeroClass.accentColor,
+                  borderColor: activeHeroClass.accentColor,
+                }}
+              >
+                {activeHeroClass.icon} {activeHeroClass.nameVi}
+              </span>
+              <span className="px-2 py-0.5 text-[10px] font-mono-num bg-emerald-950/70 border border-emerald-400/60 text-emerald-300">
+                Đổi miễn phí
+              </span>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {activeHeroClass.shortDescVi}
+            </p>
+            {activeSetSummary.activeTiers.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 font-semibold">
+                  <Layers className="w-3 h-3" aria-hidden="true" />
+                  Set đang kích hoạt:
+                </span>
+                {activeSetSummary.activeTiers.map((tier) => (
+                  <span
+                    key={`${tier.setId}-${tier.piecesRequired}`}
+                    className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border"
+                    style={{
+                      color: tier.accentColor,
+                      borderColor: tier.accentColor,
+                    }}
+                  >
+                    {tier.setNameVi} ({tier.piecesRequired}/4)
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setClassTempleOpen(true)}
+          className="pixel-btn px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center gap-2"
+        >
+          <Shield className="w-4 h-4" aria-hidden="true" />
+          <span>Mở Đền Chức Nghiệp →</span>
+        </button>
+      </section>
 
       {/* Featured Banner: Đài Triệu Hồi (Gacha) & Linh Thú Cổ Ngữ */}
       <button
@@ -824,6 +902,115 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </button>
         </section>
       </div>
+      {/* Modal Đền Chức Nghiệp */}
+      {classTempleOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đền Chức Nghiệp LexiQuest"
+        >
+          <div className="pixel-panel w-full max-w-4xl bg-[#121624] border-2 border-sky-400/80 p-4 sm:p-6 space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3 border-b-2 border-[#343e5c] pb-3">
+              <div className="space-y-1">
+                <div className="font-pixel text-sm sm:text-base text-amber-400">
+                  ĐỀN CHỨC NGHIỆP (CLASS SPECIALIZATION)
+                </div>
+                <p className="text-xs sm:text-sm text-slate-300">
+                  Chuyển đổi miễn phí giữa 3 Chức Nghiệp để tối ưu chiến thuật Parry, Trọng Kích Viết/Voice Chant hoặc Chuỗi Combo sinh tồn.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setClassTempleOpen(false)}
+                className="pixel-btn px-2.5 py-1.5 bg-[#1c2236] hover:bg-[#262e47] border-[#343e5c] text-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                <span>Đóng</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {HERO_CLASS_ORDER.map((classId) => {
+                const spec = TACTICAL_HERO_CLASSES[classId];
+                const isSelected = activeHeroClass.id === classId;
+                return (
+                  <div
+                    key={classId}
+                    className={`p-4 bg-[#1c2236] border-2 flex flex-col justify-between gap-4 transition-colors ${
+                      isSelected
+                        ? 'border-amber-400 shadow-[0_0_18px_rgba(251,191,36,0.18)]'
+                        : 'border-[#343e5c] hover:border-slate-400'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className="w-11 h-11 bg-[#121624] border-2 flex items-center justify-center text-2xl"
+                          style={{ borderColor: spec.accentColor }}
+                        >
+                          <span aria-hidden="true">{spec.icon}</span>
+                        </div>
+                        {isSelected ? (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-950/80 border border-emerald-400 text-emerald-300">
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            Đang chọn
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 text-[10px] font-mono-num bg-[#121624] border border-[#343e5c] text-slate-400">
+                            Miễn phí
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <h3
+                          className="font-pixel text-xs sm:text-sm"
+                          style={{ color: spec.accentColor }}
+                        >
+                          {spec.nameVi}
+                        </h3>
+                        <p className="text-[11px] text-slate-400 font-mono-num">
+                          {spec.titleEn}
+                        </p>
+                      </div>
+
+                      <ul className="space-y-1.5 text-xs text-slate-200 leading-relaxed">
+                        {spec.passiveBulletsVi.map((bullet, idx) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <span
+                              className="font-bold shrink-0"
+                              style={{ color: spec.accentColor }}
+                            >
+                              ▸
+                            </span>
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectHeroClass(classId);
+                        setClassTempleOpen(false);
+                      }}
+                      className={`pixel-btn w-full py-2.5 text-xs font-bold cursor-pointer ${
+                        isSelected
+                          ? 'bg-emerald-950/75 border-emerald-400 text-emerald-300'
+                          : 'bg-amber-500 hover:bg-amber-400 text-[#121624]'
+                      }`}
+                    >
+                      {isSelected ? 'Đang kích hoạt' : `Chuyển sang ${spec.nameVi}`}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

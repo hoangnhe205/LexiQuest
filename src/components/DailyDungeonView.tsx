@@ -39,7 +39,7 @@ import {
   type TowerWeeklyApiResponse,
   type TowerWeeklyLeaderboardRow,
 } from '../utils/dailyDungeonClient';
-import { HERO_CLASSES } from '../utils/stats';
+import { getHeroClassSpec } from '../utils/tacticalBuild';
 import { GearPixelIcon } from './PixelSprites';
 
 interface DailyDungeonViewProps {
@@ -894,18 +894,17 @@ export const DailyDungeonView: React.FC<DailyDungeonViewProps> = ({
                     <span className="text-amber-300 font-bold">
                       Lv.{inspected.loadout.heroLevel}
                     </span>
-                    {inspected.loadout.heroClass &&
-                      HERO_CLASSES[inspected.loadout.heroClass] && (
+                    {inspected.loadout.heroClass && (() => {
+                      const cls = getHeroClassSpec(inspected.loadout.heroClass);
+                      return (
                         <span
                           className="px-2 py-0.5 bg-[#1c2236] border border-[#343e5c] font-sans font-semibold"
-                          style={{
-                            color:
-                              HERO_CLASSES[inspected.loadout.heroClass].accentColor,
-                          }}
+                          style={{ color: cls.accentColor }}
                         >
-                          {HERO_CLASSES[inspected.loadout.heroClass].nameVi}
+                          {cls.icon} {cls.nameVi}
                         </span>
-                      )}
+                      );
+                    })()}
                   </div>
                   {inspected.loadout.stats && (
                     <div className="flex items-center gap-3">

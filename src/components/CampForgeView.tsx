@@ -26,15 +26,13 @@ import {
 import type {
   GearItem,
   GearSlot,
-  HeroClassId,
   HeroSaveState,
+  LegacyHeroClassId,
 } from '../types/game';
 import {
   canUnlockSkill,
   computeEquipStatDelta,
   computeHeroStats,
-  GEAR_ITEM_SET_MAP,
-  GEAR_SETS,
   getAvailableSkillPoints,
   getGearStats,
   getSpentSkillPoints,
@@ -43,6 +41,14 @@ import {
   HERO_CLASSES,
   SKILL_TREE,
 } from '../utils/stats';
+import {
+  computeActiveSetBonuses,
+  getHeroClassSpec,
+  resolveItemSetId,
+  TACTICAL_SET_DEFINITIONS,
+  toLegacyHeroClassId,
+  type TacticalSetId,
+} from '../utils/tacticalBuild';
 import { playClick } from '../utils/sfx8bit';
 import { GearPixelIcon, PixelImage } from './PixelSprites';
 import { AFFIX_META, GEM_META, type GemItem } from '../types/forge';
@@ -110,7 +116,7 @@ const RARITY_LABELS: Record<GearItem['rarity'], { text: string; color: string }>
   legendary: { text: 'Huyền Thoại', color: 'text-amber-300' },
 };
 
-const BRANCH_ORDER: HeroClassId[] = ['reflex_blade', 'wordweaver', 'lore_scholar'];
+const BRANCH_ORDER: LegacyHeroClassId[] = ['reflex_blade', 'wordweaver', 'lore_scholar'];
 
 const FOCUS_RING =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400';
@@ -148,6 +154,26 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
   const feedbackTimerRef = useRef<number | null>(null);
 
   const stats = useMemo(() => computeHeroStats(hero), [hero]);
+  const tacticalClass = useMemo(
+    () => getHeroClassSpec(hero.heroClass),
+    [hero.heroClass]
+  );
+  const tacticalSets = useMemo(() => computeActiveSetBonuses(hero), [hero]);
+  const effectiveMaxHp = Math.round(
+    stats.maxHp * (1 + tacticalSets.totals.hpPercent)
+  );
+  const effectiveAtk = Math.round(
+    stats.atk * (1 + tacticalSets.totals.atkPercent)
+  );
+  const equippedSetGroups = useMemo(() => {
+    const order: TacticalSetId[] = ['scholar', 'clockwork', 'obsidian', 'mythic'];
+    return order
+      .filter((id) => tacticalSets.counts[id] > 0)
+      .map((id) => ({
+        def: TACTICAL_SET_DEFINITIONS[id],
+        equippedCount: tacticalSets.counts[id],
+      }));
+  }, [tacticalSets]);
   const equippedIds = useMemo(
     () => Object.values(hero.equipped).filter((id): id is string => Boolean(id)),
     [hero.equipped]
@@ -371,7 +397,7 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
             {BRANCH_ORDER.map((branchId) => {
               const cls = HERO_CLASSES[branchId];
-              const isSelectedClass = hero.heroClass === branchId;
+              const isSelectedClass = toLegacyHeroClassId(hero.heroClass) === branchId;
               const nodes = SKILL_TREE.filter((s) => s.branch === branchId).sort(
                 (a, b) => a.tier - b.tier
               );
@@ -666,22 +692,50 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                 />
               </div>
               <div className="space-y-2 min-w-0 flex-1">
-                <div className="font-pixel text-sm sm:text-base text-white truncate">
-                  Hiệp Sĩ · Cấp {hero.level}
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="font-pixel text-sm sm:text-base text-white truncate">
+                    Hiệp Sĩ · Cấp {hero.level}
+                  </div>
+                  <span
+                    className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border whitespace-nowrap"
+                    style={{
+                      color: tacticalClass.accentColor,
+                      borderColor: tacticalClass.accentColor,
+                    }}
+                  >
+                    {tacticalClass.icon} {tacticalClass.nameVi}
+                  </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5 text-[11px] sm:text-xs font-mono-num">
                   <span className="bg-[#121624] border border-[#343e5c] px-2 py-1 text-emerald-400 font-bold flex items-center justify-center gap-1 whitespace-nowrap">
                     <Shield className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    {stats.maxHp}
+                    {effectiveMaxHp}
                   </span>
                   <span className="bg-[#121624] border border-[#343e5c] px-2 py-1 text-rose-400 font-bold flex items-center justify-center gap-1 whitespace-nowrap">
                     <Swords className="w-3 h-3 shrink-0" aria-hidden="true" />
-                    {stats.atk}
+                    {effectiveAtk}
                   </span>
                   <span className="bg-[#121624] border border-[#343e5c] px-2 py-1 text-sky-400 font-bold text-center whitespace-nowrap">
                     DEF {stats.def}
                   </span>
                 </div>
+                {tacticalSets.activeTiers.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {tacticalSets.activeTiers.map((tier) => (
+                      <span
+                        key={`${tier.setId}-${tier.piecesRequired}`}
+                        title={tier.labelVi}
+                        className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border"
+                        style={{
+                          color: tier.accentColor,
+                          borderColor: tier.accentColor,
+                        }}
+                      >
+                        ★ {tier.setNameVi} ({tier.piecesRequired}/4)
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -693,8 +747,8 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
               {(['weapon', 'helm', 'armor', 'relic'] as GearSlot[]).map((slot) => {
                 const item = stats.equippedItems[slot];
                 const scaled = item ? getGearStats(item) : null;
-                const setId = item ? (item.setId ?? GEAR_ITEM_SET_MAP[item.id]) : undefined;
-                const setDef = setId ? GEAR_SETS[setId] : null;
+                const setId = item ? resolveItemSetId(item) : null;
+                const setDef = setId ? TACTICAL_SET_DEFINITIONS[setId] : null;
                 const hasForgeExtras =
                   Boolean(item?.affixes?.length) ||
                   Boolean(item?.sockets?.some(Boolean));
@@ -784,29 +838,40 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
 
             {/* Active Gear Set Bonus Panel */}
             <div className="border-t-2 border-[#343e5c] pt-4 space-y-2.5">
-              <div className="flex items-center gap-1.5 font-pixel text-xs text-slate-200">
-                <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                <span>Hiệu ứng Bộ Trang Bị</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-pixel text-xs text-slate-200">
+                  <Layers className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                  <span>Hiệu ứng Bộ Trang Bị (Set Bonus 2/4)</span>
+                </div>
+                {tacticalSets.activeTiers.length > 0 && (
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">
+                    {tacticalSets.activeTiers.length} mốc kích hoạt
+                  </span>
+                )}
               </div>
 
-              {stats.activeSets.length === 0 ? (
+              {equippedSetGroups.length === 0 ? (
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Mặc ít nhất 2 món cùng bộ để kích hoạt hiệu ứng cộng thêm.
+                  Mặc ít nhất 2 món cùng bộ (Học Giả, Đồng Hồ, Hắc Diện hoặc Thần Thoại) để kích hoạt Set Bonus 2/4 và 4/4.
                 </p>
               ) : (
                 <div className="space-y-2.5">
-                  {stats.activeSets.map(({ set, equippedCount }) => (
+                  {equippedSetGroups.map(({ def, equippedCount }) => (
                     <div
-                      key={set.id}
-                      className="p-3 bg-[#121624] border-2 border-[#343e5c] space-y-1.5"
+                      key={def.id}
+                      className="p-3 bg-[#121624] border-2 space-y-1.5"
+                      style={{
+                        borderColor:
+                          equippedCount >= 2 ? def.accentColor : '#343e5c',
+                      }}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                        <span style={{ color: set.accentColor }}>{set.nameVi}</span>
+                        <span style={{ color: def.accentColor }}>{def.nameVi}</span>
                         <span className="font-mono-num text-slate-200 whitespace-nowrap">
                           {equippedCount}/4 món
                         </span>
                       </div>
-                      {set.bonuses.map((tier) => {
+                      {def.tiers.map((tier) => {
                         const unlocked = equippedCount >= tier.piecesRequired;
                         return (
                           <div
@@ -970,8 +1035,8 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                       hero.gold >= cost.gold &&
                       hero.runeShards >= cost.shards;
                     const rarityInfo = RARITY_LABELS[item.rarity];
-                    const setId = item.setId ?? GEAR_ITEM_SET_MAP[item.id];
-                    const setDef = setId ? GEAR_SETS[setId] : null;
+                    const setId = resolveItemSetId(item);
+                    const setDef = setId ? TACTICAL_SET_DEFINITIONS[setId] : null;
                     const hasForgeExtras =
                       Boolean(item.affixes?.length) ||
                       Boolean(item.sockets?.some(Boolean));
