@@ -13,8 +13,9 @@ import type {
   SkillNodeDefinition,
 } from '../types/game';
 import { getTowerAugmentEffects } from './endlessTower';
- import { getCompanionPassives } from './companionsAndAchievements';
+import { getCompanionPassives } from './companionsAndAchievements';
 import { computeForgeBonuses } from './forgeSystem';
+import type { ForgeStatBonuses } from '../types/forge';
 export const HERO_CLASSES: Record<HeroClassId, HeroClassDefinition> = {
   reflex_blade: {
     id: 'reflex_blade',
@@ -281,10 +282,12 @@ export interface ComputedHeroStats {
   def: number;
   heroClass: HeroClassDefinition | null;
   activeSets: ActiveGearSetBonus[];
+  forgeBonuses: ForgeStatBonuses;
   perks: {
     slowAudioFree: boolean;
     highlightReadingClue: boolean;
     writingCritBonus: number;
+    critRateBonus: number;
     mistakeShieldPercent: number;
     comboHeal: number;
     extraGoldPercent: number;
@@ -340,6 +343,7 @@ export function computeHeroStats(
     slowAudioFree: false,
     highlightReadingClue: false,
     writingCritBonus: heroClass?.writingCritBonus ?? 0,
+    critRateBonus: 0,
     mistakeShieldPercent: 0,
     comboHeal: 0,
     extraGoldPercent: heroClass?.extraGoldPercent ?? 0,
@@ -401,14 +405,10 @@ export function computeHeroStats(
   bonusAtk += forgeBonus.atk;
   bonusHp += forgeBonus.maxHp;
   bonusDef += forgeBonus.def;
-  perks.writingCritBonus += forgeBonus.critRate / 100;
+  perks.critRateBonus += forgeBonus.critRate / 100;
   perks.critDamageBonus += forgeBonus.critDmg / 100;
-  perks.parryTimeBonusSec = Number(
-    (perks.parryTimeBonusSec + forgeBonus.parryTime).toFixed(1)
-  );
-  perks.dodgeTimeBonusSec = Number(
-    (perks.dodgeTimeBonusSec + forgeBonus.parryTime * 0.5).toFixed(1)
-  );
+  perks.parryTimeBonusSec += forgeBonus.parryTime;
+  perks.dodgeTimeBonusSec += forgeBonus.parryTime * 0.5;
   perks.extraGoldPercent += forgeBonus.goldBonus / 100;
   perks.extraXpPercent += forgeBonus.xpBonus / 100;
   // 2. Hiệu ứng Bộ Trang Bị (Set Bonus 2/4 món)
@@ -484,6 +484,9 @@ export function computeHeroStats(
     Math.min(0.75, perks.mistakeShieldPercent + aug.mistakeShieldDelta)
   );
 
+  perks.parryTimeBonusSec = Number(perks.parryTimeBonusSec.toFixed(1));
+  perks.dodgeTimeBonusSec = Number(perks.dodgeTimeBonusSec.toFixed(1));
+
   const rawAtk = hero.baseAtk + (hero.level - 1) * 4 + bonusAtk;
   const finalAtk = Math.round(rawAtk * (1 + aug.bonusAtkPercent));
 
@@ -493,8 +496,41 @@ export function computeHeroStats(
     def: hero.baseDef + (hero.level - 1) * 2 + bonusDef,
     heroClass,
     activeSets,
+    forgeBonuses: forgeBonus,
     perks,
     equippedItems,
+  };
+}
+
+/**
+ * Tính chênh lệch chỉ số thực tế (ATK / HP / DEF) nếu thay `candidate` vào ô trang bị tương ứng.
+ * Đã bao gồm chỉ số cường hóa, Dòng Phụ, Ngọc đang khảm và hiệu ứng Set Bonus.
+ */
+export function computeEquipStatDelta(
+  hero: HeroSaveState,
+  candidate: GearItem,
+  currentStats?: ComputedHeroStats
+): { atk: number; hp: number; def: number } {
+  const base = currentStats ?? computeHeroStats(hero);
+  if (hero.equipped[candidate.slot] === candidate.id) {
+    return { atk: 0, hp: 0, def: 0 };
+  }
+
+  const hasInInventory = hero.inventory.some((item) => item.id === candidate.id);
+  const simulatedHero: HeroSaveState = {
+    ...hero,
+    inventory: hasInInventory ? hero.inventory : [...hero.inventory, candidate],
+    equipped: {
+      ...hero.equipped,
+      [candidate.slot]: candidate.id,
+    },
+  };
+  const next = computeHeroStats(simulatedHero);
+
+  return {
+    atk: next.atk - base.atk,
+    hp: next.maxHp - base.maxHp,
+    def: next.def - base.def,
   };
 }
 

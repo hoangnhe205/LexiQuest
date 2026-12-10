@@ -95,6 +95,7 @@ interface BattleArenaProps {
   encounter: EncounterNode;
   activeTowerAugments?: string[];
   initialHeroHp?: number;
+  droppedGem?: { labelVi: string } | null;
   onComplete: (payload: BattleCompletionPayload) => void;
   onAdvanceTowerFloor?: (
     nextFloor: number,
@@ -138,6 +139,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   encounter,
   activeTowerAugments = [],
   initialHeroHp,
+  droppedGem = null,
   onComplete,
   onAdvanceTowerFloor,
   onEquipItemImmediately,
@@ -506,9 +508,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       1 +
       stats.perks.extraGoldPercent +
       (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
-    const xpGained = victory
+    const xpMult = 1 + stats.perks.extraXpPercent;
+    const baseXp = victory
       ? encounter.rewardXp
       : Math.round(encounter.rewardXp * 0.45);
+    const xpGained = Math.round(baseXp * xpMult);
     const goldGained = victory ? Math.round(encounter.rewardGold * goldMult) : 0;
     const shardsGained = victory ? encounter.rewardShards : 0;
 
@@ -854,10 +858,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const baseCritChance =
       (isHeavy ? 0.45 : 0.15) +
       (dodgeCritBuff ? 0.15 : 0) +
-      stats.perks.writingCritBonus * 0.35;
+      stats.perks.writingCritBonus * 0.35 +
+      stats.perks.critRateBonus;
     const rolledCrit =
       params.correct &&
-      (params.forceCrit || Math.random() < Math.min(0.88, baseCritChance));
+      (params.forceCrit || Math.random() < Math.min(0.95, baseCritChance));
 
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
@@ -3360,6 +3365,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 >
                   {equippedDropped ? 'Đã trang bị' : 'Trang bị ngay'}
                 </button>
+              </div>
+            )}
+
+            {outcome.victory && droppedGem && (
+              <div className="p-3.5 bg-cyan-950/50 border-2 border-cyan-400/60 flex items-center justify-between gap-3 text-xs sm:text-sm text-cyan-200">
+                <div className="flex items-center gap-2 font-semibold">
+                  <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+                  <span>Nhặt được Ngọc Khảm: {droppedGem.labelVi}</span>
+                </div>
+                <span className="text-[11px] text-cyan-300/80 font-mono-num shrink-0">
+                  Đã cất vào Lò Rèn
+                </span>
               </div>
             )}
 

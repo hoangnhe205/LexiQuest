@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useState } from 'react';
-import { Music, Volume2, VolumeX } from 'lucide-react';
+import { Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
-import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
+import { BattleArena } from './components/BattleArena';
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
@@ -20,7 +20,10 @@ import { LexiconView } from './components/LexiconView';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
-import { rollBattleGemDrop } from './utils/forgeSystem';
+import { createGem, ensureForgeFields } from './utils/forgeSystem';
+import { GEM_META, type GemItem, type GemType } from './types/forge';
+import { useBattleRewards } from './hooks/useBattleRewards';
+import { useForgeActions } from './hooks/useForgeActions';
 import {
   TowerEventModal,
   type TowerEventResolution,
@@ -30,18 +33,18 @@ import { WorldBossModal } from './components/WorldBossModal';
 import { WorldMapView } from './components/WorldMapView';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import type {
+  BlitzCompletionPayload,
+  BlitzRewardOutcome,
   ChapterId,
   CompanionId,
   EncounterNode,
   GameView,
-  GearItem,
   HeroClassId,
   HeroSaveState,
 } from './types/game';
 import {
   buildWorldBossEncounter,
   getSavedPlayerName,
-  submitWorldBossDamage,
 } from './utils/community';
 import {
   countClaimableAchievements,
@@ -50,6 +53,7 @@ import {
 import {
   countClaimableDailyQuests,
   ensureDailyState,
+  getLocalDateKey,
   type DailyQuestDef,
 } from './utils/dailyQuests';
 import {
@@ -66,45 +70,57 @@ import {
   canUnlockSkill,
   computeHeroStats,
   getAvailableSkillPoints,
-  getUpgradeCost,
   HERO_CLASSES,
 } from './utils/stats';
 
 const STORAGE_KEY = 'lexiquest_save_v2';
 const CUSTOM_CLEARED_KEY = 'lexiquest_custom_cleared_v1';
 
+function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
+  const rawInventory = Array.isArray(parsed?.inventory)
+    ? parsed.inventory
+    : INITIAL_HERO_STATE.inventory;
+  const normalizedInventory = rawInventory.map((item) => ensureForgeFields({ ...item }));
+
+  return {
+    ...INITIAL_HERO_STATE,
+    ...(parsed ?? {}),
+    equipped: {
+      ...INITIAL_HERO_STATE.equipped,
+      ...(parsed?.equipped ?? {}),
+    },
+    inventory: normalizedInventory,
+    gems: Array.isArray(parsed?.gems) ? parsed.gems : INITIAL_HERO_STATE.gems,
+    telemetry: {
+      ...INITIAL_HERO_STATE.telemetry,
+      ...(parsed?.telemetry ?? {}),
+    },
+    unlockedSkills: parsed?.unlockedSkills ?? {},
+    towerRunAugments: parsed?.towerRunAugments ?? [],
+    towerCurrentFloor: parsed?.towerCurrentFloor ?? 0,
+    bgmEnabled: parsed?.bgmEnabled ?? true,
+    bgmVolume: parsed?.bgmVolume ?? 0.35,
+    companionId: parsed?.companionId,
+    claimedAchievementIds: parsed?.claimedAchievementIds ?? [],
+    equippedTitleId: parsed?.equippedTitleId ?? null,
+    guildCode: parsed?.guildCode ?? null,
+    guildChestClaims: parsed?.guildChestClaims ?? {},
+    blitzState: parsed?.blitzState,
+    gearLoadouts: parsed?.gearLoadouts,
+  };
+}
+
 function loadHeroState(): { hero: HeroSaveState; hasSaved: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { hero: INITIAL_HERO_STATE, hasSaved: false };
+    if (!raw) return { hero: normalizeHeroState(), hasSaved: false };
     const parsed = JSON.parse(raw) as Partial<HeroSaveState>;
     return {
-      hero: {
-        ...INITIAL_HERO_STATE,
-        ...parsed,
-        equipped: {
-          ...INITIAL_HERO_STATE.equipped,
-          ...(parsed.equipped ?? {}),
-        },
-        telemetry: {
-          ...INITIAL_HERO_STATE.telemetry,
-          ...(parsed.telemetry ?? {}),
-        },
-        unlockedSkills: parsed.unlockedSkills ?? {},
-        towerRunAugments: parsed.towerRunAugments ?? [],
-        towerCurrentFloor: parsed.towerCurrentFloor ?? 0,
-        bgmEnabled: parsed.bgmEnabled ?? true,
-        bgmVolume: parsed.bgmVolume ?? 0.35,
-        companionId: parsed.companionId,
-        claimedAchievementIds: parsed.claimedAchievementIds ?? [],
-        equippedTitleId: parsed.equippedTitleId ?? null,
-        guildCode: parsed.guildCode ?? null,
-        guildChestClaims: parsed.guildChestClaims ?? {},
-      },
+      hero: normalizeHeroState(parsed),
       hasSaved: true,
     };
   } catch {
-    return { hero: INITIAL_HERO_STATE, hasSaved: false };
+    return { hero: normalizeHeroState(), hasSaved: false };
   }
 }
 
@@ -122,6 +138,7 @@ export default function App() {
   const initial = loadHeroState();
   const [hero, setHero] = useState<HeroSaveState>(initial.hero);
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
+  const [lastBattleGemDrop, setLastBattleGemDrop] = useState<{ labelVi: string } | null>(null);
   const [hasSavedProgress, setHasSavedProgress] = useState<boolean>(
     initial.hasSaved &&
       (initial.hero.clearedNodeIds.length > 0 ||
@@ -228,6 +245,12 @@ export default function App() {
     }
   }, [customClearedIds]);
 
+  useEffect(() => {
+    if (!gemDropToast) return;
+    const timer = window.setTimeout(() => setGemDropToast(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [gemDropToast]);
+
   const handleStartTowerFloor = (floor: number, resetRun = false) => {
     sfx.click(hero.soundEnabled);
     if (resetRun) {
@@ -237,6 +260,7 @@ export default function App() {
         towerCurrentFloor: 0,
       }));
     }
+    setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -273,6 +297,7 @@ export default function App() {
       return;
     }
 
+    setLastBattleGemDrop(null);
     setTowerStartHp(carriedHp);
     const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -292,6 +317,7 @@ export default function App() {
         : prev.towerRunAugments,
     }));
     setPendingTowerEvent(null);
+    setLastBattleGemDrop(null);
     setTowerStartHp(res.finalHp);
     const towerNode = buildTowerEncounter(res.nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -303,6 +329,7 @@ export default function App() {
     sfx.heavyCharge(hero.soundEnabled);
     setWorldBossPlayerName(playerName);
     setLastWorldBossNotice(null);
+    setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     const bossNode = buildWorldBossEncounter(ENCOUNTERS);
     setActiveEncounter(bossNode);
@@ -447,6 +474,108 @@ export default function App() {
     });
   };
 
+  const handleCompleteBlitz = (
+    payload: BlitzCompletionPayload
+  ): BlitzRewardOutcome => {
+    const DAILY_LIMIT = 3;
+    const todayKey = getLocalDateKey();
+    const prevBlitz = hero.blitzState;
+    const runsToday =
+      prevBlitz && prevBlitz.dateKey === todayKey
+        ? Math.max(0, prevBlitz.rewardedRunsToday)
+        : 0;
+
+    const canReceiveFullReward =
+      payload.completedFullRun &&
+      payload.correctCount > 0 &&
+      runsToday < DAILY_LIMIT;
+
+    const comboGoldBonus =
+      payload.maxCombo >= 8 ? 15 : payload.maxCombo >= 5 ? 8 : 0;
+    const goldGained = canReceiveFullReward
+      ? Math.min(90, payload.correctCount * 4 + comboGoldBonus)
+      : 0;
+    const shardsGained = canReceiveFullReward
+      ? payload.correctCount >= 12
+        ? 3
+        : payload.correctCount >= 6
+          ? 2
+          : payload.correctCount >= 3
+            ? 1
+            : 0
+      : 0;
+
+    const gemTypes: GemType[] = ['ruby', 'emerald', 'sapphire', 'topaz'];
+    let droppedGem: GemItem | null = null;
+    let droppedGemLabelVi: string | null = null;
+
+    if (canReceiveFullReward && payload.maxCombo >= 8 && Math.random() < 0.35) {
+      const pickedType = gemTypes[Math.floor(Math.random() * gemTypes.length)];
+      droppedGem = createGem(pickedType, 1);
+      droppedGemLabelVi = `${GEM_META[pickedType].name} Cấp 1`;
+    }
+
+    const nextRunsToday = canReceiveFullReward ? runsToday + 1 : runsToday;
+
+    if (droppedGem && droppedGemLabelVi) {
+      sfx.lootDrop(hero.soundEnabled);
+      setGemDropToast(`Thưởng Flashcard Blitz: ${droppedGemLabelVi}!`);
+    } else if (canReceiveFullReward) {
+      sfx.levelUp(hero.soundEnabled);
+    }
+
+    setHero((prev) => {
+      const now = Date.now();
+      const nextLexicon = { ...prev.lexicon };
+      for (const res of payload.wordResults) {
+        const existing = nextLexicon[res.wordKey];
+        if (!existing) continue;
+        nextLexicon[res.wordKey] = {
+          ...existing,
+          correctCount: existing.correctCount + (res.correct ? 1 : 0),
+          wrongCount: existing.wrongCount + (res.correct ? 0 : 1),
+          lastSeenAt: now,
+        };
+      }
+
+      const currentBlitz = prev.blitzState;
+      const baseRuns =
+        currentBlitz && currentBlitz.dateKey === todayKey
+          ? Math.max(0, currentBlitz.rewardedRunsToday)
+          : 0;
+
+      return {
+        ...prev,
+        gold: prev.gold + goldGained,
+        runeShards: prev.runeShards + shardsGained,
+        gems: droppedGem
+          ? [...(prev.gems ?? []), droppedGem]
+          : prev.gems ?? [],
+        lexicon: nextLexicon,
+        blitzState: {
+          dateKey: todayKey,
+          rewardedRunsToday: canReceiveFullReward
+            ? Math.min(DAILY_LIMIT, baseRuns + 1)
+            : baseRuns,
+          bestCorrect: Math.max(
+            currentBlitz?.bestCorrect ?? 0,
+            payload.correctCount
+          ),
+          bestCombo: Math.max(currentBlitz?.bestCombo ?? 0, payload.maxCombo),
+        },
+      };
+    });
+
+    return {
+      goldGained,
+      shardsGained,
+      droppedGemLabelVi,
+      rewardApplied: canReceiveFullReward,
+      rewardedRunsToday: nextRunsToday,
+      dailyLimit: DAILY_LIMIT,
+    };
+  };
+
   const handleUnlockSkill = (skillId: string) => {
     setHero((prev) => {
       if (!canUnlockSkill(prev, skillId)) return prev;
@@ -478,6 +607,7 @@ export default function App() {
 
   const startEncounter = (encounter: EncounterNode) => {
     sfx.click(hero.soundEnabled);
+    setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
@@ -515,312 +645,35 @@ export default function App() {
     startEncounter(fallback);
   };
 
-  const handleBattleComplete = (payload: BattleCompletionPayload) => {
-    setHasSavedProgress(true);
+  const { handleBattleComplete } = useBattleRewards({
+    hero,
+    setHero,
+    worldBossPlayerName,
+    setHasSavedProgress,
+    setCustomClearedIds,
+    setLastWorldBossNotice,
+    setLastBattleGemDrop,
+    setGemDropToast,
+  });
 
-    if (
-      payload.victory &&
-      payload.encounter.id.startsWith('custom_dungeon_')
-    ) {
-      setCustomClearedIds((prev) =>
-        prev.includes(payload.encounter.id)
-          ? prev
-          : [...prev, payload.encounter.id]
-      );
-    }
-
-    // Tự động đóng góp XP tuần cho Bang Hội khi thắng trận
-    if (payload.victory && hero.guildCode && payload.xpGained > 0) {
-      contributeGuildXp(
-        hero.guildCode,
-        getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`,
-        hero.level,
-        payload.xpGained
-      ).catch(() => {});
-    }
-
-    if (payload.encounter.id.startsWith('world_boss_')) {
-      const currentStats = computeHeroStats(hero);
-      let dmgMultiplier = 0;
-      for (const t of payload.turnResults) {
-        if (!t.correct) continue;
-        if (t.actionType === 'heavy_attack') dmgMultiplier += 24;
-        else if (t.actionType === 'normal_attack') dmgMultiplier += 14;
-        else if (t.actionType === 'parry') dmgMultiplier += 12;
-        else dmgMultiplier += 8;
-      }
-      if (payload.victory) dmgMultiplier += 35;
-      const raidDamage = Math.max(
-        currentStats.atk * 6,
-        Math.round(currentStats.atk * dmgMultiplier)
-      );
-      const nameToUse =
-        worldBossPlayerName.trim() ||
-        getSavedPlayerName() ||
-        `HiệpSĩ_Lv${hero.level}`;
-      submitWorldBossDamage(nameToUse, raidDamage, hero.level).then((res) => {
-        setLastWorldBossNotice(res.message);
-      });
-    }
-    const isTowerWin = payload.encounter.id.startsWith('tower');
-   const isBossWin =
-     activeEncounter?.kind === 'boss' ||
-     payload.encounter.id.includes('boss');
-   const floorMatch = payload.encounter.id.match(/\d+/);
-   const gemDrop =
-     payload.xpGained > 0
-       ? rollBattleGemDrop({
-           encounterKind: isBossWin ? 'boss' : activeEncounter?.kind,
-           towerFloor: isTowerWin ? Number(floorMatch?.[0] ?? 1) : null,
-         })
-       : null;
-
-   if (gemDrop) {
-     setGemDropToast(`Nhặt được ngọc khảm: ${gemDrop.labelVi}!`);
-     setTimeout(() => setGemDropToast(null), 4000);
-   }
-    setHero((prev) => {
-
-      const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
-      const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
-
-      const stats = computeHeroStats(
-        prev,
-        isTowerBattle ? prev.towerRunAugments ?? [] : []
-      );
-      const bonusXp = Math.round(payload.xpGained * stats.perks.extraXpPercent);
-
-      let nextLevel = prev.level;
-      let nextXp = prev.xp + payload.xpGained + bonusXp;
-      let nextXpToNext = prev.xpToNext;
-      let leveledUp = false;
-
-      while (nextXp >= nextXpToNext) {
-        nextXp -= nextXpToNext;
-        nextLevel += 1;
-        nextXpToNext = Math.round(nextXpToNext * 1.35);
-        leveledUp = true;
-      }
-
-      if (leveledUp) {
-        sfx.levelUp(prev.soundEnabled);
-      }
-
-      const nextInventory = [...prev.inventory];
-      let extraShardsFromDup = 0;
-      if (payload.droppedItem) {
-        const exists = nextInventory.some((i) => i.id === payload.droppedItem!.id);
-        if (!exists) {
-          nextInventory.push(payload.droppedItem);
-        } else {
-          extraShardsFromDup = 2;
-        }
-      }
-
-      const isTutorialBattle = payload.encounter.kind === 'tutorial';
-
-      const nextCleared =
-        payload.victory &&
-        !isTutorialBattle &&
-        !isTowerBattle &&
-        !isWorldBossBattle &&
-        !payload.encounter.isAiGenerated &&
-        payload.encounter.kind !== 'shadow_mimic' &&
-        !prev.clearedNodeIds.includes(payload.encounter.id)
-          ? [...prev.clearedNodeIds, payload.encounter.id]
-          : prev.clearedNodeIds;
-
-      const nextLexicon = { ...prev.lexicon };
-      let nextCursed = prev.cursedQueue.filter(
-        (c) => !payload.purifiedWordIds.includes(c.id)
-      );
-
-      const nextTelemetry = {
-        ...prev.telemetry,
-        listening: { ...prev.telemetry.listening },
-        reading: { ...prev.telemetry.reading },
-        writing: { ...prev.telemetry.writing },
-        writingHistory: [...prev.telemetry.writingHistory],
-        battlesWon: prev.telemetry.battlesWon + (payload.victory ? 1 : 0),
-        purifiedCount:
-          prev.telemetry.purifiedCount + payload.purifiedWordIds.length,
-      };
-
-      for (const turn of payload.turnResults) {
-        const ch = turn.challenge;
-        const wordKey = ch.focusWord.toLowerCase();
-
-        if (ch.skill === 'listening') {
-          nextTelemetry.listening.total += 1;
-          if (turn.correct) nextTelemetry.listening.correct += 1;
-        } else if (ch.skill === 'reading') {
-          nextTelemetry.reading.total += 1;
-          if (turn.correct) nextTelemetry.reading.correct += 1;
-        } else {
-          nextTelemetry.writing.total += 1;
-          if (turn.correct) nextTelemetry.writing.correct += 1;
-          if (turn.writingEval) {
-            nextTelemetry.writing.totalScore += turn.writingEval.score;
-            nextTelemetry.writingHistory.unshift({
-              id: `wlog-${Date.now()}-${Math.random()}`,
-              monsterNameVi: payload.encounter.nameVi,
-              sentence: turn.writtenSentence ?? '',
-              correctedSentence: turn.writingEval.correctedSentence,
-              score: turn.writingEval.score,
-              verdict: turn.writingEval.verdict,
-              feedbackVi: turn.writingEval.feedbackVi,
-              timestamp: Date.now(),
-            });
-          }
-        }
-
-        if (turn.actionType === 'parry') {
-          nextTelemetry.parryTotal += 1;
-          if (turn.correct) nextTelemetry.parrySuccess += 1;
-        } else if (turn.actionType === 'dodge') {
-          nextTelemetry.dodgeTotal += 1;
-          if (turn.correct) nextTelemetry.dodgeSuccess += 1;
-        } else if (turn.actionType === 'heavy_attack' && turn.correct) {
-          nextTelemetry.heavyHits += 1;
-        }
-
-        if (turn.correct) {
-          nextTelemetry.currentStreak += 1;
-          if (nextTelemetry.currentStreak > nextTelemetry.bestStreak) {
-            nextTelemetry.bestStreak = nextTelemetry.currentStreak;
-          }
-        } else {
-          nextTelemetry.currentStreak = 0;
-          if (
-            !isTutorialBattle &&
-            !nextCursed.some((c) => c.word.toLowerCase() === wordKey) &&
-            payload.encounter.kind !== 'shadow_mimic'
-          ) {
-            nextCursed = [
-              ...nextCursed,
-              {
-                id: `cursed-${wordKey}-${Date.now()}`,
-                word: ch.focusWord,
-                meaningVi: ch.focusMeaningVi,
-                chapterId: payload.encounter.chapterId,
-                challenge: ch,
-                addedAt: Date.now(),
-              },
-            ].slice(-12);
-          }
-        }
-
-        const existingLex = nextLexicon[wordKey];
-        nextLexicon[wordKey] = {
-          word: ch.focusWord,
-          phonetic: ch.focusPhonetic ?? existingLex?.phonetic ?? '',
-          meaningVi: ch.focusMeaningVi,
-          exampleEn: ch.exampleEn,
-          chapterId: payload.encounter.chapterId,
-          monsterSourceVi: payload.encounter.nameVi,
-          correctCount: (existingLex?.correctCount ?? 0) + (turn.correct ? 1 : 0),
-          wrongCount: (existingLex?.wrongCount ?? 0) + (turn.correct ? 0 : 1),
-          lastSeenAt: Date.now(),
-          srs: existingLex?.srs,
-        };
-      }
-
-      nextTelemetry.writingHistory = nextTelemetry.writingHistory.slice(0, 20);
-
-      const floorNum = payload.encounter.stageNumber ?? 1;
-
-      return {
-        ...prev,
-        level: nextLevel,
-        gems: gemDrop ? [...(prev.gems ?? []), gemDrop.gem] : prev.gems ?? [],
-        xp: nextXp,
-        xpToNext: nextXpToNext,
-        gold: prev.gold + payload.goldGained,
-        runeShards: prev.runeShards + payload.shardsGained + extraShardsFromDup,
-        tutorialCompleted:
-          prev.tutorialCompleted || (isTutorialBattle && payload.victory),
-        inventory: nextInventory,
-        clearedNodeIds: nextCleared,
-        lexicon: nextLexicon,
-        cursedQueue: nextCursed,
-        telemetry: nextTelemetry,
-        towerBestFloor:
-          payload.victory && isTowerBattle
-            ? Math.max(prev.towerBestFloor ?? 0, floorNum)
-            : prev.towerBestFloor,
-        towerCurrentFloor: isTowerBattle
-          ? payload.victory
-            ? floorNum
-            : 0
-          : prev.towerCurrentFloor,
-        towerRunAugments:
-          isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
-      };
-    });
-  };
-
-  const handleEquipItem = (item: GearItem) => {
-    sfx.click(hero.soundEnabled);
-    setHero((prev) => {
-      const hasItem = prev.inventory.some((g) => g.id === item.id);
-      return {
-        ...prev,
-        inventory: hasItem ? prev.inventory : [...prev.inventory, item],
-        equipped: {
-          ...prev.equipped,
-          [item.slot]: item.id,
-        },
-      };
-    });
-  };
-
-  const handleUpgradeItem = (itemId: string) => {
-    setHero((prev) => {
-      const target = prev.inventory.find((g) => g.id === itemId);
-      if (!target || target.upgradeLevel >= 5) return prev;
-      const cost = getUpgradeCost(target);
-      if (prev.gold < cost.gold || prev.runeShards < cost.shards) return prev;
-
-      sfx.lootDrop(prev.soundEnabled);
-      return {
-        ...prev,
-        gold: prev.gold - cost.gold,
-        runeShards: prev.runeShards - cost.shards,
-        inventory: prev.inventory.map((g) =>
-          g.id === itemId ? { ...g, upgradeLevel: g.upgradeLevel + 1 } : g
-        ),
-      };
-    });
-  };
-
-  const handleCraftBlueprint = (blueprint: GearItem) => {
-    const goldCost = blueprint.craftCostGold ?? 150;
-    const shardCost = blueprint.craftCostShards ?? 5;
-    setHero((prev) => {
-      if (prev.gold < goldCost || prev.runeShards < shardCost) return prev;
-      if (prev.inventory.some((g) => g.id === blueprint.id)) return prev;
-
-      sfx.levelUp(prev.soundEnabled);
-      const crafted = { ...blueprint, upgradeLevel: 0 };
-      return {
-        ...prev,
-        gold: prev.gold - goldCost,
-        runeShards: prev.runeShards - shardCost,
-        inventory: [...prev.inventory, crafted],
-        equipped: {
-          ...prev.equipped,
-          [crafted.slot]: crafted.id,
-        },
-      };
-    });
-  };
+  const {
+    handleEquipItem,
+    handleUpgradeItem,
+    handleCraftBlueprint,
+    handleSaveGearLoadout,
+    handleApplyGearLoadout,
+    handleUpdateGearItem,
+    handleUpdateGems,
+    handleSpendForgeResources,
+  } = useForgeActions({ hero, setHero });
 
   const handleResetSave = () => {
     localStorage.removeItem(STORAGE_KEY);
-    setHero(INITIAL_HERO_STATE);
+    setHero(normalizeHeroState());
     setHasSavedProgress(false);
     setSelectedChapter('meadow');
     setActiveEncounter(null);
+    setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     setView('MAP');
   };
@@ -944,6 +797,7 @@ export default function App() {
             encounter={activeEncounter}
             activeTowerAugments={hero.towerRunAugments ?? []}
             initialHeroHp={towerStartHp}
+            droppedGem={lastBattleGemDrop}
             onComplete={handleBattleComplete}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
@@ -996,22 +850,11 @@ export default function App() {
             onCraft={handleCraftBlueprint}
             onUnlockSkill={handleUnlockSkill}
             onResetSkills={handleResetSkills}
-            onUpdateGearItem={(updatedItem) =>
-    setHero((prev) => ({
-      ...prev,
-      inventory: prev.inventory.map((g) => (g.id === updatedItem.id ? updatedItem : g)),
-    }))
-  }
-  onUpdateGems={(nextGems) =>
-    setHero((prev) => ({ ...prev, gems: nextGems }))
-  }
-  onSpendForgeResources={(goldCost, shardCost) =>
-    setHero((prev) => ({
-      ...prev,
-      gold: Math.max(0, prev.gold - goldCost),
-      runeShards: Math.max(0, prev.runeShards - shardCost),
-    }))
-  }
+            onSaveLoadout={handleSaveGearLoadout}
+            onApplyLoadout={handleApplyGearLoadout}
+            onUpdateGearItem={handleUpdateGearItem}
+            onUpdateGems={handleUpdateGems}
+            onSpendForgeResources={handleSpendForgeResources}
           />
         )}
 
@@ -1020,6 +863,7 @@ export default function App() {
             hero={hero}
             onHuntShadowMimic={handleHuntShadowMimic}
             onReviewSrsWord={handleReviewSrsWord}
+            onCompleteBlitz={handleCompleteBlitz}
           />
         )}
 
@@ -1031,6 +875,18 @@ export default function App() {
           />
         )}
       </main>
+
+      {/* Floating Gem Drop Toast */}
+      {gemDropToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 right-4 z-[60] flex items-center gap-2 rounded-xl border-2 border-cyan-400/80 bg-[#121624]/95 px-4 py-3 text-xs sm:text-sm font-bold text-cyan-200 shadow-2xl backdrop-blur"
+        >
+          <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+          <span>{gemDropToast}</span>
+        </div>
+      )}
 
       {/* Floating Chiptune BGM & SFX Audio Bar (Bottom-Left) */}
       <div className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-slate-600/80 bg-[#181d2f]/95 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
@@ -1127,7 +983,7 @@ export default function App() {
         <CloudSyncModal
           hero={hero}
           onLoadHero={(loaded) => {
-            setHero(loaded);
+            setHero(normalizeHeroState(loaded));
             setCloudModalOpen(false);
           }}
           onClose={() => setCloudModalOpen(false)}

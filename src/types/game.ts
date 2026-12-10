@@ -2,11 +2,6 @@ import type { SrsState } from '../utils/srs';
 import type { DailyQuestState } from '../utils/dailyQuests';
 import type { EquipmentAffix, GemItem } from './forge';
 
-export interface Hero {
-  // ... giữ nguyên các trường cũ (level, xp, gold, shards, lexicon...)
-  gems?: GemItem[];
-}
-
 export type SkillType = 'listening' | 'reading' | 'writing';
 
 export type EncounterKind = 'tutorial' | 'normal' | 'elite' | 'boss' | 'shadow_mimic';
@@ -319,6 +314,35 @@ export interface SkillTelemetry {
   writingHistory: WritingLogEntry[];
 }
 
+export interface BlitzDailyState {
+  dateKey: string; // YYYY-MM-DD
+  rewardedRunsToday: number;
+  bestCorrect?: number;
+  bestCombo?: number;
+}
+
+export interface BlitzWordResult {
+  wordKey: string;
+  correct: boolean;
+}
+
+export interface BlitzCompletionPayload {
+  correctCount: number;
+  wrongCount: number;
+  maxCombo: number;
+  wordResults: BlitzWordResult[];
+  completedFullRun: boolean;
+}
+
+export interface BlitzRewardOutcome {
+  goldGained: number;
+  shardsGained: number;
+  droppedGemLabelVi: string | null;
+  rewardApplied: boolean;
+  rewardedRunsToday: number;
+  dailyLimit: number;
+}
+
 export interface HeroSaveState {
   heroClass?: HeroClassId;
   level: number;
@@ -351,6 +375,8 @@ export interface HeroSaveState {
   guildCode?: string | null;
   guildChestClaims?: Record<string, string[]>;
   gems: GemItem[];
+  blitzState?: BlitzDailyState;
+  gearLoadouts?: Record<string, { nameVi: string; equipped: HeroSaveState['equipped'] }>;
 }
 
 export interface WritingEvalResult {

@@ -6,3 +6,8 @@ coverage/
 *.log
 .env*
 !.env.example
+graphify-out/
+.claude/
+CLAUDE.md
+
+.agents/

@@ -20,8 +20,11 @@ const TIER_MULTIPLIER: Record<RarityTier, number> = {
   legendary: 1.15,
 };
 
+let uidCounter = 0;
+
 function createUid(prefix: string): string {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  uidCounter += 1;
+  return `${prefix}_${Date.now().toString(36)}_${uidCounter.toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
 function rollRarityTier(): RarityTier {
@@ -56,7 +59,13 @@ export function createRandomAffix(excludeStats: AffixStatKey[] = []): EquipmentA
  * Tương thích ngược: Khởi tạo sẵn 3 dòng phụ và 2 ổ khảm cho trang bị từ bản save cũ
  */
 export function ensureForgeFields<T extends ForgeableEquipment>(item: T): T {
-  const maxSockets = item.maxSockets ?? (item.rarity === 'legendary' ? 3 : 2);
+  const defaultMaxSockets =
+    item.rarity === 'legendary' || item.rarity === 'epic' ? 3 : 2;
+  const maxSockets = Math.max(
+    item.maxSockets ?? 0,
+    defaultMaxSockets,
+    item.sockets?.length ?? 0
+  );
   const sockets: (GemItem | null)[] = Array.from({ length: maxSockets }, (_, idx) => {
     return item.sockets?.[idx] ?? null;
   });
@@ -172,6 +181,7 @@ export function computeForgeBonuses(equippedItems: ForgeableEquipment[]): ForgeS
 
     if (rawItem.affixes) {
       for (const affix of rawItem.affixes) {
+        if (!affix || !(affix.stat in totals) || typeof affix.value !== 'number') continue;
         totals[affix.stat] += affix.value;
       }
     }
@@ -180,7 +190,11 @@ export function computeForgeBonuses(equippedItems: ForgeableEquipment[]): ForgeS
       for (const gem of rawItem.sockets) {
         if (!gem) continue;
         const meta = GEM_META[gem.type];
-        totals[meta.stat] += meta.tierValues[gem.tier];
+        if (!meta) continue;
+        const tierVal = meta.tierValues[gem.tier];
+        if (typeof tierVal === 'number') {
+          totals[meta.stat] += tierVal;
+        }
       }
     }
   }
@@ -199,11 +213,14 @@ export function rollBattleGemDrop(options: {
 }): { gem: GemItem; labelVi: string } | null {
   const { encounterKind = 'normal', towerFloor = null } = options;
 
+  if (encounterKind === 'tutorial') return null;
+
   let dropChance = 0.15;
   let tier: GemTier = 1;
 
   if (towerFloor && towerFloor > 0) {
-    const isMilestoneFloor = towerFloor % 3 === 0;
+    const isMilestoneFloor =
+      towerFloor % 3 === 0 || towerFloor % 5 === 0 || encounterKind === 'boss';
     dropChance = isMilestoneFloor ? 1 : 0.35;
 
     const rollTier = Math.random();
@@ -220,7 +237,7 @@ export function rollBattleGemDrop(options: {
     tier = 1;
   }
 
-  if (Math.random() > dropChance) return null;
+  if (Math.random() >= dropChance) return null;
 
   const type = GEM_TYPES[Math.floor(Math.random() * GEM_TYPES.length)];
   const gem = createGem(type, tier);

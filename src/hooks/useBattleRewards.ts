@@ -1,0 +1,299 @@
+import type { Dispatch, SetStateAction } from 'react';
+import type { BattleCompletionPayload } from '../components/BattleArena';
+import type { GemItem } from '../types/forge';
+import type { HeroSaveState } from '../types/game';
+import { getSavedPlayerName, submitWorldBossDamage } from '../utils/community';
+import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
+import { contributeGuildXp } from '../utils/social';
+import { sfx } from '../utils/sound';
+import { computeHeroStats } from '../utils/stats';
+
+export interface BattleGemDropResult {
+  gem: GemItem;
+  labelVi: string;
+}
+
+/**
+ * Pure state transition helper: cập nhật XP/level, trang bị rớt, ngọc, lexicon,
+ * cursedQueue, telemetry và tiến độ Tháp Vô Tận sau khi kết thúc trận đấu.
+ */
+export function applyBattleRewardsToHero(
+  prev: HeroSaveState,
+  payload: BattleCompletionPayload,
+  gemDrop: BattleGemDropResult | null
+): { nextHero: HeroSaveState; leveledUp: boolean } {
+  const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+  const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
+
+  let nextLevel = prev.level;
+  let nextXp = prev.xp + payload.xpGained;
+  let nextXpToNext = prev.xpToNext;
+  let leveledUp = false;
+
+  while (nextXp >= nextXpToNext) {
+    nextXp -= nextXpToNext;
+    nextLevel += 1;
+    nextXpToNext = Math.round(nextXpToNext * 1.35);
+    leveledUp = true;
+  }
+
+  const nextInventory = [...prev.inventory];
+  let extraShardsFromDup = 0;
+  if (payload.droppedItem) {
+    const exists = nextInventory.some((i) => i.id === payload.droppedItem!.id);
+    if (!exists) {
+      nextInventory.push(ensureForgeFields({ ...payload.droppedItem }));
+    } else {
+      extraShardsFromDup = 2;
+    }
+  }
+
+  const isTutorialBattle = payload.encounter.kind === 'tutorial';
+
+  const nextCleared =
+    payload.victory &&
+    !isTutorialBattle &&
+    !isTowerBattle &&
+    !isWorldBossBattle &&
+    !payload.encounter.isAiGenerated &&
+    payload.encounter.kind !== 'shadow_mimic' &&
+    !prev.clearedNodeIds.includes(payload.encounter.id)
+      ? [...prev.clearedNodeIds, payload.encounter.id]
+      : prev.clearedNodeIds;
+
+  const nextLexicon = { ...prev.lexicon };
+  let nextCursed = prev.cursedQueue.filter(
+    (c) => !payload.purifiedWordIds.includes(c.id)
+  );
+
+  const nextTelemetry = {
+    ...prev.telemetry,
+    listening: { ...prev.telemetry.listening },
+    reading: { ...prev.telemetry.reading },
+    writing: { ...prev.telemetry.writing },
+    writingHistory: [...prev.telemetry.writingHistory],
+    battlesWon: prev.telemetry.battlesWon + (payload.victory ? 1 : 0),
+    purifiedCount: prev.telemetry.purifiedCount + payload.purifiedWordIds.length,
+  };
+
+  const now = Date.now();
+  for (const turn of payload.turnResults) {
+    const ch = turn.challenge;
+    const wordKey = ch.focusWord.toLowerCase();
+
+    if (ch.skill === 'listening') {
+      nextTelemetry.listening.total += 1;
+      if (turn.correct) nextTelemetry.listening.correct += 1;
+    } else if (ch.skill === 'reading') {
+      nextTelemetry.reading.total += 1;
+      if (turn.correct) nextTelemetry.reading.correct += 1;
+    } else {
+      nextTelemetry.writing.total += 1;
+      if (turn.correct) nextTelemetry.writing.correct += 1;
+      if (turn.writingEval) {
+        nextTelemetry.writing.totalScore += turn.writingEval.score;
+        nextTelemetry.writingHistory.unshift({
+          id: `wlog-${now}-${Math.random()}`,
+          monsterNameVi: payload.encounter.nameVi,
+          sentence: turn.writtenSentence ?? '',
+          correctedSentence: turn.writingEval.correctedSentence,
+          score: turn.writingEval.score,
+          verdict: turn.writingEval.verdict,
+          feedbackVi: turn.writingEval.feedbackVi,
+          timestamp: now,
+        });
+      }
+    }
+
+    if (turn.actionType === 'parry') {
+      nextTelemetry.parryTotal += 1;
+      if (turn.correct) nextTelemetry.parrySuccess += 1;
+    } else if (turn.actionType === 'dodge') {
+      nextTelemetry.dodgeTotal += 1;
+      if (turn.correct) nextTelemetry.dodgeSuccess += 1;
+    } else if (turn.actionType === 'heavy_attack' && turn.correct) {
+      nextTelemetry.heavyHits += 1;
+    }
+
+    if (turn.correct) {
+      nextTelemetry.currentStreak += 1;
+      if (nextTelemetry.currentStreak > nextTelemetry.bestStreak) {
+        nextTelemetry.bestStreak = nextTelemetry.currentStreak;
+      }
+    } else {
+      nextTelemetry.currentStreak = 0;
+      if (
+        !isTutorialBattle &&
+        !nextCursed.some((c) => c.word.toLowerCase() === wordKey) &&
+        payload.encounter.kind !== 'shadow_mimic'
+      ) {
+        nextCursed = [
+          ...nextCursed,
+          {
+            id: `cursed-${wordKey}-${now}`,
+            word: ch.focusWord,
+            meaningVi: ch.focusMeaningVi,
+            chapterId: payload.encounter.chapterId,
+            challenge: ch,
+            addedAt: now,
+          },
+        ].slice(-12);
+      }
+    }
+
+    const existingLex = nextLexicon[wordKey];
+    nextLexicon[wordKey] = {
+      word: ch.focusWord,
+      phonetic: ch.focusPhonetic ?? existingLex?.phonetic ?? '',
+      meaningVi: ch.focusMeaningVi,
+      exampleEn: ch.exampleEn,
+      chapterId: payload.encounter.chapterId,
+      monsterSourceVi: payload.encounter.nameVi,
+      correctCount: (existingLex?.correctCount ?? 0) + (turn.correct ? 1 : 0),
+      wrongCount: (existingLex?.wrongCount ?? 0) + (turn.correct ? 0 : 1),
+      lastSeenAt: now,
+      srs: existingLex?.srs,
+    };
+  }
+
+  nextTelemetry.writingHistory = nextTelemetry.writingHistory.slice(0, 20);
+
+  const floorNum = payload.encounter.stageNumber ?? 1;
+
+  const nextHero: HeroSaveState = {
+    ...prev,
+    level: nextLevel,
+    gems: gemDrop ? [...(prev.gems ?? []), gemDrop.gem] : prev.gems ?? [],
+    xp: nextXp,
+    xpToNext: nextXpToNext,
+    gold: prev.gold + payload.goldGained,
+    runeShards: prev.runeShards + payload.shardsGained + extraShardsFromDup,
+    tutorialCompleted:
+      prev.tutorialCompleted || (isTutorialBattle && payload.victory),
+    inventory: nextInventory,
+    clearedNodeIds: nextCleared,
+    lexicon: nextLexicon,
+    cursedQueue: nextCursed,
+    telemetry: nextTelemetry,
+    towerBestFloor:
+      payload.victory && isTowerBattle
+        ? Math.max(prev.towerBestFloor ?? 0, floorNum)
+        : prev.towerBestFloor,
+    towerCurrentFloor: isTowerBattle
+      ? payload.victory
+        ? floorNum
+        : 0
+      : prev.towerCurrentFloor,
+    towerRunAugments:
+      isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
+  };
+
+  return { nextHero, leveledUp };
+}
+
+interface UseBattleRewardsParams {
+  hero: HeroSaveState;
+  setHero: Dispatch<SetStateAction<HeroSaveState>>;
+  worldBossPlayerName: string;
+  setHasSavedProgress: Dispatch<SetStateAction<boolean>>;
+  setCustomClearedIds: Dispatch<SetStateAction<string[]>>;
+  setLastWorldBossNotice: Dispatch<SetStateAction<string | null>>;
+  setLastBattleGemDrop: Dispatch<SetStateAction<{ labelVi: string } | null>>;
+  setGemDropToast: Dispatch<SetStateAction<string | null>>;
+}
+
+export function useBattleRewards({
+  hero,
+  setHero,
+  worldBossPlayerName,
+  setHasSavedProgress,
+  setCustomClearedIds,
+  setLastWorldBossNotice,
+  setLastBattleGemDrop,
+  setGemDropToast,
+}: UseBattleRewardsParams) {
+  const handleBattleComplete = (payload: BattleCompletionPayload) => {
+    setHasSavedProgress(true);
+
+    if (
+      payload.victory &&
+      payload.encounter.id.startsWith('custom_dungeon_')
+    ) {
+      setCustomClearedIds((prev) =>
+        prev.includes(payload.encounter.id)
+          ? prev
+          : [...prev, payload.encounter.id]
+      );
+    }
+
+    // Tự động đóng góp XP tuần cho Bang Hội khi thắng trận
+    if (payload.victory && hero.guildCode && payload.xpGained > 0) {
+      contributeGuildXp(
+        hero.guildCode,
+        getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`,
+        hero.level,
+        payload.xpGained
+      ).catch(() => {});
+    }
+
+    if (payload.encounter.id.startsWith('world_boss_')) {
+      const currentStats = computeHeroStats(hero);
+      let dmgMultiplier = 0;
+      for (const t of payload.turnResults) {
+        if (!t.correct) continue;
+        if (t.actionType === 'heavy_attack') dmgMultiplier += 24;
+        else if (t.actionType === 'normal_attack') dmgMultiplier += 14;
+        else if (t.actionType === 'parry') dmgMultiplier += 12;
+        else dmgMultiplier += 8;
+      }
+      if (payload.victory) dmgMultiplier += 35;
+      const raidDamage = Math.max(
+        currentStats.atk * 6,
+        Math.round(currentStats.atk * dmgMultiplier)
+      );
+      const nameToUse =
+        worldBossPlayerName.trim() ||
+        getSavedPlayerName() ||
+        `HiệpSĩ_Lv${hero.level}`;
+      submitWorldBossDamage(nameToUse, raidDamage, hero.level).then((res) => {
+        setLastWorldBossNotice(res.message);
+      });
+    }
+
+    const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
+    const isBossBattle =
+      payload.encounter.kind === 'boss' ||
+      payload.encounter.id.includes('boss');
+    const floorMatch = payload.encounter.id.match(/\d+/);
+    const towerFloor = isTowerBattle
+      ? (payload.encounter.stageNumber ?? Number(floorMatch?.[0] ?? 1))
+      : null;
+
+    const gemDrop =
+      payload.victory && payload.encounter.kind !== 'tutorial'
+        ? rollBattleGemDrop({
+            encounterKind: isBossBattle ? 'boss' : payload.encounter.kind,
+            towerFloor,
+          })
+        : null;
+
+    setLastBattleGemDrop(gemDrop ? { labelVi: gemDrop.labelVi } : null);
+    if (gemDrop) {
+      setGemDropToast(`Nhặt được ngọc khảm: ${gemDrop.labelVi}!`);
+    }
+
+    setHero((prev) => {
+      const { nextHero, leveledUp } = applyBattleRewardsToHero(
+        prev,
+        payload,
+        gemDrop
+      );
+      if (leveledUp) {
+        sfx.levelUp(prev.soundEnabled);
+      }
+      return nextHero;
+    });
+  };
+
+  return { handleBattleComplete };
+}
