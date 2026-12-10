@@ -434,4 +434,8 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   likedCommunityDungeonIds: [],
   raidContributedWeeks: {},
   raidClaimedWeeks: [],
+  activeLabyrinthRun: null,
+  labyrinthClears: 0,
+  labyrinthBestFloor: 0,
+  labyrinthLastRewardDate: null,
 };

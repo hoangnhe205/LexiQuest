@@ -24,6 +24,10 @@ import { GhostArenaModal } from './components/GhostArenaModal';
 import { GlobalRaidModal } from './components/GlobalRaidModal';
 import { GoalTrackModal } from './components/GoalTrackModal';
 import { GuildModal } from './components/GuildModal';
+import {
+  LabyrinthModal,
+  type LabyrinthRunSummary,
+} from './components/LabyrinthModal';
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
 import { MemoryLibraryModal } from './components/MemoryLibraryModal';
@@ -72,9 +76,21 @@ import {
   type GameView,
   type GoalTrackId,
   type HeroSaveState,
+  type LabyrinthNode,
+  type LabyrinthRunState,
   type LegacyCompanionId,
   type TacticalHeroClassId,
 } from './types/game';
+import {
+  buildLabyrinthEncounter,
+  calculateLabyrinthMetaRewards,
+  calculateLabyrinthRoomGold,
+  computeLabyrinthModifiers,
+  createLabyrinthRun,
+  getEffectiveLabyrinthMaxHp,
+  markLabyrinthNodeCompleted,
+  rollRelicChoices,
+} from './utils/labyrinthSystem';
 import { normalizeDiscoveredItemIds } from './utils/gachaSystem';
 import {
   buildBossRushEncounters,
@@ -341,6 +357,27 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     raidClaimedWeeks: Array.isArray(parsed?.raidClaimedWeeks)
       ? parsed.raidClaimedWeeks.filter((w): w is string => typeof w === 'string')
       : [],
+    activeLabyrinthRun:
+      parsed?.activeLabyrinthRun &&
+      typeof parsed.activeLabyrinthRun === 'object' &&
+      !Array.isArray(parsed.activeLabyrinthRun) &&
+      parsed.activeLabyrinthRun.floors
+        ? (parsed.activeLabyrinthRun as LabyrinthRunState)
+        : null,
+    labyrinthClears:
+      typeof parsed?.labyrinthClears === 'number' &&
+      Number.isFinite(parsed.labyrinthClears)
+        ? Math.max(0, Math.floor(parsed.labyrinthClears))
+        : 0,
+    labyrinthBestFloor:
+      typeof parsed?.labyrinthBestFloor === 'number' &&
+      Number.isFinite(parsed.labyrinthBestFloor)
+        ? Math.max(0, Math.min(3, Math.floor(parsed.labyrinthBestFloor)))
+        : 0,
+    labyrinthLastRewardDate:
+      typeof parsed?.labyrinthLastRewardDate === 'string'
+        ? parsed.labyrinthLastRewardDate
+        : null,
   };
 }
 
@@ -435,6 +472,14 @@ export default function App() {
   } | null>(null);
   const [bossRushSummary, setBossRushSummary] =
     useState<BossRushRunSummary | null>(null);
+  const [labyrinthModalOpen, setLabyrinthModalOpen] = useState(false);
+  const [labyrinthSummary, setLabyrinthSummary] =
+    useState<LabyrinthRunSummary | null>(null);
+  const [activeLabyrinthBattle, setActiveLabyrinthBattle] = useState<{
+    floor: 1 | 2 | 3;
+    nodeId: string;
+    nodeType: 'combat' | 'elite' | 'boss';
+  } | null>(null);
   const [activeCutscene, setActiveCutscene] = useState<{
     id: CutsceneId;
     onAfterClose?: () => void;
@@ -484,7 +529,8 @@ export default function App() {
   const currentBgmTheme: BgmTheme =
     view === 'BATTLE' && activeEncounter
       ? activeEncounter.id.startsWith('tower_floor_') ||
-        activeEncounter.id.startsWith('boss_rush_')
+        activeEncounter.id.startsWith('boss_rush_') ||
+        activeEncounter.id.startsWith('labyrinth_')
         ? 'tower'
         : activeEncounter.chapterId
       : selectedChapter;
@@ -792,6 +838,235 @@ export default function App() {
     });
     setView('TOWN');
     setBossRushModalOpen(true);
+  };
+
+  const handleStartNewLabyrinthRun = () => {
+    const freshRun = createLabyrinthRun(hero);
+    setLabyrinthSummary(null);
+    setHero((prev) => ({
+      ...prev,
+      activeLabyrinthRun: freshRun,
+      labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, 1),
+    }));
+  };
+
+  const handleUpdateLabyrinthRun = (nextRun: LabyrinthRunState) => {
+    setHero((prev) => ({
+      ...prev,
+      activeLabyrinthRun: nextRun,
+      labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, nextRun.floor),
+    }));
+  };
+
+  const handleEnterLabyrinthCombat = (
+    runWithCurrentNode: LabyrinthRunState,
+    node: LabyrinthNode
+  ) => {
+    if (node.type !== 'combat' && node.type !== 'elite' && node.type !== 'boss') {
+      return;
+    }
+    const encounterSeed =
+      runWithCurrentNode.seed +
+      runWithCurrentNode.floor * 313 +
+      node.row * 43 +
+      node.col * 17;
+    const labEncounter = buildLabyrinthEncounter(
+      runWithCurrentNode.floor,
+      node.type,
+      encounterSeed,
+      ENCOUNTERS
+    );
+    setHero((prev) => ({
+      ...prev,
+      activeLabyrinthRun: runWithCurrentNode,
+    }));
+    setBossRushRun(null);
+    setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
+    setActiveLabyrinthBattle({
+      floor: runWithCurrentNode.floor,
+      nodeId: node.id,
+      nodeType: node.type,
+    });
+    setTowerStartHp(runWithCurrentNode.currentHp);
+    setActiveEncounter(labEncounter);
+    setBattleSessionKey((k) => k + 1);
+    setLabyrinthModalOpen(false);
+    setView('BATTLE');
+  };
+
+  const handleFinishLabyrinthBattle = (result: {
+    victory: boolean;
+    remainingHp: number;
+    reviveUsed: boolean;
+  }) => {
+    const run = hero.activeLabyrinthRun;
+    const battleInfo = activeLabyrinthBattle;
+    setActiveLabyrinthBattle(null);
+    setActiveEncounter(null);
+    setTowerStartHp(undefined);
+
+    if (!run || !battleInfo) {
+      setView('TOWN');
+      setLabyrinthModalOpen(true);
+      return;
+    }
+
+    const todayKey = getLocalDateKey();
+
+    if (!result.victory) {
+      const rewards = calculateLabyrinthMetaRewards(
+        run,
+        false,
+        todayKey,
+        hero.labyrinthLastRewardDate
+      );
+      setHero((prev) => ({
+        ...prev,
+        gold: prev.gold + rewards.gold,
+        runeShards: prev.runeShards + rewards.runeShards,
+        labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, run.floor),
+        activeLabyrinthRun: null,
+      }));
+      setLabyrinthSummary({
+        clearedAll: false,
+        rewards,
+        relicsCount: run.relics.length,
+        cursesCount: run.curses.length,
+      });
+      setView('TOWN');
+      setLabyrinthModalOpen(true);
+      return;
+    }
+
+    const mods = computeLabyrinthModifiers(run);
+    const effectiveMaxHp = getEffectiveLabyrinthMaxHp(run);
+    const postBattleHeal = Math.round(
+      effectiveMaxHp * mods.postBattleHealPercent
+    );
+    const goldEarned = calculateLabyrinthRoomGold(
+      run.floor,
+      battleInfo.nodeType,
+      run
+    );
+
+    const completedRun = markLabyrinthNodeCompleted(
+      {
+        ...run,
+        reviveUsed: run.reviveUsed || result.reviveUsed,
+        currentHp: Math.max(
+          1,
+          Math.min(effectiveMaxHp, result.remainingHp + postBattleHeal)
+        ),
+        labyrinthGold: run.labyrinthGold + goldEarned,
+      },
+      battleInfo.nodeId
+    );
+
+    // Phá đảo Boss Tầng 3 -> Tổng kết & Thưởng Meta lớn
+    if (battleInfo.nodeType === 'boss' && run.floor === 3) {
+      const rewards = calculateLabyrinthMetaRewards(
+        completedRun,
+        true,
+        todayKey,
+        hero.labyrinthLastRewardDate
+      );
+      playLevelUp();
+      setHero((prev) => ({
+        ...prev,
+        gold: prev.gold + rewards.gold,
+        runeShards: prev.runeShards + rewards.runeShards,
+        summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
+        labyrinthClears: (prev.labyrinthClears ?? 0) + 1,
+        labyrinthBestFloor: 3,
+        labyrinthLastRewardDate: todayKey,
+        activeLabyrinthRun: null,
+      }));
+      setLabyrinthSummary({
+        clearedAll: true,
+        rewards,
+        relicsCount: completedRun.relics.length,
+        cursesCount: completedRun.curses.length,
+      });
+      setView('TOWN');
+      setLabyrinthModalOpen(true);
+      return;
+    }
+
+    // Hạ Boss Tầng 1 hoặc 2 -> Lên tầng kế, hồi thêm 25% HP & mở chọn 3 Di Vật thưởng
+    if (battleInfo.nodeType === 'boss' && run.floor < 3) {
+      const nextFloor = (run.floor + 1) as 2 | 3;
+      const floorHeal = Math.round(effectiveMaxHp * 0.25);
+      const rewardRelics = rollRelicChoices(
+        completedRun,
+        3,
+        completedRun.seed + nextFloor * 557 + completedRun.clearedRoomsCount * 19
+      ).map((r) => r.id);
+      const nextFloorRun: LabyrinthRunState = {
+        ...completedRun,
+        floor: nextFloor,
+        currentNodeId: null,
+        currentNodeCompleted: true,
+        currentHp: Math.min(effectiveMaxHp, completedRun.currentHp + floorHeal),
+        pendingRewardRelicIds: rewardRelics,
+      };
+      playLevelUp();
+      setHero((prev) => ({
+        ...prev,
+        activeLabyrinthRun: nextFloorRun,
+        labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, nextFloor),
+      }));
+      setView('TOWN');
+      setLabyrinthModalOpen(true);
+      return;
+    }
+
+    // Thắng Combat / Elite -> Mở 3 thẻ Di Vật thưởng
+    const rewardRelics = rollRelicChoices(
+      completedRun,
+      3,
+      completedRun.seed +
+        completedRun.floor * 419 +
+        completedRun.clearedRoomsCount * 67
+    ).map((r) => r.id);
+
+    setHero((prev) => ({
+      ...prev,
+      activeLabyrinthRun: {
+        ...completedRun,
+        pendingRewardRelicIds: rewardRelics,
+      },
+    }));
+    setView('TOWN');
+    setLabyrinthModalOpen(true);
+  };
+
+  const handleAbandonLabyrinthRun = () => {
+    const run = hero.activeLabyrinthRun;
+    if (!run) return;
+    const todayKey = getLocalDateKey();
+    const rewards = calculateLabyrinthMetaRewards(
+      run,
+      false,
+      todayKey,
+      hero.labyrinthLastRewardDate
+    );
+    playClick();
+    setHero((prev) => ({
+      ...prev,
+      gold: prev.gold + rewards.gold,
+      runeShards: prev.runeShards + rewards.runeShards,
+      labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, run.floor),
+      activeLabyrinthRun: null,
+    }));
+    setLabyrinthSummary({
+      clearedAll: false,
+      abandoned: true,
+      rewards,
+      relicsCount: run.relics.length,
+      cursesCount: run.curses.length,
+    });
   };
 
   const handleSelectGoalTrack = (trackId: GoalTrackId) => {
@@ -1381,6 +1656,8 @@ export default function App() {
     setTowerStartHp(undefined);
     setBossRushRun(null);
     setBossRushSummary(null);
+    setActiveLabyrinthBattle(null);
+    setLabyrinthSummary(null);
     setView('MAP');
     triggerCutsceneOnce('opening');
   };
@@ -1467,6 +1744,12 @@ export default function App() {
           playClick();
           setTowerModalOpen(true);
         }}
+        onOpenLabyrinth={() => {
+          playClick();
+          setLabyrinthSummary(null);
+          setLabyrinthModalOpen(true);
+        }}
+        hasActiveLabyrinthRun={Boolean(hero.activeLabyrinthRun)}
         onOpenBossRush={() => {
           playClick();
           setBossRushSummary(null);
@@ -1652,6 +1935,11 @@ export default function App() {
               setBossRushSummary(null);
               setBossRushModalOpen(true);
             }}
+            onOpenLabyrinth={() => {
+              playClick();
+              setLabyrinthSummary(null);
+              setLabyrinthModalOpen(true);
+            }}
             onSelectHeroClass={handleSelectClass}
           />
         )}
@@ -1671,6 +1959,17 @@ export default function App() {
                   }
                 : undefined
             }
+            labyrinthContext={
+              activeLabyrinthBattle &&
+              hero.activeLabyrinthRun &&
+              activeEncounter.id.startsWith('labyrinth_')
+                ? {
+                    floor: activeLabyrinthBattle.floor,
+                    nodeType: activeLabyrinthBattle.nodeType,
+                    modifiers: computeLabyrinthModifiers(hero.activeLabyrinthRun),
+                  }
+                : undefined
+            }
             initialHeroHp={towerStartHp}
             droppedGem={lastBattleGemDrop}
             summonTicketReward={lastBattleTicketReward}
@@ -1679,6 +1978,7 @@ export default function App() {
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onAdvanceBossRush={handleAdvanceBossRush}
             onFinishBossRush={handleFinishBossRush}
+            onFinishLabyrinthBattle={handleFinishLabyrinthBattle}
             onEquipItemImmediately={handleEquipItem}
             onSaveWordToLexicon={(entry) => {
               const wordKey = entry.word.toLowerCase();
@@ -1753,6 +2053,30 @@ export default function App() {
             }
             onRetreat={() => {
               sfx.click(hero.soundEnabled);
+              if (activeLabyrinthBattle && activeEncounter.id.startsWith('labyrinth_')) {
+                setHero((prev) => {
+                  const run = prev.activeLabyrinthRun;
+                  if (!run) return prev;
+                  const floorMap = run.floors[run.floor];
+                  const lastCompletedOnFloor = [...run.visitedNodeIds]
+                    .reverse()
+                    .find((id) => floorMap?.nodes.some((n) => n.id === id));
+                  return {
+                    ...prev,
+                    activeLabyrinthRun: {
+                      ...run,
+                      currentNodeId: lastCompletedOnFloor ?? null,
+                      currentNodeCompleted: true,
+                    },
+                  };
+                });
+                setActiveLabyrinthBattle(null);
+                setActiveEncounter(null);
+                setTowerStartHp(undefined);
+                setView('TOWN');
+                setLabyrinthModalOpen(true);
+                return;
+              }
               if (activeEncounter.id.startsWith('boss_rush_')) {
                 setBossRushRun(null);
                 setActiveEncounter(null);
@@ -2008,6 +2332,22 @@ export default function App() {
           onClose={() => {
             setBossRushModalOpen(false);
             setBossRushSummary(null);
+          }}
+        />
+      )}
+
+      {labyrinthModalOpen && (
+        <LabyrinthModal
+          hero={hero}
+          summary={labyrinthSummary}
+          onStartNewRun={handleStartNewLabyrinthRun}
+          onUpdateRun={handleUpdateLabyrinthRun}
+          onEnterCombatNode={handleEnterLabyrinthCombat}
+          onAbandonRun={handleAbandonLabyrinthRun}
+          onClearSummary={() => setLabyrinthSummary(null)}
+          onClose={() => {
+            setLabyrinthModalOpen(false);
+            setLabyrinthSummary(null);
           }}
         />
       )}

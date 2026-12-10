@@ -81,6 +81,7 @@ interface TownHubViewProps {
   onOpenGachaAltar: () => void;
   onOpenGoalTrack: () => void;
   onOpenBossRush: () => void;
+  onOpenLabyrinth?: () => void;
   onSelectHeroClass: (classId: TacticalHeroClassId) => void;
 }
 
@@ -117,6 +118,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenGachaAltar,
   onOpenGoalTrack,
   onOpenBossRush,
+  onOpenLabyrinth,
   onSelectHeroClass,
 }) => {
   const [classTempleOpen, setClassTempleOpen] = useState(false);
@@ -155,6 +157,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const gachaPityCount = hero.gachaPityCount ?? 0;
   const ownedGachaCompanions = hero.ownedCompanions?.length ?? 0;
   const clearedRoleplayCount = new Set(hero.clearedRoleplayScenarioIds ?? []).size;
+  const activeLabRun = hero.activeLabyrinthRun ?? null;
+  const labyrinthClears = hero.labyrinthClears ?? 0;
+  const labyrinthBestFloor = hero.labyrinthBestFloor ?? 0;
   const activeGoalTrackDef = hero.goalTrack
     ? GOAL_TRACKS[hero.goalTrack.trackId]
     : null;
@@ -471,6 +476,46 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
       </div>
+
+      {/* Featured Banner: Mê Cung Cổ Ngữ (Roguelike phân nhánh 3 tầng) */}
+      {onOpenLabyrinth && (
+        <button
+          type="button"
+          onClick={onOpenLabyrinth}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-400/85 bg-gradient-to-r from-[#1c2236] via-[#132a2c] to-[#1c2236] hover:border-emerald-300 transition-colors cursor-pointer group shadow-[0_0_22px_rgba(16,185,129,0.16)]"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
+              <Compass className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
+                  Mê Cung Cổ Ngữ
+                </h2>
+                {activeLabRun ? (
+                  <span className="px-2 py-0.5 text-[11px] font-pixel font-bold bg-amber-500 text-[#121624] border border-yellow-200 animate-pulse">
+                    ĐANG CHƠI DỞ · TẦNG {activeLabRun.floor}/3
+                  </span>
+                ) : (
+                  <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                    Phá đảo: {labyrinthClears} · Cao nhất T.{labyrinthBestFloor}/3
+                  </span>
+                )}
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-200">
+                  Roguelike 3 Tầng · 12 Di Vật
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Chọn đường trên bản đồ phân nhánh kiểu Slay the Spire: Quái, Tinh Anh, Sự Kiện tiếng Anh, Lửa Trại, Thương Nhân &amp; Boss 3 tầng. Thưởng tới +250V, +12 Mảnh &amp; +2 Cuộn Triệu Hồi!
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-emerald-500 group-hover:bg-emerald-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {activeLabRun ? 'Tiếp Tục Mê Cung →' : 'Vào Mê Cung Cổ Ngữ →'}
+          </span>
+        </button>
+      )}
 
       {/* Featured Banner: Quán Trọ Nhập Vai AI (3 kịch bản 5 lượt) */}
       {onOpenRoleplayTavern && (

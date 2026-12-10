@@ -31,6 +31,8 @@ interface TopBarProps {
   onQuickBattle: () => void;
   onOpenCustomDungeon?: () => void;
   onOpenTower?: () => void;
+  onOpenLabyrinth?: () => void;
+  hasActiveLabyrinthRun?: boolean;
   onOpenBossRush?: () => void;
   onOpenPvpArena?: () => void;
   onOpenGlobalRaid?: () => void;
@@ -132,6 +134,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onQuickBattle,
   onOpenCustomDungeon,
   onOpenTower,
+  onOpenLabyrinth,
+  hasActiveLabyrinthRun = false,
   onOpenBossRush,
   onOpenPvpArena,
   onOpenGlobalRaid,
@@ -276,6 +280,20 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenLabyrinth
+      ? [
+          {
+            id: 'labyrinth',
+            label: 'Mê Cung Cổ Ngữ',
+            desc: 'Roguelike phân nhánh 3 tầng & Di Vật',
+            icon: Compass,
+            accentClass: 'text-emerald-300',
+            badge: hasActiveLabyrinthRun ? 'ĐANG CHƠI DỞ' : '3 TẦNG',
+            alertDot: hasActiveLabyrinthRun,
+            onSelect: onOpenLabyrinth,
+          },
+        ]
+      : []),
     ...(onOpenBossRush
       ? [
           {
@@ -326,19 +344,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
-    ...(onOpenRoleplayTavern
-      ? [
-          {
-            id: 'roleplay_tavern',
-            label: 'Quán Trọ AI',
-            desc: 'Nhập vai 3 kịch bản 5 lượt cùng NPC',
-            icon: MessageSquare,
-            accentClass: 'text-amber-300',
-            badge: `${clearedRoleplayCount}/3`,
-            onSelect: onOpenRoleplayTavern,
-          },
-        ]
-      : []),
   ];
 
   const systemItems: DropdownMenuItem[] = [
@@ -352,6 +357,19 @@ export const TopBar: React.FC<TopBarProps> = ({
       alertDot: hasTownAlert,
       onSelect: () => onNavigate('TOWN'),
     },
+    ...(onOpenRoleplayTavern
+      ? [
+          {
+            id: 'roleplay_tavern',
+            label: 'Quán Trọ AI',
+            desc: 'Nhập vai 3 kịch bản 5 lượt cùng NPC',
+            icon: MessageSquare,
+            accentClass: 'text-amber-300',
+            badge: `${clearedRoleplayCount}/3`,
+            onSelect: onOpenRoleplayTavern,
+          },
+        ]
+      : []),
     ...(onOpenEncyclopedia || onOpenGachaAltar
       ? [
           {

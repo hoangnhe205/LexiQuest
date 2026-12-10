@@ -556,6 +556,150 @@ export interface DailyLearningActivity {
   sessionsCount: number;
 }
 
+export type LabyrinthNodeType =
+  | 'combat'
+  | 'elite'
+  | 'event'
+  | 'campfire'
+  | 'merchant'
+  | 'boss';
+
+export interface LabyrinthNode {
+  id: string;
+  floor: 1 | 2 | 3;
+  row: number;
+  col: number;
+  type: LabyrinthNodeType;
+  nextNodeIds: string[];
+  completed: boolean;
+}
+
+export interface LabyrinthFloorMap {
+  floor: 1 | 2 | 3;
+  nodes: LabyrinthNode[];
+}
+
+export interface LabyrinthRelicEffect {
+  atkPercent?: number;
+  maxHpBonus?: number;
+  startShieldPercent?: number;
+  extraParryDodgeSec?: number;
+  critRateBonus?: number;
+  critDamageBonus?: number;
+  heavyAndVoiceDmgBonus?: number;
+  healOnCorrect?: number;
+  postBattleHealPercent?: number;
+  damageReductionPercent?: number;
+  labyrinthGoldBonusPercent?: number;
+  reviveOncePercent?: number;
+  bonusBreakPoints?: number;
+  companionRageStart?: number;
+}
+
+export interface LabyrinthRelic {
+  id: string;
+  nameVi: string;
+  rarity: 'common' | 'rare';
+  icon: string;
+  descriptionVi: string;
+  upgradedDescriptionVi: string;
+  effect: LabyrinthRelicEffect;
+  upgradedEffect: LabyrinthRelicEffect;
+}
+
+export interface OwnedLabyrinthRelic {
+  id: string;
+  upgraded: boolean;
+}
+
+export interface LabyrinthCurseEffect {
+  startHpLoss?: number;
+  extraDamageTakenPercent?: number;
+  parryDodgeTimeDeltaSec?: number;
+  atkPercentDelta?: number;
+  healEfficiencyDelta?: number;
+}
+
+export interface LabyrinthCurse {
+  id: string;
+  nameVi: string;
+  icon: string;
+  descriptionVi: string;
+  effect: LabyrinthCurseEffect;
+}
+
+export interface LabyrinthEventChoice {
+  id: string;
+  labelEn: string;
+  labelVi: string;
+  hpDeltaPercent?: number;
+  hpDeltaFlat?: number;
+  goldDelta?: number;
+  grantRandomRelic?: boolean;
+  addRandomCurse?: boolean;
+  purifyRandomCurse?: boolean;
+  outcomeVi: string;
+}
+
+export interface LabyrinthEvent {
+  id: string;
+  titleVi: string;
+  titleEn: string;
+  storyEn: string;
+  hintVi: string;
+  choices: LabyrinthEventChoice[];
+}
+
+export interface LabyrinthMerchantOffer {
+  id: string;
+  kind: 'relic' | 'potion' | 'purify';
+  nameVi: string;
+  descriptionVi: string;
+  price: number;
+  relicId?: string;
+  purchased: boolean;
+}
+
+export interface LabyrinthModifiers {
+  atkPercent: number;
+  maxHpBonus: number;
+  startShieldPercent: number;
+  startHpLoss: number;
+  extraParryDodgeSec: number;
+  critRateBonus: number;
+  critDamageBonus: number;
+  heavyAndVoiceDmgBonus: number;
+  healOnCorrect: number;
+  postBattleHealPercent: number;
+  damageReductionPercent: number;
+  labyrinthGoldBonusPercent: number;
+  reviveOncePercent: number;
+  bonusBreakPoints: number;
+  companionRageStart: number;
+  healEfficiencyMult: number;
+}
+
+export interface LabyrinthRunState {
+  runId: string;
+  seed: number;
+  floor: 1 | 2 | 3;
+  floors: Record<1 | 2 | 3, LabyrinthFloorMap>;
+  currentNodeId: string | null;
+  currentNodeCompleted: boolean;
+  visitedNodeIds: string[];
+  clearedRoomsCount: number;
+  currentHp: number;
+  maxHp: number;
+  labyrinthGold: number;
+  relics: OwnedLabyrinthRelic[];
+  curses: string[];
+  reviveUsed: boolean;
+  pendingRewardRelicIds: string[] | null;
+  activeEventId: string | null;
+  merchantOffers: LabyrinthMerchantOffer[] | null;
+  seenEventIds: string[];
+}
+
 export interface HeroSaveState {
   heroClass?: HeroClassId;
   level: number;
@@ -621,6 +765,10 @@ export interface HeroSaveState {
   likedCommunityDungeonIds?: string[];
   raidContributedWeeks?: Record<string, number>;
   raidClaimedWeeks?: string[];
+  activeLabyrinthRun?: LabyrinthRunState | null;
+  labyrinthClears?: number;
+  labyrinthBestFloor?: number;
+  labyrinthLastRewardDate?: string | null;
 }
 
 export interface PvpGhostSnapshot {

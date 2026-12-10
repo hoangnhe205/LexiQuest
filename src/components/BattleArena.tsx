@@ -43,6 +43,7 @@ import type {
   EncounterNode,
   GearItem,
   HeroSaveState,
+  LabyrinthModifiers,
   TowerAugmentDefinition,
   WritingEvalResult,
 } from '../types/game';
@@ -173,6 +174,11 @@ interface BattleArenaProps {
     totalBosses: number;
     activeAugmentIds: BossRushAugmentId[];
   };
+  labyrinthContext?: {
+    floor: 1 | 2 | 3;
+    nodeType: 'combat' | 'elite' | 'boss';
+    modifiers: LabyrinthModifiers;
+  };
   initialHeroHp?: number;
   droppedGem?: { labelVi: string } | null;
   summonTicketReward?: { count: number; reasonVi: string } | null;
@@ -196,6 +202,11 @@ interface BattleArenaProps {
     bossesCleared: number,
     turnsUsed: number
   ) => void;
+  onFinishLabyrinthBattle?: (result: {
+    victory: boolean;
+    remainingHp: number;
+    reviveUsed: boolean;
+  }) => void;
   onEquipItemImmediately: (item: GearItem) => void;
   onSaveWordToLexicon?: (entry: {
     word: string;
@@ -238,6 +249,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   encounter,
   activeTowerAugments = [],
   bossRushContext,
+  labyrinthContext,
   initialHeroHp,
   droppedGem = null,
   summonTicketReward = null,
@@ -246,6 +258,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onAdvanceTowerFloor,
   onAdvanceBossRush,
   onFinishBossRush,
+  onFinishLabyrinthBattle,
   onEquipItemImmediately,
   onSaveWordToLexicon,
   onSpendGold,
@@ -257,6 +270,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 }) => {
   const isTower = encounter.id.startsWith('tower_floor_');
   const isBossRush = Boolean(bossRushContext);
+  const isLabyrinth = Boolean(labyrinthContext);
+  const labMods = labyrinthContext?.modifiers ?? null;
   const isDailyDungeon = encounter.id.startsWith('daily_dungeon_');
   const dailyAlreadyRewarded =
     isDailyDungeon &&
@@ -278,6 +293,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     [bossRushAugIds]
   );
   const bossRushDamageMult = 1 - bossRushEffects.damageReductionPercent;
+  const incomingDamageMult = Math.max(
+    0.25,
+    bossRushDamageMult * (1 - (labMods?.damageReductionPercent ?? 0))
+  );
 
   const stats = useMemo(
     () => computeHeroStats(hero, towerAugIds),
@@ -297,11 +316,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   );
   const effectiveMaxHp = Math.max(
     1,
-    Math.round(stats.maxHp * (1 + setBonusSummary.totals.hpPercent))
+    Math.round(stats.maxHp * (1 + setBonusSummary.totals.hpPercent)) +
+      (labMods?.maxHpBonus ?? 0)
   );
   const effectiveAtk = Math.max(
     1,
-    Math.round(stats.atk * (1 + setBonusSummary.totals.atkPercent))
+    Math.round(
+      stats.atk *
+        Math.max(
+          0.5,
+          1 + setBonusSummary.totals.atkPercent + (labMods?.atkPercent ?? 0)
+        )
+    )
   );
   const voiceChantBaseCooldown = getVoiceChantCooldown(heroClassSpec.id, 2);
   const tacticalParryDodgeBonusSec =
@@ -322,7 +348,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : null,
     [activeGachaCompanion, gachaCompanionLevel]
   );
-  const [companionRage, setCompanionRage] = useState(0);
+  const [companionRage, setCompanionRage] = useState(() =>
+    companionUltimate && labMods?.companionRageStart
+      ? Math.min(companionUltimate.rageCost, labMods.companionRageStart)
+      : 0
+  );
+  const labReviveConsumedRef = useRef(false);
+  const [labReviveConsumed, setLabReviveConsumed] = useState(false);
   const [companionGoldBonusPct, setCompanionGoldBonusPct] = useState(0);
   const [enemyStunnedByCompanion, setEnemyStunnedByCompanion] = useState(false);
   const companionPurifiedIdsRef = useRef<string[]>([]);
@@ -377,7 +409,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         stats.perks.parryTimeBonusSec +
         tacticalParryDodgeBonusSec +
         companionPerks.extraParryDodgeSec +
-        bossRushEffects.extraParryDodgeSec -
+        bossRushEffects.extraParryDodgeSec +
+        (labMods?.extraParryDodgeSec ?? 0) -
         (isChronosBoss ? 2 : 0) -
         (bossEnraged ? 1 : 0)
       ).toFixed(1)
@@ -391,7 +424,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         stats.perks.dodgeTimeBonusSec +
         tacticalParryDodgeBonusSec +
         companionPerks.extraParryDodgeSec +
-        bossRushEffects.extraParryDodgeSec -
+        bossRushEffects.extraParryDodgeSec +
+        (labMods?.extraParryDodgeSec ?? 0) -
         (isChronosBoss ? 2 : 0) -
         (bossEnraged ? 1 : 0)
       ).toFixed(1)
@@ -401,7 +435,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   // Boss mechanics & Tactical Build state (Shield, Mistake Immunity, Skill Break)
   const [slimeMudTaps, setSlimeMudTaps] = useState(isSlimeBoss ? 2 : 0);
   const [dragonShield, setDragonShield] = useState(isDragonBoss ? 2 : 0);
-  const [heroShield, setHeroShield] = useState(0);
+  const [heroShield, setHeroShield] = useState(() =>
+    labMods && labMods.startShieldPercent > 0
+      ? Math.max(1, Math.round(effectiveMaxHp * labMods.startShieldPercent))
+      : 0
+  );
   const [freeMistakeShieldsLeft, setFreeMistakeShieldsLeft] = useState<number>(
     () => setBonusSummary.totals.freeMistakeShieldPerBattle
   );
@@ -466,10 +504,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const speakingDeltaRef = useRef({ correct: 0, total: 0 });
   const syntaxBreaksDeltaRef = useRef(0);
 
-  const startingHp =
+  const rawStartingHp =
     initialHeroHp !== undefined
       ? Math.max(1, Math.min(effectiveMaxHp, initialHeroHp))
       : effectiveMaxHp;
+  const startingHp =
+    labMods && labMods.startHpLoss > 0
+      ? Math.max(1, rawStartingHp - labMods.startHpLoss)
+      : rawStartingHp;
 
   const [heroHp, setHeroHp] = useState(startingHp);
   const [enemyHp, setEnemyHp] = useState(encounter.maxHp);
@@ -649,23 +691,57 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const absorbed = Math.min(heroShield, rawDmg);
       const remaining = Math.max(0, rawDmg - absorbed);
       setHeroShield((s) => Math.max(0, s - absorbed));
-      const nextHeroHp = Math.max(minHpFloor, currentHp - remaining);
+      let nextHeroHp = Math.max(minHpFloor, currentHp - remaining);
+      let reviveNote = '';
+      if (
+        nextHeroHp <= 0 &&
+        labMods &&
+        labMods.reviveOncePercent > 0 &&
+        !labReviveConsumedRef.current
+      ) {
+        labReviveConsumedRef.current = true;
+        setLabReviveConsumed(true);
+        nextHeroHp = Math.max(
+          1,
+          Math.round(effectiveMaxHp * labMods.reviveOncePercent)
+        );
+        playLevelUp();
+        pushBanner('hero', `🕊️ HỒI SINH CỔ NGỮ! (+${nextHeroHp} HP)`, 'heal');
+        reviveNote = ` · 🕊️ Hồi Sinh Cổ Ngữ kích hoạt (+${nextHeroHp} HP)!`;
+      }
       return {
         nextHeroHp,
         hpLost: remaining,
         negatedBySet: false,
         absorbedByShield: absorbed,
-        noteVi: `🛡️ Lá chắn Học Giả hấp thụ ${absorbed} sát thương!`,
+        noteVi: `🛡️ Lá chắn hấp thụ ${absorbed} sát thương!${reviveNote}`,
       };
     }
 
-    const nextHeroHp = Math.max(minHpFloor, currentHp - rawDmg);
+    let nextHeroHp = Math.max(minHpFloor, currentHp - rawDmg);
+    let reviveNote = '';
+    if (
+      nextHeroHp <= 0 &&
+      labMods &&
+      labMods.reviveOncePercent > 0 &&
+      !labReviveConsumedRef.current
+    ) {
+      labReviveConsumedRef.current = true;
+      setLabReviveConsumed(true);
+      nextHeroHp = Math.max(
+        1,
+        Math.round(effectiveMaxHp * labMods.reviveOncePercent)
+      );
+      playLevelUp();
+      pushBanner('hero', `🕊️ HỒI SINH CỔ NGỮ! (+${nextHeroHp} HP)`, 'heal');
+      reviveNote = `🕊️ Hồi Sinh Cổ Ngữ cứu mạng: hồi sinh với ${nextHeroHp} HP!`;
+    }
     return {
       nextHeroHp,
       hpLost: rawDmg,
       negatedBySet: false,
       absorbedByShield: 0,
-      noteVi: '',
+      noteVi: reviveNote,
     };
   };
 
@@ -713,7 +789,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       enemyWeakness.maxShield,
       usedSkill,
       enemyWeakness.skill,
-      setBonusSummary.totals.bonusBreakPoints
+      setBonusSummary.totals.bonusBreakPoints + (labMods?.bonusBreakPoints ?? 0)
     );
     setEnemyBreakShield(progress.nextShield);
 
@@ -846,7 +922,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         effectiveEnemyAtk *
           0.55 *
           (1 - effectiveMistakeShield) *
-          bossRushDamageMult
+          incomingDamageMult
       )
     );
     const dmgRes = applyHeroIncomingDamage(counterDmg, 0, heroHp);
@@ -1037,7 +1113,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         stats.perks.speakingDmgBonus +
         heroClassSpec.passives.heavyWritingAndVoiceBonus +
         companionPerks.heavyAndVoiceBonus +
-        bossRushEffects.heavyAndVoiceDmgBonus;
+        bossRushEffects.heavyAndVoiceDmgBonus +
+        (labMods?.heavyAndVoiceDmgBonus ?? 0);
       const breakRes = evaluateSkillBreakHit('speaking');
       let dmg = Math.max(
         12,
@@ -1090,11 +1167,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      if (bossRushEffects.healOnCorrectAnswer > 0) {
-        const leech = Math.min(
-          effectiveMaxHp - nextHeroHp,
-          bossRushEffects.healOnCorrectAnswer
-        );
+      const voiceCorrectHealAmt =
+        bossRushEffects.healOnCorrectAnswer + (labMods?.healOnCorrect ?? 0);
+      if (voiceCorrectHealAmt > 0) {
+        const leech = Math.min(effectiveMaxHp - nextHeroHp, voiceCorrectHealAmt);
         if (leech > 0) {
           nextHeroHp += leech;
           setHeroHp(nextHeroHp);
@@ -1150,7 +1226,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         effectiveEnemyAtk *
           0.45 *
           (1 - effectiveMistakeShield) *
-          bossRushDamageMult
+          incomingDamageMult
       )
     );
     const dmgRes = applyHeroIncomingDamage(chipDmg, 0, heroHp);
@@ -1369,11 +1445,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       : Math.round(encounter.rewardXp * 0.45);
     const xpGained = Math.round(baseXp * xpMult);
     const goldGained =
-      victory && !isBossRush && !(isDailyDungeon && dailyAlreadyRewarded)
+      victory &&
+      !isBossRush &&
+      !isLabyrinth &&
+      !(isDailyDungeon && dailyAlreadyRewarded)
         ? Math.round(encounter.rewardGold * goldMult)
         : 0;
     const shardsGained =
-      victory && !isBossRush && !(isDailyDungeon && dailyAlreadyRewarded)
+      victory &&
+      !isBossRush &&
+      !isLabyrinth &&
+      !(isDailyDungeon && dailyAlreadyRewarded)
         ? encounter.rewardShards
         : 0;
     const clearTimeMs = Math.max(0, Date.now() - battleStartMsRef.current);
@@ -1389,7 +1471,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : undefined;
 
     let droppedItem: GearItem | null = null;
-    if (victory && encounter.lootPoolIds.length > 0 && !isTower && !isBossRush) {
+    if (
+      victory &&
+      encounter.lootPoolIds.length > 0 &&
+      !isTower &&
+      !isBossRush &&
+      !isLabyrinth
+    ) {
       const dropChance =
         encounter.kind === 'boss' || encounter.kind === 'elite' || isTutorial
           ? 1
@@ -1967,7 +2055,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       stats.perks.writingCritBonus * 0.35 +
       stats.perks.critRateBonus +
       companionPerks.critBonus +
-      bossRushEffects.critRateBonus;
+      bossRushEffects.critRateBonus +
+      (labMods?.critRateBonus ?? 0);
     const rolledCrit =
       params.correct &&
       (params.forceCrit || Math.random() < Math.min(0.95, baseCritChance));
@@ -1989,12 +2078,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           (1 +
             arcanistHeavyWritingBonus +
             companionPerks.heavyAndVoiceBonus +
-            bossRushEffects.heavyAndVoiceDmgBonus)
+            bossRushEffects.heavyAndVoiceDmgBonus +
+            (labMods?.heavyAndVoiceDmgBonus ?? 0))
         : 1.0;
       const critMult = rolledCrit
         ? 1.45 +
           stats.perks.critDamageBonus +
-          setBonusSummary.totals.critDamageBonus
+          setBonusSummary.totals.critDamageBonus +
+          (labMods?.critDamageBonus ?? 0)
         : 1.0;
       const skillClassMult =
         activeChallenge.skill === 'reading'
@@ -2150,11 +2241,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
-    if (params.correct && bossRushEffects.healOnCorrectAnswer > 0) {
-      const leech = Math.min(
-        effectiveMaxHp - nextHeroHp,
-        bossRushEffects.healOnCorrectAnswer
-      );
+    const attackCorrectHealAmt =
+      bossRushEffects.healOnCorrectAnswer + (labMods?.healOnCorrect ?? 0);
+    if (params.correct && attackCorrectHealAmt > 0) {
+      const leech = Math.min(effectiveMaxHp - nextHeroHp, attackCorrectHealAmt);
       if (leech > 0) {
         nextHeroHp += leech;
         setHeroHp(nextHeroHp);
@@ -2382,11 +2472,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
       }
 
-      if (bossRushEffects.healOnCorrectAnswer > 0) {
-        const leech = Math.min(
-          effectiveMaxHp - nextHeroHp,
-          bossRushEffects.healOnCorrectAnswer
-        );
+      const defCorrectHealAmt =
+        bossRushEffects.healOnCorrectAnswer + (labMods?.healOnCorrect ?? 0);
+      if (defCorrectHealAmt > 0) {
+        const leech = Math.min(effectiveMaxHp - nextHeroHp, defCorrectHealAmt);
         if (leech > 0) {
           nextHeroHp += leech;
           setHeroHp(nextHeroHp);
@@ -2402,7 +2491,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         Math.round(
           Math.max(8, rawEnemyAtk - Math.floor(stats.def * 0.45)) *
             (1 - effectiveMistakeShield) *
-            bossRushDamageMult
+            incomingDamageMult
         )
       );
       const dmgRes = applyHeroIncomingDamage(
@@ -3110,6 +3199,56 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               Chế độ phá kỷ lục điểm (Đã nhận thưởng Vàng/Mảnh hôm nay)
             </span>
           )}
+        </div>
+      )}
+
+      {/* Labyrinth Active Modifiers Strip */}
+      {isLabyrinth && labyrinthContext && labMods && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181e30] border-2 border-emerald-400/75 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-pixel text-[11px] uppercase px-2 py-0.5 bg-emerald-950/80 border border-emerald-400 text-emerald-300">
+              MÊ CUNG CỔ NGỮ · TẦNG {labyrinthContext.floor}/3
+            </span>
+            <span className="text-slate-300">
+              Giữ nguyên HP sau trận
+            </span>
+            {labMods.startHpLoss > 0 && (
+              <span className="px-2 py-0.5 bg-rose-950/80 border border-rose-400/70 text-rose-200 font-semibold">
+                📕 Gánh Nặng Cổ Thư: -{labMods.startHpLoss} HP đầu trận
+              </span>
+            )}
+            {labMods.reviveOncePercent > 0 && (
+              <span
+                className={`px-2 py-0.5 border font-semibold ${
+                  labReviveConsumed
+                    ? 'bg-slate-900 border-slate-600 text-slate-400 line-through'
+                    : 'bg-amber-950/75 border-amber-400 text-amber-200'
+                }`}
+              >
+                🕊️ Hồi Sinh Cổ Ngữ ({Math.round(labMods.reviveOncePercent * 100)}%)
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] text-emerald-200">
+            {labMods.atkPercent !== 0 && (
+              <span>
+                ATK {labMods.atkPercent > 0 ? '+' : ''}
+                {Math.round(labMods.atkPercent * 100)}%
+              </span>
+            )}
+            {labMods.extraParryDodgeSec !== 0 && (
+              <span>
+                Parry {labMods.extraParryDodgeSec > 0 ? '+' : ''}
+                {labMods.extraParryDodgeSec}s
+              </span>
+            )}
+            {labMods.damageReductionPercent !== 0 && (
+              <span>
+                Giảm DMG {labMods.damageReductionPercent > 0 ? '+' : ''}
+                {Math.round(labMods.damageReductionPercent * 100)}%
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -5545,7 +5684,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
-              {isBossRush &&
+              {isLabyrinth && onFinishLabyrinthBattle ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onFinishLabyrinthBattle({
+                      victory: outcome.victory,
+                      remainingHp: outcome.victory ? finalRemainingHp : 0,
+                      reviveUsed: labReviveConsumedRef.current,
+                    })
+                  }
+                  className="pixel-btn inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-sm font-bold cursor-pointer"
+                >
+                  <Swords className="w-4 h-4" />
+                  <span>
+                    {outcome.victory
+                      ? `Quay Lại Mê Cung & Nhận Di Vật (HP ${finalRemainingHp}/${effectiveMaxHp}) →`
+                      : 'Xem Tổng Kết Mê Cung →'}
+                  </span>
+                </button>
+              ) : isBossRush &&
               bossRushContext &&
               outcome.victory &&
               bossRushContext.bossNumber < bossRushContext.totalBosses &&

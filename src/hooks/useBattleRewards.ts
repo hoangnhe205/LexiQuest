@@ -49,6 +49,7 @@ export function applyBattleRewardsToHero(
 } {
   const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
   const isBossRushBattle = payload.encounter.id.startsWith('boss_rush_');
+  const isLabyrinthBattle = payload.encounter.id.startsWith('labyrinth_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
   const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
   const dailyRunDate =
@@ -88,6 +89,7 @@ export function applyBattleRewardsToHero(
     !isTutorialBattle &&
     !isTowerBattle &&
     !isBossRushBattle &&
+    !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !payload.encounter.isAiGenerated &&
@@ -281,6 +283,7 @@ export function applyBattleRewardsToHero(
     !isTutorialBattle &&
     !isTowerBattle &&
     !isBossRushBattle &&
+    !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !payload.encounter.isAiGenerated &&
@@ -305,6 +308,7 @@ export function applyBattleRewardsToHero(
     !isTutorialBattle &&
     !isTowerBattle &&
     !isBossRushBattle &&
+    !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
     !isCustomAiDungeon &&
@@ -485,6 +489,7 @@ export function useBattleRewards({
 
     const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
     const isBossRushBattle = payload.encounter.id.startsWith('boss_rush_');
+    const isLabyrinthBattle = payload.encounter.id.startsWith('labyrinth_');
     const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
     const isBossBattle =
       payload.encounter.kind === 'boss' ||
@@ -552,6 +557,7 @@ export function useBattleRewards({
       payload.encounter.kind === 'boss' &&
       !isTowerBattle &&
       !isBossRushBattle &&
+      !isLabyrinthBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
       !payload.encounter.isAiGenerated &&
@@ -571,6 +577,7 @@ export function useBattleRewards({
       payload.encounter.kind !== 'tutorial' &&
       !isTowerBattle &&
       !isBossRushBattle &&
+      !isLabyrinthBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
       !isCustomAiDungeon &&
