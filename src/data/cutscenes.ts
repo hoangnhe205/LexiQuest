@@ -24,7 +24,10 @@ export interface CutsceneDefinition {
   titleVi: string;
   chapterLabel: string;
   backdropUrl: string;
+  isSecret?: boolean;
   isEnding?: boolean;
+  endingBadgeVi?: string;
+  endingHeadingVi?: string;
   frames: CutsceneFrame[];
 }
 
@@ -33,12 +36,17 @@ export const CUTSCENE_ORDER: readonly CutsceneId[] = [
   'enter_meadow',
   'pre_boss_meadow',
   'post_boss_meadow',
+  'secret_meadow',
   'enter_clockwork',
   'pre_boss_clockwork',
   'post_boss_clockwork',
+  'secret_clockwork',
   'enter_citadel',
   'pre_boss_citadel',
-  'ending_true',
+  'secret_citadel',
+  'ending_light',
+  'ending_order',
+  'ending_secret',
 ] as const;
 
 export const CUTSCENES: Record<CutsceneId, CutsceneDefinition> = {
@@ -208,6 +216,46 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDefinition> = {
     ],
   },
 
+  secret_meadow: {
+    id: 'secret_meadow',
+    titleVi: 'Ký Ức Ẩn: Tiệm Bánh Không Tiếng Nói',
+    chapterLabel: 'Ký Ức Ẩn · Chương I (3/3 Nhật Ký)',
+    backdropUrl: ARTWORK.meadowBackdrop,
+    isSecret: true,
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Ba trang nhật ký ố mùi bột mì ghép lại với nhau, mở ra một hồi ức từ đêm sắc lệnh câm lặng phủ xuống Làng Greenleaf.',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Vua Slime Gelato',
+        speakerRole: 'boss',
+        portraitSprite: 'slime_king',
+        textVi:
+          'Ta từng đứng ngoài cửa sổ tiệm bánh ấy... Ta tưởng rằng khi xóa đi tiếng quát mắng, khuôn mặt dân làng sẽ bình yên hơn. Nhưng ta lại nhìn thấy đứa trẻ không thể nói "thank you" và người hàng xóm khóc thầm vì quên mất tiếng "sorry".',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Đêm đó, thợ làm bánh Rowan vẫn thức bên lò lửa, khía nhẹ hình nụ cười lên từng ổ bánh mì nóng hổi để thay cho lời cảm ơn bị đánh cắp.',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Thì ra Gelato không sinh ra từ ác ý — hắn chỉ sợ nỗi đau đến mức đóng băng luôn cả sự tử tế. Ký ức của Rowan sẽ theo ta tới tận ngai rồng!',
+        effect: 'flash',
+      },
+    ],
+  },
+
   enter_clockwork: {
     id: 'enter_clockwork',
     titleVi: 'Nhịp Bánh Răng Không Ngừng Nghỉ',
@@ -335,6 +383,46 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDefinition> = {
     ],
   },
 
+  secret_clockwork: {
+    id: 'secret_clockwork',
+    titleVi: 'Ký Ức Ẩn: Chiếc Đồng Hồ Vỡ Của Lyra',
+    chapterLabel: 'Ký Ức Ẩn · Chương II (3/3 Nhật Ký)',
+    backdropUrl: ARTWORK.clockworkBackdrop,
+    isSecret: true,
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Ba bản ghi của Thợ Cả Aldric khép thành một vòng bánh răng phát sáng. Tiếng tích tắc vang ngược chiều, đưa ta trở về bốn mươi đêm sau vụ sập Tháp Trung Tâm.',
+        effect: 'shake',
+      },
+      {
+        speakerName: 'Chúa Tể Chronos',
+        speakerRole: 'boss',
+        portraitSprite: 'chronos',
+        textVi:
+          'Quay lại đi... chỉ cần ba phút thôi! Chỉ cần bức điện ngắn hơn mười chữ, chỉ cần con lắc quay ngược một vòng, Lyra sẽ bước ra khỏi gác chuông đó bình an vô sự!',
+        effect: 'shake',
+      },
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Trong ánh sáng mờ ảo, chiếc đồng hồ bỏ túi nứt mặt kính khẽ mở nắp. Bên trong khắc dòng chữ nhỏ của người học việc: "Đừng vội, Sư Phụ — hãy lắng nghe từng nhịp thở của thời gian."',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Đằng sau cỗ máy lạnh lùng là trái tim tan vỡ của một người thầy không cứu kịp học trò. Bản Giao Ước của Malakor đã lợi dụng chính nỗi ân hận ấy!',
+        effect: 'none',
+      },
+    ],
+  },
+
   enter_citadel: {
     id: 'enter_citadel',
     titleVi: 'Sự Tĩnh Lặng Hắc Diện Thạch',
@@ -422,12 +510,192 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDefinition> = {
     ],
   },
 
+  secret_citadel: {
+    id: 'secret_citadel',
+    titleVi: 'Ký Ức Ẩn: Thầy Dạy Đầu Tiên',
+    chapterLabel: 'Ký Ức Ẩn · Chương III (3/3 Nhật Ký)',
+    backdropUrl: ARTWORK.citadelBackdrop,
+    isSecret: true,
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Ba trang viết tay cổ ánh lên sắc lửa vàng ấm áp — không phải bóng tối hắc diện, mà là hào quang của thuở khai thiên lập địa Lexiconia.',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Thuở ấy ta từng dịu dàng dạy con người gọi tên những vì sao... Thế nhưng rồi ta tận mắt thấy những bản hiệp ước dối trá thắp lên chiến tranh, thiêu rụi chính thư viện đầu tiên bằng thứ chữ ta trao.',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Ta hóa đá mọi cổ thư không phải vì căm ghét phàm nhân... mà vì trái tim già nua này không chịu nổi thêm một lời nói dối nào nữa.',
+        effect: 'shake',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Thì ra ngài là Thầy Dạy Đầu Tiên... Nếu ta thanh tẩy sạch mọi từ bị nguyền và mang trọn ký ức của ba vùng đất đến trước ngai rồng, ta có thể khắc lại một Bản Giao Ước mới cùng ngài!',
+        effect: 'flash',
+      },
+    ],
+  },
+
+  ending_light: {
+    id: 'ending_light',
+    titleVi: 'Ngôn Ngữ Sống',
+    chapterLabel: 'Kết Cục Ánh Sáng · Khải Hoàn Lexiconia',
+    backdropUrl: ARTWORK.meadowBackdrop,
+    isEnding: true,
+    endingBadgeVi: 'KẾT CỤC ÁNH SÁNG',
+    endingHeadingVi: 'KẾT CỤC I · NGÔN NGỮ SỐNG',
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Thanh kiếm cổ ngữ chém vỡ lõi phong ấn hắc diện trong ánh bình minh rực rỡ. Hàng vạn trang thư bị đóng băng vỡ tung thành muôn vàn cánh chim ánh sáng, bay về khắp Thảo Nguyên, Chợ Đồng Hồ và mọi mái nhà Lexiconia.',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Ngươi đã chọn tự do trọn vẹn cho phàm nhân... Dù mai này họ vẫn sẽ vụng về, cãi vã rồi sửa sai, có lẽ chính sự bất toàn sống động ấy mới là hơi thở thật sự của ngôn từ.',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Không một phong ấn nào được phép thay con người quyết định điều họ muốn nói. Từ hôm nay, mọi giọng nói trên vùng đất này đều tự do cất lên — và phía chân trời xa kia, Biển Vô Tự đang vẫy gọi!',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Biên Niên Sử Lexiconia',
+        speakerRole: 'narrator',
+        textVi:
+          'Danh hiệu "Người Khai Sáng Ngôn Từ" đã được khắc vào sử sách. Ngoại Truyện Biển Vô Tự (Hầm Ngục AI) nay đã sẵn sàng cho những hải trình vô tận của riêng bạn!',
+        effect: 'none',
+        isCredits: true,
+      },
+    ],
+  },
+
+  ending_order: {
+    id: 'ending_order',
+    titleVi: 'Vương Miện Tĩnh Lặng',
+    chapterLabel: 'Kết Cục Trật Tự · Ngai Vàng Hắc Diện',
+    backdropUrl: ARTWORK.citadelBackdrop,
+    isEnding: true,
+    endingBadgeVi: 'KẾT CỤC TRẬT TỰ',
+    endingHeadingVi: 'KẾT CỤC II · VƯƠNG MIỆN TĨNH LẶNG',
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Thay vì đập vỡ lõi đá đen, ngươi nhẹ nhàng nâng lấy Vương Miện Cổ Ngữ từ đôi tay đang mỏi mệt của Malakor. Bầu trời Thành Trì thôi gầm thét, nhường chỗ cho một trật tự sâu thẳm và trang nghiêm.',
+        effect: 'shake',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Thật bất ngờ... Ngươi hiểu nỗi sợ của ta trước sự hỗn loạn của dối trá. Hãy dùng trí tuệ phàm trần của ngươi để giữ gìn khuôn phép — mềm dẻo hơn ta, nhưng đủ sắc để bảo vệ sự chuẩn mực của tri thức.',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Ngôn ngữ cần đôi cánh, nhưng cũng cần la bàn. Ta sẽ tiếp quản ngai vàng Thành Trì Hắc Diện, mở cửa thư viện cho những học giả chân chính và giữ cho từng câu chữ luôn sáng rõ.',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Biên Niên Sử Lexiconia',
+        speakerRole: 'narrator',
+        textVi:
+          'Danh hiệu "Chúa Tể Hắc Diện Thạch" đã được phong tặng. Từ đỉnh đài quan sát, ngươi hướng tầm nhìn ra Biển Vô Tự (Hầm Ngục AI) để thu thập những hòn đảo tri thức mới vào Đại Thư Viện!',
+        effect: 'none',
+        isCredits: true,
+      },
+    ],
+  },
+
+  ending_secret: {
+    id: 'ending_secret',
+    titleVi: 'Người Khắc Chữ Thứ Hai',
+    chapterLabel: 'True Secret Ending · Bản Giao Ước Thấu Cảm',
+    backdropUrl: ARTWORK.citadelBackdrop,
+    isEnding: true,
+    endingBadgeVi: 'TRUE SECRET ENDING',
+    endingHeadingVi: 'KẾT CỤC ẨN · NGƯỜI KHẮC CHỮ THỨ HAI',
+    frames: [
+      {
+        speakerName: 'Người Dẫn Chuyện',
+        speakerRole: 'narrator',
+        textVi:
+          'Chín Mảnh Nhật Ký Thất Lạc đồng loạt bay lên quanh đại điện, hòa cùng linh quang thuần khiết không còn một vết Từ Bị Nguyền nào. Giữa ánh sáng ngọc lục bảo và vàng kim, lớp vảy hắc diện của Malakor dần nứt ra, để lộ hào quang ấm áp của Thầy Dạy Đầu Tiên.',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Những trang giấy của Rowan... chiếc đồng hồ của Lyra... và cả lời tự thú năm xưa của ta. Ngươi không chỉ đánh bại ta — ngươi đã lắng nghe trọn vẹn nỗi đau của cả ba vùng đất này.',
+        effect: 'none',
+      },
+      {
+        speakerName: 'Hiệp Sĩ Học Giả',
+        speakerRole: 'hero',
+        portraitUrl: ARTWORK.heroPortrait,
+        textVi:
+          'Ta không đập bỏ quá khứ, cũng không khóa kín tương lai. Hãy đặt móng vuốt của ngài cạnh mũi bút của ta, Malakor — chúng ta sẽ cùng khắc Bản Giao Ước Thứ Hai: dùng ngôn từ để thấu hiểu, chữa lành và nối nhịp giữa mọi trái tim!',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Rồng Cổ Ngữ Malakor',
+        speakerRole: 'boss',
+        portraitUrl: ARTWORK.bossDragon,
+        textVi:
+          'Hàng ngàn năm chờ đợi chỉ để nghe một câu trả lời như thế... Kể từ hôm nay, Lexiconia có hai Người Khắc Chữ. Đôi cánh ta sẽ dẫn đường cho ngươi vươn ra ngoài khơi Biển Vô Tự!',
+        effect: 'flash',
+      },
+      {
+        speakerName: 'Biên Niên Sử Lexiconia',
+        speakerRole: 'narrator',
+        textVi:
+          'Chúc mừng bạn đã khai mở Kết Cục Ẩn Chân Chính và nhận danh hiệu huyền thoại "Người Khắc Chữ Thứ Hai"! Biển Vô Tự (Hầm Ngục AI) đang mở rộng chân trời cho mọi câu chuyện bạn tự tay viết nên.',
+        effect: 'none',
+        isCredits: true,
+      },
+    ],
+  },
+
   ending_true: {
     id: 'ending_true',
     titleVi: 'Chân Lý Của Ngôn Ngữ Sống',
     chapterLabel: 'Kết Thúc Chính Thức · Khải Hoàn Lexiconia',
     backdropUrl: ARTWORK.citadelBackdrop,
     isEnding: true,
+    endingBadgeVi: 'TRUE ENDING',
+    endingHeadingVi: 'KẾT THÚC CHÍNH THỨC · KHẢI HOÀN LEXICONIA',
     frames: [
       {
         speakerName: 'Người Dẫn Chuyện',

@@ -42,6 +42,7 @@ interface ForgePanelProps<T extends ForgeableEquipment> {
   gems: GemItem[];
   gold: number;
   shards: number;
+  goldDiscountRate?: number;
   onUpdateEquipment: (updated: T) => void;
   onUpdateGems: (nextGems: GemItem[]) => void;
   onSpendResources: (goldCost: number, shardCost: number) => void;
@@ -98,11 +99,18 @@ export function ForgePanel<T extends ForgeableEquipment>({
   gems,
   gold,
   shards,
+  goldDiscountRate = 0,
   onUpdateEquipment,
   onUpdateGems,
   onSpendResources,
   onClose,
 }: ForgePanelProps<T>) {
+  const discountGold = (rawGold: number) =>
+    rawGold <= 0
+      ? 0
+      : goldDiscountRate > 0
+        ? Math.max(1, Math.round(rawGold * (1 - goldDiscountRate)))
+        : rawGold;
   const normalizedList = useMemo(
     () => equipments.map((e) => ensureForgeFields(e)),
     [equipments]
@@ -151,11 +159,15 @@ export function ForgePanel<T extends ForgeableEquipment>({
   const safeSocketIdx = Math.min(selectedSocketIdx, Math.max(0, sockets.length - 1));
   const currentSelectedSocketGem = sockets[safeSocketIdx] ?? null;
   const swapSocketCost = currentSelectedSocketGem
-    ? getUnsocketCost(currentSelectedSocketGem.tier)
+    ? discountGold(getUnsocketCost(currentSelectedSocketGem.tier))
     : 0;
   const lockedCount = affixes.filter((a) => a.locked).length;
   const hasUnlockedAffix = lockedCount < affixes.length;
-  const reforgeCost = getReforgeCost(affixes);
+  const rawReforgeCost = getReforgeCost(affixes);
+  const reforgeCost = {
+    gold: discountGold(rawReforgeCost.gold),
+    shards: rawReforgeCost.shards,
+  };
   const enoughGoldReforge = gold >= reforgeCost.gold;
   const enoughShardsReforge = shards >= reforgeCost.shards;
   const canAffordReforge = hasUnlockedAffix && enoughGoldReforge && enoughShardsReforge;
@@ -220,7 +232,9 @@ export function ForgePanel<T extends ForgeableEquipment>({
     if (!gems.some((g) => g.id === gem.id)) return;
 
     const currentInSlot = sockets[safeSocketIdx];
-    const swapCost = currentInSlot ? getUnsocketCost(currentInSlot.tier) : 0;
+    const swapCost = currentInSlot
+      ? discountGold(getUnsocketCost(currentInSlot.tier))
+      : 0;
     if (swapCost > 0 && gold < swapCost) {
       setNotice(
         `Cần ${swapCost} Vàng để tháo ${GEM_META[currentInSlot!.type].name} Cấp ${currentInSlot!.tier} khi thay ngọc ở Ổ #${safeSocketIdx + 1}.`
@@ -250,7 +264,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
   const handleUnsocketGem = (slotIdx: number) => {
     const current = sockets[slotIdx];
     if (!current) return;
-    const cost = getUnsocketCost(current.tier);
+    const cost = discountGold(getUnsocketCost(current.tier));
     if (gold < cost) {
       setNotice(
         `Cần ${cost} Vàng để tháo ${GEM_META[current.type].name} Cấp ${current.tier}.`
@@ -270,7 +284,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
   };
 
   const handleFuseGem = (type: GemType, tier: GemTier) => {
-    const cost = getFuseCost(tier);
+    const cost = discountGold(getFuseCost(tier));
     if (gold < cost) {
       setNotice(
         `Cần ${cost} Vàng để ghép 3 viên ${GEM_META[type].name} Cấp ${tier}.`
@@ -302,6 +316,11 @@ export function ForgePanel<T extends ForgeableEquipment>({
           </h2>
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
             Tinh luyện dòng phụ bằng Mảnh Cổ Ngữ và khảm ngọc cường hóa chỉ số chiến đấu.
+            {goldDiscountRate > 0 && (
+              <span className="ml-2 inline-block px-1.5 py-0.5 text-[11px] font-bold bg-amber-500/20 border border-amber-400/60 text-amber-300">
+                -{Math.round(goldDiscountRate * 100)}% Vàng Ông Thợ Rèn
+              </span>
+            )}
           </p>
         </div>
 
@@ -696,7 +715,9 @@ export function ForgePanel<T extends ForgeableEquipment>({
             <div className="space-y-2.5">
               {sockets.map((gem, idx) => {
                 const isSelected = safeSocketIdx === idx;
-                const unsocketCost = gem ? getUnsocketCost(gem.tier) : 0;
+                const unsocketCost = gem
+                  ? discountGold(getUnsocketCost(gem.tier))
+                  : 0;
                 const canAffordUnsocket = gold >= unsocketCost;
                 const gemMeta = gem ? GEM_META[gem.type] : null;
                 const gemStatMeta = gemMeta ? AFFIX_META[gemMeta.stat] : null;
@@ -791,7 +812,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
                   const meta = GEM_META[group.type];
                   const statMeta = AFFIX_META[meta.stat];
                   const canFuse = group.count >= 3 && group.tier < 5;
-                  const fuseCost = getFuseCost(group.tier);
+                  const fuseCost = discountGold(getFuseCost(group.tier));
                   const canAffordSwap = gold >= swapSocketCost;
                   const canAffordFuse = gold >= fuseCost;
 

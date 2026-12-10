@@ -22,16 +22,34 @@ export type Rarity = GearRarity;
 
 export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
+export type EndingId = 'light' | 'order' | 'secret';
+
+export type SecretCutsceneId =
+  | 'secret_meadow'
+  | 'secret_clockwork'
+  | 'secret_citadel';
+
+export type EndingCutsceneId =
+  | 'ending_light'
+  | 'ending_order'
+  | 'ending_secret';
+
 export type CutsceneId =
   | 'opening'
   | 'enter_meadow'
   | 'pre_boss_meadow'
   | 'post_boss_meadow'
+  | 'secret_meadow'
   | 'enter_clockwork'
   | 'pre_boss_clockwork'
   | 'post_boss_clockwork'
+  | 'secret_clockwork'
   | 'enter_citadel'
   | 'pre_boss_citadel'
+  | 'secret_citadel'
+  | 'ending_light'
+  | 'ending_order'
+  | 'ending_secret'
   | 'ending_true';
 
 export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
@@ -505,6 +523,10 @@ export interface HeroSaveState {
   gearLoadouts?: Record<string, { nameVi: string; equipped: HeroSaveState['equipped'] }>;
   learningActivity?: Record<string, DailyLearningActivity>;
   seenCutscenes?: CutsceneId[];
+  collectedDiaryIds?: string[];
+  unlockedEndings?: EndingId[];
+  activeTitle?: string | null;
+  unwrittenIslandsCleared?: number;
 }
 
 export interface WritingEvalResult {

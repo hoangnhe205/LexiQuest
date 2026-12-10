@@ -28,6 +28,8 @@ import type {
 
 interface CustomDungeonModalProps {
   clearedStageIds: string[];
+  hasCompletedStory?: boolean;
+  unwrittenIslandsCleared?: number;
   onStartEncounter: (encounter: EncounterNode) => void;
   onClose: () => void;
 }
@@ -231,6 +233,8 @@ export function buildCustomDungeonEncounter(deck: CustomDungeonDeck): EncounterN
 
 export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   clearedStageIds,
+  hasCompletedStory = false,
+  unwrittenIslandsCleared = 0,
   onStartEncounter,
   onClose,
 }) => {
@@ -392,6 +396,32 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Post-Story Lore Banner: The Unwritten Sea */}
+        {hasCompletedStory && (
+          <div className="p-4 bg-gradient-to-r from-[#121b30] via-[#15243b] to-[#12262e] border-2 border-cyan-400/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-[0_0_24px_rgba(34,211,238,0.16)]">
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-cyan-500/20 border border-cyan-400/60 text-cyan-200 font-pixel text-[10px]">
+                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                <span>NGOẠI TRUYỆN · HẬU CHIẾN LEXICONIA</span>
+              </div>
+              <h3 className="font-pixel text-xs sm:text-sm text-cyan-200">
+                Ngoại Truyện: Biển Vô Tự (The Unwritten Sea)
+              </h3>
+              <p className="text-xs text-slate-200 leading-relaxed">
+                Sau khi Bản Giao Ước Câm Lặng khép lại, hải trình của Hiệp Sĩ Học Giả vươn ra Biển Vô Tự — nơi mỗi chủ đề hay đoạn văn bạn mang tới sẽ kết tinh thành một hòn đảo ngôn ngữ hoàn toàn mới.
+              </p>
+            </div>
+            <div className="px-3.5 py-2.5 bg-[#0e1526] border-2 border-cyan-400/60 text-center shrink-0">
+              <div className="text-[10px] uppercase tracking-wider text-cyan-300/90 font-semibold">
+                Hòn đảo đã khai phá
+              </div>
+              <div className="font-pixel text-lg sm:text-xl text-amber-300 font-mono-num">
+                {unwrittenIslandsCleared}
+              </div>
+            </div>
+          </div>
+        )}
 
         {notice && (
           <div

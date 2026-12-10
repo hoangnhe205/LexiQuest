@@ -31,9 +31,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { ARTWORK, CHAPTERS, GEAR_CATALOG } from '../data/gameData';
+import type { LoreDiaryEntry } from '../data/loreDiaries';
 import type {
   AttackStance,
   Challenge,
+  CutsceneId,
   DefenseKind,
   EncounterNode,
   GearItem,
@@ -143,6 +145,10 @@ interface BattleArenaProps {
   initialHeroHp?: number;
   droppedGem?: { labelVi: string } | null;
   summonTicketReward?: { count: number; reasonVi: string } | null;
+  droppedDiary?: {
+    diary: LoreDiaryEntry;
+    unlockedSecretCutsceneId: CutsceneId | null;
+  } | null;
   onComplete: (payload: BattleCompletionPayload) => void;
   onAdvanceTowerFloor?: (
     nextFloor: number,
@@ -192,6 +198,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   initialHeroHp,
   droppedGem = null,
   summonTicketReward = null,
+  droppedDiary = null,
   onComplete,
   onAdvanceTowerFloor,
   onEquipItemImmediately,
@@ -4529,6 +4536,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <span className="text-[11px] text-amber-300 font-mono-num shrink-0">
                   Dùng tại Đài Gacha
                 </span>
+              </div>
+            )}
+
+            {outcome.victory && droppedDiary && (
+              <div className="p-3.5 bg-violet-950/60 border-2 border-violet-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm text-violet-100 shadow-[0_0_18px_rgba(167,139,250,0.25)]">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <BookOpen className="w-4 h-4 text-violet-300 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-bold text-violet-200">
+                      Nhặt được Mảnh Nhật Ký Thất Lạc: &ldquo;{droppedDiary.diary.titleVi}&rdquo;
+                    </div>
+                    <div className="text-[11px] text-violet-300/90">
+                      {droppedDiary.diary.authorVi} · Đọc song ngữ tại Thư Viện Ký Ức
+                    </div>
+                  </div>
+                </div>
+                {droppedDiary.unlockedSecretCutsceneId ? (
+                  <span className="px-2 py-1 bg-amber-500/20 border border-amber-400 text-amber-300 font-pixel text-[10px] font-bold whitespace-nowrap shrink-0">
+                    ★ Mở khóa Ký Ức Ẩn!
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-violet-300 font-mono-num whitespace-nowrap shrink-0">
+                    Mảnh #{droppedDiary.diary.order}/3
+                  </span>
+                )}
               </div>
             )}
 

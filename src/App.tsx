@@ -15,6 +15,7 @@ import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { DailyDungeonView } from './components/DailyDungeonView';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
+import { EndingChoiceModal } from './components/EndingChoiceModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GachaAltarModal } from './components/GachaAltarModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
@@ -27,7 +28,10 @@ import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
 import { createGem, ensureForgeFields } from './utils/forgeSystem';
 import { GEM_META, type GemItem, type GemType } from './types/forge';
-import { useBattleRewards } from './hooks/useBattleRewards';
+import {
+  useBattleRewards,
+  type BattleDiaryDropResult,
+} from './hooks/useBattleRewards';
 import { useForgeActions } from './hooks/useForgeActions';
 import { usePwaInstall } from './hooks/usePwaInstall';
 import {
@@ -44,6 +48,7 @@ import {
   getPreBossCutsceneId,
 } from './data/cutscenes';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
+import { ENDING_CHOICES, hasCompletedMainStory } from './data/loreDiaries';
 import type {
   BlitzCompletionPayload,
   BlitzRewardOutcome,
@@ -51,6 +56,7 @@ import type {
   CompanionId,
   CutsceneId,
   EncounterNode,
+  EndingId,
   GameView,
   HeroClassId,
   HeroSaveState,
@@ -140,6 +146,18 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     gearLoadouts: parsed?.gearLoadouts,
     learningActivity: parsed?.learningActivity ?? {},
     seenCutscenes: Array.isArray(parsed?.seenCutscenes) ? parsed.seenCutscenes : [],
+    collectedDiaryIds: Array.isArray(parsed?.collectedDiaryIds)
+      ? parsed.collectedDiaryIds
+      : [],
+    unlockedEndings: Array.isArray(parsed?.unlockedEndings)
+      ? parsed.unlockedEndings
+      : [],
+    activeTitle: typeof parsed?.activeTitle === 'string' ? parsed.activeTitle : null,
+    unwrittenIslandsCleared:
+      typeof parsed?.unwrittenIslandsCleared === 'number' &&
+      Number.isFinite(parsed.unwrittenIslandsCleared)
+        ? Math.max(0, Math.floor(parsed.unwrittenIslandsCleared))
+        : 0,
     summonTickets:
       typeof parsed?.summonTickets === 'number' && Number.isFinite(parsed.summonTickets)
         ? Math.max(0, Math.floor(parsed.summonTickets))
@@ -200,6 +218,9 @@ export default function App() {
     count: number;
     reasonVi: string;
   } | null>(null);
+  const [lastBattleDiaryDrop, setLastBattleDiaryDrop] =
+    useState<BattleDiaryDropResult | null>(null);
+  const [endingChoiceOpen, setEndingChoiceOpen] = useState(false);
   const [hasSavedProgress, setHasSavedProgress] = useState<boolean>(
     initial.hasSaved &&
       (initial.hero.clearedNodeIds.length > 0 ||
@@ -358,6 +379,7 @@ export default function App() {
     }
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
     setTowerStartHp(undefined);
     const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -396,6 +418,7 @@ export default function App() {
 
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
     setTowerStartHp(carriedHp);
     const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -417,6 +440,7 @@ export default function App() {
     setPendingTowerEvent(null);
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
     setTowerStartHp(res.finalHp);
     const towerNode = buildTowerEncounter(res.nextFloor, ENCOUNTERS);
     setActiveEncounter(towerNode);
@@ -430,6 +454,7 @@ export default function App() {
     setLastWorldBossNotice(null);
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
     setTowerStartHp(undefined);
     const bossNode = buildWorldBossEncounter(ENCOUNTERS);
     setActiveEncounter(bossNode);
@@ -813,6 +838,7 @@ export default function App() {
     playClick();
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
@@ -872,17 +898,45 @@ export default function App() {
     setLastDailyDungeonNotice,
     setLastBattleGemDrop,
     setLastBattleTicketReward,
+    setLastBattleDiaryDrop,
     setGemDropToast,
   });
 
   const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
     handleBattleComplete(payload);
     if (payload.victory) {
+      if (payload.encounter.id === 'citadel-stage-36') {
+        setEndingChoiceOpen(true);
+        return;
+      }
       const postBossId = getPostBossCutsceneId(payload.encounter.id);
       if (postBossId) {
         triggerCutsceneOnce(postBossId);
       }
     }
+  };
+
+  const handleSelectEnding = (endingId: EndingId) => {
+    const meta = ENDING_CHOICES[endingId];
+    setEndingChoiceOpen(false);
+    seenCutscenesRef.current.add(meta.cutsceneId);
+    setHero((prev) => {
+      const prevEndings = prev.unlockedEndings ?? [];
+      const nextEndings = prevEndings.includes(endingId)
+        ? prevEndings
+        : [...prevEndings, endingId];
+      const prevSeen = prev.seenCutscenes ?? [];
+      const nextSeen = prevSeen.includes(meta.cutsceneId)
+        ? prevSeen
+        : [...prevSeen, meta.cutsceneId];
+      return {
+        ...prev,
+        unlockedEndings: nextEndings,
+        activeTitle: meta.heroTitleVi,
+        seenCutscenes: nextSeen,
+      };
+    });
+    setActiveCutscene({ id: meta.cutsceneId });
   };
 
   const {
@@ -904,6 +958,9 @@ export default function App() {
     setSelectedChapter('meadow');
     setActiveEncounter(null);
     setLastBattleGemDrop(null);
+    setLastBattleTicketReward(null);
+    setLastBattleDiaryDrop(null);
+    setEndingChoiceOpen(false);
     setTowerStartHp(undefined);
     setView('MAP');
     triggerCutsceneOnce('opening');
@@ -1121,6 +1178,7 @@ export default function App() {
             initialHeroHp={towerStartHp}
             droppedGem={lastBattleGemDrop}
             summonTicketReward={lastBattleTicketReward}
+            droppedDiary={lastBattleDiaryDrop}
             onComplete={handleBattleCompleteWithCutscene}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
@@ -1372,6 +1430,8 @@ export default function App() {
       {customDungeonModalOpen && (
         <CustomDungeonModal
           clearedStageIds={customClearedIds}
+          hasCompletedStory={hasCompletedMainStory(hero)}
+          unwrittenIslandsCleared={hero.unwrittenIslandsCleared ?? 0}
           onStartEncounter={startEncounter}
           onClose={() => setCustomDungeonModalOpen(false)}
         />
@@ -1451,8 +1511,17 @@ export default function App() {
       {memoryLibraryOpen && (
         <MemoryLibraryModal
           seenCutscenes={hero.seenCutscenes ?? []}
+          collectedDiaryIds={hero.collectedDiaryIds ?? []}
+          unlockedEndings={hero.unlockedEndings ?? []}
           onWatchCutscene={handleReplayCutscene}
           onClose={() => setMemoryLibraryOpen(false)}
+        />
+      )}
+
+      {endingChoiceOpen && (
+        <EndingChoiceModal
+          hero={hero}
+          onSelectEnding={handleSelectEnding}
         />
       )}
 

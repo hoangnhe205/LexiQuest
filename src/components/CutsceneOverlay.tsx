@@ -238,12 +238,14 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
               <div className="animate-cutscene-credits text-center space-y-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/15 border border-amber-400/60 text-amber-300 font-pixel text-[11px] sm:text-xs">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>LEXIQUEST — BẢN GIAO ƯỚC CÂM LẶNG</span>
+                  <span>
+                    {cutscene.endingBadgeVi ?? 'LEXIQUEST — BẢN GIAO ƯỚC CÂM LẶNG'}
+                  </span>
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 </div>
 
                 <h3 className="font-pixel text-base sm:text-xl text-white">
-                  KẾT THÚC CHÍNH THỨC · KHẢI HOÀN LEXICONIA
+                  {cutscene.endingHeadingVi ?? cutscene.titleVi.toUpperCase()}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">

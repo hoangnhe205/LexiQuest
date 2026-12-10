@@ -1,7 +1,12 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { BattleCompletionPayload } from '../components/BattleArena';
+import {
+  getUnlockedSecretCutscenes,
+  pickNextDiaryDrop,
+  type LoreDiaryEntry,
+} from '../data/loreDiaries';
 import type { GemItem } from '../types/forge';
-import type { HeroSaveState } from '../types/game';
+import type { CutsceneId, HeroSaveState } from '../types/game';
 import { getSavedPlayerName, submitWorldBossDamage } from '../utils/community';
 import {
   buildLoadoutSnapshot,
@@ -21,9 +26,14 @@ export interface BattleGemDropResult {
   labelVi: string;
 }
 
+export interface BattleDiaryDropResult {
+  diary: LoreDiaryEntry;
+  unlockedSecretCutsceneId: CutsceneId | null;
+}
+
 /**
- * Pure state transition helper: cập nhật XP/level, trang bị rớt, ngọc, lexicon,
- * cursedQueue, telemetry và tiến độ Tháp Vô Tận sau khi kết thúc trận đấu.
+ * Pure state transition helper: cập nhật XP/level, trang bị rớt, ngọc, mảnh nhật ký,
+ * lexicon, cursedQueue, telemetry, Biển Vô Tự và tiến độ Tháp Vô Tận sau trận đấu.
  */
 export function applyBattleRewardsToHero(
   prev: HeroSaveState,
@@ -34,6 +44,7 @@ export function applyBattleRewardsToHero(
   leveledUp: boolean;
   summonTicketGained: number;
   summonTicketReasonVi: string | null;
+  diaryDrop: BattleDiaryDropResult | null;
 } {
   const isTowerBattle = payload.encounter.id.startsWith('tower_floor_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
@@ -282,6 +293,58 @@ export function applyBattleRewardsToHero(
       ? 'Hoàn thành Hầm Ngục Ngày'
       : null;
 
+  const isCustomAiDungeon =
+    payload.encounter.id.startsWith('custom_dungeon_') ||
+    Boolean(payload.encounter.isAiGenerated);
+
+  const isMainCampaignBattle =
+    !isTutorialBattle &&
+    !isTowerBattle &&
+    !isWorldBossBattle &&
+    !isDailyDungeon &&
+    !isCustomAiDungeon &&
+    payload.encounter.kind !== 'shadow_mimic';
+
+  const prevCollectedDiaryIds = prev.collectedDiaryIds ?? [];
+  const prevSeenCutscenes = prev.seenCutscenes ?? [];
+  let nextCollectedDiaryIds = prevCollectedDiaryIds;
+  let nextSeenCutscenes = prevSeenCutscenes;
+  let diaryDrop: BattleDiaryDropResult | null = null;
+
+  if (
+    payload.victory &&
+    isMainCampaignBattle &&
+    (payload.encounter.kind === 'elite' || payload.encounter.kind === 'boss')
+  ) {
+    const nextDiary = pickNextDiaryDrop(
+      payload.encounter.chapterId,
+      prevCollectedDiaryIds
+    );
+    if (nextDiary) {
+      nextCollectedDiaryIds = [...prevCollectedDiaryIds, nextDiary.id];
+      const prevSecrets = new Set(
+        getUnlockedSecretCutscenes(prevCollectedDiaryIds)
+      );
+      const nextSecrets = getUnlockedSecretCutscenes(nextCollectedDiaryIds);
+      const newlyUnlockedSecret =
+        nextSecrets.find((id) => !prevSecrets.has(id)) ?? null;
+
+      if (newlyUnlockedSecret && !nextSeenCutscenes.includes(newlyUnlockedSecret)) {
+        nextSeenCutscenes = [...nextSeenCutscenes, newlyUnlockedSecret];
+      }
+
+      diaryDrop = {
+        diary: nextDiary,
+        unlockedSecretCutsceneId: newlyUnlockedSecret,
+      };
+    }
+  }
+
+  const nextUnwrittenIslandsCleared =
+    payload.victory && isCustomAiDungeon
+      ? (prev.unwrittenIslandsCleared ?? 0) + 1
+      : (prev.unwrittenIslandsCleared ?? 0);
+
   const nextHero: HeroSaveState = {
     ...prev,
     level: nextLevel,
@@ -300,6 +363,9 @@ export function applyBattleRewardsToHero(
     telemetry: nextTelemetry,
     dailyDungeonState: nextDailyDungeonState,
     learningActivity: nextLearningActivity,
+    collectedDiaryIds: nextCollectedDiaryIds,
+    seenCutscenes: nextSeenCutscenes,
+    unwrittenIslandsCleared: nextUnwrittenIslandsCleared,
     towerBestFloor:
       payload.victory && isTowerBattle
         ? Math.max(prev.towerBestFloor ?? 0, floorNum)
@@ -313,7 +379,13 @@ export function applyBattleRewardsToHero(
       isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
   };
 
-  return { nextHero, leveledUp, summonTicketGained, summonTicketReasonVi };
+  return {
+    nextHero,
+    leveledUp,
+    summonTicketGained,
+    summonTicketReasonVi,
+    diaryDrop,
+  };
 }
 
 interface UseBattleRewardsParams {
@@ -328,6 +400,9 @@ interface UseBattleRewardsParams {
   setLastBattleTicketReward?: Dispatch<
     SetStateAction<{ count: number; reasonVi: string } | null>
   >;
+  setLastBattleDiaryDrop?: Dispatch<
+    SetStateAction<BattleDiaryDropResult | null>
+  >;
   setGemDropToast: Dispatch<SetStateAction<string | null>>;
 }
 
@@ -341,6 +416,7 @@ export function useBattleRewards({
   setLastDailyDungeonNotice,
   setLastBattleGemDrop,
   setLastBattleTicketReward,
+  setLastBattleDiaryDrop,
   setGemDropToast,
 }: UseBattleRewardsParams) {
   const handleBattleComplete = (payload: BattleCompletionPayload) => {
@@ -470,9 +546,53 @@ export function useBattleRewards({
         ? { count: 1, reasonVi: 'Hoàn thành Hầm Ngục Ngày' }
         : null;
 
+    const isCustomAiDungeon =
+      payload.encounter.id.startsWith('custom_dungeon_') ||
+      Boolean(payload.encounter.isAiGenerated);
+    const isMainCampaignBattle =
+      payload.encounter.kind !== 'tutorial' &&
+      !isTowerBattle &&
+      !payload.encounter.id.startsWith('world_boss_') &&
+      !isDailyDungeon &&
+      !isCustomAiDungeon &&
+      payload.encounter.kind !== 'shadow_mimic';
+
+    let previewDiaryDrop: BattleDiaryDropResult | null = null;
+    if (
+      payload.victory &&
+      isMainCampaignBattle &&
+      (payload.encounter.kind === 'elite' || payload.encounter.kind === 'boss')
+    ) {
+      const prevDiaryIds = hero.collectedDiaryIds ?? [];
+      const nextDiary = pickNextDiaryDrop(
+        payload.encounter.chapterId,
+        prevDiaryIds
+      );
+      if (nextDiary) {
+        const nextDiaryIds = [...prevDiaryIds, nextDiary.id];
+        const prevSecrets = new Set(getUnlockedSecretCutscenes(prevDiaryIds));
+        const nextSecrets = getUnlockedSecretCutscenes(nextDiaryIds);
+        const unlockedSecretCutsceneId =
+          nextSecrets.find((id) => !prevSecrets.has(id)) ?? null;
+        previewDiaryDrop = {
+          diary: nextDiary,
+          unlockedSecretCutsceneId,
+        };
+      }
+    }
+
     setLastBattleGemDrop(gemDrop ? { labelVi: gemDrop.labelVi } : null);
     setLastBattleTicketReward?.(ticketRewardInfo);
-    if (ticketRewardInfo && gemDrop) {
+    setLastBattleDiaryDrop?.(previewDiaryDrop);
+    if (previewDiaryDrop?.unlockedSecretCutsceneId) {
+      setGemDropToast(
+        `Đủ 3/3 Nhật Ký! Mở khóa Ký Ức Ẩn mới trong Thư Viện Ký Ức!`
+      );
+    } else if (previewDiaryDrop) {
+      setGemDropToast(
+        `Nhặt được Mảnh Nhật Ký: "${previewDiaryDrop.diary.titleVi}"!`
+      );
+    } else if (ticketRewardInfo && gemDrop) {
       setGemDropToast(
         `+${ticketRewardInfo.count} Cuộn Triệu Hồi (${ticketRewardInfo.reasonVi}) & Ngọc ${gemDrop.labelVi}!`
       );

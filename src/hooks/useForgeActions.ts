@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
+import { applyBlacksmithDiscount } from '../data/loreDiaries';
 import type { GemItem } from '../types/forge';
 import type { GearItem, GearSlot, HeroSaveState } from '../types/game';
 import { ensureForgeFields } from '../utils/forgeSystem';
@@ -38,14 +39,15 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
     setHero((prev) => {
       const target = prev.inventory.find((g) => g.id === itemId);
       if (!target || target.upgradeLevel >= 5) return prev;
-      const cost = getUpgradeCost(target);
-      if (prev.gold < cost.gold || prev.runeShards < cost.shards) return prev;
+      const rawCost = getUpgradeCost(target);
+      const goldCost = applyBlacksmithDiscount(rawCost.gold, prev);
+      if (prev.gold < goldCost || prev.runeShards < rawCost.shards) return prev;
 
       playForgeSuccess();
       return {
         ...prev,
-        gold: prev.gold - cost.gold,
-        runeShards: prev.runeShards - cost.shards,
+        gold: prev.gold - goldCost,
+        runeShards: prev.runeShards - rawCost.shards,
         inventory: prev.inventory.map((g) =>
           g.id === itemId ? { ...g, upgradeLevel: g.upgradeLevel + 1 } : g
         ),
@@ -54,9 +56,10 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
   };
 
   const handleCraftBlueprint = (blueprint: GearItem) => {
-    const goldCost = blueprint.craftCostGold ?? 150;
+    const rawGoldCost = blueprint.craftCostGold ?? 150;
     const shardCost = blueprint.craftCostShards ?? 5;
     setHero((prev) => {
+      const goldCost = applyBlacksmithDiscount(rawGoldCost, prev);
       if (prev.gold < goldCost || prev.runeShards < shardCost) return prev;
       if (prev.inventory.some((g) => g.id === blueprint.id)) return prev;
 

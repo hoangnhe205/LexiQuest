@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Award,
+  BookOpen,
   Calendar,
   Camera,
   Cloud,
@@ -9,6 +10,7 @@ import {
   Crown,
   Film,
   Flame,
+  Hammer,
   MessageSquare,
   ScrollText,
   Skull,
@@ -19,6 +21,16 @@ import {
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import { CUTSCENE_ORDER } from '../data/cutscenes';
+import {
+  ENDING_CHOICES,
+  getStoryProgressStage,
+  getTownNpcDialogue,
+  getUnlockedSecretCutscenes,
+  hasBlacksmithVoiceDiscount,
+  LORE_DIARIES,
+  TOWN_NPC_DIALOGUES,
+  type TownNpcId,
+} from '../data/loreDiaries';
 import { getArenaRank, getCurrentWeekInfo } from '../utils/community';
 import {
   ACHIEVEMENTS,
@@ -89,12 +101,29 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const activePet = hero.companionId ? COMPANIONS[hero.companionId] : null;
   const equippedTitle = getEquippedTitle(hero);
   const claimedAchCount = hero.claimedAchievementIds?.length ?? 0;
+  const collectedDiaryCount = new Set(hero.collectedDiaryIds ?? []).size;
+  const unlockedSecretCutscenes = getUnlockedSecretCutscenes(
+    hero.collectedDiaryIds ?? []
+  );
+  const unlockedEndingCutscenes = (hero.unlockedEndings ?? []).map(
+    (id) => ENDING_CHOICES[id].cutsceneId
+  );
+  const allUnlockedCutscenes = new Set([
+    ...(hero.seenCutscenes ?? []),
+    ...unlockedSecretCutscenes,
+    ...unlockedEndingCutscenes,
+  ]);
   const unlockedCutsceneCount = CUTSCENE_ORDER.filter((id) =>
-    (hero.seenCutscenes ?? []).includes(id)
+    allUnlockedCutscenes.has(id)
   ).length;
   const summonTickets = hero.summonTickets ?? 0;
   const gachaPityCount = hero.gachaPityCount ?? 0;
   const ownedGachaCompanions = hero.ownedCompanions?.length ?? 0;
+  const [activeNpcId, setActiveNpcId] = useState<TownNpcId>('blacksmith');
+  const storyStage = getStoryProgressStage(hero);
+  const blacksmithDiscountActive = hasBlacksmithVoiceDiscount(hero);
+  const activeNpcDef = TOWN_NPC_DIALOGUES[activeNpcId];
+  const activeNpcDialogue = getTownNpcDialogue(activeNpcId, hero);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -105,6 +134,11 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <h1 className="font-pixel text-xl sm:text-2xl text-amber-400">
               Đại Sảnh Thị Trấn LexiQuest
             </h1>
+            {hero.activeTitle && (
+              <span className="font-pixel text-xs px-2.5 py-0.5 bg-emerald-950/75 border border-emerald-400 text-emerald-300">
+                ★ {hero.activeTitle}
+              </span>
+            )}
             {equippedTitle && (
               <span
                 className="font-pixel text-xs px-2.5 py-0.5 bg-[#181e30] border"
@@ -523,6 +557,103 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
         </button>
       </div>
+
+      {/* Town NPC Dialogue Corner */}
+      <section className="pixel-panel p-4 sm:p-5 border-amber-400/50 bg-[#151a2b] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#2c3654] pb-3">
+          <div className="space-y-0.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-pixel text-xs sm:text-sm text-amber-300">
+                Trò Chuyện NPC Thị Trấn
+              </h2>
+              <span className="px-2 py-0.5 text-[10px] font-mono-num bg-[#121624] border border-[#343e5c] text-slate-300">
+                Tiến trình cốt truyện: Giai đoạn {storyStage}/3
+              </span>
+              {blacksmithDiscountActive && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-emerald-950/80 border border-emerald-400/70 text-emerald-300">
+                  <Hammer className="w-3 h-3" aria-hidden="true" />
+                  -15% Vàng Lò Rèn
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-400">
+              Lời thoại của cư dân Lexiconia thay đổi theo số chương bạn đã giải phóng.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveNpcId('blacksmith')}
+              className={`pixel-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                activeNpcId === 'blacksmith'
+                  ? 'bg-amber-500 text-[#121624] border-amber-300'
+                  : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+              }`}
+            >
+              <Hammer className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Ông Thợ Rèn</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveNpcId('archivist')}
+              className={`pixel-btn px-3 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+                activeNpcId === 'archivist'
+                  ? 'bg-violet-500 text-white border-violet-300'
+                  : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Thủ Thư Lưu Đày</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 bg-[#121624] border-2 border-[#343e5c] flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+          <div className="space-y-2 min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="font-pixel text-xs sm:text-sm"
+                style={{ color: activeNpcDef.accentColor }}
+              >
+                {activeNpcDef.nameVi}
+              </span>
+              <span className="text-[11px] text-slate-400">
+                · {activeNpcDef.roleVi}
+              </span>
+              <span className="px-2 py-0.5 text-[10px] font-mono-num bg-[#1c2236] border border-[#343e5c] text-slate-300">
+                {activeNpcDialogue.stageLabelVi}
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed italic">
+              &ldquo;{activeNpcDialogue.lineVi}&rdquo;
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+              <span
+                className={
+                  activeNpcId === 'blacksmith' && blacksmithDiscountActive
+                    ? 'text-emerald-300 font-semibold'
+                    : 'text-slate-400'
+                }
+              >
+                {activeNpcDialogue.hintVi}
+              </span>
+            </div>
+          </div>
+
+          {activeNpcId === 'archivist' && (
+            <button
+              type="button"
+              onClick={onOpenMemoryLibrary}
+              className="pixel-btn px-3.5 py-2 bg-violet-600 hover:bg-violet-500 border-violet-400/60 text-white text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer self-start"
+            >
+              Đọc Nhật Ký ({collectedDiaryCount}/{LORE_DIARIES.length}) →
+            </button>
+          )}
+        </div>
+      </section>
 
       {/* Bottom Utility Bars: Memory Library & Cloud Sync */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

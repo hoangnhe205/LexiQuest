@@ -18,6 +18,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { ARTWORK, GEAR_CATALOG } from '../data/gameData';
+import {
+  applyBlacksmithDiscount,
+  BLACKSMITH_DISCOUNT_RATE,
+  hasBlacksmithVoiceDiscount,
+} from '../data/loreDiaries';
 import type {
   GearItem,
   GearSlot,
@@ -148,6 +153,7 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
   const spentSkillPoints = getSpentSkillPoints(hero);
   const totalSkillPoints = getTotalSkillPoints(hero);
   const gemCount = hero.gems?.length ?? 0;
+  const hasBlacksmithDiscount = hasBlacksmithVoiceDiscount(hero);
 
   const inventoryById = useMemo(
     () => new Map(hero.inventory.map((item) => [item.id, item])),
@@ -186,6 +192,14 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
             Mặc đủ 2 hoặc 4 món cùng bộ để kích hoạt Set Bonus, tẩy dòng & khảm ngọc cường hóa, và cộng điểm vào Cây Kỹ Năng.
           </p>
+          {hasBlacksmithDiscount && (
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-950/70 border border-amber-400/70 text-amber-300 text-[11px] sm:text-xs font-semibold">
+              <Hammer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>
+                Giọng Nói Ông Thợ Rèn Borin: Đang giảm 15% chi phí Vàng tại Lò Rèn!
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2 text-xs sm:text-sm font-mono-num shrink-0">
@@ -310,6 +324,7 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           gems={hero.gems ?? []}
           gold={hero.gold}
           shards={hero.runeShards}
+          goldDiscountRate={hasBlacksmithDiscount ? BLACKSMITH_DISCOUNT_RATE : 0}
           onUpdateEquipment={onUpdateGearItem}
           onUpdateGems={onUpdateGems}
           onSpendResources={onSpendForgeResources}
@@ -942,7 +957,11 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                     const statDelta = isEquipped
                       ? null
                       : computeEquipStatDelta(hero, item, stats);
-                    const cost = getUpgradeCost(item);
+                    const rawCost = getUpgradeCost(item);
+                    const cost = {
+                      gold: applyBlacksmithDiscount(rawCost.gold, hasBlacksmithDiscount),
+                      shards: rawCost.shards,
+                    };
                     const canUpgrade =
                       item.upgradeLevel < 5 &&
                       hero.gold >= cost.gold &&
@@ -1143,7 +1162,11 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
 
                 <div className="space-y-3">
                   {craftableBlueprints.map((bp) => {
-                    const goldCost = bp.craftCostGold ?? 150;
+                    const rawGoldCost = bp.craftCostGold ?? 150;
+                    const goldCost = applyBlacksmithDiscount(
+                      rawGoldCost,
+                      hasBlacksmithDiscount
+                    );
                     const shardCost = bp.craftCostShards ?? 5;
                     const canCraft =
                       hero.gold >= goldCost && hero.runeShards >= shardCost;
