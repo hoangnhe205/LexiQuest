@@ -45,6 +45,7 @@ export interface PvpGhostSnapshot {
   def?: number;
   weaponNameVi?: string | null;
   equippedBadgeIds?: string[];
+  auraId?: 'none' | 'meadow_bloom' | 'clockwork_chrono' | 'obsidian_storm' | 'mythic_gold';
 }
 
 export interface PvpRegisterInput {
@@ -254,6 +255,16 @@ function sanitizePvpSnapshot(raw: unknown): PvpGhostSnapshot {
     if (badges.length > 0) {
       snap.equippedBadgeIds = badges;
     }
+  }
+  const allowedAuras = new Set([
+    'none',
+    'meadow_bloom',
+    'clockwork_chrono',
+    'obsidian_storm',
+    'mythic_gold',
+  ]);
+  if (typeof obj.auraId === 'string' && allowedAuras.has(obj.auraId)) {
+    snap.auraId = obj.auraId as PvpGhostSnapshot['auraId'];
   }
   return snap;
 }

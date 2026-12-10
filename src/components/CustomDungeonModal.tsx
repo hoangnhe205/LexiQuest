@@ -1,15 +1,18 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
+  Camera,
   CheckCircle2,
   Clock,
   Coins,
   Compass,
+  FileSpreadsheet,
   FileText,
   Flame,
   Globe2,
   Heart,
+  Image as ImageIcon,
   Loader2,
   Play,
   Search,
@@ -18,6 +21,7 @@ import {
   Sparkles,
   Swords,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import type {
@@ -33,6 +37,11 @@ import type {
   WritingChallenge,
 } from '../types/game';
 import { getSavedPlayerName } from '../utils/community';
+import {
+  compressImageToBase64,
+  parseVocabImport,
+  type CompressedImageResult,
+} from '../utils/vocabImporter';
 
 interface CustomDungeonModalProps {
   clearedStageIds: string[];
@@ -267,6 +276,28 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Chế độ 3: Chụp / Tải Ảnh Sách OCR (Gemini Vision)
+  const [compressedImage, setCompressedImage] =
+    useState<CompressedImageResult | null>(null);
+  const [imageFileName, setImageFileName] = useState<string>('');
+  const [imageCompressing, setImageCompressing] = useState(false);
+  const [focusNote, setFocusNote] = useState('');
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Chế độ 4: Nhập CSV / Anki / Quizlet
+  const [csvRawText, setCsvRawText] = useState('');
+  const [csvTitle, setCsvTitle] = useState('');
+  const [csvFileName, setCsvFileName] = useState('');
+  const csvFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const csvPreview = useMemo(
+    () =>
+      csvRawText.trim().length > 0
+        ? parseVocabImport(csvRawText, csvTitle, difficulty)
+        : null,
+    [csvRawText, csvTitle, difficulty]
+  );
+
   // Chợ Hầm Ngục Cộng Đồng
   const [communityDungeons, setCommunityDungeons] = useState<CommunityDungeonRecord[]>([]);
   const [communityLoading, setCommunityLoading] = useState(false);
@@ -443,8 +474,163 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
   const currentInput = mode === 'topic' ? topicInput : textInput;
 
+  const handleSelectBookImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    setImageCompressing(true);
+    try {
+      const compressed = await compressImageToBase64(file, 1280, 0.8);
+      if (compressed.imageBase64.length > 3 * 1024 * 1024) {
+        const smaller = await compressImageToBase64(file, 960, 0.65);
+        setCompressedImage(smaller);
+      } else {
+        setCompressedImage(compressed);
+      }
+      setImageFileName(file.name);
+    } catch (err: unknown) {
+      setCompressedImage(null);
+      setImageFileName('');
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không thể đọc hoặc nén hình ảnh đã chọn.'
+      );
+    } finally {
+      setImageCompressing(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSelectCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const text = await file.text();
+      setCsvRawText(text);
+      setCsvFileName(file.name);
+      if (!csvTitle.trim()) {
+        const baseName = file.name.replace(/\.(csv|tsv|txt)$/i, '').trim();
+        if (baseName) setCsvTitle(baseName.slice(0, 80));
+      }
+    } catch {
+      setError('Không thể đọc tệp CSV/TXT/TSV đã chọn.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const handleSummonDungeon = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+    setNotice(null);
+
+    if (mode === 'csv') {
+      const parsed = parseVocabImport(csvRawText, csvTitle, difficulty);
+      if (!parsed.ok) {
+        setError(parsed.error);
+        return;
+      }
+      setDecks((prev) => [parsed.deck, ...prev].slice(0, MAX_SAVED_DECKS));
+      setSelectedDeckId(parsed.deck.id);
+      setNotice(
+        `Đã dựng Hầm Ngục "${parsed.deck.dungeonTitle}" với ${parsed.words.length} từ vựng từ CSV/Anki${
+          parsed.duplicateCount > 0 ? ` (khử ${parsed.duplicateCount} từ trùng)` : ''
+        }!`
+      );
+      return;
+    }
+
+    if (mode === 'image') {
+      if (!compressedImage) {
+        setError('Hãy chụp hoặc tải lên một ảnh trang sách, slide hoặc vở ghi trước khi quét.');
+        return;
+      }
+      setLoading(true);
+      try {
+        const res = await fetch('/api/dungeon/generate-from-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: compressedImage.imageBase64,
+            mimeType: compressedImage.mimeType,
+            focusNote: focusNote.trim() || undefined,
+            difficulty,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof data?.error === 'string'
+              ? data.error
+              : 'Không thể quét ảnh sách OCR lúc này.'
+          );
+        }
+        if (!Array.isArray(data.words) || data.words.length === 0) {
+          throw new Error('Không tìm thấy từ vựng hợp lệ trong ảnh. Hãy thử chụp lại rõ hơn.');
+        }
+
+        const normalizedWords: CustomDungeonWord[] = data.words.map(
+          (w: Record<string, unknown>) => {
+            const ipa = String(w.ipa || w.phonetic || '').trim();
+            const meaningVi = String(w.meaningVi || '').trim();
+            const opts = Array.isArray(w.options)
+              ? w.options.map((o) => String(o ?? '')).slice(0, 4)
+              : [meaningVi, 'Khác 1', 'Khác 2', 'Khác 3'];
+            while (opts.length < 4) opts.push(`Lựa chọn ${opts.length + 1}`);
+            return {
+              word: String(w.word || '').trim(),
+              ipa,
+              phonetic: ipa,
+              meaningVi,
+              options: [opts[0], opts[1], opts[2], opts[3]],
+              correctIndex:
+                typeof w.correctIndex === 'number' &&
+                w.correctIndex >= 0 &&
+                w.correctIndex < 4
+                  ? w.correctIndex
+                  : 0,
+              exampleEn: String(w.exampleEn || '').trim(),
+              exampleVi: String(w.exampleVi || meaningVi).trim(),
+            };
+          }
+        );
+
+        const newDeck: CustomDungeonDeck = {
+          id: `ocr_${Date.now()}`,
+          mode: 'image',
+          difficulty:
+            data.difficulty === 'easy' ||
+            data.difficulty === 'medium' ||
+            data.difficulty === 'hard'
+              ? data.difficulty
+              : difficulty,
+          dungeonTitle: String(data.dungeonTitle || 'Hầm Ngục Quét Ảnh Sách'),
+          bossName: String(data.bossName || 'Hộ Vệ Trang Sách Cổ'),
+          words: normalizedWords,
+          createdAt: Date.now(),
+        };
+
+        setDecks((prev) => [newDeck, ...prev].slice(0, MAX_SAVED_DECKS));
+        setSelectedDeckId(newDeck.id);
+        setNotice(
+          `Đã quét OCR thành công "${newDeck.dungeonTitle}" với ${newDeck.words.length} từ vựng và Boss ${newDeck.bossName}!`
+        );
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Lỗi kết nối máy chủ khi quét ảnh OCR bằng Gemini Vision.'
+        );
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
     const trimmed = currentInput.trim();
     if (trimmed.length < 3) {
       setError(
@@ -460,8 +646,6 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     }
 
     setLoading(true);
-    setError(null);
-    setNotice(null);
 
     try {
       const res = await fetch('/api/dungeon/generate', {
@@ -848,7 +1032,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
             onSubmit={handleSummonDungeon}
             className="lg:col-span-5 bg-[#121624] border-2 border-[#343e5c] p-4 space-y-4"
           >
-            {/* 2 Input Mode Tabs */}
+            {/* 4 Input Mode Tabs */}
             <div role="tablist" aria-label="Chế độ tạo hầm ngục" className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -859,7 +1043,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                   setMode('topic');
                   setError(null);
                 }}
-                className={`pixel-btn py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`pixel-btn py-2 px-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                   mode === 'topic'
                     ? 'bg-emerald-500 border-emerald-300 text-[#121624]'
                     : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
@@ -878,7 +1062,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                   setMode('text');
                   setError(null);
                 }}
-                className={`pixel-btn py-2 px-2.5 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`pixel-btn py-2 px-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
                   mode === 'text'
                     ? 'bg-sky-500 border-sky-300 text-[#121624]'
                     : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
@@ -886,6 +1070,44 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
               >
                 <FileText className="w-3.5 h-3.5 shrink-0" />
                 <span>Từ đoạn văn</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'image'}
+                disabled={loading}
+                onClick={() => {
+                  setMode('image');
+                  setError(null);
+                }}
+                className={`pixel-btn py-2 px-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  mode === 'image'
+                    ? 'bg-violet-500 border-violet-300 text-white'
+                    : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                }`}
+              >
+                <Camera className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Chụp / Tải Ảnh Sách (AI)</span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'csv'}
+                disabled={loading}
+                onClick={() => {
+                  setMode('csv');
+                  setError(null);
+                }}
+                className={`pixel-btn py-2 px-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                  mode === 'csv'
+                    ? 'bg-amber-500 border-amber-300 text-[#121624]'
+                    : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                }`}
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Nhập CSV / Anki</span>
               </button>
             </div>
 
@@ -932,7 +1154,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                   />
                 </div>
               </div>
-            ) : (
+            ) : mode === 'text' ? (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -959,6 +1181,180 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                   placeholder="Paste an English article, email, or study passage here (3–2500 characters)..."
                   className="w-full bg-[#1c2236] border-2 border-[#343e5c] focus:border-sky-400 focus:outline-none px-3 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 leading-relaxed"
                 />
+              </div>
+            ) : mode === 'image' ? (
+              <div className="space-y-3">
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handleSelectBookImage}
+                  className="hidden"
+                />
+                <div className="p-3.5 bg-[#1c2236] border-2 border-dashed border-violet-400/70 space-y-3 text-center">
+                  {compressedImage ? (
+                    <div className="space-y-2">
+                      <img
+                        src={compressedImage.dataUrl}
+                        alt="Xem trước trang sách đã chọn"
+                        className="max-h-44 mx-auto border border-[#343e5c] object-contain bg-black/40"
+                      />
+                      <div className="text-[11px] font-mono-num text-slate-300 flex flex-wrap items-center justify-center gap-2">
+                        <span className="truncate max-w-[180px]">{imageFileName || 'Ảnh đã nén'}</span>
+                        <span className="text-violet-300">
+                          {compressedImage.width}x{compressedImage.height}px · ~
+                          {Math.max(1, Math.round(compressedImage.approxBytes / 1024))} KB
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="py-3 space-y-1.5">
+                      <ImageIcon className="w-8 h-8 text-violet-300 mx-auto" />
+                      <div className="text-xs font-semibold text-white">
+                        Chụp trang sách giáo khoa, slide bài giảng hoặc vở ghi
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        Ảnh sẽ tự động nén tối ưu (≤1280px) trước khi gửi Gemini Vision OCR bóc tách 6–12 từ vựng.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      disabled={loading || imageCompressing}
+                      onClick={() => imageInputRef.current?.click()}
+                      className="pixel-btn px-3 py-1.5 bg-violet-600 hover:bg-violet-500 border-violet-300 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      {imageCompressing ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="w-3.5 h-3.5" />
+                      )}
+                      <span>{compressedImage ? 'Chọn / Chụp Ảnh Khác' : 'Chụp / Tải Ảnh Sách'}</span>
+                    </button>
+                    {compressedImage && (
+                      <button
+                        type="button"
+                        disabled={loading}
+                        onClick={() => {
+                          setCompressedImage(null);
+                          setImageFileName('');
+                        }}
+                        className="px-2.5 py-1.5 bg-[#121624] border border-[#343e5c] hover:border-rose-400 text-xs text-slate-300 hover:text-rose-300 cursor-pointer"
+                      >
+                        Xóa ảnh
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="ocr-focus-note"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Ghi chú trọng tâm (tùy chọn)
+                  </label>
+                  <input
+                    id="ocr-focus-note"
+                    type="text"
+                    maxLength={220}
+                    disabled={loading}
+                    value={focusNote}
+                    onChange={(e) => setFocusNote(e.target.value)}
+                    placeholder="VD: Tập trung các từ in đậm, thuật ngữ chuyên ngành..."
+                    className="w-full bg-[#1c2236] border-2 border-[#343e5c] focus:border-violet-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <input
+                  ref={csvFileInputRef}
+                  type="file"
+                  accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+                  onChange={handleSelectCsvFile}
+                  className="hidden"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => csvFileInputRef.current?.click()}
+                    className="pixel-btn px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/35 border-amber-400/70 text-amber-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>Tải file .csv / .tsv / .txt</span>
+                  </button>
+                  {csvFileName && (
+                    <span className="text-[11px] font-mono-num text-emerald-300 truncate max-w-[180px]">
+                      {csvFileName}
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label
+                    htmlFor="csv-dungeon-title"
+                    className="block text-xs font-semibold text-slate-200"
+                  >
+                    Tên Hầm Ngục (tùy chọn)
+                  </label>
+                  <input
+                    id="csv-dungeon-title"
+                    type="text"
+                    maxLength={100}
+                    value={csvTitle}
+                    onChange={(e) => setCsvTitle(e.target.value)}
+                    placeholder="VD: Bộ Anki IELTS Writing Task 2..."
+                    className="w-full bg-[#1c2236] border-2 border-[#343e5c] focus:border-amber-400 focus:outline-none px-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="csv-raw-input"
+                      className="block text-xs font-semibold text-slate-200"
+                    >
+                      Dán danh sách từ vựng (Quizlet / Anki / CSV)
+                    </label>
+                    <span className="text-[10px] text-slate-400">4–20 từ · Offline</span>
+                  </div>
+                  <textarea
+                    id="csv-raw-input"
+                    rows={5}
+                    value={csvRawText}
+                    onChange={(e) => setCsvRawText(e.target.value)}
+                    placeholder={
+                      'word,meaning\nresilient,"kiên cường, bền bỉ"\nmitigate - giảm nhẹ\nubiquitous\tphổ biến khắp nơi\ninnovative;đổi mới sáng tạo'
+                    }
+                    className="w-full bg-[#1c2236] border-2 border-[#343e5c] focus:border-amber-400 focus:outline-none px-3 py-2 text-xs font-mono-num text-white placeholder:text-slate-500 leading-relaxed"
+                  />
+                </div>
+
+                {csvPreview && (
+                  <div
+                    className={`p-2.5 border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                      csvPreview.ok
+                        ? 'bg-emerald-950/50 border-emerald-400/60 text-emerald-200'
+                        : 'bg-amber-950/50 border-amber-400/60 text-amber-200'
+                    }`}
+                  >
+                    <span className="font-semibold">
+                      {csvPreview.ok
+                        ? `✓ Nhận diện ${csvPreview.words.length} từ hợp lệ sẵn sàng dựng Hầm Ngục`
+                        : `Hiện có ${csvPreview.words.length}/4 từ hợp lệ (cần tối thiểu 4 từ)`}
+                    </span>
+                    <span className="text-[11px] font-mono-num text-slate-300">
+                      {csvPreview.duplicateCount > 0 && `Trùng: ${csvPreview.duplicateCount} · `}
+                      {csvPreview.truncatedCount > 0 && `Cắt tối đa 20 từ`}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -1003,43 +1399,70 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
               </div>
             </div>
 
-            {/* Word Count Selector */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-200">Số từ vựng</span>
-                <span className="font-mono-num text-amber-300 font-bold">
-                  {wordCount} từ
-                </span>
+            {/* Word Count Selector (chỉ áp dụng cho tạo theo chủ đề / đoạn văn) */}
+            {(mode === 'topic' || mode === 'text') && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-200">Số từ vựng</span>
+                  <span className="font-mono-num text-amber-300 font-bold">
+                    {wordCount} từ
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {WORD_COUNT_OPTIONS.map((count) => (
+                    <button
+                      key={count}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => setWordCount(count)}
+                      className={`py-1.5 text-xs font-mono-num font-bold border cursor-pointer disabled:opacity-50 ${
+                        wordCount === count
+                          ? 'bg-amber-500/25 border-amber-400 text-amber-300'
+                          : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {count}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {WORD_COUNT_OPTIONS.map((count) => (
-                  <button
-                    key={count}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => setWordCount(count)}
-                    className={`py-1.5 text-xs font-mono-num font-bold border cursor-pointer disabled:opacity-50 ${
-                      wordCount === count
-                        ? 'bg-amber-500/25 border-amber-400 text-amber-300'
-                        : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    {count}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
 
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={loading}
-              className="pixel-btn w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-400 text-[#121624] font-pixel text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+              disabled={
+                loading ||
+                imageCompressing ||
+                (mode === 'image' && !compressedImage) ||
+                (mode === 'csv' && !(csvPreview?.ok ?? false))
+              }
+              className={`pixel-btn w-full py-3 px-4 font-pixel text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                mode === 'image'
+                  ? 'bg-violet-500 hover:bg-violet-400 text-white'
+                  : mode === 'csv'
+                    ? 'bg-amber-500 hover:bg-amber-400 text-[#121624]'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-[#121624]'
+              }`}
             >
               {loading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                  <span>Đang triệu hồi Hầm Ngục AI...</span>
+                  <span>
+                    {mode === 'image'
+                      ? 'Đang quét ảnh OCR bằng Gemini Vision...'
+                      : 'Đang triệu hồi Hầm Ngục AI...'}
+                  </span>
+                </>
+              ) : mode === 'image' ? (
+                <>
+                  <Camera className="w-4 h-4 shrink-0" />
+                  <span>Quét &amp; Tạo Hầm Ngục</span>
+                </>
+              ) : mode === 'csv' ? (
+                <>
+                  <FileSpreadsheet className="w-4 h-4 shrink-0" />
+                  <span>Tạo Hầm Ngục Từ CSV / Anki</span>
                 </>
               ) : (
                 <>
@@ -1209,7 +1632,13 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                           <div className="text-[11px] text-slate-400 truncate">
                             Boss: <span className="text-rose-300">{deck.bossName}</span> ·{' '}
                             <span className="font-mono-num">{deck.words.length} từ</span> ·{' '}
-                            {deck.mode === 'text' ? 'Từ đoạn văn' : 'Theo chủ đề'}
+                            {deck.mode === 'text'
+                              ? 'Từ đoạn văn'
+                              : deck.mode === 'image'
+                                ? 'Quét ảnh OCR'
+                                : deck.mode === 'csv'
+                                  ? 'Nhập CSV/Anki'
+                                  : 'Theo chủ đề'}
                           </div>
                         </button>
 

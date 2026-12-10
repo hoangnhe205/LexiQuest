@@ -270,6 +270,182 @@
   animation: cutscene-cursor-blink 900ms steps(2, end) infinite;
 }
 
+/* ============================================================================
+ * Đợt 11: Hào Quang Ngoại Trang (Cosmetic Hero Auras — Lightweight CSS)
+ * ============================================================================ */
+@keyframes aura-gold-pulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.5), inset 0 0 8px rgba(254, 240, 138, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.88), inset 0 0 14px rgba(254, 240, 138, 0.45);
+  }
+}
+
+@keyframes aura-ember-rise {
+  0% {
+    transform: translateY(6px) scale(0.7);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-28px) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes aura-storm-flicker {
+  0%, 88%, 100% {
+    box-shadow: 0 0 12px rgba(168, 85, 247, 0.55), inset 0 0 8px rgba(232, 121, 249, 0.22);
+  }
+  91% {
+    box-shadow: 0 0 26px rgba(217, 70, 239, 0.95), inset 0 0 14px rgba(240, 171, 252, 0.55);
+  }
+  95% {
+    box-shadow: 0 0 16px rgba(168, 85, 247, 0.7);
+  }
+}
+
+@keyframes aura-bolt-flash {
+  0%, 75%, 100% {
+    opacity: 0;
+    transform: scaleY(0.6);
+  }
+  80% {
+    opacity: 1;
+    transform: scaleY(1.15);
+  }
+  86% {
+    opacity: 0.2;
+  }
+  90% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes aura-chrono-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes aura-meadow-float {
+  0%, 100% {
+    transform: translateY(0px) scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-14px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.hero-aura-frame {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-aura-ring {
+  position: absolute;
+  inset: -4px;
+  z-index: 0;
+  border: 2px solid transparent;
+}
+
+.hero-aura-compact .hero-aura-ring {
+  inset: -2px;
+}
+
+.hero-aura-particles {
+  position: absolute;
+  inset: -6px;
+  z-index: 15;
+  overflow: visible;
+}
+
+/* 1. Mythic Gold: Vàng kim + hạt lửa bay */
+.hero-aura-mythic-gold .hero-aura-ring {
+  border-color: rgba(251, 191, 36, 0.9);
+  animation: aura-gold-pulse 2s ease-in-out infinite;
+}
+
+.hero-aura-ember {
+  position: absolute;
+  bottom: 4px;
+  width: 5px;
+  height: 5px;
+  background: #fde047;
+  box-shadow: 0 0 6px #f59e0b;
+  animation: aura-ember-rise 1.9s ease-out infinite;
+}
+
+.hero-aura-ember.ember-1 { left: 10%; animation-delay: 0s; }
+.hero-aura-ember.ember-2 { left: 36%; animation-delay: 0.55s; background: #fb923c; }
+.hero-aura-ember.ember-3 { left: 68%; animation-delay: 1.05s; }
+.hero-aura-ember.ember-4 { left: 88%; animation-delay: 1.45s; background: #fef08a; }
+
+/* 2. Obsidian Storm: Sét tím */
+.hero-aura-obsidian-storm .hero-aura-ring {
+  border-color: rgba(192, 132, 252, 0.9);
+  animation: aura-storm-flicker 2.2s linear infinite;
+}
+
+.hero-aura-bolt {
+  position: absolute;
+  width: 3px;
+  height: 18px;
+  background: linear-gradient(180deg, #f5d0fe, #a855f7);
+  box-shadow: 0 0 8px #d946ef;
+  animation: aura-bolt-flash 2.1s ease-in-out infinite;
+}
+
+.hero-aura-bolt.bolt-1 { top: 6px; left: -3px; transform: rotate(14deg); animation-delay: 0.2s; }
+.hero-aura-bolt.bolt-2 { bottom: 8px; right: -3px; transform: rotate(-16deg); animation-delay: 1.15s; }
+
+/* 3. Clockwork Chrono: Vòng xanh băng xoay */
+.hero-aura-clockwork-chrono .hero-aura-ring {
+  border-color: rgba(56, 189, 248, 0.85);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.48);
+}
+
+.hero-aura-chrono-orbit {
+  position: absolute;
+  inset: -7px;
+  z-index: 1;
+  border: 2px dashed rgba(125, 211, 252, 0.72);
+  border-radius: 6px;
+  animation: aura-chrono-spin 9s linear infinite;
+}
+
+.hero-aura-compact .hero-aura-chrono-orbit {
+  inset: -4px;
+}
+
+/* 4. Meadow Bloom: Đốm xanh ngọc */
+.hero-aura-meadow-bloom .hero-aura-ring {
+  border-color: rgba(16, 185, 129, 0.82);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.42);
+}
+
+.hero-aura-mote {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: #6ee7b7;
+  box-shadow: 0 0 6px #10b981;
+  animation: aura-meadow-float 2.4s ease-in-out infinite;
+}
+
+.hero-aura-mote.mote-1 { left: 6%; bottom: 14%; animation-delay: 0s; }
+.hero-aura-mote.mote-2 { right: 8%; top: 18%; animation-delay: 0.8s; }
+.hero-aura-mote.mote-3 { left: 48%; top: -4px; animation-delay: 1.5s; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sprite-bob,
   .animate-lunge-right,
@@ -281,7 +457,13 @@
   .animate-float-damage,
   .animate-cutscene-ken-burns,
   .animate-cutscene-credits,
-  .animate-cutscene-cursor {
+  .animate-cutscene-cursor,
+  .hero-aura-mythic-gold .hero-aura-ring,
+  .hero-aura-ember,
+  .hero-aura-obsidian-storm .hero-aura-ring,
+  .hero-aura-bolt,
+  .hero-aura-chrono-orbit,
+  .hero-aura-mote {
     animation: none !important;
   }
 

@@ -13,9 +13,11 @@ import {
   Download,
   Flame,
   Globe2,
+  GraduationCap,
   Headphones,
   LineChart,
   MessageSquare,
+  Music,
   Skull,
   Sparkles,
   Swords,
@@ -48,6 +50,8 @@ interface TopBarProps {
   summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
   onOpenAudioPodcast?: () => void;
+  onOpenCefrExam?: () => void;
+  latestCefrLevel?: string | null;
   onOpenRoleplayTavern?: () => void;
   clearedRoleplayCount?: number;
   onOpenAchievements?: () => void;
@@ -61,6 +65,8 @@ interface TopBarProps {
   onOpenDailyQuests: () => void;
   sfxMuted?: boolean;
   onToggleSfxMute?: () => void;
+  bgmEnabled?: boolean;
+  onToggleBgm?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
 }
@@ -154,6 +160,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   summonTickets = 0,
   onOpenLearningAnalytics,
   onOpenAudioPodcast,
+  onOpenCefrExam,
+  latestCefrLevel = null,
   onOpenRoleplayTavern,
   clearedRoleplayCount = 0,
   onOpenAchievements,
@@ -167,6 +175,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenDailyQuests,
   sfxMuted = false,
   onToggleSfxMute,
+  bgmEnabled = true,
+  onToggleBgm,
   canInstallPwa = false,
   onInstallPwa,
 }) => {
@@ -378,6 +388,19 @@ export const TopBar: React.FC<TopBarProps> = ({
       alertDot: hasTownAlert,
       onSelect: () => onNavigate('TOWN'),
     },
+    ...(onOpenCefrExam
+      ? [
+          {
+            id: 'cefr_exam',
+            label: 'Sát Hạch CEFR',
+            desc: 'Thi 5 kỹ năng (10p) & Xuất Chứng Chỉ PNG',
+            icon: GraduationCap,
+            accentClass: 'text-amber-300',
+            badge: latestCefrLevel ?? 'CEFR',
+            onSelect: onOpenCefrExam,
+          },
+        ]
+      : []),
     ...(onOpenStudyGuild
       ? [
           {
@@ -656,6 +679,30 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-hidden="true"
               />
               <span className="hidden md:inline">Cài App</span>
+            </button>
+          )}
+
+          {onToggleBgm && (
+            <button
+              type="button"
+              onClick={onToggleBgm}
+              aria-pressed={bgmEnabled}
+              aria-label={bgmEnabled ? 'Tắt nhạc nền 8-bit' : 'Bật nhạc nền 8-bit'}
+              title={
+                bgmEnabled
+                  ? 'Tắt nhạc nền Chiptune 8-bit (BGM)'
+                  : 'Bật nhạc nền Chiptune 8-bit (BGM)'
+              }
+              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                bgmEnabled
+                  ? 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/60 text-amber-300'
+                  : 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
+              }`}
+            >
+              <Music className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline font-pixel text-[10px]">
+                {bgmEnabled ? 'BGM' : 'TẮT'}
+              </span>
             </button>
           )}
 

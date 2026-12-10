@@ -354,13 +354,14 @@ export interface DailyDungeonSaveState {
   bestClearTimeMs?: number;
 }
 
-export type CustomDungeonMode = 'topic' | 'text';
+export type CustomDungeonMode = 'topic' | 'text' | 'image' | 'csv';
 
 export type CustomDungeonDifficulty = 'easy' | 'medium' | 'hard';
 
 export interface CustomDungeonWord {
   word: string;
   ipa: string;
+  phonetic?: string;
   meaningVi: string;
   options: [string, string, string, string];
   correctIndex: number;
@@ -700,6 +701,32 @@ export interface LabyrinthRunState {
   seenEventIds: string[];
 }
 
+export type CefrSkillId = 'reading' | 'grammar' | 'listening' | 'speaking' | 'writing';
+
+export type CefrLevelGrade = 'A1' | 'A2' | 'B1' | 'B2' | 'B2+';
+
+export interface CefrExamResult {
+  overallScore: number;
+  skillScores: Record<CefrSkillId, number>;
+  cefrLevel: CefrLevelGrade;
+  strongestSkill: CefrSkillId;
+  weakestSkill: CefrSkillId;
+  recommendedChapterId: ChapterId;
+  certificateId: string;
+  issuedAt: string;
+  heroName?: string;
+  durationSec?: number;
+}
+
+export type AuraId =
+  | 'none'
+  | 'meadow_bloom'
+  | 'clockwork_chrono'
+  | 'obsidian_storm'
+  | 'mythic_gold';
+
+export type AuraPreference = AuraId | 'auto' | 'off';
+
 export interface HeroSaveState {
   heroClass?: HeroClassId;
   level: number;
@@ -776,6 +803,9 @@ export interface HeroSaveState {
   realtimeWins?: number;
   realtimeRewardDate?: string | null;
   realtimeRewardsClaimedToday?: number;
+  // Đợt 11: Sát Hạch CEFR & Hào Quang Ngoại Trang
+  cefrExamHistory?: CefrExamResult[];
+  preferredAuraId?: AuraPreference;
 }
 
 export interface PvpGhostSnapshot {
@@ -788,6 +818,7 @@ export interface PvpGhostSnapshot {
   def?: number;
   weaponNameVi?: string | null;
   equippedBadgeIds?: string[];
+  auraId?: AuraId;
 }
 
 export interface PvpGhostProfile {

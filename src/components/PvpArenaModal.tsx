@@ -41,6 +41,12 @@ import {
   getHeroClassSpec,
   normalizeHeroClassId,
 } from '../utils/tacticalBuild';
+import {
+  AURA_META,
+  normalizeAuraId,
+  resolveHeroAura,
+} from '../utils/visualAura';
+import { HeroAuraFrame } from './HeroAuraFrame';
 
 interface PvpArenaModalProps {
   hero: HeroSaveState;
@@ -129,6 +135,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
     [hero.equippedCompanion]
   );
   const myEquippedBadges = useMemo(() => getEquippedBadges(hero), [hero]);
+  const myHeroAura = useMemo(() => resolveHeroAura(hero), [hero]);
 
   const currentRating = hero.pvpRating ?? 1000;
   const currentWins = hero.pvpWins ?? 0;
@@ -245,6 +252,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
       def: stats.def,
       weaponNameVi: stats.equippedItems.weapon?.nameVi ?? null,
       equippedBadgeIds: myEquippedBadges.map((b) => b.id),
+      auraId: myHeroAura,
     };
 
     try {
@@ -855,94 +863,113 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                   const clsMeta = getHeroClassLabel(opp.heroClass);
                   const oppRank = getArenaRank(opp.rating);
                   const oppBadges = resolveBadgesFromIds(opp.snapshot.equippedBadgeIds);
+                  const oppAura = normalizeAuraId(opp.snapshot.auraId);
                   return (
-                    <div
+                    <HeroAuraFrame
                       key={opp.syncCode}
-                      className="p-3.5 bg-[#121624] border-2 border-[#343e5c] hover:border-sky-400/70 transition-colors flex flex-col justify-between gap-3"
+                      aura={oppAura}
+                      compact
+                      className="w-full"
                     >
-                      <div className="space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-sm text-white truncate">
-                                {opp.playerName}
-                              </span>
-                              {opp.isNpc && (
-                                <span className="px-1.5 py-0.5 text-[10px] font-mono-num bg-slate-800 border border-slate-500 text-slate-300">
-                                  NPC
+                      <div
+                        className="w-full p-3.5 bg-[#121624] border-2 border-[#343e5c] hover:border-sky-400/70 transition-colors flex flex-col justify-between gap-3"
+                      >
+                        <div className="space-y-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <span className="font-bold text-sm text-white truncate">
+                                  {opp.playerName}
                                 </span>
-                              )}
+                                {oppAura !== 'none' && (
+                                  <span
+                                    title={AURA_META[oppAura].nameVi}
+                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border shrink-0"
+                                    style={{
+                                      color: AURA_META[oppAura].accentColor,
+                                      borderColor: AURA_META[oppAura].accentColor,
+                                    }}
+                                  >
+                                    {AURA_META[oppAura].icon} {AURA_META[oppAura].shortLabelVi}
+                                  </span>
+                                )}
+                                {opp.isNpc && (
+                                  <span className="px-1.5 py-0.5 text-[10px] font-mono-num bg-slate-800 border border-slate-500 text-slate-300">
+                                    NPC
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
+                                <span style={{ color: clsMeta.color }}>
+                                  {clsMeta.icon} {clsMeta.nameVi} · Lv.{opp.level}
+                                </span>
+                                <span className="font-mono-num text-amber-300">
+                                  LC {opp.combatPower}
+                                </span>
+                              </div>
                             </div>
-                            <div className="text-[11px] text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
-                              <span style={{ color: clsMeta.color }}>
-                                {clsMeta.icon} {clsMeta.nameVi} · Lv.{opp.level}
-                              </span>
-                              <span className="font-mono-num text-amber-300">
-                                LC {opp.combatPower}
-                              </span>
-                            </div>
+
+                            <span
+                              className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#1c2236] border shrink-0"
+                              style={{
+                                color: oppRank.color,
+                                borderColor: oppRank.color,
+                              }}
+                            >
+                              {opp.rating} ELO
+                            </span>
                           </div>
 
-                          <span
-                            className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#1c2236] border shrink-0"
-                            style={{
-                              color: oppRank.color,
-                              borderColor: oppRank.color,
-                            }}
-                          >
-                            {opp.rating} ELO
-                          </span>
-                        </div>
-
-                        <div className="text-[11px] text-slate-400 space-y-0.5">
-                          {opp.snapshot.setSummary && (
-                            <div className="truncate">
-                              Set: <span className="text-slate-200">{opp.snapshot.setSummary}</span>
-                            </div>
-                          )}
-                          {opp.snapshot.companionNameVi && (
-                            <div className="truncate">
-                              Linh Thú:{' '}
-                              <span className="text-purple-300">
-                                {opp.snapshot.companionNameVi}
-                              </span>
-                            </div>
-                          )}
-                          {oppBadges.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1 pt-1">
-                              {oppBadges.map((badge) => (
-                                <span
-                                  key={badge.id}
-                                  title={badge.titleVi}
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border"
-                                  style={{
-                                    color: badge.badgeColor,
-                                    borderColor: badge.badgeColor,
-                                  }}
-                                >
-                                  <span aria-hidden="true">{badge.badgeIcon}</span>
-                                  <span className="truncate max-w-[110px]">{badge.titleVi}</span>
+                          <div className="text-[11px] text-slate-400 space-y-0.5">
+                            {opp.snapshot.setSummary && (
+                              <div className="truncate">
+                                Set: <span className="text-slate-200">{opp.snapshot.setSummary}</span>
+                              </div>
+                            )}
+                            {opp.snapshot.companionNameVi && (
+                              <div className="truncate">
+                                Linh Thú:{' '}
+                                <span className="text-purple-300">
+                                  {opp.snapshot.companionNameVi}
                                 </span>
-                              ))}
-                            </div>
-                          )}
+                              </div>
+                            )}
+                            {oppBadges.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1 pt-1">
+                                {oppBadges.map((badge) => (
+                                  <span
+                                    key={badge.id}
+                                    title={badge.titleVi}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border"
+                                    style={{
+                                      color: badge.badgeColor,
+                                      borderColor: badge.badgeColor,
+                                    }}
+                                  >
+                                    <span aria-hidden="true">{badge.badgeIcon}</span>
+                                    <span className="truncate max-w-[110px]">{badge.titleVi}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 border-t border-[#262f4a] pt-2.5">
+                          <span className="text-[11px] font-mono-num text-slate-400">
+                            {opp.wins}W - {opp.losses}L
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleChallengeOpponent(opp)}
+                            className="pixel-btn px-3.5 py-1.5 bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Swords className="w-3.5 h-3.5" />
+                            <span>Thách Đấu</span>
+                          </button>
                         </div>
                       </div>
-
-                      <div className="flex items-center justify-between gap-2 border-t border-[#262f4a] pt-2.5">
-                        <span className="text-[11px] font-mono-num text-slate-400">
-                          {opp.wins}W - {opp.losses}L
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => handleChallengeOpponent(opp)}
-                          className="pixel-btn px-3.5 py-1.5 bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Swords className="w-3.5 h-3.5" />
-                          <span>Thách Đấu</span>
-                        </button>
-                      </div>
-                    </div>
+                    </HeroAuraFrame>
                   );
                 })}
               </div>
@@ -1038,56 +1065,64 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
             {/* HP Bars 2 Sides */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {/* Hero Side */}
-              <div className="p-3.5 bg-[#121624] border-2 border-emerald-400/60 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-emerald-300 truncate">
-                    {heroClassSpec.icon} {playerName}
-                  </span>
-                  <span className="font-mono-num text-white font-bold">
-                    {heroHp}/{heroMaxHp} HP
-                    {heroShield > 0 ? ` (+${heroShield} Khiên)` : ''}
-                  </span>
-                </div>
-                <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-400 transition-all duration-300"
-                    style={{ width: `${heroHpPct}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>Chuỗi đúng: {streak}</span>
-                  {freeMistakesLeft > 0 && (
-                    <span className="text-sky-300 inline-flex items-center gap-1">
-                      <Shield className="w-3 h-3" />
-                      Miễn sai: {freeMistakesLeft}
+              <HeroAuraFrame aura={myHeroAura} compact className="w-full">
+                <div className="w-full p-3.5 bg-[#121624] border-2 border-emerald-400/60 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-emerald-300 truncate">
+                      {heroClassSpec.icon} {playerName}
                     </span>
-                  )}
+                    <span className="font-mono-num text-white font-bold">
+                      {heroHp}/{heroMaxHp} HP
+                      {heroShield > 0 ? ` (+${heroShield} Khiên)` : ''}
+                    </span>
+                  </div>
+                  <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-400 transition-all duration-300"
+                      style={{ width: `${heroHpPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Chuỗi đúng: {streak}</span>
+                    {freeMistakesLeft > 0 && (
+                      <span className="text-sky-300 inline-flex items-center gap-1">
+                        <Shield className="w-3 h-3" />
+                        Miễn sai: {freeMistakesLeft}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              </HeroAuraFrame>
 
               {/* Opponent Ghost Side */}
-              <div className="p-3.5 bg-[#121624] border-2 border-rose-400/60 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-rose-300 truncate">
-                    {getHeroClassLabel(opponent.heroClass).icon} {opponent.playerName}
-                  </span>
-                  <span className="font-mono-num text-white font-bold">
-                    {oppHp}/{oppMaxHp} HP
-                  </span>
+              <HeroAuraFrame
+                aura={normalizeAuraId(opponent.snapshot.auraId)}
+                compact
+                className="w-full"
+              >
+                <div className="w-full p-3.5 bg-[#121624] border-2 border-rose-400/60 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-rose-300 truncate">
+                      {getHeroClassLabel(opponent.heroClass).icon} {opponent.playerName}
+                    </span>
+                    <span className="font-mono-num text-white font-bold">
+                      {oppHp}/{oppMaxHp} HP
+                    </span>
+                  </div>
+                  <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
+                    <div
+                      className="h-full bg-rose-500 transition-all duration-300"
+                      style={{ width: `${oppHpPct}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-400">
+                    <span>{opponent.rating} ELO · LC {opponent.combatPower}</span>
+                    <span>
+                      Hiệp {roundIdx + 1}/{questions.length}
+                    </span>
+                  </div>
                 </div>
-                <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
-                  <div
-                    className="h-full bg-rose-500 transition-all duration-300"
-                    style={{ width: `${oppHpPct}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>{opponent.rating} ELO · LC {opponent.combatPower}</span>
-                  <span>
-                    Hiệp {roundIdx + 1}/{questions.length}
-                  </span>
-                </div>
-              </div>
+              </HeroAuraFrame>
             </div>
 
             {/* Speed Timer Bar (12s) */}

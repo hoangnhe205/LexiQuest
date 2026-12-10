@@ -7,6 +7,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { healthCheckHandler } from './src/server/health';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
+import { registerVisionDungeonRoutes } from './src/server/visionDungeon';
 import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
@@ -363,6 +364,7 @@ app.use(
     '/api/ai',
     '/api/quest/generate-farm',
     '/api/dungeon/generate',
+    '/api/dungeon/generate-from-image',
     '/api/roleplay',
   ],
   aiRateLimitMiddleware
@@ -374,8 +376,8 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
-// 1. AI Spell-Forging: Chấm câu Viết
-app.post('/api/combat/evaluate-writing', async (req, res) => {
+// 1. AI Spell-Forging & CEFR Writing Evaluator: Chấm câu Viết
+const handleEvaluateWriting: express.RequestHandler = async (req, res) => {
   const limit = checkRateLimit(req, 'writing', 40, 10 * 60 * 1000);
   if (!limit.allowed) {
     return res.status(429).json({
@@ -488,7 +490,10 @@ app.post('/api/combat/evaluate-writing', async (req, res) => {
     console.error('[evaluate-writing fallback triggered]', message);
     return res.json(evaluateWritingLocally(sentence, keywordsList));
   }
-});
+};
+
+app.post('/api/combat/evaluate-writing', handleEvaluateWriting);
+app.post('/api/writing/evaluate', handleEvaluateWriting);
 
 // 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts (LRU Cache 120 mục / 24h)
 app.post('/api/audio/tts', async (req, res) => {
@@ -1348,6 +1353,9 @@ registerDailyDungeonRoutes(app);
 
 // 10. Custom Deck Dungeon Generator API (đặt phía trên SPA fallback)
 registerCustomDungeonRoutes(app);
+
+// 10b. Gemini Vision OCR Book/Slide -> Custom Dungeon API (đặt phía trên SPA fallback)
+registerVisionDungeonRoutes(app);
 
 // 11. Multi-Device Cloud Save API (Supabase, đặt phía trên SPA fallback)
 registerCloudSaveRoutes(app);

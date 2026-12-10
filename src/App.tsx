@@ -10,6 +10,7 @@ import { AudioPodcastModal } from './components/AudioPodcastModal';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BossRushModal, type BossRushRunSummary } from './components/BossRushModal';
 import { CampForgeView } from './components/CampForgeView';
+import { CefrExamModal } from './components/CefrExamModal';
 import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSaveModal } from './components/CloudSaveModal';
 import { CompanionModal } from './components/CompanionModal';
@@ -72,9 +73,11 @@ import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameD
 import { ENDING_CHOICES, hasCompletedMainStory } from './data/loreDiaries';
 import {
   normalizeGearRarity,
+  type AuraPreference,
   type BlitzCompletionPayload,
   type BlitzRewardOutcome,
   type BossRushAugmentId,
+  type CefrExamResult,
   type ChapterId,
   type CompanionId,
   type CutsceneId,
@@ -151,7 +154,10 @@ import {
   setMuted as setSfxMuted,
   subscribeSfxState,
 } from './utils/sfx8bit';
-import { bgm, sfx, type BgmTheme } from './utils/sound';
+import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
+import { CEFR_EXAM_HISTORY_MAX } from './utils/cefrExam';
+import { normalizeAuraPreference } from './utils/visualAura';
+import { sfx } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
   buildShadowMimicEncounter,
@@ -413,6 +419,23 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
       Number.isFinite(parsed.realtimeRewardsClaimedToday)
         ? Math.max(0, Math.min(10, Math.floor(parsed.realtimeRewardsClaimedToday)))
         : 0,
+    cefrExamHistory: Array.isArray(parsed?.cefrExamHistory)
+      ? parsed.cefrExamHistory
+          .filter(
+            (item): item is CefrExamResult =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  typeof item.certificateId === 'string' &&
+                  typeof item.cefrLevel === 'string' &&
+                  typeof item.overallScore === 'number' &&
+                  item.skillScores &&
+                  typeof item.skillScores === 'object'
+              )
+          )
+          .slice(0, CEFR_EXAM_HISTORY_MAX)
+      : [],
+    preferredAuraId: normalizeAuraPreference(parsed?.preferredAuraId),
   };
 }
 
@@ -443,9 +466,17 @@ function loadCustomCleared(): string[] {
 export default function App() {
   const initial = loadHeroState();
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
+  const [bgmEnabledState, setBgmEnabledState] = useState<boolean>(() =>
+    bgm8bit.isEnabled()
+  );
+  const [bgmVolumeState, setBgmVolumeState] = useState<number>(() =>
+    bgm8bit.getVolume()
+  );
   const [hero, setHero] = useState<HeroSaveState>(() => ({
     ...initial.hero,
     soundEnabled: !isSfxMuted(),
+    bgmEnabled: bgm8bit.isEnabled(),
+    bgmVolume: bgm8bit.getVolume(),
   }));
   const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
@@ -490,6 +521,7 @@ export default function App() {
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [audioPodcastModalOpen, setAudioPodcastModalOpen] = useState(false);
+  const [cefrExamModalOpen, setCefrExamModalOpen] = useState(false);
   const [achievementToastQueue, setAchievementToastQueue] = useState<
     Achievement25Definition[]
   >([]);
@@ -593,36 +625,93 @@ export default function App() {
     }
   }, []);
 
-  const currentBgmTheme: BgmTheme =
+  const currentBgmTheme: Bgm8BitTheme =
     view === 'BATTLE' && activeEncounter
-      ? activeEncounter.id.startsWith('tower_floor_') ||
+      ? activeEncounter.kind === 'boss' ||
+        activeEncounter.id.startsWith('tower_floor_') ||
         activeEncounter.id.startsWith('boss_rush_') ||
-        activeEncounter.id.startsWith('labyrinth_')
-        ? 'tower'
+        activeEncounter.id.startsWith('world_boss_')
+        ? 'boss'
         : activeEncounter.chapterId
-      : selectedChapter;
+      : view === 'TOWN' || view === 'FORGE' || view === 'LEXICON' || view === 'ANALYTICS'
+        ? 'town'
+        : selectedChapter;
 
-  const isBgmEnabled = hero.bgmEnabled ?? true;
-  const currentBgmVolume = hero.bgmVolume ?? 0.35;
+  const isBgmEnabled = bgmEnabledState;
+  const currentBgmVolume = bgmVolumeState;
 
   useEffect(() => {
-    const shouldPlay = isBgmEnabled && view !== 'TITLE';
-    bgm.play(currentBgmTheme, shouldPlay, currentBgmVolume);
+    return bgm8bit.subscribe((state) => {
+      setBgmEnabledState(state.enabled);
+      setBgmVolumeState(state.volume);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (view !== 'BATTLE') {
+      bgm8bit.setUrgentMode(false);
+    }
+    if (view === 'TITLE') {
+      bgm8bit.stop();
+      return;
+    }
+    bgm8bit.playTheme(currentBgmTheme);
   }, [currentBgmTheme, isBgmEnabled, currentBgmVolume, view]);
 
   useEffect(() => {
-    const unlock = () => {
-      if ((hero.bgmEnabled ?? true) && view !== 'TITLE') {
-        bgm.play(currentBgmTheme, true, hero.bgmVolume ?? 0.35);
-      }
+    return () => {
+      bgm8bit.setUrgentMode(false);
+      bgm8bit.stop();
     };
-    window.addEventListener('pointerdown', unlock, { once: true });
-    return () => window.removeEventListener('pointerdown', unlock);
-  }, [currentBgmTheme, hero.bgmEnabled, hero.bgmVolume, view]);
-
-  useEffect(() => {
-    return () => bgm.stop();
   }, []);
+
+  const handleToggleBgm = () => {
+    const nextEnabled = bgm8bit.toggleEnabled();
+    setBgmEnabledState(nextEnabled);
+    setHero((prev) => ({ ...prev, bgmEnabled: nextEnabled }));
+    if (nextEnabled && view !== 'TITLE') {
+      bgm8bit.playTheme(currentBgmTheme);
+    }
+    playClick();
+  };
+
+  const handleChangeBgmVolume = (val: number) => {
+    const clamped = bgm8bit.setVolume(val);
+    const shouldEnable = clamped > 0;
+    bgm8bit.setEnabled(shouldEnable);
+    setBgmVolumeState(clamped);
+    setBgmEnabledState(shouldEnable);
+    setHero((prev) => ({
+      ...prev,
+      bgmEnabled: shouldEnable,
+      bgmVolume: clamped,
+    }));
+    if (shouldEnable && view !== 'TITLE') {
+      bgm8bit.unlockAudio();
+      bgm8bit.playTheme(currentBgmTheme);
+    }
+  };
+
+  const handleSaveCefrResult = (result: CefrExamResult) => {
+    setHero((prev) => {
+      const prevHistory = prev.cefrExamHistory ?? [];
+      const deduped = prevHistory.filter(
+        (item) => item.certificateId !== result.certificateId
+      );
+      return {
+        ...prev,
+        cefrExamHistory: [result, ...deduped].slice(0, CEFR_EXAM_HISTORY_MAX),
+      };
+    });
+  };
+
+  const handleSelectPreferredAura = (pref: AuraPreference) => {
+    playClick();
+    setHero((prev) => ({
+      ...prev,
+      preferredAuraId: pref,
+    }));
+  };
 
   useEffect(() => {
     return subscribeSfxState(({ muted }) => {
@@ -1862,6 +1951,11 @@ export default function App() {
           playClick();
           setAudioPodcastModalOpen(true);
         }}
+        onOpenCefrExam={() => {
+          playClick();
+          setCefrExamModalOpen(true);
+        }}
+        latestCefrLevel={hero.cefrExamHistory?.[0]?.cefrLevel ?? null}
         onOpenRoleplayTavern={() => {
           playClick();
           setRoleplayTavernModalOpen(true);
@@ -1889,6 +1983,8 @@ export default function App() {
         }}
         sfxMuted={sfxMuted}
         onToggleSfxMute={handleToggleSfxMute}
+        bgmEnabled={isBgmEnabled}
+        onToggleBgm={handleToggleBgm}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();
@@ -2020,6 +2116,11 @@ export default function App() {
               setLabyrinthSummary(null);
               setLabyrinthModalOpen(true);
             }}
+            onOpenCefrExam={() => {
+              playClick();
+              setCefrExamModalOpen(true);
+            }}
+            onSelectPreferredAura={handleSelectPreferredAura}
             onSelectHeroClass={handleSelectClass}
           />
         )}
@@ -2262,9 +2363,7 @@ export default function App() {
       <div className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-slate-600/80 bg-[#181d2f]/95 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
         <button
           type="button"
-          onClick={() =>
-            setHero((prev) => ({ ...prev, bgmEnabled: !(prev.bgmEnabled ?? true) }))
-          }
+          onClick={handleToggleBgm}
           title={isBgmEnabled ? 'Tắt nhạc nền Chiptune' : 'Bật nhạc nền Chiptune'}
           className={`flex items-center gap-1 font-semibold cursor-pointer ${
             isBgmEnabled ? 'text-amber-300' : 'text-slate-500'
@@ -2281,14 +2380,7 @@ export default function App() {
           step={0.05}
           aria-label="Âm lượng nhạc nền"
           value={isBgmEnabled ? currentBgmVolume : 0}
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            setHero((prev) => ({
-              ...prev,
-              bgmEnabled: val > 0,
-              bgmVolume: val,
-            }));
-          }}
+          onChange={(e) => handleChangeBgmVolume(Number(e.target.value))}
           className="w-16 sm:w-20 accent-amber-400 cursor-pointer"
         />
 
@@ -2636,6 +2728,18 @@ export default function App() {
         <AudioPodcastModal
           hero={hero}
           onClose={() => setAudioPodcastModalOpen(false)}
+        />
+      )}
+
+      {cefrExamModalOpen && (
+        <CefrExamModal
+          hero={hero}
+          onSaveResult={handleSaveCefrResult}
+          onSelectRecommendedChapter={(chId) => {
+            setSelectedChapter(chId);
+            setView('MAP');
+          }}
+          onClose={() => setCefrExamModalOpen(false)}
         />
       )}
 

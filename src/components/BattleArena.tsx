@@ -97,7 +97,10 @@ import {
   getCompanionUltimateConfig,
   type CompanionRageAction,
 } from '../utils/companionEvolution';
+import { bgm8bit } from '../utils/bgm8bit';
 import { bgm, sfx } from '../utils/sound';
+import { resolveHeroAura } from '../utils/visualAura';
+import { HeroAuraFrame } from './HeroAuraFrame';
 import { computeHeroStats } from '../utils/stats';
 import {
   applySkillBreakProgress,
@@ -306,6 +309,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     () => getHeroClassSpec(hero.heroClass),
     [hero.heroClass]
   );
+  const heroAura = useMemo(() => resolveHeroAura(hero), [hero]);
   const setBonusSummary = useMemo(
     () => computeActiveSetBonuses(hero),
     [hero]
@@ -620,6 +624,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   useEffect(() => {
     return () => {
       bgm.duck(false);
+      bgm8bit.setUrgentMode(false);
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -633,6 +638,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     };
   }, []);
+
+  // Nhạc nền 8-bit chế độ căng thẳng (1.18x tempo + bass arpeggio nhanh) khi máu Boss hoặc Hero < 30%
+  useEffect(() => {
+    if (outcome) {
+      bgm8bit.setUrgentMode(false);
+      return;
+    }
+    const heroLow = heroHp > 0 && heroHp / Math.max(1, effectiveMaxHp) < 0.3;
+    const bossLow =
+      isBoss && enemyHp > 0 && enemyHp / Math.max(1, encounter.maxHp) < 0.3;
+    bgm8bit.setUrgentMode(heroLow || bossLow);
+  }, [outcome, heroHp, effectiveMaxHp, isBoss, enemyHp, encounter.maxHp]);
 
   const triggerScreenShake = (kind: 'crit' | 'heavy') => {
     setScreenShake(kind);
@@ -3541,24 +3558,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   {b.text}
                 </div>
               ))}
-            <div
-              className={`w-24 h-24 sm:w-32 sm:h-32 border-2 border-sky-400/80 bg-[#121624] overflow-hidden shadow-[0_8px_0_rgba(7,9,16,0.85)] transition-transform ${
-                heroAnim === 'lunge'
-                  ? 'animate-lunge-right'
-                  : heroAnim === 'shake'
-                    ? 'animate-hit-shake'
-                    : heroAnim === 'dodge'
-                      ? '-translate-x-8 opacity-75 duration-200'
-                      : 'animate-sprite-bob'
-              }`}
-            >
-              <PixelImage
-                src={ARTWORK.heroPortrait}
-                alt="Hiệp sĩ Học giả"
-                className="w-full h-full object-cover"
-                fallbackLabel="HERO"
-              />
-            </div>
+            <HeroAuraFrame aura={heroAura} showBadge={heroAura !== 'none'}>
+              <div
+                className={`w-24 h-24 sm:w-32 sm:h-32 border-2 border-sky-400/80 bg-[#121624] overflow-hidden shadow-[0_8px_0_rgba(7,9,16,0.85)] transition-transform ${
+                  heroAnim === 'lunge'
+                    ? 'animate-lunge-right'
+                    : heroAnim === 'shake'
+                      ? 'animate-hit-shake'
+                      : heroAnim === 'dodge'
+                        ? '-translate-x-8 opacity-75 duration-200'
+                        : 'animate-sprite-bob'
+                }`}
+              >
+                <PixelImage
+                  src={ARTWORK.heroPortrait}
+                  alt="Hiệp sĩ Học giả"
+                  className="w-full h-full object-cover"
+                  fallbackLabel="HERO"
+                />
+              </div>
+            </HeroAuraFrame>
 
             {activeCompanion && (
               <div

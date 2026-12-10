@@ -1,4 +1,5 @@
 // 8-bit Web Audio API synthesizer & Chiptune BGM sequencer for LexiQuest
+import { bgm8bit } from './bgm8bit';
 import { getVolume as getSfxVolume, isMuted as isSfxMuted } from './sfx8bit';
 
 export type BgmTheme = 'meadow' | 'clockwork' | 'citadel' | 'tower';
@@ -214,6 +215,7 @@ export const bgm = {
 
   duck(isDucked: boolean) {
     bgmDucked = isDucked;
+    bgm8bit.setDucked(isDucked);
   },
 
   stop() {
