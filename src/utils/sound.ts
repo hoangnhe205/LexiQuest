@@ -1,5 +1,5 @@
-// 8-bit Web Audio API synthesizer for LexiQuest retro RPG sound feedback
 // 8-bit Web Audio API synthesizer & Chiptune BGM sequencer for LexiQuest
+import { getVolume as getSfxVolume, isMuted as isSfxMuted } from './sfx8bit';
 
 export type BgmTheme = 'meadow' | 'clockwork' | 'citadel' | 'tower';
 
@@ -28,27 +28,46 @@ function playTone(
   delay = 0,
   endFreq?: number
 ) {
-  const ctx = getCtx();
-  if (!ctx || freq <= 0) return;
+  try {
+    const ctx = getCtx();
+    if (!ctx || freq <= 0) return;
 
-  const now = ctx.currentTime + delay;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, now);
-  if (endFreq !== undefined) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+    }
+
+    gain.gain.setValueAtTime(Math.max(0.0001, volume), now);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.015);
+  } catch {
+    // Ignore audio synthesis errors in unsupported environments
   }
+}
 
-  gain.gain.setValueAtTime(Math.max(0.0001, volume), now);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-
-  osc.start(now);
-  osc.stop(now + duration + 0.015);
+function playSfxTone(
+  enabled: boolean,
+  freq: number,
+  duration: number,
+  type: OscillatorType = 'square',
+  volume = 0.08,
+  delay = 0,
+  endFreq?: number
+) {
+  if (!enabled || isSfxMuted()) return;
+  const volScale = getSfxVolume() / 0.35;
+  if (volScale <= 0) return;
+  playTone(freq, duration, type, volume * volScale, delay, endFreq);
 }
 
 // --- Chiptune BGM Engine ---
@@ -207,98 +226,83 @@ export const bgm = {
 
 export const sfx = {
   click(enabled: boolean) {
-    if (!enabled) return;
-    playTone(540, 0.05, 'square', 0.04, 0, 720);
+    playSfxTone(enabled, 540, 0.05, 'square', 0.04, 0, 720);
   },
 
   slash(enabled: boolean) {
-    if (!enabled) return;
-    playTone(380, 0.09, 'sawtooth', 0.08, 0, 140);
-    playTone(620, 0.08, 'square', 0.06, 0.05, 880);
+    playSfxTone(enabled, 380, 0.09, 'sawtooth', 0.08, 0, 140);
+    playSfxTone(enabled, 620, 0.08, 'square', 0.06, 0.05, 880);
   },
 
   heavyCharge(enabled: boolean) {
-    if (!enabled) return;
-    playTone(220, 0.14, 'sawtooth', 0.07, 0, 440);
-    playTone(330, 0.16, 'triangle', 0.08, 0.09, 660);
+    playSfxTone(enabled, 220, 0.14, 'sawtooth', 0.07, 0, 440);
+    playSfxTone(enabled, 330, 0.16, 'triangle', 0.08, 0.09, 660);
   },
 
   critSpell(enabled: boolean) {
-    if (!enabled) return;
-    playTone(523.25, 0.09, 'square', 0.08, 0);
-    playTone(659.25, 0.09, 'square', 0.08, 0.07);
-    playTone(783.99, 0.12, 'square', 0.09, 0.14);
-    playTone(1046.5, 0.22, 'triangle', 0.1, 0.22);
+    playSfxTone(enabled, 523.25, 0.09, 'square', 0.08, 0);
+    playSfxTone(enabled, 659.25, 0.09, 'square', 0.08, 0.07);
+    playSfxTone(enabled, 783.99, 0.12, 'square', 0.09, 0.14);
+    playSfxTone(enabled, 1046.5, 0.22, 'triangle', 0.1, 0.22);
   },
 
   parry(enabled: boolean) {
-    if (!enabled) return;
-    playTone(980, 0.07, 'triangle', 0.1, 0, 1480);
-    playTone(740, 0.11, 'square', 0.07, 0.06, 1180);
+    playSfxTone(enabled, 980, 0.07, 'triangle', 0.1, 0, 1480);
+    playSfxTone(enabled, 740, 0.11, 'square', 0.07, 0.06, 1180);
   },
 
   dodge(enabled: boolean) {
-    if (!enabled) return;
-    playTone(680, 0.08, 'sine', 0.08, 0, 1240);
-    playTone(920, 0.12, 'triangle', 0.07, 0.06, 1520);
+    playSfxTone(enabled, 680, 0.08, 'sine', 0.08, 0, 1240);
+    playSfxTone(enabled, 920, 0.12, 'triangle', 0.07, 0.06, 1520);
   },
 
   timerTick(enabled: boolean, urgent = false) {
-    if (!enabled) return;
-    playTone(urgent ? 880 : 620, 0.04, 'square', urgent ? 0.06 : 0.035);
+    playSfxTone(enabled, urgent ? 880 : 620, 0.04, 'square', urgent ? 0.06 : 0.035);
   },
 
   monsterHit(enabled: boolean) {
-    if (!enabled) return;
-    playTone(190, 0.16, 'sawtooth', 0.1, 0, 65);
-    playTone(130, 0.12, 'square', 0.07, 0.06, 55);
+    playSfxTone(enabled, 190, 0.16, 'sawtooth', 0.1, 0, 65);
+    playSfxTone(enabled, 130, 0.12, 'square', 0.07, 0.06, 55);
   },
 
   heavyMonsterHit(enabled: boolean) {
-    if (!enabled) return;
-    playTone(150, 0.24, 'sawtooth', 0.12, 0, 45);
-    playTone(95, 0.22, 'square', 0.1, 0.07, 40);
+    playSfxTone(enabled, 150, 0.24, 'sawtooth', 0.12, 0, 45);
+    playSfxTone(enabled, 95, 0.22, 'square', 0.1, 0.07, 40);
   },
 
   lootDrop(enabled: boolean) {
-    if (!enabled) return;
-    playTone(587.33, 0.1, 'square', 0.07, 0);
-    playTone(783.99, 0.1, 'square', 0.07, 0.09);
-    playTone(1174.66, 0.22, 'triangle', 0.09, 0.18);
+    playSfxTone(enabled, 587.33, 0.1, 'square', 0.07, 0);
+    playSfxTone(enabled, 783.99, 0.1, 'square', 0.07, 0.09);
+    playSfxTone(enabled, 1174.66, 0.22, 'triangle', 0.09, 0.18);
   },
 
   levelUp(enabled: boolean) {
-    if (!enabled) return;
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     notes.forEach((n, i) => {
-      playTone(n, i === notes.length - 1 ? 0.32 : 0.1, 'square', 0.07, i * 0.085);
+      playSfxTone(enabled, n, i === notes.length - 1 ? 0.32 : 0.1, 'square', 0.07, i * 0.085);
     });
   },
 
   purify(enabled: boolean) {
-    if (!enabled) return;
-    playTone(440, 0.1, 'triangle', 0.08, 0, 660);
-    playTone(660, 0.14, 'triangle', 0.08, 0.1, 990);
-    playTone(880, 0.22, 'sine', 0.09, 0.2, 1320);
+    playSfxTone(enabled, 440, 0.1, 'triangle', 0.08, 0, 660);
+    playSfxTone(enabled, 660, 0.14, 'triangle', 0.08, 0.1, 990);
+    playSfxTone(enabled, 880, 0.22, 'sine', 0.09, 0.2, 1320);
   },
 
   comboUp(enabled: boolean, streak: number) {
-    if (!enabled) return;
     const base = 480 + Math.min(streak, 8) * 65;
-    playTone(base, 0.07, 'triangle', 0.06, 0, base * 1.25);
+    playSfxTone(enabled, base, 0.07, 'triangle', 0.06, 0, base * 1.25);
   },
 
   augmentPick(enabled: boolean) {
-    if (!enabled) return;
-    playTone(440, 0.08, 'triangle', 0.07, 0);
-    playTone(659.25, 0.09, 'triangle', 0.08, 0.07);
-    playTone(880, 0.18, 'sine', 0.09, 0.15);
+    playSfxTone(enabled, 440, 0.08, 'triangle', 0.07, 0);
+    playSfxTone(enabled, 659.25, 0.09, 'triangle', 0.08, 0.07);
+    playSfxTone(enabled, 880, 0.18, 'sine', 0.09, 0.15);
   },
 
   skillUnlock(enabled: boolean) {
-    if (!enabled) return;
-    playTone(587.33, 0.08, 'square', 0.06, 0);
-    playTone(880, 0.15, 'triangle', 0.08, 0.08);
+    playSfxTone(enabled, 587.33, 0.08, 'square', 0.06, 0);
+    playSfxTone(enabled, 880, 0.15, 'triangle', 0.08, 0.08);
   },
 };
 

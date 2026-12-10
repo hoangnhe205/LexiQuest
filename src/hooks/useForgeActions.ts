@@ -2,7 +2,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import type { GemItem } from '../types/forge';
 import type { GearItem, GearSlot, HeroSaveState } from '../types/game';
 import { ensureForgeFields } from '../utils/forgeSystem';
-import { sfx } from '../utils/sound';
+import { playClick, playForgeSuccess } from '../utils/sfx8bit';
 import { getUpgradeCost } from '../utils/stats';
 
 export interface ApplyLoadoutResult {
@@ -18,7 +18,7 @@ interface UseForgeActionsParams {
 
 export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
   const handleEquipItem = (item: GearItem) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setHero((prev) => {
       const hasItem = prev.inventory.some((g) => g.id === item.id);
       return {
@@ -41,7 +41,7 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
       const cost = getUpgradeCost(target);
       if (prev.gold < cost.gold || prev.runeShards < cost.shards) return prev;
 
-      sfx.lootDrop(prev.soundEnabled);
+      playForgeSuccess();
       return {
         ...prev,
         gold: prev.gold - cost.gold,
@@ -60,7 +60,7 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
       if (prev.gold < goldCost || prev.runeShards < shardCost) return prev;
       if (prev.inventory.some((g) => g.id === blueprint.id)) return prev;
 
-      sfx.levelUp(prev.soundEnabled);
+      playForgeSuccess();
       const crafted = ensureForgeFields({ ...blueprint, upgradeLevel: 0 });
       return {
         ...prev,
@@ -76,7 +76,7 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
   };
 
   const handleSaveGearLoadout = (presetId: string, nameVi: string) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setHero((prev) => ({
       ...prev,
       gearLoadouts: {
@@ -123,7 +123,7 @@ export function useForgeActions({ hero, setHero }: UseForgeActionsParams) {
       }
     }
 
-    sfx.levelUp(hero.soundEnabled);
+    playForgeSuccess();
     setHero((prev) => ({
       ...prev,
       equipped: validatedEquipped,

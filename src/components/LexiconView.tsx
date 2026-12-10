@@ -27,6 +27,7 @@ import type {
   LexiconEntry,
 } from '../types/game';
 import { getLocalDateKey } from '../utils/dailyQuests';
+import { playClick, playCrit, playDamage, playHit } from '../utils/sfx8bit';
 import { sfx } from '../utils/sound';
 import {
   formatNextReviewVi,
@@ -380,7 +381,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
   );
 
   const handleStartBlitz = () => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setReviewing(false);
     setAudioError(null);
 
@@ -469,7 +470,11 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
       setBlitzMaxCombo(nextMaxCombo);
 
       if (isCorrect) {
-        sfx.comboUp(hero.soundEnabled, nextCombo);
+        if (nextCombo >= 5) {
+          playCrit();
+        } else {
+          playHit();
+        }
         setBlitzFeedbackBanner({
           correct: true,
           text:
@@ -478,7 +483,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
               : `Chuẩn xác! Chuỗi x${nextCombo}`,
         });
       } else {
-        sfx.monsterHit(hero.soundEnabled);
+        playDamage();
         setBlitzFeedbackBanner({
           correct: false,
           text: `Đáp án đúng: ${blitzQuestion.options[blitzQuestion.correctIndex]}`,
@@ -568,6 +573,11 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
 
   const handleRateCard = (rating: SrsRating) => {
     if (!activeCard) return;
+    if (rating === 'again') {
+      playDamage();
+    } else {
+      playHit();
+    }
     onReviewSrsWord(activeCard[0], rating);
     setShowAnswer(false);
     if (dueEntries.length <= 1) {

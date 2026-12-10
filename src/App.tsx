@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { useEffect, useState } from 'react';
-import { Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Download, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
 import { BattleArena } from './components/BattleArena';
@@ -25,6 +25,7 @@ import { createGem, ensureForgeFields } from './utils/forgeSystem';
 import { GEM_META, type GemItem, type GemType } from './types/forge';
 import { useBattleRewards } from './hooks/useBattleRewards';
 import { useForgeActions } from './hooks/useForgeActions';
+import { usePwaInstall } from './hooks/usePwaInstall';
 import {
   TowerEventModal,
   type TowerEventResolution,
@@ -64,6 +65,16 @@ import {
   type TowerMysteryEvent,
 } from './utils/endlessTower';
 import { contributeGuildXp, type GuildChestTier } from './utils/social';
+import {
+  isMuted as isSfxMuted,
+  playClick,
+  playDefeat,
+  playGemSocket,
+  playLevelUp,
+  playVictory,
+  setMuted as setSfxMuted,
+  subscribeSfxState,
+} from './utils/sfx8bit';
 import { bgm, sfx, type BgmTheme } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
@@ -138,7 +149,12 @@ function loadCustomCleared(): string[] {
 
 export default function App() {
   const initial = loadHeroState();
-  const [hero, setHero] = useState<HeroSaveState>(initial.hero);
+  const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
+  const [hero, setHero] = useState<HeroSaveState>(() => ({
+    ...initial.hero,
+    soundEnabled: !isSfxMuted(),
+  }));
+  const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
   const [lastBattleGemDrop, setLastBattleGemDrop] = useState<{ labelVi: string } | null>(null);
   const [hasSavedProgress, setHasSavedProgress] = useState<boolean>(
@@ -235,6 +251,25 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    return subscribeSfxState(({ muted }) => {
+      setSfxMutedState(muted);
+      setHero((prev) =>
+        prev.soundEnabled === !muted ? prev : { ...prev, soundEnabled: !muted }
+      );
+    });
+  }, []);
+
+  const handleToggleSfxMute = () => {
+    const nextMuted = !sfxMuted;
+    setSfxMuted(nextMuted);
+    setSfxMutedState(nextMuted);
+    setHero((prev) => ({ ...prev, soundEnabled: !nextMuted }));
+    if (!nextMuted) {
+      playClick();
+    }
+  };
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(hero));
     } catch {
@@ -257,7 +292,7 @@ export default function App() {
   }, [gemDropToast]);
 
   const handleStartTowerFloor = (floor: number, resetRun = false) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     if (resetRun) {
       setHero((prev) => ({
         ...prev,
@@ -311,7 +346,7 @@ export default function App() {
   };
 
   const handleCompleteTowerEvent = (res: TowerEventResolution) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setHero((prev) => ({
       ...prev,
       gold: Math.max(0, prev.gold + res.goldDelta),
@@ -357,10 +392,15 @@ export default function App() {
       let nextLevel = prev.level;
       let nextXp = prev.xp + xp;
       let nextXpToNext = prev.xpToNext;
+      let leveledUp = false;
       while (nextXp >= nextXpToNext) {
         nextXp -= nextXpToNext;
         nextLevel += 1;
         nextXpToNext = Math.round(nextXpToNext * 1.35);
+        leveledUp = true;
+      }
+      if (leveledUp) {
+        playLevelUp();
       }
       return {
         ...prev,
@@ -373,7 +413,7 @@ export default function App() {
   };
 
   const handleGuildChanged = (guildCode: string | null) => {
-    sfx.levelUp(hero.soundEnabled);
+    playLevelUp();
     setHero((prev) => ({ ...prev, guildCode }));
   };
 
@@ -410,12 +450,12 @@ export default function App() {
   };
 
   const handleSelectCompanion = (companionId: CompanionId) => {
-    sfx.levelUp(hero.soundEnabled);
+    playLevelUp();
     setHero((prev) => ({ ...prev, companionId }));
   };
 
   const handleClaimAchievement = (ach: AchievementDefinition) => {
-    sfx.levelUp(hero.soundEnabled);
+    playLevelUp();
     setHero((prev) => {
       const claimed = prev.claimedAchievementIds ?? [];
       if (claimed.includes(ach.id)) return prev;
@@ -430,7 +470,7 @@ export default function App() {
   };
 
   const handleEquipTitle = (achievementId: string | null) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setHero((prev) => ({ ...prev, equippedTitleId: achievementId }));
   };
 
@@ -523,10 +563,12 @@ export default function App() {
     const nextRunsToday = canReceiveFullReward ? runsToday + 1 : runsToday;
 
     if (droppedGem && droppedGemLabelVi) {
-      sfx.lootDrop(hero.soundEnabled);
+      playGemSocket();
       setGemDropToast(`Thưởng Flashcard Blitz: ${droppedGemLabelVi}!`);
-    } else if (canReceiveFullReward) {
-      sfx.levelUp(hero.soundEnabled);
+    } else if (payload.completedFullRun && payload.correctCount > 0) {
+      playVictory();
+    } else if (payload.completedFullRun) {
+      playDefeat();
     }
 
     setHero((prev) => {
@@ -597,7 +639,7 @@ export default function App() {
   };
 
   const handleResetSkills = () => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setHero((prev) => ({
       ...prev,
       unlockedSkills: {},
@@ -605,13 +647,13 @@ export default function App() {
   };
 
   const handleSelectClass = (classId: HeroClassId) => {
-    sfx.levelUp(hero.soundEnabled);
+    playLevelUp();
     setHero((prev) => ({ ...prev, heroClass: classId }));
     setShowClassModal(false);
   };
 
   const startEncounter = (encounter: EncounterNode) => {
-    sfx.click(hero.soundEnabled);
+    playClick();
     setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
@@ -693,18 +735,35 @@ export default function App() {
 
   if (view === 'TITLE') {
     return (
-      <TitleScreen
-        hasProgress={hasSavedProgress}
-        tutorialCompleted={hero.tutorialCompleted}
-        heroLevel={hero.level}
-        clearedCount={hero.clearedNodeIds.length}
-        onStartTutorial={() => startEncounter(TUTORIAL_ENCOUNTER)}
-        onStartMap={() => {
-          sfx.click(hero.soundEnabled);
-          setView('MAP');
-        }}
-        onResetAndStart={handleResetSave}
-      />
+      <>
+        {canInstallPwa && (
+          <div className="fixed top-4 right-4 z-40">
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                void handleInstallPwa();
+              }}
+              className="pixel-btn font-pixel inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-xs font-bold shadow-lg cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+              <span>Cài App</span>
+            </button>
+          </div>
+        )}
+        <TitleScreen
+          hasProgress={hasSavedProgress}
+          tutorialCompleted={hero.tutorialCompleted}
+          heroLevel={hero.level}
+          clearedCount={hero.clearedNodeIds.length}
+          onStartTutorial={() => startEncounter(TUTORIAL_ENCOUNTER)}
+          onStartMap={() => {
+            playClick();
+            setView('MAP');
+          }}
+          onResetAndStart={handleResetSave}
+        />
+      </>
     );
   }
 
@@ -717,15 +776,28 @@ export default function App() {
       <TopBar
         activeView={view}
         onNavigate={(next) => {
-          sfx.click(hero.soundEnabled);
+          playClick();
           setView(next);
         }}
         onQuickBattle={handleQuickBattle}
-        onOpenCloudSync={() => setCloudModalOpen(true)}
+        onOpenCloudSync={() => {
+          playClick();
+          setCloudModalOpen(true);
+        }}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={claimableDailyCount}
         townAlerts={claimableAchCount}
-        onOpenDailyQuests={() => setDailyModalOpen(true)}
+        onOpenDailyQuests={() => {
+          playClick();
+          setDailyModalOpen(true);
+        }}
+        sfxMuted={sfxMuted}
+        onToggleSfxMute={handleToggleSfxMute}
+        canInstallPwa={canInstallPwa}
+        onInstallPwa={() => {
+          playClick();
+          void handleInstallPwa();
+        }}
       />
 
       <main className="flex-1 pb-16">
@@ -734,19 +806,17 @@ export default function App() {
             hero={hero}
             selectedChapter={selectedChapter}
             onSelectChapter={(ch) => {
-              sfx.click(hero.soundEnabled);
+              playClick();
               setSelectedChapter(ch);
             }}
             onStartEncounter={startEncounter}
-            onToggleSound={() =>
-              setHero((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-            }
+            onToggleSound={handleToggleSfxMute}
             onNavigateForge={() => {
-              sfx.click(hero.soundEnabled);
+              playClick();
               setView('FORGE');
             }}
             onOpenDailyDungeon={() => {
-              sfx.click(hero.soundEnabled);
+              playClick();
               setView('DAILY_DUNGEON');
             }}
           />
@@ -954,15 +1024,13 @@ export default function App() {
 
         <button
           type="button"
-          onClick={() =>
-            setHero((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-          }
-          title={hero.soundEnabled ? 'Tắt hiệu ứng SFX' : 'Bật hiệu ứng SFX'}
+          onClick={handleToggleSfxMute}
+          title={sfxMuted ? 'Bật hiệu ứng SFX 8-bit' : 'Tắt hiệu ứng SFX 8-bit'}
           className={`pl-1.5 border-l border-slate-600 cursor-pointer ${
-            hero.soundEnabled ? 'text-sky-300' : 'text-slate-500'
+            !sfxMuted ? 'text-sky-300' : 'text-slate-500'
           }`}
         >
-          {hero.soundEnabled ? (
+          {!sfxMuted ? (
             <Volume2 className="w-3.5 h-3.5" />
           ) : (
             <VolumeX className="w-3.5 h-3.5" />

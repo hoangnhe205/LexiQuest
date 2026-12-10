@@ -1,0 +1,162 @@
+{
+  "info": {
+    "name": "LexiQuest - Daily Dungeon & Leaderboard",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://lexiquest-1.onrender.com"
+    },
+    {
+      "key": "today",
+      "value": "2026-12-10"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Healthcheck Server",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status is ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. GET Daily Dungeon & Top 20",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Has runDate and seed', () => {",
+              "  pm.expect(data).to.have.property('runDate');",
+              "  pm.expect(data).to.have.property('seed');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/daily-dungeon"
+      }
+    },
+    {
+      "name": "3. POST Daily Dungeon (Hợp lệ)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Submit accepted (200 or 201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"playerId\": \"test_player_23nguyen\",\n  \"playerName\": \"23.Nguyen (Test)\",\n  \"runDate\": \"{{today}}\",\n  \"score\": 18500,\n  \"maxCombo\": 12,\n  \"clearTimeMs\": 42500,\n  \"loadoutSnapshot\": {\n    \"weapon\": \"Hắc Diện Trảm Hồn Kiếm +5\",\n    \"armor\": \"Giáp Thời Không Mực Bạc +4\",\n    \"accessory\": \"Nhẫn Học Giả Cổ Ngữ +3\",\n    \"gems\": [\"Ruby Cấp 2\", \"Sapphire Cấp 1\"]\n  }\n}"
+        },
+        "url": "{{baseUrl}}/api/daily-dungeon/submit"
+      }
+    },
+    {
+      "name": "4. POST Daily Dungeon (Test Anti-Cheat)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Anti-cheat rejected with 400', () => pm.response.to.have.status(400));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"playerId\": \"cheater_test\",\n  \"playerName\": \"SpeedHack\",\n  \"runDate\": \"{{today}}\",\n  \"score\": 999999,\n  \"maxCombo\": 50,\n  \"clearTimeMs\": 1500,\n  \"loadoutSnapshot\": {}\n}"
+        },
+        "url": "{{baseUrl}}/api/daily-dungeon/submit"
+      }
+    },
+    {
+      "name": "5. POST Tower Leaderboard (Kỷ lục tầng 27)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Tower record saved (200 or 201)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"playerId\": \"test_player_23nguyen\",\n  \"playerName\": \"23.Nguyen (Test)\",\n  \"highestFloor\": 27,\n  \"loadoutSnapshot\": {\n    \"weapon\": \"Hắc Diện Trảm Hồn Kiếm +5\",\n    \"armor\": \"Giáp Thời Không Mực Bạc +4\",\n    \"accessory\": \"Nhẫn Học Giả Cổ Ngữ +3\",\n    \"gems\": [\"Ruby Cấp 2\", \"Emerald Cấp 2\"]\n  }\n}"
+        },
+        "url": "{{baseUrl}}/api/leaderboard/tower"
+      }
+    },
+    {
+      "name": "6. GET Tower Leaderboard Tuần",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/leaderboard/tower"
+      }
+    }
+  ]
+}

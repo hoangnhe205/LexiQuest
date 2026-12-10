@@ -38,6 +38,7 @@ import {
   HERO_CLASSES,
   SKILL_TREE,
 } from '../utils/stats';
+import { playClick } from '../utils/sfx8bit';
 import { GearPixelIcon, PixelImage } from './PixelSprites';
 import { AFFIX_META, GEM_META, type GemItem } from '../types/forge';
 import { ForgePanel } from './ForgePanel';
@@ -212,7 +213,10 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           type="button"
           role="tab"
           aria-selected={activeTab === 'gear'}
-          onClick={() => setActiveTab('gear')}
+          onClick={() => {
+            playClick();
+            setActiveTab('gear');
+          }}
           className={`pixel-btn min-h-[48px] sm:min-h-[42px] px-2 sm:px-4 py-2 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer touch-manipulation ${FOCUS_RING} ${
             activeTab === 'gear'
               ? 'bg-amber-500 text-[#121624]'
@@ -228,7 +232,10 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           type="button"
           role="tab"
           aria-selected={activeTab === 'reforge'}
-          onClick={() => setActiveTab('reforge')}
+          onClick={() => {
+            playClick();
+            setActiveTab('reforge');
+          }}
           className={`pixel-btn min-h-[48px] sm:min-h-[42px] px-2 sm:px-4 py-2 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer touch-manipulation ${FOCUS_RING} ${
             activeTab === 'reforge'
               ? 'bg-cyan-500 text-[#121624]'
@@ -259,7 +266,10 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           type="button"
           role="tab"
           aria-selected={activeTab === 'skills'}
-          onClick={() => setActiveTab('skills')}
+          onClick={() => {
+            playClick();
+            setActiveTab('skills');
+          }}
           className={`pixel-btn min-h-[48px] sm:min-h-[42px] px-2 sm:px-4 py-2 text-[11px] sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 cursor-pointer touch-manipulation ${FOCUS_RING} ${
             activeTab === 'skills'
               ? 'bg-emerald-500 text-[#121624]'

@@ -29,6 +29,11 @@ import {
   getUnsocketCost,
   rollReforgedAffixes,
 } from '../utils/forgeSystem';
+import {
+  playClick,
+  playForgeSuccess,
+  playGemSocket,
+} from '../utils/sfx8bit';
 import { GearPixelIcon } from './PixelSprites';
 
 interface ForgePanelProps<T extends ForgeableEquipment> {
@@ -175,6 +180,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
       ),
     };
     onUpdateEquipment(updated);
+    playClick();
     setNotice('');
   };
 
@@ -190,6 +196,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
     }
     onSpendResources(reforgeCost.gold, reforgeCost.shards);
     setPendingAffixes(rollReforgedAffixes(affixes));
+    playForgeSuccess();
     setNotice('Đã tẩy dòng mới! Hãy so sánh và chọn Giữ dòng cũ hoặc Áp dụng.');
   };
 
@@ -197,11 +204,13 @@ export function ForgePanel<T extends ForgeableEquipment>({
     if (!pendingAffixes) return;
     onUpdateEquipment({ ...activeItem, affixes: pendingAffixes });
     setPendingAffixes(null);
+    playForgeSuccess();
     setNotice('Đã áp dụng bộ dòng phụ mới cho trang bị!');
   };
 
   const handleDiscardPending = () => {
     setPendingAffixes(null);
+    playClick();
     setNotice('Đã giữ nguyên dòng phụ ban đầu.');
   };
 
@@ -229,6 +238,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
 
     onUpdateEquipment({ ...activeItem, sockets: nextSockets });
     onUpdateGems(remainingGems);
+    playGemSocket();
     setNotice(
       currentInSlot
         ? `Đã thay ${GEM_META[gem.type].name} Cấp ${gem.tier} vào Ổ #${safeSocketIdx + 1} (thu hồi ${GEM_META[currentInSlot.type].name} Cấp ${currentInSlot.tier}, phí ${swapCost}V).`
@@ -252,6 +262,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
     onSpendResources(cost, 0);
     onUpdateEquipment({ ...activeItem, sockets: nextSockets });
     onUpdateGems([...gems, current]);
+    playClick();
     setNotice(
       `Đã tháo ${GEM_META[current.type].name} Cấp ${current.tier} về túi đồ.`
     );
@@ -272,6 +283,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
     }
     onSpendResources(cost, 0);
     onUpdateGems(result.nextInventory);
+    playForgeSuccess();
     setNotice(`Ghép thành công 1 viên ${GEM_META[type].name} Cấp ${tier + 1}!`);
   };
 

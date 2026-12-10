@@ -12,7 +12,7 @@ import {
 } from '../utils/dailyDungeonClient';
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { contributeGuildXp } from '../utils/social';
-import { sfx } from '../utils/sound';
+import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
 
 export interface BattleGemDropResult {
@@ -373,7 +373,7 @@ export function useBattleRewards({
         gemDrop
       );
       if (leveledUp) {
-        sfx.levelUp(prev.soundEnabled);
+        playLevelUp();
       }
       return nextHero;
     });

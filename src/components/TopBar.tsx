@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, Flame } from 'lucide-react';
+import { Cloud, Download, Flame } from 'lucide-react';
 import type { GameView } from '../types/game';
 
 interface TopBarProps {
@@ -11,6 +11,10 @@ interface TopBarProps {
   claimableQuests: number;
   townAlerts?: number;
   onOpenDailyQuests: () => void;
+  sfxMuted?: boolean;
+  onToggleSfxMute?: () => void;
+  canInstallPwa?: boolean;
+  onInstallPwa?: () => void;
 }
 
 const NAV_ITEMS: { view: GameView; label: string }[] = [
@@ -22,6 +26,48 @@ const NAV_ITEMS: { view: GameView; label: string }[] = [
   { view: 'ANALYTICS', label: 'Thống kê' },
 ];
 
+/** Icon loa 8-bit phong cách Pixel RPG (16x16 crisp edges) */
+const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
+  <svg
+    viewBox="0 0 16 16"
+    width="16"
+    height="16"
+    fill="currentColor"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+    className="w-4 h-4 shrink-0"
+  >
+    {/* Speaker body */}
+    <rect x="2" y="6" width="3" height="4" />
+    <rect x="5" y="5" width="1" height="6" />
+    <rect x="6" y="4" width="1" height="8" />
+    <rect x="7" y="3" width="2" height="10" />
+    {muted ? (
+      <>
+        {/* Pixel X mute mark */}
+        <rect x="11" y="5" width="1" height="1" />
+        <rect x="14" y="5" width="1" height="1" />
+        <rect x="12" y="6" width="2" height="1" />
+        <rect x="12" y="7" width="2" height="2" />
+        <rect x="11" y="9" width="1" height="1" />
+        <rect x="14" y="9" width="1" height="1" />
+        <rect x="10" y="4" width="1" height="1" />
+        <rect x="15" y="4" width="1" height="1" />
+        <rect x="10" y="10" width="1" height="1" />
+        <rect x="15" y="10" width="1" height="1" />
+      </>
+    ) : (
+      <>
+        {/* Pixel sound waves */}
+        <rect x="11" y="6" width="1" height="4" />
+        <rect x="13" y="4" width="1" height="2" />
+        <rect x="14" y="6" width="1" height="4" />
+        <rect x="13" y="10" width="1" height="2" />
+      </>
+    )}
+  </svg>
+);
+
 export const TopBar: React.FC<TopBarProps> = ({
   activeView,
   onNavigate,
@@ -29,27 +75,30 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCloudSync,
   streakCount,
   claimableQuests,
-  townAlerts = 0, // <-- Chỗ 2: thêm dòng này để nhận giá trị (mặc định là 0)
+  townAlerts = 0,
   onOpenDailyQuests,
+  sfxMuted = false,
+  onToggleSfxMute,
+  canInstallPwa = false,
+  onInstallPwa,
 }) => {
   return (
     <header className="sticky top-0 z-30 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-5">
         <button
           type="button"
           onClick={() => onNavigate('MAP')}
-          className="font-pixel text-lg sm:text-xl tracking-wide text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+          className="font-pixel text-base sm:text-xl tracking-wide text-amber-400 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
         >
           LexiQuest
         </button>
 
         <nav
           aria-label="Điều hướng chính"
-          className="flex items-center gap-4 sm:gap-6 overflow-x-auto"
+          className="flex items-center gap-3.5 sm:gap-6 overflow-x-auto"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeView === item.view;
-            // <-- Chỗ 3: hiện chấm đỏ ở nút "Thị Trấn" khi có Nhiệm vụ ngày HOẶC Thành tựu chờ nhận
             const showTownDot =
               item.view === 'TOWN' && (claimableQuests > 0 || townAlerts > 0);
             return (
@@ -80,7 +129,39 @@ export const TopBar: React.FC<TopBarProps> = ({
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {canInstallPwa && onInstallPwa && (
+            <button
+              type="button"
+              onClick={onInstallPwa}
+              title="Cài ứng dụng LexiQuest PWA lên thiết bị"
+              className="pixel-btn font-pixel inline-flex items-center gap-1.5 px-2.5 py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Cài App</span>
+            </button>
+          )}
+
+          {onToggleSfxMute && (
+            <button
+              type="button"
+              onClick={onToggleSfxMute}
+              aria-pressed={!sfxMuted}
+              aria-label={sfxMuted ? 'Bật âm thanh 8-bit' : 'Tắt âm thanh 8-bit'}
+              title={sfxMuted ? 'Bật âm thanh 8-bit (SFX)' : 'Tắt âm thanh 8-bit (SFX)'}
+              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2.5 py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                sfxMuted
+                  ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
+                  : 'bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-300'
+              }`}
+            >
+              <PixelSpeakerIcon muted={sfxMuted} />
+              <span className="hidden xl:inline font-pixel text-[10px]">
+                {sfxMuted ? 'TẮT' : '8-BIT'}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onOpenDailyQuests}
@@ -109,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onQuickBattle}
-            className="pixel-btn px-3.5 sm:px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-btn px-3 sm:px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             Vào trận
           </button>

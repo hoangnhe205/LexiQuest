@@ -66,6 +66,15 @@ import {
   rollTowerAugmentChoices,
   TOWER_AUGMENTS,
 } from '../utils/endlessTower';
+import {
+  playClick,
+  playCrit,
+  playDamage,
+  playDefeat,
+  playHit,
+  playParry,
+  playVictory,
+} from '../utils/sfx8bit';
 import { bgm, sfx } from '../utils/sound';
 import { computeHeroStats } from '../utils/stats';
 import {
@@ -401,7 +410,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     ) {
       setBossEnraged(true);
       triggerScreenShake('heavy');
-      sfx.heavyMonsterHit(hero.soundEnabled);
+      playDamage();
       pushBanner('enemy', 'CUỒNG NỘ PHASE 2! (+20% ATK · -1s ĐỠ ĐÒN)', 'crit');
     }
   };
@@ -421,7 +430,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
       triggerScreenShake('crit');
-      sfx.critSpell(hero.soundEnabled);
+      playCrit();
       pushBanner(
         'enemy',
         `-${openingDmg} ĐÒN PHỦ ĐẦU${isDragonBoss ? ' & VỠ 1 KHIÊN!' : '!'}`,
@@ -456,7 +465,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setFreeLookupsLeft((n) => Math.max(0, n - 1));
     }
 
-    sfx.click(hero.soundEnabled);
+    playClick();
     setLookupLoading(true);
     setLookupError(null);
     try {
@@ -580,11 +589,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setAugmentChoices(rollTowerAugmentChoices(towerAugIds, 3));
         setSelectedAugmentId(null);
       }
-      if (encounter.kind === 'shadow_mimic') {
-        sfx.purify(hero.soundEnabled);
-      } else {
-        sfx.lootDrop(hero.soundEnabled);
-      }
+      playVictory();
+    } else {
+      playDefeat();
     }
 
     const payload: BattleCompletionPayload = {
@@ -621,7 +628,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       picked = list[cursorNum % list.length];
       setPoolCursor((c) => ({ ...c, heavy: c.heavy + 1 }));
     } else {
-      sfx.click(hero.soundEnabled);
+      playClick();
       const list = encounter.normalPool;
       cursorNum = poolCursor.normal;
       picked = list[cursorNum % list.length];
@@ -817,7 +824,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerAnim('enemy', 'shake');
         triggerScreenShake('crit');
         pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!`, 'crit');
-        sfx.critSpell(hero.soundEnabled);
+        playCrit();
 
         setTurnFeedback({
           correct: true,
@@ -978,10 +985,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         rolledCrit ? 'crit' : 'hit'
       );
 
-      if (rolledCrit) {
-        sfx.critSpell(hero.soundEnabled);
+      if (rolledCrit || isHeavy) {
+        playCrit();
       } else {
-        sfx.slash(hero.soundEnabled);
+        playHit();
       }
     } else {
       const chipDmg = Math.max(
@@ -994,7 +1001,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setHeroHp(nextHeroHp);
       triggerAnim('hero', 'shake');
       pushBanner('hero', `-${chipDmg} HP (Hụt đòn)`, 'damage');
-      sfx.monsterHit(hero.soundEnabled);
+      playDamage();
     }
 
     if (params.correct && stats.perks.comboHeal > 0 && nextStreak % 2 === 0) {
@@ -1143,7 +1150,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerAnim('hero', 'dodge');
         triggerAnim('enemy', 'lunge');
         pushBanner('hero', 'NÉ ĐÒN HOÀN HẢO! (+15% CHÍ MẠNG)', 'dodge');
-        sfx.dodge(hero.soundEnabled);
+        playParry();
 
         if (isTutorial && tutorialStepIdx >= 3) {
           nextEnemyHp = 0;
@@ -1167,7 +1174,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
         pushBanner('enemy', `-${counterDmg} PARRY PHẢN CÔNG!`, 'parry');
-        sfx.parry(hero.soundEnabled);
+        playParry();
       }
     } else {
       const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
@@ -1184,10 +1191,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       triggerAnim('hero', 'shake');
       if (isDodge) {
         triggerScreenShake('heavy');
-        sfx.heavyMonsterHit(hero.soundEnabled);
-      } else {
-        sfx.monsterHit(hero.soundEnabled);
       }
+      playDamage();
       pushBanner(
         'hero',
         `-${mitigated} HP ${
@@ -1556,7 +1561,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   // Continue from Feedback to Enemy Defense or Back to Player Action Selection
   const handleContinueAfterFeedback = () => {
     if (outcome) return;
-    sfx.click(hero.soundEnabled);
+    playClick();
 
     if (isTutorial) {
       const nextStep = tutorialStepIdx + 1;
@@ -2588,7 +2593,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               type="button"
                               disabled={phase === 'TURN_FEEDBACK'}
                               onClick={() => {
-                                sfx.click(hero.soundEnabled);
+                                playClick();
                                 setScrambleSelectedIds((prev) =>
                                   prev.filter((id) => id !== tokId)
                                 );
@@ -2612,7 +2617,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           type="button"
                           disabled={used || phase === 'TURN_FEEDBACK'}
                           onClick={() => {
-                            sfx.click(hero.soundEnabled);
+                            playClick();
                             setScrambleSelectedIds((prev) => [...prev, tok.id]);
                           }}
                           className={`px-3.5 py-2 border-2 text-sm font-semibold transition-all cursor-pointer ${
@@ -2793,7 +2798,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               <button
                                 type="button"
                                 onClick={() => {
-                                  sfx.click(hero.soundEnabled);
+                                  playClick();
                                   setSlimeMudTaps((t) => Math.max(0, t - 1));
                                 }}
                                 className="pixel-btn px-4 py-2 bg-lime-500 hover:bg-lime-400 text-[#121624] text-xs sm:text-sm font-bold shadow-lg cursor-pointer"
