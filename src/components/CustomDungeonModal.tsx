@@ -1,13 +1,19 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Clock,
   Coins,
   Compass,
   FileText,
   Flame,
+  Globe2,
+  Heart,
   Loader2,
+  Play,
+  Search,
+  Share2,
   Skull,
   Sparkles,
   Swords,
@@ -16,6 +22,7 @@ import {
 } from 'lucide-react';
 import type {
   ChapterId,
+  CommunityDungeonRecord,
   CustomDungeonDeck,
   CustomDungeonDifficulty,
   CustomDungeonMode,
@@ -25,11 +32,15 @@ import type {
   SpriteType,
   WritingChallenge,
 } from '../types/game';
+import { getSavedPlayerName } from '../utils/community';
 
 interface CustomDungeonModalProps {
   clearedStageIds: string[];
   hasCompletedStory?: boolean;
   unwrittenIslandsCleared?: number;
+  defaultAuthorName?: string;
+  likedCommunityDungeonIds?: string[];
+  onLikeCommunityDungeon?: (dungeonId: string) => void;
   onStartEncounter: (encounter: EncounterNode) => void;
   onClose: () => void;
 }
@@ -235,9 +246,13 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   clearedStageIds,
   hasCompletedStory = false,
   unwrittenIslandsCleared = 0,
+  defaultAuthorName,
+  likedCommunityDungeonIds = [],
+  onLikeCommunityDungeon,
   onStartEncounter,
   onClose,
 }) => {
+  const [activeTab, setActiveTab] = useState<'my_dungeons' | 'community'>('my_dungeons');
   const [decks, setDecks] = useState<CustomDungeonDeck[]>(() => loadSavedDecks());
   const [selectedDeckId, setSelectedDeckId] = useState<string | null>(
     () => loadSavedDecks()[0]?.id ?? null
@@ -251,6 +266,169 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Chợ Hầm Ngục Cộng Đồng
+  const [communityDungeons, setCommunityDungeons] = useState<CommunityDungeonRecord[]>([]);
+  const [communityLoading, setCommunityLoading] = useState(false);
+  const [communityWarning, setCommunityWarning] = useState<string | null>(null);
+  const [communitySort, setCommunitySort] = useState<'likes' | 'recent'>('likes');
+  const [communityQuery, setCommunityQuery] = useState('');
+  const [sharingDeckId, setSharingDeckId] = useState<string | null>(null);
+  const [sharedDeckIds, setSharedDeckIds] = useState<string[]>([]);
+  const [likingDungeonId, setLikingDungeonId] = useState<string | null>(null);
+
+  const fetchCommunityMarket = useCallback(
+    async (sort: 'likes' | 'recent', queryText: string) => {
+      setCommunityLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams({ sort });
+        if (queryText.trim()) {
+          params.set('q', queryText.trim());
+        }
+        const res = await fetch(`/api/community-dungeons?${params.toString()}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof data?.error === 'string'
+              ? data.error
+              : 'Không thể tải Chợ Hầm Ngục Cộng Đồng.'
+          );
+        }
+        setCommunityDungeons(
+          Array.isArray(data.dungeons) ? (data.dungeons as CommunityDungeonRecord[]) : []
+        );
+        setCommunityWarning(typeof data.warning === 'string' ? data.warning : null);
+      } catch (err: unknown) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Lỗi kết nối Chợ Hầm Ngục Cộng Đồng.'
+        );
+      } finally {
+        setCommunityLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (activeTab === 'community') {
+      void fetchCommunityMarket(communitySort, communityQuery);
+    }
+  }, [activeTab, communitySort, fetchCommunityMarket]);
+
+  const handleShareDeckToMarket = async (deck: CustomDungeonDeck) => {
+    setSharingDeckId(deck.id);
+    setError(null);
+    setNotice(null);
+    const authorName = (
+      defaultAuthorName?.trim() ||
+      getSavedPlayerName().trim() ||
+      'Hiệp Sĩ LexiQuest'
+    ).slice(0, 32);
+
+    try {
+      const res = await fetch('/api/community-dungeons', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName,
+          dungeonTitle: deck.dungeonTitle,
+          bossName: deck.bossName,
+          difficulty: deck.difficulty,
+          words: deck.words,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không thể chia sẻ Hầm Ngục lên Chợ Cộng Đồng.'
+        );
+      }
+      setSharedDeckIds((prev) =>
+        prev.includes(deck.id) ? prev : [...prev, deck.id]
+      );
+      setNotice(
+        `Đã chia sẻ "${deck.dungeonTitle}" lên Chợ Hầm Ngục Cộng Đồng thành công!`
+      );
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Lỗi kết nối khi chia sẻ Hầm Ngục lên Chợ.'
+      );
+    } finally {
+      setSharingDeckId(null);
+    }
+  };
+
+  const handleLikeCommunityDungeon = async (dungeon: CommunityDungeonRecord) => {
+    if (likedCommunityDungeonIds.includes(dungeon.id) || likingDungeonId === dungeon.id) {
+      return;
+    }
+    setLikingDungeonId(dungeon.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'like' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          typeof data?.error === 'string'
+            ? data.error
+            : 'Không thể thả tim lúc này.'
+        );
+      }
+      setCommunityDungeons((prev) =>
+        prev.map((item) =>
+          item.id === dungeon.id
+            ? {
+                ...item,
+                likesCount:
+                  typeof data.likesCount === 'number'
+                    ? data.likesCount
+                    : item.likesCount + 1,
+              }
+            : item
+        )
+      );
+      onLikeCommunityDungeon?.(dungeon.id);
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : 'Lỗi kết nối khi thả tim Hầm Ngục.'
+      );
+    } finally {
+      setLikingDungeonId(null);
+    }
+  };
+
+  const handlePlayCommunityDungeon = (dungeon: CommunityDungeonRecord) => {
+    // Ghi nhận lượt chơi nền không chặn vào trận
+    void fetch(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'play' }),
+    }).catch(() => {});
+
+    const asDeck: CustomDungeonDeck = {
+      id: `community_${dungeon.id}`,
+      mode: 'topic',
+      difficulty: dungeon.difficulty,
+      dungeonTitle: dungeon.dungeonTitle,
+      bossName: dungeon.bossName,
+      words: dungeon.words,
+      createdAt: Date.now(),
+    };
+    const encounter = buildCustomDungeonEncounter(asDeck);
+    onStartEncounter(encounter);
+    onClose();
+  };
 
   useEffect(() => {
     try {
@@ -443,6 +621,227 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
           </div>
         )}
 
+        {/* Top-Level Navigation Tabs: My AI Dungeons vs Community Market */}
+        <div
+          role="tablist"
+          aria-label="Khu vực Hầm Ngục AI"
+          className="flex flex-wrap items-center gap-2 border-b border-[#2c3654] pb-3"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'my_dungeons'}
+            onClick={() => {
+              setActiveTab('my_dungeons');
+              setError(null);
+            }}
+            className={`pixel-btn px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'my_dungeons'
+                ? 'bg-emerald-500 border-emerald-300 text-[#121624]'
+                : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:text-white'
+            }`}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span>Hầm Ngục AI Của Tôi</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'community'}
+            onClick={() => {
+              setActiveTab('community');
+              setError(null);
+            }}
+            className={`pixel-btn px-4 py-2 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'community'
+                ? 'bg-amber-500 border-amber-300 text-[#121624]'
+                : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:text-white'
+            }`}
+          >
+            <Globe2 className="w-3.5 h-3.5" />
+            <span>Chợ Cộng Đồng</span>
+          </button>
+        </div>
+
+        {activeTab === 'community' ? (
+          <div className="space-y-4">
+            {/* Search & Sort Controls */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void fetchCommunityMarket(communitySort, communityQuery);
+              }}
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-[#121624] border-2 border-[#343e5c] p-3"
+            >
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={communityQuery}
+                  onChange={(e) => setCommunityQuery(e.target.value)}
+                  placeholder="Tìm kiếm theo tên hầm ngục, chủ đề, Boss hoặc tác giả..."
+                  className="w-full bg-[#1c2236] border-2 border-[#343e5c] focus:border-amber-400 focus:outline-none pl-9 pr-3 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="submit"
+                  className="pixel-btn px-3 py-2 bg-sky-500 hover:bg-sky-400 text-[#121624] text-xs font-bold cursor-pointer"
+                >
+                  Tìm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCommunitySort('likes')}
+                  className={`pixel-btn px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                    communitySort === 'likes'
+                      ? 'bg-rose-500 border-rose-300 text-white'
+                      : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Heart className="w-3.5 h-3.5" />
+                  <span>Nhiều Tim</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCommunitySort('recent')}
+                  className={`pixel-btn px-3 py-2 text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                    communitySort === 'recent'
+                      ? 'bg-amber-500 border-amber-300 text-[#121624]'
+                      : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Mới Nhất</span>
+                </button>
+              </div>
+            </form>
+
+            {communityWarning && (
+              <div className="p-3 bg-amber-950/50 border border-amber-400/60 text-amber-200 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+                <span>{communityWarning}</span>
+              </div>
+            )}
+
+            {communityLoading ? (
+              <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                <span>Đang tải Chợ Hầm Ngục Cộng Đồng...</span>
+              </div>
+            ) : communityDungeons.length === 0 ? (
+              <div className="p-8 bg-[#121624] border-2 border-dashed border-[#343e5c] text-center space-y-2">
+                <Globe2 className="w-9 h-9 text-slate-500 mx-auto" />
+                <div className="font-pixel text-sm text-slate-300">
+                  Chưa có Hầm Ngục Cộng Đồng nào khớp bộ lọc
+                </div>
+                <p className="text-xs text-slate-400 max-w-md mx-auto">
+                  Hãy chuyển sang tab <strong className="text-emerald-300">Hầm Ngục AI Của Tôi</strong>, triệu hồi một bộ từ vựng hay rồi bấm <strong className="text-sky-300">Chia sẻ lên Chợ</strong> để chia sẻ cùng cộng đồng nhé!
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {communityDungeons.map((item) => {
+                  const cfg =
+                    DIFFICULTY_CONFIGS[item.difficulty] ?? DIFFICULTY_CONFIGS.medium;
+                  const liked = likedCommunityDungeonIds.includes(item.id);
+                  const isLiking = likingDungeonId === item.id;
+                  return (
+                    <div
+                      key={item.id}
+                      className="p-4 bg-[#121624] border-2 border-[#343e5c] hover:border-amber-400/70 transition-colors flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 text-[10px] font-mono-num font-bold border ${cfg.badgeClass}`}
+                            >
+                              {cfg.labelVi} · {cfg.cefr}
+                            </span>
+                            <span className="px-2 py-0.5 text-[10px] font-mono-num bg-[#1c2236] border border-[#343e5c] text-slate-300">
+                              {item.words.length} từ
+                            </span>
+                          </div>
+                          <span className="text-[11px] text-slate-400">
+                            Tác giả: <strong className="text-sky-300">{item.authorName}</strong>
+                          </span>
+                        </div>
+
+                        <div>
+                          <h3 className="font-pixel text-sm text-amber-300 leading-snug">
+                            {item.dungeonTitle}
+                          </h3>
+                          <div className="text-xs text-rose-300 mt-0.5 inline-flex items-center gap-1">
+                            <Skull className="w-3.5 h-3.5 shrink-0" />
+                            <span>Boss: {item.bossName}</span>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5 pt-0.5">
+                          {item.words.slice(0, 5).map((w, idx) => (
+                            <span
+                              key={`${item.id}_preview_${idx}`}
+                              className="px-2 py-0.5 text-[11px] bg-[#1c2236] border border-[#2c3654] text-slate-200"
+                            >
+                              {w.word}
+                            </span>
+                          ))}
+                          {item.words.length > 5 && (
+                            <span className="px-2 py-0.5 text-[11px] text-slate-400">
+                              +{item.words.length - 5} từ
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-[#262f4a] pt-3">
+                        <div className="flex items-center gap-3 text-xs font-mono-num text-slate-300">
+                          <button
+                            type="button"
+                            disabled={liked || isLiking}
+                            onClick={() => void handleLikeCommunityDungeon(item)}
+                            className={`px-2.5 py-1.5 border inline-flex items-center gap-1.5 text-xs font-bold transition-colors ${
+                              liked
+                                ? 'bg-rose-950/70 border-rose-400 text-rose-300 cursor-default'
+                                : 'bg-[#1c2236] hover:bg-rose-950/60 border-[#343e5c] hover:border-rose-400 text-slate-200 hover:text-rose-300 cursor-pointer'
+                            }`}
+                          >
+                            {isLiking ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <Heart
+                                className={`w-3.5 h-3.5 ${liked ? 'fill-rose-400 text-rose-400' : ''}`}
+                              />
+                            )}
+                            <span>{liked ? 'Đã Tim' : 'Thả Tim'}</span>
+                            <span>({item.likesCount})</span>
+                          </button>
+
+                          <span className="inline-flex items-center gap-1 text-slate-400">
+                            <Play className="w-3.5 h-3.5" />
+                            {item.playsCount} lượt
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePlayCommunityDungeon(item)}
+                          className="pixel-btn px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Swords className="w-3.5 h-3.5" />
+                          <span>Vào Chiến Đấu</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column: Summon Form */}
           <form
@@ -814,7 +1213,35 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={
+                              sharingDeckId === deck.id ||
+                              sharedDeckIds.includes(deck.id)
+                            }
+                            onClick={() => void handleShareDeckToMarket(deck)}
+                            title="Chia sẻ Hầm Ngục này lên Chợ Cộng Đồng"
+                            className={`pixel-btn px-2.5 py-1.5 text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-65 ${
+                              sharedDeckIds.includes(deck.id)
+                                ? 'bg-emerald-950/70 border-emerald-400 text-emerald-300'
+                                : 'bg-sky-500/20 hover:bg-sky-500/35 border-sky-400/70 text-sky-200'
+                            }`}
+                          >
+                            {sharingDeckId === deck.id ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : sharedDeckIds.includes(deck.id) ? (
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            ) : (
+                              <Share2 className="w-3.5 h-3.5" />
+                            )}
+                            <span>
+                              {sharedDeckIds.includes(deck.id)
+                                ? 'Đã Chia Sẻ'
+                                : 'Chia sẻ lên Chợ'}
+                            </span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={() => handleLaunchBattle(deck)}
@@ -842,6 +1269,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Anvil,
+  Award,
   BarChart3,
   BookMarked,
   BookOpen,
@@ -11,6 +12,7 @@ import {
   Compass,
   Download,
   Flame,
+  Globe2,
   LineChart,
   Skull,
   Sparkles,
@@ -27,6 +29,9 @@ interface TopBarProps {
   onOpenCustomDungeon?: () => void;
   onOpenTower?: () => void;
   onOpenBossRush?: () => void;
+  onOpenPvpArena?: () => void;
+  onOpenGlobalRaid?: () => void;
+  pvpRating?: number;
   onOpenGachaAltar?: () => void;
   onOpenEncyclopedia?: () => void;
   discoveredItemsCount?: number;
@@ -118,6 +123,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCustomDungeon,
   onOpenTower,
   onOpenBossRush,
+  onOpenPvpArena,
+  onOpenGlobalRaid,
+  pvpRating = 1000,
   onOpenGachaAltar,
   onOpenEncyclopedia,
   discoveredItemsCount = 0,
@@ -262,19 +270,44 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenPvpArena
+      ? [
+          {
+            id: 'pvp_arena',
+            label: 'Đấu Trường PvP',
+            desc: 'Đấu Bóng Ma 8 hiệp & Top 15 Elo',
+            icon: Award,
+            accentClass: 'text-sky-300',
+            badge: `${pvpRating}`,
+            onSelect: onOpenPvpArena,
+          },
+        ]
+      : []),
+    ...(onOpenGlobalRaid
+      ? [
+          {
+            id: 'global_raid',
+            label: 'World Boss Raid',
+            desc: 'Hợp sức toàn server & Rương Tuần',
+            icon: Globe2,
+            accentClass: 'text-rose-400',
+            onSelect: onOpenGlobalRaid,
+          },
+        ]
+      : []),
+  ];
+
+  const systemItems: DropdownMenuItem[] = [
     {
       id: 'town',
       label: 'Thị Trấn',
-      desc: 'Quảng trường, Bang hội & Đấu trường',
+      desc: 'Quảng trường, Bang hội & Linh thú',
       icon: Castle,
       accentClass: 'text-orange-300',
       active: activeView === 'TOWN',
       alertDot: hasTownAlert,
       onSelect: () => onNavigate('TOWN'),
     },
-  ];
-
-  const systemItems: DropdownMenuItem[] = [
     ...(onOpenEncyclopedia || onOpenGachaAltar
       ? [
           {
@@ -395,12 +428,12 @@ export const TopBar: React.FC<TopBarProps> = ({
               <div
                 role="menu"
                 aria-label="Menu điều hướng LexiQuest"
-                className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[540px] z-50"
+                className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[560px] z-50"
               >
-                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-3 sm:p-4 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-3 space-y-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Column 1: Phiêu Lưu & Chiến Đấu */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-amber-300 border-b border-[#343e5c]">
                         Phiêu Lưu &amp; Chiến Đấu
                       </div>
@@ -413,7 +446,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                               type="button"
                               role="menuitem"
                               onClick={() => runAndClose(item.onSelect)}
-                              className={`w-full text-left px-2.5 py-2 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              className={`w-full text-left px-2.5 py-1.5 border flex items-center gap-2.5 transition-colors cursor-pointer ${
                                 item.active
                                   ? 'bg-[#262e47] border-amber-400/80 text-white'
                                   : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-amber-400/60 text-slate-200'
@@ -423,10 +456,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                                 <Icon className={`w-4 h-4 ${item.accentClass}`} />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center justify-between gap-1.5">
                                   <span className="text-xs font-bold truncate">
                                     {item.label}
                                   </span>
+                                  {item.badge && (
+                                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-300 shrink-0">
+                                      {item.badge}
+                                    </span>
+                                  )}
                                   {item.alertDot && (
                                     <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                                   )}
@@ -442,7 +480,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </div>
 
                     {/* Column 2: Kho Tàng & Hệ Thống */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <div className="px-2 py-1 text-[10px] font-pixel tracking-wider uppercase text-sky-300 border-b border-[#343e5c]">
                         Kho Tàng &amp; Hệ Thống
                       </div>
@@ -455,7 +493,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                               type="button"
                               role="menuitem"
                               onClick={() => runAndClose(item.onSelect)}
-                              className={`w-full text-left px-2.5 py-2 border flex items-center gap-2.5 transition-colors cursor-pointer ${
+                              className={`w-full text-left px-2.5 py-1.5 border flex items-center gap-2.5 transition-colors cursor-pointer ${
                                 item.active
                                   ? 'bg-[#262e47] border-amber-400/80 text-white'
                                   : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-sky-400/60 text-slate-200'
@@ -473,6 +511,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                                     <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
                                       {item.badge}
                                     </span>
+                                  )}
+                                  {item.alertDot && (
+                                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                                   )}
                                 </div>
                                 <div className="text-[10px] text-slate-400 truncate">

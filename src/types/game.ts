@@ -611,6 +611,68 @@ export interface HeroSaveState {
   bossRushBestClears?: number;
   bossRushBestTurns?: number | null;
   bossRushLastRewardDate?: string | null;
+  pvpRating?: number;
+  pvpWins?: number;
+  likedCommunityDungeonIds?: string[];
+  raidContributedWeeks?: Record<string, number>;
+  raidClaimedWeeks?: string[];
+}
+
+export interface PvpGhostSnapshot {
+  setSummary?: string;
+  activeSets?: string[];
+  companionId?: string | null;
+  companionNameVi?: string | null;
+  atk?: number;
+  maxHp?: number;
+  def?: number;
+  weaponNameVi?: string | null;
+}
+
+export interface PvpGhostProfile {
+  syncCode: string;
+  playerName: string;
+  heroClass: TacticalHeroClassId;
+  level: number;
+  combatPower: number;
+  rating: number;
+  wins: number;
+  losses: number;
+  snapshot: PvpGhostSnapshot;
+  updatedAt: string;
+  isNpc?: boolean;
+}
+
+export interface CommunityDungeonRecord {
+  id: string;
+  authorName: string;
+  dungeonTitle: string;
+  bossName: string;
+  difficulty: CustomDungeonDifficulty;
+  words: CustomDungeonWord[];
+  likesCount: number;
+  playsCount: number;
+  createdAt: string;
+}
+
+export interface GlobalRaidContributor {
+  syncCode: string;
+  playerName: string;
+  totalDamage: number;
+  attacksCount: number;
+  updatedAt: string;
+}
+
+export interface GlobalRaidBossInfo {
+  weekKey: string;
+  bossName: string;
+  bossSubtitle: string;
+  bossSprite: SpriteType;
+  maxHp: number;
+  currentHp: number;
+  participantsCount: number;
+  topContributors: GlobalRaidContributor[];
+  updatedAt: string;
 }
 
 export interface WritingEvalResult {

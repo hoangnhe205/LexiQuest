@@ -114,7 +114,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const activeHeroClass = getHeroClassSpec(hero.heroClass);
   const activeSetSummary = computeActiveSetBonuses(hero);
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
-  const arenaRating = getLocalArenaRating();
+  const arenaRating = hero.pvpRating ?? getLocalArenaRating();
   const arenaRank = getArenaRank(arenaRating);
   const bestFloor = hero.towerBestFloor ?? 0;
   const activeRunFloor = hero.towerCurrentFloor ?? 0;
@@ -484,16 +484,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
             <div className="space-y-1">
               <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-sky-300 transition-colors">
-                Đấu Trường PvP & Kèo Link
+                Đấu Trường PvP (Bóng Ma)
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Đấu tốc độ 5 câu leo hạng Đồng → Cao Thủ, và tạo Link Kèo Thách Đấu gửi bạn bè so tài đúng 5 câu đó!
+                Thách đấu Bóng Ma 8 hiệp trực diện (12s/câu), leo hạng Top 15 Elo và nhận +90 Vàng, +2 Mảnh Cổ Ngữ mỗi trận thắng!
               </p>
             </div>
           </div>
 
           <div className="text-xs font-mono-num text-sky-300 font-semibold border-t border-[#2c3654] pt-3">
-            Vào Đấu Trường · Gửi / Nhận Kèo Link →
+            Vào Đấu Trường Bóng Ma · {hero.pvpWins ?? 0} trận thắng →
           </div>
         </button>
 
@@ -654,17 +654,17 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <Skull className="w-6 h-6" />
               </div>
               <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-rose-500/20 border border-rose-400/50 text-rose-300">
-                500.000 HP
+                250.000 HP
               </span>
             </div>
 
             <div className="space-y-1">
               <h2 className="font-pixel text-sm sm:text-base text-white group-hover:text-rose-300 transition-colors">
-                Boss Thế Giới
+                World Boss Raid
               </h2>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Hợp sức cùng toàn server hạ gục{' '}
-                <strong className="text-rose-300">{bossTemplate.name}</strong> và đua Top 15 sát thương.
+                Đột kích 10 hiệp cùng toàn server hạ gục{' '}
+                <strong className="text-rose-300">{bossTemplate.name}</strong>, đua Top 10 sát thương &amp; mở Rương Chiến Công!
               </p>
             </div>
           </div>

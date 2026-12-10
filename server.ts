@@ -8,6 +8,7 @@ import { healthCheckHandler } from './src/server/health';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
 import { registerCloudSaveRoutes } from './src/server/cloudSave';
+import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -1347,6 +1348,9 @@ registerCustomDungeonRoutes(app);
 
 // 11. Multi-Device Cloud Save API (Supabase, đặt phía trên SPA fallback)
 registerCloudSaveRoutes(app);
+
+// 12. Community Systems API: Async PvP, Community Dungeons & Global Raid (đặt phía trên SPA fallback)
+registerCommunitySystemRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

@@ -20,11 +20,13 @@ import { EndingChoiceModal } from './components/EndingChoiceModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
 import { GachaAltarModal, type GachaAltarTab } from './components/GachaAltarModal';
 import { GhostArenaModal } from './components/GhostArenaModal';
+import { GlobalRaidModal } from './components/GlobalRaidModal';
 import { GoalTrackModal } from './components/GoalTrackModal';
 import { GuildModal } from './components/GuildModal';
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
 import { MemoryLibraryModal } from './components/MemoryLibraryModal';
+import { PvpArenaModal } from './components/PvpArenaModal';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -253,6 +255,34 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
       typeof parsed?.bossRushLastRewardDate === 'string'
         ? parsed.bossRushLastRewardDate
         : null,
+    pvpRating:
+      typeof parsed?.pvpRating === 'number' && Number.isFinite(parsed.pvpRating)
+        ? Math.max(800, Math.round(parsed.pvpRating))
+        : 1000,
+    pvpWins:
+      typeof parsed?.pvpWins === 'number' && Number.isFinite(parsed.pvpWins)
+        ? Math.max(0, Math.floor(parsed.pvpWins))
+        : 0,
+    likedCommunityDungeonIds: Array.isArray(parsed?.likedCommunityDungeonIds)
+      ? parsed.likedCommunityDungeonIds.filter((id): id is string => typeof id === 'string')
+      : [],
+    raidContributedWeeks:
+      parsed?.raidContributedWeeks &&
+      typeof parsed.raidContributedWeeks === 'object' &&
+      !Array.isArray(parsed.raidContributedWeeks)
+        ? Object.fromEntries(
+            Object.entries(parsed.raidContributedWeeks).filter(
+              ([k, v]) =>
+                typeof k === 'string' &&
+                typeof v === 'number' &&
+                Number.isFinite(v) &&
+                v >= 0
+            )
+          )
+        : {},
+    raidClaimedWeeks: Array.isArray(parsed?.raidClaimedWeeks)
+      ? parsed.raidClaimedWeeks.filter((w): w is string => typeof w === 'string')
+      : [],
   };
 }
 
@@ -321,7 +351,9 @@ export default function App() {
   const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
+  const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
+  const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [guildModalOpen, setGuildModalOpen] = useState(false);
@@ -1293,6 +1325,15 @@ export default function App() {
           setBossRushSummary(null);
           setBossRushModalOpen(true);
         }}
+        onOpenPvpArena={() => {
+          playClick();
+          setPvpArenaModalOpen(true);
+        }}
+        onOpenGlobalRaid={() => {
+          playClick();
+          setGlobalRaidModalOpen(true);
+        }}
+        pvpRating={hero.pvpRating ?? 1000}
         onOpenGachaAltar={() => {
           playClick();
           setGachaModalTab('summon');
@@ -1378,11 +1419,11 @@ export default function App() {
             claimableGoalTrackRewards={claimableGoalTrackCount}
             onOpenWorldBoss={() => {
               sfx.click(hero.soundEnabled);
-              setWorldBossModalOpen(true);
+              setGlobalRaidModalOpen(true);
             }}
             onOpenGhostArena={() => {
               sfx.click(hero.soundEnabled);
-              setGhostArenaModalOpen(true);
+              setPvpArenaModalOpen(true);
             }}
             onOpenTower={() => {
               sfx.click(hero.soundEnabled);
@@ -1788,6 +1829,18 @@ export default function App() {
           clearedStageIds={customClearedIds}
           hasCompletedStory={hasCompletedMainStory(hero)}
           unwrittenIslandsCleared={hero.unwrittenIslandsCleared ?? 0}
+          defaultAuthorName={getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`}
+          likedCommunityDungeonIds={hero.likedCommunityDungeonIds ?? []}
+          onLikeCommunityDungeon={(dungeonId) => {
+            setHero((prev) => {
+              const prevLiked = prev.likedCommunityDungeonIds ?? [];
+              if (prevLiked.includes(dungeonId)) return prev;
+              return {
+                ...prev,
+                likedCommunityDungeonIds: [...prevLiked, dungeonId],
+              };
+            });
+          }}
           onStartEncounter={startEncounter}
           onClose={() => setCustomDungeonModalOpen(false)}
         />
@@ -1807,6 +1860,54 @@ export default function App() {
           lastRaidNotice={lastWorldBossNotice}
           onStartWorldBossRaid={handleStartWorldBossRaid}
           onClose={() => setWorldBossModalOpen(false)}
+        />
+      )}
+
+      {globalRaidModalOpen && (
+        <GlobalRaidModal
+          hero={hero}
+          onRaidDamageSubmitted={(weekKey, damageDealt) => {
+            setHero((prev) => {
+              const prevMap = prev.raidContributedWeeks ?? {};
+              return {
+                ...prev,
+                raidContributedWeeks: {
+                  ...prevMap,
+                  [weekKey]: (prevMap[weekKey] ?? 0) + damageDealt,
+                },
+              };
+            });
+          }}
+          onClaimWeeklyChest={(weekKey) => {
+            setHero((prev) => {
+              const prevClaimed = prev.raidClaimedWeeks ?? [];
+              if (prevClaimed.includes(weekKey)) return prev;
+              return {
+                ...prev,
+                summonTickets: (prev.summonTickets ?? 0) + 2,
+                gold: prev.gold + 250,
+                runeShards: prev.runeShards + 10,
+                raidClaimedWeeks: [...prevClaimed, weekKey],
+              };
+            });
+          }}
+          onClose={() => setGlobalRaidModalOpen(false)}
+        />
+      )}
+
+      {pvpArenaModalOpen && (
+        <PvpArenaModal
+          hero={hero}
+          onMatchComplete={({ won, newRating, goldReward, shardsReward }) => {
+            setHero((prev) => ({
+              ...prev,
+              pvpRating: Math.max(800, Math.round(newRating)),
+              pvpWins: (prev.pvpWins ?? 0) + (won ? 1 : 0),
+              gold: prev.gold + goldReward,
+              runeShards: prev.runeShards + shardsReward,
+            }));
+          }}
+          onClose={() => setPvpArenaModalOpen(false)}
         />
       )}
 

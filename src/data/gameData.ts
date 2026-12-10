@@ -423,4 +423,9 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   gachaHistory: [],
   discoveredItemIds: [],
   gachaDuplicateCounts: {},
+  pvpRating: 1000,
+  pvpWins: 0,
+  likedCommunityDungeonIds: [],
+  raidContributedWeeks: {},
+  raidClaimedWeeks: [],
 };

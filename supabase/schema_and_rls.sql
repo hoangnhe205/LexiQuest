@@ -74,11 +74,52 @@ CREATE TABLE IF NOT EXISTS public.tower_leaderboard (
   PRIMARY KEY (player_id, week_key)
 );
 
+-- 7. Bảng Đấu Trường Bóng Ma Async PvP (PvP Ghosts)
+CREATE TABLE IF NOT EXISTS public.pvp_ghosts (
+  sync_code TEXT PRIMARY KEY,
+  player_name TEXT NOT NULL,
+  hero_class TEXT NOT NULL DEFAULT 'duelist',
+  level INT NOT NULL DEFAULT 1 CHECK (level >= 1 AND level <= 99),
+  combat_power INT NOT NULL DEFAULT 100 CHECK (combat_power >= 1 AND combat_power <= 5000),
+  rating INT NOT NULL DEFAULT 1000 CHECK (rating >= 800),
+  wins INT NOT NULL DEFAULT 0 CHECK (wins >= 0),
+  losses INT NOT NULL DEFAULT 0 CHECK (losses >= 0),
+  snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 8. Bảng Chợ Hầm Ngục Cộng Đồng (Community Dungeons)
+CREATE TABLE IF NOT EXISTS public.community_dungeons (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_name TEXT NOT NULL,
+  dungeon_title TEXT NOT NULL,
+  boss_name TEXT NOT NULL,
+  difficulty TEXT NOT NULL CHECK (difficulty IN ('easy', 'medium', 'hard')),
+  words JSONB NOT NULL DEFAULT '[]'::jsonb,
+  likes_count INT NOT NULL DEFAULT 0 CHECK (likes_count >= 0),
+  plays_count INT NOT NULL DEFAULT 0 CHECK (plays_count >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 9. Bảng World Boss Toàn Server Hàng Tuần (Global Raid Boss)
+CREATE TABLE IF NOT EXISTS public.global_raid_boss (
+  week_key TEXT PRIMARY KEY,
+  boss_name TEXT NOT NULL,
+  max_hp INT NOT NULL DEFAULT 250000 CHECK (max_hp > 0),
+  current_hp INT NOT NULL DEFAULT 250000 CHECK (current_hp >= 0),
+  participants_count INT NOT NULL DEFAULT 0 CHECK (participants_count >= 0),
+  top_contributors JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Index tối ưu truy vấn Bảng xếp hạng Tháp Vô Tận, Hầm Ngục Ngày & Bang hội
 CREATE INDEX IF NOT EXISTS idx_hero_saves_tower_best ON public.hero_saves (tower_best_floor DESC, level DESC);
 CREATE INDEX IF NOT EXISTS idx_guilds_weekly_xp ON public.guilds (weekly_xp DESC);
 CREATE INDEX IF NOT EXISTS idx_daily_dungeon_runs_rank ON public.daily_dungeon_runs (run_date, score DESC, clear_time_ms ASC);
 CREATE INDEX IF NOT EXISTS idx_tower_leaderboard_week_rank ON public.tower_leaderboard (week_key, highest_floor DESC, updated_at ASC);
+CREATE INDEX IF NOT EXISTS idx_pvp_ghosts_rating ON public.pvp_ghosts (rating DESC, wins DESC);
+CREATE INDEX IF NOT EXISTS idx_community_dungeons_likes ON public.community_dungeons (likes_count DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_community_dungeons_recent ON public.community_dungeons (created_at DESC);
 
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
@@ -89,6 +130,9 @@ ALTER TABLE public.guild_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pvp_challenges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.daily_dungeon_runs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tower_leaderboard ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pvp_ghosts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.community_dungeons ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.global_raid_boss ENABLE ROW LEVEL SECURITY;
 
 -- Policy cho phép đọc bảng xếp hạng công khai và cập nhật bản ghi hợp lệ
 CREATE POLICY "Public read leaderboard" ON public.hero_saves FOR SELECT USING (true);
@@ -96,6 +140,9 @@ CREATE POLICY "Upsert own save" ON public.hero_saves FOR INSERT WITH CHECK (leng
 CREATE POLICY "Update own save" ON public.hero_saves FOR UPDATE USING (length(hero_id) >= 4);
 CREATE POLICY "Public read daily dungeon runs" ON public.daily_dungeon_runs FOR SELECT USING (true);
 CREATE POLICY "Public read tower leaderboard" ON public.tower_leaderboard FOR SELECT USING (true);
+CREATE POLICY "Public read pvp ghosts" ON public.pvp_ghosts FOR SELECT USING (true);
+CREATE POLICY "Public read community dungeons" ON public.community_dungeons FOR SELECT USING (true);
+CREATE POLICY "Public read global raid boss" ON public.global_raid_boss FOR SELECT USING (true);
 
 -- ============================================================================
 -- STORED FUNCTION (RPC): Cộng điểm XP tuần cho Bang hội an toàn (Atomic Update)
