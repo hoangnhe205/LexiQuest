@@ -10,13 +10,18 @@ import { MEADOW_ENCOUNTERS } from './chapters/meadowEncounters';
 import { buildExpandedChapter } from './campaignExpander';
 export { TUTORIAL_ENCOUNTER } from './tutorialData';
 import { createGem } from '../utils/forgeSystem';
+import meadowBackdropImg from '../assets/images/biome_whispering_meadow_1795429250466.jpg';
+import clockworkBackdropImg from '../assets/images/biome_clockwork_market_1795429250614.jpg';
+import citadelBackdropImg from '../assets/images/biome_obsidian_citadel_1795429250131.jpg';
+import heroPortraitImg from '../assets/images/hero_lexi_knight_1795429251042.jpg';
+import bossDragonImg from '../assets/images/boss_obsidian_dragon_1795429250163.jpg';
 
 export const ARTWORK = {
-  meadowBackdrop: '/src/assets/images/biome_whispering_meadow_1795429250466.jpg',
-  clockworkBackdrop: '/src/assets/images/biome_clockwork_market_1795429250614.jpg',
-  citadelBackdrop: '/src/assets/images/biome_obsidian_citadel_1795429250131.jpg',
-  heroPortrait: '/src/assets/images/hero_lexi_knight_1795429251042.jpg',
-  bossDragon: '/src/assets/images/boss_obsidian_dragon_1795429250163.jpg',
+  meadowBackdrop: meadowBackdropImg,
+  clockworkBackdrop: clockworkBackdropImg,
+  citadelBackdrop: citadelBackdropImg,
+  heroPortrait: heroPortraitImg,
+  bossDragon: bossDragonImg,
 } as const;
 
 export const CHAPTERS: ChapterDefinition[] = [

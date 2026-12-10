@@ -21,25 +21,29 @@ const ROLE_STYLES: Record<
     border: string;
     nameColor: string;
     roleTag: string;
+    glow: string;
   }
 > = {
   narrator: {
-    badge: 'bg-amber-950/75 border-amber-400/70 text-amber-300',
+    badge: 'bg-amber-950/85 border-amber-400/70 text-amber-300',
     border: 'border-amber-400/60',
     nameColor: 'text-amber-300',
     roleTag: 'DẪN CHUYỆN',
+    glow: 'shadow-[0_0_28px_rgba(245,158,11,0.2)]',
   },
   hero: {
-    badge: 'bg-sky-950/75 border-sky-400/70 text-sky-300',
+    badge: 'bg-sky-950/85 border-sky-400/70 text-sky-300',
     border: 'border-sky-400/70',
     nameColor: 'text-sky-300',
     roleTag: 'ANH HÙNG',
+    glow: 'shadow-[0_0_28px_rgba(56,189,248,0.25)]',
   },
   boss: {
-    badge: 'bg-rose-950/75 border-rose-500/70 text-rose-300',
+    badge: 'bg-rose-950/85 border-rose-500/70 text-rose-300',
     border: 'border-rose-500/70',
     nameColor: 'text-rose-300',
     roleTag: 'CHỦ TỂ',
+    glow: 'shadow-[0_0_32px_rgba(244,63,94,0.3)]',
   },
 };
 
@@ -48,9 +52,10 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   onComplete,
 }) => {
   const [frameIndex, setFrameIndex] = useState(0);
-  const [visibleChars, setVisibleChars] = useState(0);
+  const [visibleChars, setVisibleChars] = useState(1);
   const [shakeActive, setShakeActive] = useState(false);
-  const [flashKey, setFlashKey] = useState(0);
+  const [flashActive, setFlashActive] = useState(false);
+  const [backdropFailed, setBackdropFailed] = useState(false);
 
   const frames = cutscene.frames;
   const currentFrame = frames[Math.min(frameIndex, Math.max(0, frames.length - 1))];
@@ -62,28 +67,34 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   // Reset khi đổi sang cảnh phim khác
   useEffect(() => {
     setFrameIndex(0);
-    setVisibleChars(0);
+    setVisibleChars(1);
     setShakeActive(false);
-    setFlashKey(0);
-  }, [cutscene.id]);
+    setFlashActive(false);
+    setBackdropFailed(false);
+  }, [cutscene.id, cutscene.backdropUrl]);
 
-  // Kích hoạt hiệu ứng shake / flash mỗi khi chuyển sang frame mới
+  // Kích hoạt hiệu ứng shake / flash ngắn hạn mỗi khi chuyển frame (tự tắt, không bao giờ kẹt trắng)
   useEffect(() => {
     if (!currentFrame) return;
 
     if (currentFrame.effect === 'shake') {
       setShakeActive(true);
+      setFlashActive(false);
       playDamage();
       const timer = window.setTimeout(() => setShakeActive(false), 450);
       return () => window.clearTimeout(timer);
     }
 
     if (currentFrame.effect === 'flash') {
-      setFlashKey((k) => k + 1);
+      setShakeActive(false);
+      setFlashActive(true);
       playGemSocket();
+      const timer = window.setTimeout(() => setFlashActive(false), 500);
+      return () => window.clearTimeout(timer);
     }
 
     setShakeActive(false);
+    setFlashActive(false);
     return undefined;
   }, [frameIndex, currentFrame]);
 
@@ -128,7 +139,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     }
 
     setFrameIndex((prev) => prev + 1);
-    setVisibleChars(0);
+    setVisibleChars(1);
   }, [currentFrame, fullText.length, isLastFrame, isTyping, onComplete]);
 
   const handleSkip = useCallback(
@@ -155,7 +166,10 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   if (!currentFrame) return null;
 
   const roleStyle = ROLE_STYLES[currentFrame.speakerRole];
-  const displayedText = fullText.slice(0, visibleChars);
+  const displayedText = fullText.slice(0, Math.min(visibleChars, fullText.length));
+  const hasCharacterVisual = Boolean(
+    !showCredits && (currentFrame.portraitUrl || currentFrame.portraitSprite)
+  );
 
   return (
     <div
@@ -163,7 +177,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
       aria-modal="true"
       aria-label={`Cảnh phim: ${cutscene.titleVi}`}
       onClick={handleAdvance}
-      className={`fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
+      className={`fixed inset-0 z-50 h-screen w-screen bg-[#0b0e17] flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
         shakeActive ? 'animate-screen-shake-heavy' : ''
       }`}
     >
@@ -193,19 +207,23 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
         </button>
       </header>
 
-      {/* Main Cinematic Viewport */}
-      <div className="relative flex-1 overflow-hidden flex flex-col justify-end">
-        {/* Moving Backdrop with Ken Burns Effect */}
-        <div className="absolute inset-0 overflow-hidden bg-[#121624]">
-          <PixelImage
-            src={cutscene.backdropUrl}
-            alt={cutscene.titleVi}
-            fallbackLabel={cutscene.titleVi}
-            className="w-full h-full object-cover animate-cutscene-ken-burns"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#121624] via-[#121624]/45 to-[#121624]/65" />
+      {/* Main Cinematic Viewport (z-0 backdrop -> z-10 character/credits/flash -> z-20 dialogue) */}
+      <div className="flex-1 relative min-h-0 flex flex-col justify-end overflow-hidden bg-gradient-to-b from-[#121624] via-[#1c2236] to-[#0b0e17]">
+        {/* z-0: Fallback gradient + Moving Backdrop Image */}
+        <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-b from-[#121624] via-[#1c2236] to-[#0b0e17]">
+          {!backdropFailed && cutscene.backdropUrl && (
+            <img
+              key={cutscene.backdropUrl}
+              src={cutscene.backdropUrl}
+              alt={cutscene.titleVi}
+              referrerPolicy="no-referrer"
+              onError={() => setBackdropFailed(true)}
+              className="pixel-art w-full h-full object-cover animate-cutscene-ken-burns"
+            />
+          )}
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0b0e17]/92 via-[#121624]/40 to-[#0b0e17]/60" />
           <div
-            className="absolute inset-0 opacity-20 pointer-events-none"
+            className="pointer-events-none absolute inset-0 opacity-20"
             style={{
               backgroundImage:
                 'repeating-linear-gradient(0deg, rgba(0,0,0,0.45) 0px, rgba(0,0,0,0.45) 1px, transparent 1px, transparent 3px)',
@@ -213,18 +231,10 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
           />
         </div>
 
-        {/* White Flash Overlay */}
-        {flashKey > 0 && (
-          <div
-            key={flashKey}
-            className="pointer-events-none absolute inset-0 z-20 bg-white animate-cutscene-flash"
-          />
-        )}
-
-        {/* Ending Credits Roll (Final Frame of ending_true) */}
-        {showCredits && (
-          <div className="relative z-10 flex-1 flex items-center justify-center px-4 pt-6 pb-2 overflow-hidden">
-            <div className="w-full max-w-2xl bg-[#121624]/88 border-2 border-amber-400/70 shadow-[0_6px_0_rgba(7,9,16,0.9)] p-5 sm:p-6 overflow-hidden">
+        {/* z-10: Center Stage (Character Spotlight or Ending Credits) */}
+        {showCredits ? (
+          <div className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 pt-4 pb-2 overflow-y-auto">
+            <div className="w-full max-w-2xl bg-[#121624]/92 border-2 border-amber-400/70 shadow-[0_6px_0_rgba(7,9,16,0.9)] p-4 sm:p-6">
               <div className="animate-cutscene-credits text-center space-y-3">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/15 border border-amber-400/60 text-amber-300 font-pixel text-[11px] sm:text-xs">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -237,17 +247,17 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
-                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                  <div className="p-2 bg-[#1c2236]/95 border border-[#343e5c]">
                     <div className="text-[10px] font-pixel text-emerald-300">HỒI I</div>
                     <div className="text-slate-200 font-medium">Thảo Nguyên Thì Thầm</div>
                     <div className="text-[11px] text-slate-400">Giải phóng Động Từ</div>
                   </div>
-                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                  <div className="p-2 bg-[#1c2236]/95 border border-[#343e5c]">
                     <div className="text-[10px] font-pixel text-amber-300">HỒI II</div>
                     <div className="text-slate-200 font-medium">Chợ Đồng Hồ Cổ</div>
                     <div className="text-[11px] text-slate-400">Cân Bằng &amp; Lắng Nghe</div>
                   </div>
-                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                  <div className="p-2 bg-[#1c2236]/95 border border-[#343e5c]">
                     <div className="text-[10px] font-pixel text-rose-300">HỒI III</div>
                     <div className="text-slate-200 font-medium">Thành Trì Hắc Diện</div>
                     <div className="text-[11px] text-slate-400">Ngôn Ngữ Sống Mãi</div>
@@ -265,10 +275,45 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
               </div>
             </div>
           </div>
+        ) : (
+          <div className="relative z-10 flex-1 min-h-0 flex items-center justify-center px-4 pt-4 pb-2 pointer-events-none">
+            {hasCharacterVisual && (
+              <div
+                className={`p-2 bg-[#121624]/85 border-2 ${roleStyle.border} ${roleStyle.glow} animate-sprite-bob`}
+              >
+                {currentFrame.portraitUrl ? (
+                  <div className="w-28 h-28 sm:w-40 sm:h-40 overflow-hidden bg-[#1c2236]">
+                    <PixelImage
+                      key={`stage-${currentFrame.portraitUrl}`}
+                      src={currentFrame.portraitUrl}
+                      alt={currentFrame.speakerName}
+                      fallbackLabel={currentFrame.speakerName}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : currentFrame.portraitSprite ? (
+                  <div className="w-28 h-28 sm:w-40 sm:h-40 flex items-center justify-center bg-[#1c2236]">
+                    <MonsterSprite
+                      sprite={currentFrame.portraitSprite}
+                      size={112}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
         )}
 
-        {/* Dialogue Box */}
-        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
+        {/* Transient White Flash Overlay (z-10, below dialogue z-20, base opacity-0 so reduced-motion never gets stuck white) */}
+        {flashActive && (
+          <div
+            key={`flash-${frameIndex}`}
+            className="pointer-events-none absolute inset-0 z-10 bg-white opacity-0 animate-cutscene-flash"
+          />
+        )}
+
+        {/* z-20: Dialogue Box (always visible above backdrop & effects) */}
+        <div className="relative z-20 shrink-0 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-4 sm:pb-6">
           <div className="bg-[#121624]/95 border-2 border-[#414d70] shadow-[0_8px_0_rgba(7,9,16,0.92),inset_0_1px_0_rgba(255,255,255,0.08)]">
             {/* Speaker Nameplate Bar */}
             <div className="bg-[#1c2236] border-b-2 border-[#343e5c] px-4 py-2 flex items-center justify-between gap-3">
@@ -285,7 +330,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 {frames.map((_, idx) => (
                   <span
                     key={idx}
@@ -309,6 +354,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
               >
                 {currentFrame.portraitUrl ? (
                   <PixelImage
+                    key={`portrait-${currentFrame.portraitUrl}`}
                     src={currentFrame.portraitUrl}
                     alt={currentFrame.speakerName}
                     fallbackLabel={currentFrame.speakerName.slice(0, 6)}

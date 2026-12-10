@@ -227,7 +227,7 @@
 
 @keyframes cutscene-flash {
   0% {
-    opacity: 0.92;
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
@@ -236,14 +236,11 @@
 
 @keyframes cutscene-credits-scroll {
   0% {
-    transform: translateY(42%);
-    opacity: 0;
-  }
-  12% {
+    transform: translateY(24px);
     opacity: 1;
   }
   100% {
-    transform: translateY(0%);
+    transform: translateY(0);
     opacity: 1;
   }
 }
@@ -262,11 +259,11 @@
 }
 
 .animate-cutscene-flash {
-  animation: cutscene-flash 520ms ease-out forwards;
+  animation: cutscene-flash 480ms ease-out forwards;
 }
 
 .animate-cutscene-credits {
-  animation: cutscene-credits-scroll 6.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: cutscene-credits-scroll 1.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-cutscene-cursor {
@@ -283,9 +280,13 @@
   .animate-combo-pop,
   .animate-float-damage,
   .animate-cutscene-ken-burns,
-  .animate-cutscene-flash,
   .animate-cutscene-credits,
   .animate-cutscene-cursor {
     animation: none !important;
+  }
+
+  .animate-cutscene-flash {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }
