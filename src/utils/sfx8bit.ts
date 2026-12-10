@@ -365,6 +365,38 @@ export function playClick(): void {
   });
 }
 
+/** Tiếng bíp 8-bit nhẹ cho hiệu ứng chữ chạy (Typewriter) trong cảnh phim */
+export function playTypewriterBeep(
+  role: 'narrator' | 'hero' | 'boss' = 'narrator'
+): void {
+  runSafeSound((ctx, vol) => {
+    if (role === 'boss') {
+      scheduleTone(ctx, vol, {
+        type: 'sawtooth',
+        freq: 195 + Math.random() * 25,
+        duration: 0.028,
+        gain: 0.075,
+      });
+      return;
+    }
+    if (role === 'hero') {
+      scheduleTone(ctx, vol, {
+        type: 'square',
+        freq: 620 + Math.random() * 45,
+        duration: 0.022,
+        gain: 0.06,
+      });
+      return;
+    }
+    scheduleTone(ctx, vol, {
+      type: 'triangle',
+      freq: 490 + Math.random() * 35,
+      duration: 0.024,
+      gain: 0.07,
+    });
+  });
+}
+
 /** Đòn chém thường trúng mục tiêu */
 export function playHit(): void {
   runSafeSound((ctx, vol) => {
@@ -640,6 +672,7 @@ export const sfx8bit = {
   unlockAudioContext,
   resetAudioContext,
   playClick,
+  playTypewriterBeep,
   playHit,
   playCrit,
   playParry,

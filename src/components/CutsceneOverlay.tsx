@@ -1,0 +1,376 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { BookOpen, FastForward, Sparkles } from 'lucide-react';
+import type { CutsceneDefinition, CutsceneSpeakerRole } from '../data/cutscenes';
+import {
+  playClick,
+  playDamage,
+  playGemSocket,
+  playTypewriterBeep,
+} from '../utils/sfx8bit';
+import { MonsterSprite, PixelImage } from './PixelSprites';
+
+interface CutsceneOverlayProps {
+  cutscene: CutsceneDefinition;
+  onComplete: () => void;
+}
+
+const ROLE_STYLES: Record<
+  CutsceneSpeakerRole,
+  {
+    badge: string;
+    border: string;
+    nameColor: string;
+    roleTag: string;
+  }
+> = {
+  narrator: {
+    badge: 'bg-amber-950/75 border-amber-400/70 text-amber-300',
+    border: 'border-amber-400/60',
+    nameColor: 'text-amber-300',
+    roleTag: 'DẪN CHUYỆN',
+  },
+  hero: {
+    badge: 'bg-sky-950/75 border-sky-400/70 text-sky-300',
+    border: 'border-sky-400/70',
+    nameColor: 'text-sky-300',
+    roleTag: 'ANH HÙNG',
+  },
+  boss: {
+    badge: 'bg-rose-950/75 border-rose-500/70 text-rose-300',
+    border: 'border-rose-500/70',
+    nameColor: 'text-rose-300',
+    roleTag: 'CHỦ TỂ',
+  },
+};
+
+export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
+  cutscene,
+  onComplete,
+}) => {
+  const [frameIndex, setFrameIndex] = useState(0);
+  const [visibleChars, setVisibleChars] = useState(0);
+  const [shakeActive, setShakeActive] = useState(false);
+  const [flashKey, setFlashKey] = useState(0);
+
+  const frames = cutscene.frames;
+  const currentFrame = frames[Math.min(frameIndex, Math.max(0, frames.length - 1))];
+  const fullText = currentFrame?.textVi ?? '';
+  const isTyping = visibleChars < fullText.length;
+  const isLastFrame = frameIndex >= frames.length - 1;
+  const showCredits = Boolean(cutscene.isEnding && (currentFrame?.isCredits || isLastFrame));
+
+  // Reset khi đổi sang cảnh phim khác
+  useEffect(() => {
+    setFrameIndex(0);
+    setVisibleChars(0);
+    setShakeActive(false);
+    setFlashKey(0);
+  }, [cutscene.id]);
+
+  // Kích hoạt hiệu ứng shake / flash mỗi khi chuyển sang frame mới
+  useEffect(() => {
+    if (!currentFrame) return;
+
+    if (currentFrame.effect === 'shake') {
+      setShakeActive(true);
+      playDamage();
+      const timer = window.setTimeout(() => setShakeActive(false), 450);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (currentFrame.effect === 'flash') {
+      setFlashKey((k) => k + 1);
+      playGemSocket();
+    }
+
+    setShakeActive(false);
+    return undefined;
+  }, [frameIndex, currentFrame]);
+
+  // Hiệu ứng Typewriter từng ký tự kèm tiếng bíp 8-bit nhẹ
+  useEffect(() => {
+    if (!currentFrame || visibleChars >= fullText.length) return;
+
+    const nextChar = fullText[visibleChars];
+    const delay =
+      nextChar === '.' || nextChar === '!' || nextChar === '?' || nextChar === '…'
+        ? 90
+        : nextChar === ',' || nextChar === '—' || nextChar === ':'
+          ? 55
+          : 24;
+
+    const timer = window.setTimeout(() => {
+      const nextCount = visibleChars + 1;
+      setVisibleChars(nextCount);
+      if (nextChar && !/\s/.test(nextChar) && nextCount % 3 === 1) {
+        playTypewriterBeep(currentFrame.speakerRole);
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [visibleChars, fullText, currentFrame]);
+
+  const handleAdvance = useCallback(() => {
+    if (!currentFrame) {
+      onComplete();
+      return;
+    }
+
+    if (isTyping) {
+      setVisibleChars(fullText.length);
+      return;
+    }
+
+    playClick();
+    if (isLastFrame) {
+      onComplete();
+      return;
+    }
+
+    setFrameIndex((prev) => prev + 1);
+    setVisibleChars(0);
+  }, [currentFrame, fullText.length, isLastFrame, isTyping, onComplete]);
+
+  const handleSkip = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      playClick();
+      onComplete();
+    },
+    [onComplete]
+  );
+
+  // Bấm Space hoặc Enter để hiện nhanh / chuyển câu
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        handleAdvance();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleAdvance]);
+
+  if (!currentFrame) return null;
+
+  const roleStyle = ROLE_STYLES[currentFrame.speakerRole];
+  const displayedText = fullText.slice(0, visibleChars);
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Cảnh phim: ${cutscene.titleVi}`}
+      onClick={handleAdvance}
+      className={`fixed inset-0 z-50 bg-black flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
+        shakeActive ? 'animate-screen-shake-heavy' : ''
+      }`}
+    >
+      {/* Top Cinema Letterbox Bar */}
+      <header className="relative z-30 h-14 sm:h-16 bg-black border-b-2 border-[#262e47] px-4 sm:px-6 flex items-center justify-between gap-3 shrink-0">
+        <div className="min-w-0 flex items-center gap-3">
+          <span className="px-2 py-0.5 bg-[#1c2236] border border-amber-400/60 font-pixel text-[10px] sm:text-xs text-amber-300 shrink-0">
+            {frameIndex + 1}/{frames.length}
+          </span>
+          <div className="min-w-0">
+            <div className="text-[10px] sm:text-xs font-mono-num uppercase tracking-wider text-slate-400 truncate">
+              {cutscene.chapterLabel}
+            </div>
+            <h2 className="font-pixel text-xs sm:text-sm text-white truncate">
+              {cutscene.titleVi}
+            </h2>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleSkip}
+          className="pixel-btn inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#262e47] border-[#4b5b87] text-amber-300 font-pixel text-[11px] sm:text-xs font-bold shrink-0 cursor-pointer"
+        >
+          <FastForward className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>Bỏ qua (Skip)</span>
+        </button>
+      </header>
+
+      {/* Main Cinematic Viewport */}
+      <div className="relative flex-1 overflow-hidden flex flex-col justify-end">
+        {/* Moving Backdrop with Ken Burns Effect */}
+        <div className="absolute inset-0 overflow-hidden bg-[#121624]">
+          <PixelImage
+            src={cutscene.backdropUrl}
+            alt={cutscene.titleVi}
+            fallbackLabel={cutscene.titleVi}
+            className="w-full h-full object-cover animate-cutscene-ken-burns"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#121624] via-[#121624]/45 to-[#121624]/65" />
+          <div
+            className="absolute inset-0 opacity-20 pointer-events-none"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(0deg, rgba(0,0,0,0.45) 0px, rgba(0,0,0,0.45) 1px, transparent 1px, transparent 3px)',
+            }}
+          />
+        </div>
+
+        {/* White Flash Overlay */}
+        {flashKey > 0 && (
+          <div
+            key={flashKey}
+            className="pointer-events-none absolute inset-0 z-20 bg-white animate-cutscene-flash"
+          />
+        )}
+
+        {/* Ending Credits Roll (Final Frame of ending_true) */}
+        {showCredits && (
+          <div className="relative z-10 flex-1 flex items-center justify-center px-4 pt-6 pb-2 overflow-hidden">
+            <div className="w-full max-w-2xl bg-[#121624]/88 border-2 border-amber-400/70 shadow-[0_6px_0_rgba(7,9,16,0.9)] p-5 sm:p-6 overflow-hidden">
+              <div className="animate-cutscene-credits text-center space-y-3">
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/15 border border-amber-400/60 text-amber-300 font-pixel text-[11px] sm:text-xs">
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>LEXIQUEST — BẢN GIAO ƯỚC CÂM LẶNG</span>
+                  <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+
+                <h3 className="font-pixel text-base sm:text-xl text-white">
+                  KẾT THÚC CHÍNH THỨC · KHẢI HOÀN LEXICONIA
+                </h3>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
+                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                    <div className="text-[10px] font-pixel text-emerald-300">HỒI I</div>
+                    <div className="text-slate-200 font-medium">Thảo Nguyên Thì Thầm</div>
+                    <div className="text-[11px] text-slate-400">Giải phóng Động Từ</div>
+                  </div>
+                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                    <div className="text-[10px] font-pixel text-amber-300">HỒI II</div>
+                    <div className="text-slate-200 font-medium">Chợ Đồng Hồ Cổ</div>
+                    <div className="text-[11px] text-slate-400">Cân Bằng &amp; Lắng Nghe</div>
+                  </div>
+                  <div className="p-2 bg-[#1c2236]/90 border border-[#343e5c]">
+                    <div className="text-[10px] font-pixel text-rose-300">HỒI III</div>
+                    <div className="text-slate-200 font-medium">Thành Trì Hắc Diện</div>
+                    <div className="text-[11px] text-slate-400">Ngôn Ngữ Sống Mãi</div>
+                  </div>
+                </div>
+
+                <div className="pt-2 border-t border-[#2c3654] space-y-1 text-xs text-slate-300">
+                  <p className="font-pixel text-amber-300 text-[11px]">
+                    TRI ÂN HIỆP SĨ HỌC GIẢ
+                  </p>
+                  <p className="text-slate-400">
+                    Ý tưởng · Thiết kế Pixel RPG · Âm thanh Chiptune 8-bit · Đội ngũ phát triển LexiQuest
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Dialogue Box */}
+        <div className="relative z-10 w-full max-w-4xl mx-auto px-4 sm:px-6 pb-5 sm:pb-7">
+          <div className="bg-[#121624]/95 border-2 border-[#414d70] shadow-[0_8px_0_rgba(7,9,16,0.92),inset_0_1px_0_rgba(255,255,255,0.08)]">
+            {/* Speaker Nameplate Bar */}
+            <div className="bg-[#1c2236] border-b-2 border-[#343e5c] px-4 py-2 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className={`px-2 py-0.5 border font-pixel text-[10px] shrink-0 ${roleStyle.badge}`}
+                >
+                  {roleStyle.roleTag}
+                </span>
+                <span
+                  className={`font-pixel text-xs sm:text-sm truncate ${roleStyle.nameColor}`}
+                >
+                  {currentFrame.speakerName}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                {frames.map((_, idx) => (
+                  <span
+                    key={idx}
+                    className={`h-1.5 transition-all ${
+                      idx === frameIndex
+                        ? 'w-5 bg-amber-400'
+                        : idx < frameIndex
+                          ? 'w-2 bg-amber-400/50'
+                          : 'w-2 bg-[#343e5c]'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Dialogue Content + Portrait */}
+            <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-start gap-4">
+              {/* Speaker Portrait Frame */}
+              <div
+                className={`w-20 h-20 sm:w-24 sm:h-24 shrink-0 bg-[#1c2236] border-2 ${roleStyle.border} flex items-center justify-center overflow-hidden shadow-[0_4px_0_rgba(7,9,16,0.85)]`}
+              >
+                {currentFrame.portraitUrl ? (
+                  <PixelImage
+                    src={currentFrame.portraitUrl}
+                    alt={currentFrame.speakerName}
+                    fallbackLabel={currentFrame.speakerName.slice(0, 6)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : currentFrame.portraitSprite ? (
+                  <MonsterSprite
+                    sprite={currentFrame.portraitSprite}
+                    size={76}
+                    className="animate-sprite-bob"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center gap-1 text-amber-300/90">
+                    <BookOpen className="w-8 h-8" aria-hidden="true" />
+                    <span className="font-pixel text-[9px] text-amber-200/80">
+                      LORE
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Typewriter Text Area */}
+              <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[5.5rem] sm:min-h-[6rem] space-y-3">
+                <p className="text-sm sm:text-base text-slate-100 leading-relaxed tracking-wide">
+                  {displayedText}
+                  {isTyping && (
+                    <span
+                      aria-hidden="true"
+                      className="inline-block w-2 h-4 ml-1 align-middle bg-amber-400 animate-cutscene-cursor"
+                    />
+                  )}
+                </p>
+
+                <div className="flex items-center justify-end gap-2 font-pixel text-[10px] sm:text-xs text-amber-300/90">
+                  {isTyping ? (
+                    <span className="text-slate-400">
+                      Nhấn Space / Chạm để hiện cả câu
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>
+                        {isLastFrame
+                          ? 'Nhấn Space / Chạm để kết thúc'
+                          : 'Nhấn Space / Chạm để tiếp tục'}
+                      </span>
+                      <span className="animate-cutscene-cursor" aria-hidden="true">
+                        ▼
+                      </span>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Cinema Letterbox Bar */}
+      <footer className="relative z-30 h-10 sm:h-12 bg-black border-t-2 border-[#262e47] px-4 sm:px-6 flex items-center justify-between text-[10px] sm:text-xs text-slate-500 font-pixel shrink-0">
+        <span>LEXIQUEST CINEMA ENGINE</span>
+        <span className="hidden sm:inline">SPACE / CLICK: TIẾP TỤC</span>
+      </footer>
+    </div>
+  );
+};

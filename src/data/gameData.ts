@@ -292,4 +292,5 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   unlockedSkills: {},
   towerRunAugments: [],
   towerCurrentFloor: 0,
+  seenCutscenes: [],
 };

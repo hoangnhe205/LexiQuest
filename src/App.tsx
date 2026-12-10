@@ -2,16 +2,17 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Download, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { AchievementsModal } from './components/AchievementsModal';
 import { AnalyticsView } from './components/AnalyticsView';
-import { BattleArena } from './components/BattleArena';
+import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { CampForgeView } from './components/CampForgeView';
 import { ClassSelectModal } from './components/ClassSelectModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { CompanionModal } from './components/CompanionModal';
 import { CustomDungeonModal } from './components/CustomDungeonModal';
+import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { DailyDungeonView } from './components/DailyDungeonView';
 import { DailyQuestsModal } from './components/DailyQuestsModal';
 import { EndlessTowerModal } from './components/EndlessTowerModal';
@@ -19,6 +20,7 @@ import { GhostArenaModal } from './components/GhostArenaModal';
 import { GuildModal } from './components/GuildModal';
 import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
 import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
+import { MemoryLibraryModal } from './components/MemoryLibraryModal';
 import { TavernModal } from './components/TavernModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
@@ -34,12 +36,19 @@ import {
 import { TownHubView } from './components/TownHubView';
 import { WorldBossModal } from './components/WorldBossModal';
 import { WorldMapView } from './components/WorldMapView';
+import {
+  getChapterEnterCutsceneId,
+  getCutsceneById,
+  getPostBossCutsceneId,
+  getPreBossCutsceneId,
+} from './data/cutscenes';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import type {
   BlitzCompletionPayload,
   BlitzRewardOutcome,
   ChapterId,
   CompanionId,
+  CutsceneId,
   EncounterNode,
   GameView,
   HeroClassId,
@@ -123,6 +132,7 @@ function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveState {
     dailyDungeonState: parsed?.dailyDungeonState,
     gearLoadouts: parsed?.gearLoadouts,
     learningActivity: parsed?.learningActivity ?? {},
+    seenCutscenes: Array.isArray(parsed?.seenCutscenes) ? parsed.seenCutscenes : [],
   };
 }
 
@@ -189,6 +199,14 @@ export default function App() {
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [guildModalOpen, setGuildModalOpen] = useState(false);
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
+  const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
+  const [activeCutscene, setActiveCutscene] = useState<{
+    id: CutsceneId;
+    onAfterClose?: () => void;
+  } | null>(null);
+  const seenCutscenesRef = useRef<Set<CutsceneId>>(
+    new Set(initial.hero.seenCutscenes ?? [])
+  );
   const [quickBlitzRequest, setQuickBlitzRequest] = useState<QuickBlitzRequest | null>(
     null
   );
@@ -680,13 +698,91 @@ export default function App() {
     setShowClassModal(false);
   };
 
-  const startEncounter = (encounter: EncounterNode) => {
+  useEffect(() => {
+    seenCutscenesRef.current = new Set(hero.seenCutscenes ?? []);
+  }, [hero.seenCutscenes]);
+
+  const triggerCutsceneOnce = (
+    id: CutsceneId,
+    onAfterClose?: () => void
+  ): boolean => {
+    if (seenCutscenesRef.current.has(id)) {
+      onAfterClose?.();
+      return false;
+    }
+    seenCutscenesRef.current.add(id);
+    setHero((prev) => {
+      const current = prev.seenCutscenes ?? [];
+      if (current.includes(id)) return prev;
+      return { ...prev, seenCutscenes: [...current, id] };
+    });
+    setActiveCutscene({ id, onAfterClose });
+    return true;
+  };
+
+  const handleCloseCutscene = () => {
+    const after = activeCutscene?.onAfterClose;
+    setActiveCutscene(null);
+    after?.();
+  };
+
+  const handleReplayCutscene = (id: CutsceneId) => {
+    playClick();
+    setActiveCutscene({ id });
+  };
+
+  // Tự động phát cảnh mở đầu chương trên World Map khi mới vào hoặc vừa mở khóa chương mới
+  useEffect(() => {
+    if (view !== 'MAP' || activeCutscene) return;
+
+    if (!seenCutscenesRef.current.has('opening')) {
+      triggerCutsceneOnce('opening');
+      return;
+    }
+
+    if (
+      hero.clearedNodeIds.includes('clockwork-stage-36') &&
+      !seenCutscenesRef.current.has('enter_citadel')
+    ) {
+      setSelectedChapter('citadel');
+      triggerCutsceneOnce('enter_citadel');
+      return;
+    }
+
+    if (
+      hero.clearedNodeIds.includes('meadow-stage-36') &&
+      !seenCutscenesRef.current.has('enter_clockwork')
+    ) {
+      setSelectedChapter('clockwork');
+      triggerCutsceneOnce('enter_clockwork');
+      return;
+    }
+
+    const enterId = getChapterEnterCutsceneId(selectedChapter);
+    if (!seenCutscenesRef.current.has(enterId)) {
+      triggerCutsceneOnce(enterId);
+    }
+  }, [view, selectedChapter, activeCutscene, hero.clearedNodeIds]);
+
+  const launchEncounterDirectly = (encounter: EncounterNode) => {
     playClick();
     setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
     setView('BATTLE');
+  };
+
+  const startEncounter = (encounter: EncounterNode) => {
+    const preBossId = getPreBossCutsceneId(encounter.id);
+    if (preBossId && !seenCutscenesRef.current.has(preBossId)) {
+      playClick();
+      triggerCutsceneOnce(preBossId, () => {
+        launchEncounterDirectly(encounter);
+      });
+      return;
+    }
+    launchEncounterDirectly(encounter);
   };
 
   const handleQuickBattle = () => {
@@ -732,6 +828,16 @@ export default function App() {
     setGemDropToast,
   });
 
+  const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
+    handleBattleComplete(payload);
+    if (payload.victory) {
+      const postBossId = getPostBossCutsceneId(payload.encounter.id);
+      if (postBossId) {
+        triggerCutsceneOnce(postBossId);
+      }
+    }
+  };
+
   const {
     handleEquipItem,
     handleUpgradeItem,
@@ -745,6 +851,7 @@ export default function App() {
 
   const handleResetSave = () => {
     localStorage.removeItem(STORAGE_KEY);
+    seenCutscenesRef.current = new Set();
     setHero(normalizeHeroState());
     setHasSavedProgress(false);
     setSelectedChapter('meadow');
@@ -752,6 +859,7 @@ export default function App() {
     setLastBattleGemDrop(null);
     setTowerStartHp(undefined);
     setView('MAP');
+    triggerCutsceneOnce('opening');
   };
 
   const handleHuntShadowMimic = () => {
@@ -760,6 +868,10 @@ export default function App() {
       startEncounter(shadow);
     }
   };
+
+  const activeCutsceneDef = activeCutscene
+    ? getCutsceneById(activeCutscene.id)
+    : null;
 
   if (view === 'TITLE') {
     return (
@@ -784,13 +896,26 @@ export default function App() {
           tutorialCompleted={hero.tutorialCompleted}
           heroLevel={hero.level}
           clearedCount={hero.clearedNodeIds.length}
-          onStartTutorial={() => startEncounter(TUTORIAL_ENCOUNTER)}
+          onStartTutorial={() => {
+            playClick();
+            triggerCutsceneOnce('opening', () =>
+              launchEncounterDirectly(TUTORIAL_ENCOUNTER)
+            );
+          }}
           onStartMap={() => {
             playClick();
             setView('MAP');
+            triggerCutsceneOnce('opening');
           }}
           onResetAndStart={handleResetSave}
         />
+        {activeCutsceneDef && (
+          <CutsceneOverlay
+            key={activeCutsceneDef.id}
+            cutscene={activeCutsceneDef}
+            onComplete={handleCloseCutscene}
+          />
+        )}
       </>
     );
   }
@@ -844,6 +969,7 @@ export default function App() {
             onSelectChapter={(ch) => {
               playClick();
               setSelectedChapter(ch);
+              triggerCutsceneOnce(getChapterEnterCutsceneId(ch));
             }}
             onStartEncounter={startEncounter}
             onToggleSound={handleToggleSfxMute}
@@ -923,6 +1049,10 @@ export default function App() {
               sfx.click(hero.soundEnabled);
               setView('DAILY_DUNGEON');
             }}
+            onOpenMemoryLibrary={() => {
+              playClick();
+              setMemoryLibraryOpen(true);
+            }}
           />
         )}
 
@@ -934,7 +1064,7 @@ export default function App() {
             activeTowerAugments={hero.towerRunAugments ?? []}
             initialHeroHp={towerStartHp}
             droppedGem={lastBattleGemDrop}
-            onComplete={handleBattleComplete}
+            onComplete={handleBattleCompleteWithCutscene}
             onAdvanceTowerFloor={handleAdvanceTowerFloor}
             onEquipItemImmediately={handleEquipItem}
             onSaveWordToLexicon={(entry) => {
@@ -1111,7 +1241,7 @@ export default function App() {
         </div>
       )}
 
-      {view === 'MAP' && (!hero.heroClass || showClassModal) && (
+      {view === 'MAP' && !activeCutsceneDef && (!hero.heroClass || showClassModal) && (
         <ClassSelectModal
           currentClass={hero.heroClass}
           onSelect={handleSelectClass}
@@ -1233,6 +1363,22 @@ export default function App() {
             setView('LEXICON');
           }}
           onClose={() => setLearningAnalyticsOpen(false)}
+        />
+      )}
+
+      {memoryLibraryOpen && (
+        <MemoryLibraryModal
+          seenCutscenes={hero.seenCutscenes ?? []}
+          onWatchCutscene={handleReplayCutscene}
+          onClose={() => setMemoryLibraryOpen(false)}
+        />
+      )}
+
+      {activeCutsceneDef && (
+        <CutsceneOverlay
+          key={activeCutsceneDef.id}
+          cutscene={activeCutsceneDef}
+          onComplete={handleCloseCutscene}
         />
       )}
     </div>

@@ -20,6 +20,18 @@ export type Rarity = 'common' | 'rare' | 'epic';
 
 export type ChapterId = 'meadow' | 'clockwork' | 'citadel';
 
+export type CutsceneId =
+  | 'opening'
+  | 'enter_meadow'
+  | 'pre_boss_meadow'
+  | 'post_boss_meadow'
+  | 'enter_clockwork'
+  | 'pre_boss_clockwork'
+  | 'post_boss_clockwork'
+  | 'enter_citadel'
+  | 'pre_boss_citadel'
+  | 'ending_true';
+
 export type HeroClassId = 'reflex_blade' | 'wordweaver' | 'lore_scholar';
 
 export type CompanionId = 'rune_owl' | 'echo_cat' | 'ink_dragon';
@@ -442,6 +454,7 @@ export interface HeroSaveState {
   dailyDungeonState?: DailyDungeonSaveState;
   gearLoadouts?: Record<string, { nameVi: string; equipped: HeroSaveState['equipped'] }>;
   learningActivity?: Record<string, DailyLearningActivity>;
+  seenCutscenes?: CutsceneId[];
 }
 
 export interface WritingEvalResult {

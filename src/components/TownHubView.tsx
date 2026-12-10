@@ -7,6 +7,7 @@ import {
   Coins,
   Compass,
   Crown,
+  Film,
   Flame,
   MessageSquare,
   ScrollText,
@@ -16,6 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { CUTSCENE_ORDER } from '../data/cutscenes';
 import { getArenaRank, getCurrentWeekInfo } from '../utils/community';
 import {
   ACHIEVEMENTS,
@@ -41,6 +43,7 @@ interface TownHubViewProps {
   onOpenAchievements: () => void;
   onOpenGuild: () => void;
   onOpenDailyDungeon: () => void;
+  onOpenMemoryLibrary: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -69,6 +72,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenAchievements,
   onOpenGuild,
   onOpenDailyDungeon,
+  onOpenMemoryLibrary,
 }) => {
   const { bossTemplate, resetCountdownVi } = getCurrentWeekInfo();
   const arenaRating = getLocalArenaRating();
@@ -82,6 +86,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const activePet = hero.companionId ? COMPANIONS[hero.companionId] : null;
   const equippedTitle = getEquippedTitle(hero);
   const claimedAchCount = hero.claimedAchievementIds?.length ?? 0;
+  const unlockedCutsceneCount = CUTSCENE_ORDER.filter((id) =>
+    (hero.seenCutscenes ?? []).includes(id)
+  ).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -473,30 +480,61 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </button>
       </div>
 
-      {/* Bottom Utility Bar: Cloud Sync */}
-      <section className="pixel-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-sky-500/40">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-sky-950/70 border border-sky-400/50 flex items-center justify-center text-sky-300 shrink-0">
-            <Cloud className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="font-semibold text-sm text-white">
-              Đồng Bộ Tiến Độ Đám Mây (Supabase Cloud Sync)
+      {/* Bottom Utility Bars: Memory Library & Cloud Sync */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <section className="pixel-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-violet-500/50">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-violet-950/70 border border-violet-400/60 flex items-center justify-center text-violet-300 shrink-0">
+              <Film className="w-5 h-5" aria-hidden="true" />
             </div>
-            <div className="text-xs text-slate-400">
-              Lưu nhân vật, bang hội, linh thú, thành tựu, trang bị và sổ từ vựng để chơi tiếp trên thiết bị khác.
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-sm text-white">
+                  Thư Viện Ký Ức (Cốt Truyện Điện Ảnh)
+                </span>
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-violet-400/50 text-violet-300">
+                  {unlockedCutsceneCount}/{CUTSCENE_ORDER.length} cảnh
+                </span>
+              </div>
+              <div className="text-xs text-slate-400">
+                Xem lại các cảnh phim Pixel RPG &ldquo;Bản Giao Ước Câm Lặng&rdquo; bạn đã mở khóa.
+              </div>
             </div>
           </div>
-        </div>
 
-        <button
-          type="button"
-          onClick={onOpenCloudSync}
-          className="pixel-btn px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          Mở Đồng Bộ Cloud
-        </button>
-      </section>
+          <button
+            type="button"
+            onClick={onOpenMemoryLibrary}
+            className="pixel-btn px-4 py-2.5 bg-violet-600 hover:bg-violet-500 border-violet-400/60 text-white text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Thư Viện Ký Ức
+          </button>
+        </section>
+
+        <section className="pixel-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-sky-500/40">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-sky-950/70 border border-sky-400/50 flex items-center justify-center text-sky-300 shrink-0">
+              <Cloud className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="font-semibold text-sm text-white">
+                Đồng Bộ Tiến Độ Đám Mây (Supabase Cloud Sync)
+              </div>
+              <div className="text-xs text-slate-400">
+                Lưu nhân vật, bang hội, linh thú, thành tựu, trang bị và sổ từ vựng để chơi tiếp trên thiết bị khác.
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCloudSync}
+            className="pixel-btn px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Mở Đồng Bộ Cloud
+          </button>
+        </section>
+      </div>
     </div>
   );
 };
