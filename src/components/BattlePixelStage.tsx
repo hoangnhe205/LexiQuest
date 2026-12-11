@@ -13,6 +13,8 @@ import {
 import {
   clampEvolutionStage,
   drawCompanionOnFrame,
+  getCompanionPoseTransform,
+  normalizeCompanionVisualId,
   resolveCompanionEvolutionStage,
   type CompanionAnimState,
   type CompanionEvolutionStage,
@@ -44,9 +46,28 @@ import {
 } from '../utils/pixelfxAdapter';
 import {
   drawMonsterOnFrame,
+  getMonsterPoseTransform,
   MONSTER_HEIGHTS,
   type MonsterAnimState,
 } from '../utils/monsterPixelRenderer';
+import {
+  createCameraState,
+  getCombatCameraTarget,
+  stepCameraState,
+  type CameraState,
+  type CombatCameraEventKind,
+} from '../utils/parallaxCamera';
+import {
+  renderParallaxBackground,
+  resolveParallaxTheme,
+  type ParallaxThemeId,
+} from '../utils/parallaxStageRenderer';
+import {
+  computeSpriteFrameRect,
+  drawSpriteFrame,
+  spriteSheetCache,
+  type SpriteSheetSpec,
+} from '../utils/spriteSheetEngine';
 import {
   resolveMonsterAttackVfx,
   resolveMonsterVisualProfile,
@@ -102,6 +123,10 @@ export interface BattlePixelStageProps {
   battleMode?: string;
   /** Hàng đợi sự kiện chữ nổi sát thương / trạng thái từ BattleArena */
   floatingTextEvents?: readonly FloatingTextStageEvent[];
+  /** Ghi đè chế độ đồ họa (mặc định đọc từ hero.graphicsMode ?? 'spritesheet') */
+  graphicsMode?: 'procedural' | 'spritesheet';
+  /** Ghi đè bật/tắt nền Parallax 4 lớp & Camera động (mặc định hero.parallaxEnabled ?? true) */
+  parallaxEnabled?: boolean;
   className?: string;
 }
 
@@ -324,6 +349,93 @@ function triggerMonsterHurt(st: MonsterAnimHolder): void {
   st.mDuration = 0.4;
 }
 
+/** Ánh xạ sự kiện chiến đấu sân khấu sang mục tiêu camera lò xo (lia + zoom). */
+export function resolveCameraEventForStageAction(
+  action: StageAction
+): CombatCameraEventKind {
+  switch (action) {
+    case 'normal':
+      return 'hero_attack';
+    case 'heavy':
+    case 'skill_break':
+    case 'voice_chant':
+      return 'hero_heavy';
+    case 'ultimate':
+      return 'hero_ultimate';
+    case 'parry':
+    case 'enemy_parried':
+      return 'parry';
+    case 'enemy_attack':
+    case 'enemy_heavy':
+    case 'enemy_dodged':
+      return 'enemy_attack';
+    case 'enemy_boss_skill':
+      return 'boss_skill';
+    case 'heal':
+    default:
+      return 'idle';
+  }
+}
+
+function resolveSpriteAnimName(
+  spec: SpriteSheetSpec,
+  candidates: readonly string[]
+): string {
+  for (const name of candidates) {
+    if (spec.animations[name]) return name;
+  }
+  return 'idle';
+}
+
+/** Vẽ bóng tiếp đất 2 lớp phong cách pixel co giãn theo vị trí/nhảy của nhân vật. */
+function drawTwoLayerGroundShadow(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  groundY: number,
+  rx: number,
+  ry: number,
+  alpha = 1
+): void {
+  if (alpha <= 0.02 || rx <= 1 || ry <= 0.5) return;
+  const x0 = Math.round(cx);
+  const y0 = Math.round(groundY + 1);
+  const outerRx = Math.max(4, Math.round(rx));
+  const outerRy = Math.max(2, Math.round(ry));
+  const innerRx = Math.max(2, Math.round(outerRx * 0.62));
+  const innerRy = Math.max(1, Math.round(outerRy * 0.6));
+
+  ctx.save();
+  ctx.fillStyle = '#090d1a';
+  ctx.globalAlpha = 0.34 * alpha;
+  ctx.fillRect(x0 - outerRx, y0 - Math.floor(outerRy / 2), outerRx * 2, outerRy);
+  ctx.fillRect(
+    x0 - Math.max(2, outerRx - 2),
+    y0 - Math.floor(outerRy / 2) - 1,
+    Math.max(4, (outerRx - 2) * 2),
+    outerRy + 2
+  );
+
+  ctx.globalAlpha = 0.56 * alpha;
+  ctx.fillRect(x0 - innerRx, y0 - Math.floor(innerRy / 2), innerRx * 2, Math.max(1, innerRy));
+  ctx.restore();
+}
+
+/** Blit FrameBuffer trong suốt lên canvas đích qua offscreen canvas tái sử dụng (giữ trong suốt + theo tọa độ camera). */
+function blitFrameOverCanvas(
+  destCtx: CanvasRenderingContext2D,
+  frame: FrameBuffer,
+  rgbaScratch: Uint8ClampedArray,
+  blitCanvas: HTMLCanvasElement | null,
+  blitCtx: CanvasRenderingContext2D | null,
+  lightK = 1.05
+): void {
+  if (!blitCanvas || !blitCtx) return;
+  if (presentFrameToCanvas(blitCtx, frame, rgbaScratch, null, lightK)) {
+    destCtx.imageSmoothingEnabled = false;
+    destCtx.drawImage(blitCanvas, 0, 0);
+  }
+}
+
 export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   hero,
   combatEvent,
@@ -340,6 +452,8 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   weatherType,
   battleMode,
   floatingTextEvents,
+  graphicsMode,
+  parallaxEnabled,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -405,11 +519,39 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     [weatherType, enemy?.chapterId, enemy?.isBoss, enemy?.kind, battleMode]
   );
 
+  const resolvedGraphicsMode: 'procedural' | 'spritesheet' =
+    graphicsMode ?? hero.graphicsMode ?? 'spritesheet';
+  const resolvedParallaxEnabled: boolean =
+    parallaxEnabled ?? hero.parallaxEnabled ?? true;
+
+  const resolvedParallaxTheme: ParallaxThemeId = useMemo(
+    () =>
+      resolveParallaxTheme({
+        chapterId: enemy?.chapterId,
+        isBoss: enemy?.isBoss || enemy?.kind === 'boss',
+        mode: battleMode,
+      }),
+    [enemy?.chapterId, enemy?.isBoss, enemy?.kind, battleMode]
+  );
+
+  // Nạp manifest.json đúng 1 lần duy nhất khi bật chế độ PNG Spritesheet hoặc Parallax
+  useEffect(() => {
+    if (resolvedGraphicsMode === 'spritesheet' || resolvedParallaxEnabled) {
+      void spriteSheetCache.loadManifest();
+    }
+  }, [resolvedGraphicsMode, resolvedParallaxEnabled]);
+
   const stateRef = useRef({
     profile: monsterProfile,
+    enemySpriteKey: enemy?.sprite ?? null,
     atmosphere,
     weather: resolvedWeather,
     weatherParticles: createWeatherParticles(resolvedWeather, layout.w, layout.h) as WeatherParticle[],
+    graphicsMode: resolvedGraphicsMode,
+    parallaxEnabled: resolvedParallaxEnabled,
+    parallaxTheme: resolvedParallaxTheme,
+    camera: createCameraState() as CameraState,
+    cameraHoldLeft: 0,
     companionId: resolvedCompanionId,
     companionEvolutionStage: resolvedEvolutionStage,
     cAnim: 'idle' as CompanionAnimState,
@@ -448,7 +590,11 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   });
 
   stateRef.current.profile = monsterProfile;
+  stateRef.current.enemySpriteKey = enemy?.sprite ?? null;
   stateRef.current.atmosphere = atmosphere;
+  stateRef.current.graphicsMode = resolvedGraphicsMode;
+  stateRef.current.parallaxEnabled = resolvedParallaxEnabled;
+  stateRef.current.parallaxTheme = resolvedParallaxTheme;
   stateRef.current.companionId = resolvedCompanionId;
   stateRef.current.companionEvolutionStage = resolvedEvolutionStage;
   stateRef.current.monsterTelegraph = monsterTelegraph;
@@ -522,6 +668,25 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     let cancelled = false;
 
     const action = combatEvent.action;
+    // Kích hoạt camera lia & phóng theo sự kiện chiến đấu
+    {
+      const camEvent = resolveCameraEventForStageAction(action);
+      const camTarget = getCombatCameraTarget(camEvent);
+      stateRef.current.camera.targetX = camTarget.targetX;
+      stateRef.current.camera.targetZoom = camTarget.targetZoom;
+      const baseHold =
+        camEvent === 'hero_ultimate' || camEvent === 'boss_skill'
+          ? 0.72
+          : camEvent === 'hero_heavy'
+            ? 0.56
+            : camEvent === 'idle'
+              ? 0
+              : 0.44;
+      stateRef.current.cameraHoldLeft = stateRef.current.fastBattleMode
+        ? baseHold * 0.65
+        : baseHold;
+    }
+
     const isMonsterAction =
       action === 'enemy_attack' ||
       action === 'enemy_heavy' ||
@@ -786,6 +951,15 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     const ctx = canvas.getContext('2d');
     const frame = createPixelFrame(layout.w, layout.h);
     const rgbaScratch = new Uint8ClampedArray(layout.w * layout.h * 4);
+    const blitCanvas =
+      typeof document !== 'undefined' && typeof document.createElement === 'function'
+        ? document.createElement('canvas')
+        : null;
+    if (blitCanvas) {
+      blitCanvas.width = layout.w;
+      blitCanvas.height = layout.h;
+    }
+    const blitCtx = blitCanvas ? blitCanvas.getContext('2d') : null;
     const { heroX: HERO_X, groundY: GROUND_Y } = layout;
     const layoutTargetX = layout.targetX;
 
@@ -942,6 +1116,21 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           st.pendingImpacts = remaining;
         }
 
+        // Cập nhật camera động (hết thời gian giữ -> mượt mà lùi về idle)
+        if (st.cameraHoldLeft > 0) {
+          st.cameraHoldLeft = Math.max(0, st.cameraHoldLeft - dt);
+          if (st.cameraHoldLeft === 0) {
+            const idleCam = getCombatCameraTarget('idle');
+            st.camera.targetX = idleCam.targetX;
+            st.camera.targetZoom = idleCam.targetZoom;
+          }
+        }
+        st.camera = stepCameraState(
+          st.camera,
+          dt,
+          reducedMotion || !st.parallaxEnabled
+        );
+
         // Cập nhật toàn bộ hiệu ứng pixelfx đang chạy
         const liveFx: ActiveFxEntry[] = [];
         for (const entry of st.activeFx) {
@@ -966,14 +1155,15 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         st.shakeAmp = 0;
       }
 
-      // Vẽ khung hình chuẩn Đợt 19:
-      // Thời tiết nền xa -> Back FX -> Quái/Boss -> Linh Thú (sau) -> Hiệp Sĩ 4 lớp
-      // -> Linh Thú (khi lao lên Ultimate) -> Front FX -> Thời tiết tiền cảnh -> Chữ nổi trên cùng
-      frame.ox = -sx;
-      frame.oy = -sy;
-      clearPixelFrame(frame);
+      // Pipeline 7 lớp Đợt 21 trên Canvas 400x176:
+      // 1. Nền Parallax 4 lớp theo CameraState
+      // 2. Hạt thời tiết lớp xa (back)
+      // 3. Bóng tiếp đất 2 lớp co giãn theo nhân vật
+      // 4. Lớp back của pixelfx (offscreen buffer giữ trong suốt theo tọa độ camera)
+      // 5. Linh Thú + Hiệp Sĩ + Quái (ưu tiên PNG Spritesheet nếu sẵn sàng, tự dự phòng code Đợt 18/19)
+      // 6. Lớp front + ánh sáng light của pixelfx
+      // 7. Hạt thời tiết lớp gần (front) + Số sát thương nổi (floatingCombatText)
 
-      // Xác định trạng thái quái trước để truyền telegraph cho bão cực quang
       const prof = st.profile;
       let mState: MonsterAnimState;
       let mProgress: number;
@@ -994,107 +1184,394 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         mProgress = 0;
       }
 
-      // 1. Lớp thời tiết động xa nền (đom đóm / mưa đồng hồ / tàn lửa / bão cực quang)
-      drawBattleWeatherLayer(frame, {
-        weather: st.weather,
-        particles: st.weatherParticles,
-        layer: 'back',
-        timeSec: st.idleClock,
-        bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
-        reducedMotion,
-      });
-
-      // 2. Back FX
-      for (const entry of st.activeFx) {
-        if (entry.layer === 'back') {
-          entry.fx.draw(frame, 'back');
-          entry.fx.draw(frame, 'front');
-        } else {
-          entry.fx.draw(frame, 'back');
-        }
-      }
-
-      // 3. Quái / Boss bên phải, cùng mặt đất (có bóng tiếp đất 2 lớp + rim light theo chương)
-      drawMonsterOnFrame(frame, {
-        x: monsterXFor(layoutTargetX, prof.scale, prof.archetype),
-        groundY: GROUND_Y,
-        state: mState,
-        progress: mProgress,
-        timeSec: st.idleClock,
-        profile: prof,
-        rimColor: st.atmosphere.rimColor,
-      });
-
+      const mX = monsterXFor(layoutTargetX, prof.scale, prof.archetype);
+      const heroDrawX = HERO_X + st.heroSlide;
       const cProgress =
         st.cAnim === 'idle'
           ? 0
           : Math.min(1, st.cTimer / Math.max(0.01, st.cDuration));
-
-      // 4. Linh Thú phía sau Hiệp Sĩ (trạng thái idle / cheer)
-      if (st.companionId && st.cAnim !== 'ultimate') {
-        drawCompanionOnFrame(frame, {
-          heroX: HERO_X + st.heroSlide,
-          groundY: GROUND_Y,
-          companionId: st.companionId,
-          evolutionStage: st.companionEvolutionStage,
-          state: st.cAnim,
-          progress: cProgress,
-          timeSec: st.idleClock,
-          rimColor: st.atmosphere.rimColor,
-        });
-      }
-
-      // 5. Hiệp Sĩ 4 lớp
       const animPhase =
         st.anim === 'idle'
           ? st.idleClock
           : Math.min(1, st.animTimer / Math.max(0.01, st.animDuration));
 
-      drawKnightOnFrame(frame, {
-        x: HERO_X + st.heroSlide,
-        groundY: GROUND_Y,
-        anim: st.anim,
-        phase: animPhase,
-        loadout: st.loadout,
-        scale: 1,
-        rimColor: st.atmosphere.rimColor,
-      });
+      if (ctx) {
+        const camX = st.parallaxEnabled && !reducedMotion ? st.camera.x : 0;
+        const camY = st.parallaxEnabled && !reducedMotion ? st.camera.y : 0;
+        const camZoom =
+          st.parallaxEnabled && !reducedMotion ? st.camera.zoom : 1;
+        const zoomCx = layout.w * 0.5;
+        const zoomCy = GROUND_Y * 0.72;
 
-      // 6. Linh Thú lao vọt lên trước Hiệp Sĩ khi thi triển Tuyệt Chiêu
-      if (st.companionId && st.cAnim === 'ultimate') {
-        drawCompanionOnFrame(frame, {
-          heroX: HERO_X + st.heroSlide,
-          groundY: GROUND_Y,
-          companionId: st.companionId,
-          evolutionStage: st.companionEvolutionStage,
-          state: 'ultimate',
-          progress: cProgress,
-          timeSec: st.idleClock,
-          rimColor: st.atmosphere.rimColor,
-        });
-      }
-
-      // 7. Front FX
-      for (const entry of st.activeFx) {
-        if (entry.layer === 'front') {
-          entry.fx.draw(frame, 'front');
+        // LỚP 1: Nền Parallax 4 lớp (hoặc nền trong suốt khi tắt Parallax)
+        if (st.parallaxEnabled) {
+          const bgLayerImages =
+            st.graphicsMode === 'spritesheet'
+              ? spriteSheetCache.getBackgroundLayerImages(st.parallaxTheme)
+              : undefined;
+          renderParallaxBackground(ctx, {
+            theme: st.parallaxTheme,
+            width: layout.w,
+            height: layout.h,
+            groundY: GROUND_Y,
+            cameraX: camX - sx,
+            cameraZoom: camZoom,
+            timeSec: st.idleClock,
+            reducedMotion,
+            layerImages: bgLayerImages,
+          });
+        } else if (typeof ctx.clearRect === 'function') {
+          ctx.clearRect(0, 0, layout.w, layout.h);
         }
+
+        // LỚP 2: Hạt thời tiết lớp xa
+        frame.ox = 0;
+        frame.oy = 0;
+        clearPixelFrame(frame);
+        drawBattleWeatherLayer(frame, {
+          weather: st.weather,
+          particles: st.weatherParticles,
+          layer: 'back',
+          timeSec: st.idleClock,
+          bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
+          reducedMotion,
+        });
+        blitFrameOverCanvas(ctx, frame, rgbaScratch, blitCanvas, blitCtx, 1.05);
+
+        // Khởi tạo ma trận biến đổi theo Camera Chiến Đấu cho các lớp 3..6
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        if (camZoom > 1.0005 && typeof ctx.translate === 'function' && typeof ctx.scale === 'function') {
+          ctx.translate(zoomCx, zoomCy);
+          ctx.scale(camZoom, camZoom);
+          ctx.translate(-zoomCx, -zoomCy);
+        }
+        if (typeof ctx.translate === 'function') {
+          ctx.translate(Math.round(-camX + sx), Math.round(camY + sy));
+        }
+
+        // Kiểm tra spritesheet PNG sẵn sàng (ưu tiên bản thử Sprite Studio -> manifest.json)
+        const useSpritesheet = st.graphicsMode === 'spritesheet';
+        const heroSprite = useSpritesheet
+          ? spriteSheetCache.getReadySprite(['hero', 'knight', 'hero_knight'])
+          : null;
+        const monsterSprite = useSpritesheet
+          ? spriteSheetCache.getReadySprite([
+              st.enemySpriteKey,
+              prof.archetype,
+              'monster',
+            ])
+          : null;
+        const normalizedCompId = normalizeCompanionVisualId(st.companionId);
+        const companionSprite =
+          useSpritesheet && st.companionId
+            ? spriteSheetCache.getReadySprite([
+                normalizedCompId,
+                st.companionId,
+                'companion',
+              ])
+            : null;
+
+        // LỚP 3: Bóng tiếp đất 2 lớp co giãn theo vị trí từng nhân vật
+        const mPose = getMonsterPoseTransform(
+          mState,
+          mProgress,
+          st.idleClock,
+          prof.archetype
+        );
+        const mShadowScale = Math.max(0.5, (1 - Math.max(0, -mPose.offsetY) / 40) * prof.scale);
+        drawTwoLayerGroundShadow(
+          ctx,
+          mX + mPose.offsetX,
+          GROUND_Y,
+          15 * mShadowScale,
+          3.6 * Math.min(1.3, prof.scale),
+          mPose.alpha * (monsterSprite ? 1 : 0.45)
+        );
+
+        if (st.companionId) {
+          const cPose = getCompanionPoseTransform(
+            st.cAnim,
+            cProgress,
+            st.idleClock,
+            st.companionId
+          );
+          const compBaseX = heroDrawX - 24 + cPose.offsetX;
+          const compShrink = Math.max(0.55, 1 - cPose.hopHeight * 0.03);
+          drawTwoLayerGroundShadow(
+            ctx,
+            compBaseX,
+            GROUND_Y,
+            8 * compShrink,
+            2.4 * compShrink,
+            companionSprite ? 0.95 : 0.42
+          );
+        }
+
+        const heroHopScale = st.anim === 'slash' ? 1.08 : st.anim === 'hurt' ? 0.92 : 1;
+        drawTwoLayerGroundShadow(
+          ctx,
+          heroDrawX,
+          GROUND_Y,
+          13 * heroHopScale,
+          3.2,
+          1
+        );
+
+        // LỚP 4: Lớp `back` của pixelfx (vẽ qua offscreen buffer giữ trong suốt)
+        let hasBackFx = false;
+        clearPixelFrame(frame);
+        for (const entry of st.activeFx) {
+          if (entry.layer === 'back') {
+            entry.fx.draw(frame, 'back');
+            entry.fx.draw(frame, 'front');
+            hasBackFx = true;
+          } else {
+            entry.fx.draw(frame, 'back');
+            hasBackFx = true;
+          }
+        }
+        if (hasBackFx) {
+          blitFrameOverCanvas(ctx, frame, rgbaScratch, blitCanvas, blitCtx, 1.05);
+        }
+
+        // LỚP 5: Linh Thú + Hiệp Sĩ + Quái (PNG Spritesheet hoặc tự động dự phòng đồ họa code Đợt 18/19)
+        const flushProceduralBuffer = () => {
+          blitFrameOverCanvas(ctx, frame, rgbaScratch, blitCanvas, blitCtx, 1.02);
+          clearPixelFrame(frame);
+        };
+
+        clearPixelFrame(frame);
+        let proceduralDirty = false;
+
+        // 5a. Quái / Boss
+        if (monsterSprite) {
+          const animCandidates =
+            mState === 'attack'
+              ? ['attack', 'slash', 'idle']
+              : mState === 'cast'
+                ? ['cast', 'attack', 'slash', 'idle']
+                : mState === 'hurt' || mState === 'stunned' || mState === 'defeat'
+                  ? ['hurt', 'idle']
+                  : ['idle'];
+          const clipName = resolveSpriteAnimName(monsterSprite.spec, animCandidates);
+          const clipElapsed = mState === 'idle' ? st.idleClock : st.mTimer;
+          const rect = computeSpriteFrameRect(
+            monsterSprite.spec,
+            clipName,
+            clipElapsed
+          );
+          drawSpriteFrame(ctx, monsterSprite.image, rect, {
+            x: mX + mPose.offsetX,
+            y: GROUND_Y + mPose.offsetY,
+            scale: (monsterSprite.spec.scale ?? 1) * prof.scale,
+            anchorX: monsterSprite.spec.anchorX ?? 0.5,
+            anchorY: monsterSprite.spec.anchorY ?? 1,
+            offsetY: monsterSprite.spec.offsetY ?? 0,
+            flipX: true,
+            alpha: mPose.alpha,
+            hitFlash: mPose.hitFlashAlpha,
+          });
+        } else {
+          drawMonsterOnFrame(frame, {
+            x: mX,
+            groundY: GROUND_Y,
+            state: mState,
+            progress: mProgress,
+            timeSec: st.idleClock,
+            profile: prof,
+            rimColor: st.atmosphere.rimColor,
+          });
+          proceduralDirty = true;
+        }
+
+        // 5b. Linh Thú phía sau Hiệp Sĩ (idle / cheer)
+        if (st.companionId && st.cAnim !== 'ultimate') {
+          if (companionSprite) {
+            if (proceduralDirty) {
+              flushProceduralBuffer();
+              proceduralDirty = false;
+            }
+            const cPose = getCompanionPoseTransform(
+              st.cAnim,
+              cProgress,
+              st.idleClock,
+              st.companionId
+            );
+            const clipName = resolveSpriteAnimName(
+              companionSprite.spec,
+              st.cAnim === 'cheer' ? ['cheer', 'slash', 'idle'] : ['idle']
+            );
+            const rect = computeSpriteFrameRect(
+              companionSprite.spec,
+              clipName,
+              st.cAnim === 'idle' ? st.idleClock : st.cTimer
+            );
+            drawSpriteFrame(ctx, companionSprite.image, rect, {
+              x: heroDrawX - 24 + cPose.offsetX,
+              y: GROUND_Y + cPose.offsetY,
+              scale: companionSprite.spec.scale ?? 0.85,
+              anchorX: companionSprite.spec.anchorX ?? 0.5,
+              anchorY: companionSprite.spec.anchorY ?? 1,
+              offsetY: companionSprite.spec.offsetY ?? 0,
+              flipX: false,
+            });
+          } else {
+            drawCompanionOnFrame(frame, {
+              heroX: heroDrawX,
+              groundY: GROUND_Y,
+              companionId: st.companionId,
+              evolutionStage: st.companionEvolutionStage,
+              state: st.cAnim,
+              progress: cProgress,
+              timeSec: st.idleClock,
+              rimColor: st.atmosphere.rimColor,
+            });
+            proceduralDirty = true;
+          }
+        }
+
+        // 5c. Hiệp Sĩ
+        if (heroSprite) {
+          if (proceduralDirty) {
+            flushProceduralBuffer();
+            proceduralDirty = false;
+          }
+          const heroAnimCandidates =
+            st.anim === 'slash' || st.anim === 'windup'
+              ? ['slash', 'attack', 'idle']
+              : st.anim === 'cast'
+                ? ['cast', 'slash', 'idle']
+                : st.anim === 'parry'
+                  ? ['parry', 'slash', 'idle']
+                  : st.anim === 'hurt'
+                    ? ['hurt', 'idle']
+                    : ['idle'];
+          const clipName = resolveSpriteAnimName(
+            heroSprite.spec,
+            heroAnimCandidates
+          );
+          const clipElapsed = st.anim === 'idle' ? st.idleClock : st.animTimer;
+          const rect = computeSpriteFrameRect(
+            heroSprite.spec,
+            clipName,
+            clipElapsed
+          );
+          const heroLungeX =
+            st.anim === 'slash'
+              ? Math.sin(Math.min(1, animPhase) * Math.PI) * 14
+              : st.anim === 'hurt'
+                ? -Math.sin(Math.min(1, animPhase) * Math.PI) * 6
+                : 0;
+          const heroHitFlash =
+            st.anim === 'hurt' ? Math.max(0, 1 - animPhase * 2.2) : 0;
+
+          drawSpriteFrame(ctx, heroSprite.image, rect, {
+            x: heroDrawX + heroLungeX,
+            y: GROUND_Y,
+            scale: heroSprite.spec.scale ?? 1,
+            anchorX: heroSprite.spec.anchorX ?? 0.5,
+            anchorY: heroSprite.spec.anchorY ?? 1,
+            offsetY: heroSprite.spec.offsetY ?? 0,
+            flipX: false,
+            hitFlash: heroHitFlash,
+          });
+        } else {
+          drawKnightOnFrame(frame, {
+            x: heroDrawX,
+            groundY: GROUND_Y,
+            anim: st.anim,
+            phase: animPhase,
+            loadout: st.loadout,
+            scale: 1,
+            rimColor: st.atmosphere.rimColor,
+            skipShadow: true,
+          });
+          proceduralDirty = true;
+        }
+
+        // 5d. Linh Thú lao vọt lên trước Hiệp Sĩ khi thi triển Tuyệt Chiêu
+        if (st.companionId && st.cAnim === 'ultimate') {
+          if (companionSprite) {
+            if (proceduralDirty) {
+              flushProceduralBuffer();
+              proceduralDirty = false;
+            }
+            const cPose = getCompanionPoseTransform(
+              'ultimate',
+              cProgress,
+              st.idleClock,
+              st.companionId
+            );
+            const clipName = resolveSpriteAnimName(companionSprite.spec, [
+              'ultimate',
+              'slash',
+              'attack',
+              'idle',
+            ]);
+            const rect = computeSpriteFrameRect(
+              companionSprite.spec,
+              clipName,
+              st.cTimer
+            );
+            drawSpriteFrame(ctx, companionSprite.image, rect, {
+              x: heroDrawX - 24 + cPose.offsetX,
+              y: GROUND_Y + cPose.offsetY,
+              scale: (companionSprite.spec.scale ?? 0.85) * 1.1,
+              anchorX: companionSprite.spec.anchorX ?? 0.5,
+              anchorY: companionSprite.spec.anchorY ?? 1,
+              offsetY: companionSprite.spec.offsetY ?? 0,
+              flipX: false,
+              hitFlash: cPose.glowIntensity * 0.35,
+            });
+          } else {
+            drawCompanionOnFrame(frame, {
+              heroX: heroDrawX,
+              groundY: GROUND_Y,
+              companionId: st.companionId,
+              evolutionStage: st.companionEvolutionStage,
+              state: 'ultimate',
+              progress: cProgress,
+              timeSec: st.idleClock,
+              rimColor: st.atmosphere.rimColor,
+            });
+            proceduralDirty = true;
+          }
+        }
+
+        if (proceduralDirty) {
+          flushProceduralBuffer();
+        }
+
+        // LỚP 6: Lớp `front` + ánh sáng `light` của pixelfx
+        let hasFrontFx = false;
+        clearPixelFrame(frame);
+        for (const entry of st.activeFx) {
+          if (entry.layer === 'front') {
+            entry.fx.draw(frame, 'front');
+            hasFrontFx = true;
+          }
+        }
+        if (hasFrontFx) {
+          blitFrameOverCanvas(ctx, frame, rgbaScratch, blitCanvas, blitCtx, 1.08);
+        }
+
+        ctx.restore();
+
+        // LỚP 7: Hạt thời tiết lớp gần (front) + Số sát thương nổi sắc nét (floatingCombatText)
+        clearPixelFrame(frame);
+        drawBattleWeatherLayer(frame, {
+          weather: st.weather,
+          particles: st.weatherParticles,
+          layer: 'front',
+          timeSec: st.idleClock,
+          bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
+          reducedMotion,
+        });
+        drawFloatingCombatTexts(frame, st.floatingTexts);
+        blitFrameOverCanvas(ctx, frame, rgbaScratch, blitCanvas, blitCtx, 1.05);
       }
 
-      // 8. Lớp thời tiết gần camera (tiền cảnh tạo chiều sâu)
-      drawBattleWeatherLayer(frame, {
-        weather: st.weather,
-        particles: st.weatherParticles,
-        layer: 'front',
-        timeSec: st.idleClock,
-        bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
-        reducedMotion,
-      });
-
-      // 9. Lớp trên cùng: Số sát thương & trạng thái nổi font pixel sắc nét
-      drawFloatingCombatTexts(frame, st.floatingTexts);
-
-      presentFrameToCanvas(ctx, frame, rgbaScratch, null, 1.05);
       rafId = window.requestAnimationFrame(tick);
     };
 

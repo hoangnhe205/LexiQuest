@@ -23,6 +23,7 @@ import {
   MessageSquare,
   Mic,
   Music,
+  Palette,
   Skull,
   Sparkles,
   Sprout,
@@ -96,6 +97,7 @@ interface TopBarProps {
   onChangeBgmVolume?: (volume: number) => void;
   hapticsEnabled?: boolean;
   onToggleHaptics?: () => void;
+  onOpenSpriteStudio?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   featureUnlocks?: FeatureUnlockMap;
@@ -225,6 +227,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onChangeBgmVolume,
   hapticsEnabled = true,
   onToggleHaptics,
+  onOpenSpriteStudio,
   canInstallPwa = false,
   onInstallPwa,
   featureUnlocks,
@@ -284,7 +287,9 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [bgmPopoverOpen]);
 
-  const hasQuickSettingsPopover = Boolean(onChangeBgmVolume || onToggleHaptics);
+  const hasQuickSettingsPopover = Boolean(
+    onChangeBgmVolume || onToggleHaptics || onOpenSpriteStudio
+  );
 
   const handleBgmMouseEnter = () => {
     if (!hasQuickSettingsPopover) return;
@@ -730,6 +735,19 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenSpriteStudio
+      ? [
+          {
+            id: 'sprite_studio',
+            label: '🎨 Đồ Họa & Spritesheet',
+            desc: 'Nền Parallax 4 lớp & Xưởng thử PNG',
+            icon: Palette,
+            accentClass: 'text-amber-300',
+            badge: 'PNG',
+            onSelect: onOpenSpriteStudio,
+          },
+        ]
+      : []),
     {
       id: 'cloud_save',
       featureId: 'cloud_save',
@@ -1069,6 +1087,27 @@ export const TopBar: React.FC<TopBarProps> = ({
                         }`}
                       >
                         {hapticsEnabled ? 'Bật (Haptics)' : 'Tắt'}
+                      </button>
+                    </div>
+                  )}
+
+                  {onOpenSpriteStudio && (
+                    <div className="pt-2 border-t border-[#2d3756]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBgmPopoverOpen(false);
+                          onOpenSpriteStudio();
+                        }}
+                        className="w-full flex items-center justify-between gap-2 px-2 py-1.5 bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/60 text-amber-200 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          <Palette className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+                          <span className="truncate">🎨 Đồ Họa &amp; Spritesheet</span>
+                        </span>
+                        <span className="text-[9px] font-mono-num text-sky-300 shrink-0">
+                          PNG
+                        </span>
                       </button>
                     </div>
                   )}

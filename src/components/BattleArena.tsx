@@ -3636,16 +3636,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             🔥 BOSS CUỒNG NỘ — PHASE 2!
           </div>
         )}
-        <PixelImage
-          src={chapter.backdropUrl}
-          alt={chapter.nameVi}
-          className="absolute inset-0 w-full h-full object-cover"
-          fallbackLabel={chapter.nameEn}
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#121624]/78 via-[#121624]/45 to-[#121624]/92" />
+        {!(hero.parallaxEnabled ?? true) && (
+          <>
+            <PixelImage
+              src={chapter.backdropUrl}
+              alt={chapter.nameVi}
+              className="absolute inset-0 w-full h-full object-cover"
+              fallbackLabel={chapter.nameEn}
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#121624]/78 via-[#121624]/45 to-[#121624]/92" />
+          </>
+        )}
 
         {/* HUD Row */}
-        <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10">
+        <div className="relative z-20 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10">
           {/* Hero HUD */}
           <div className="bg-[#121624]/88 border border-[#343e5c] p-3 space-y-1.5">
             <div className="flex items-center justify-between gap-2 text-xs">
@@ -3871,12 +3875,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
             monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
             monsterDefeated={enemyHp <= 0}
-            className="z-20"
+            className="z-10"
           />
         </Suspense>
 
         {/* Sprites Arena Floor */}
-        <div className="relative z-10 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2">
+        <div className="relative z-20 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2 pointer-events-none">
           {/* Hero Sprite + Companion (đã vẽ sống động trực tiếp trên Canvas) */}
           <div className="relative flex flex-col items-center">
             {banners

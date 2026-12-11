@@ -145,6 +145,11 @@ const ShadowingCoachModal = lazy(() =>
     default: m.ShadowingCoachModal,
   }))
 );
+const SpriteStudioModal = lazy(() =>
+  import('./components/SpriteStudioModal').then((m) => ({
+    default: m.SpriteStudioModal,
+  }))
+);
 const StudyGuildModal = lazy(() =>
   import('./components/StudyGuildModal').then((m) => ({ default: m.StudyGuildModal }))
 );
@@ -731,6 +736,12 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
           )
         )
       : [],
+    graphicsMode:
+      parsed?.graphicsMode === 'procedural' || parsed?.graphicsMode === 'spritesheet'
+        ? parsed.graphicsMode
+        : 'spritesheet',
+    parallaxEnabled:
+      typeof parsed?.parallaxEnabled === 'boolean' ? parsed.parallaxEnabled : true,
   };
 }
 
@@ -819,6 +830,7 @@ export default function App() {
   }, [view, battleSessionKey]);
   const [showClassModal, setShowClassModal] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
+  const [spriteStudioOpen, setSpriteStudioOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
   const [towerModalOpen, setTowerModalOpen] = useState(false);
   const [pendingTowerEvent, setPendingTowerEvent] = useState<{
@@ -2700,6 +2712,10 @@ export default function App() {
         onChangeBgmVolume={handleChangeBgmVolume}
         hapticsEnabled={hero.hapticsEnabled ?? true}
         onToggleHaptics={handleToggleHaptics}
+        onOpenSpriteStudio={() => {
+          playClick();
+          setSpriteStudioOpen(true);
+        }}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();
@@ -3678,6 +3694,22 @@ export default function App() {
             onApplyGachaState={(nextState) => setHero(nextState)}
             onEquipCompanion={handleEquipGachaCompanion}
             onClose={() => setGachaModalOpen(false)}
+          />
+        )}
+
+        {spriteStudioOpen && (
+          <SpriteStudioModal
+            graphicsMode={hero.graphicsMode ?? 'spritesheet'}
+            parallaxEnabled={hero.parallaxEnabled ?? true}
+            onChangeGraphicsMode={(mode) => {
+              playClick();
+              setHero((prev) => ({ ...prev, graphicsMode: mode }));
+            }}
+            onToggleParallax={(enabled) => {
+              playClick();
+              setHero((prev) => ({ ...prev, parallaxEnabled: enabled }));
+            }}
+            onClose={() => setSpriteStudioOpen(false)}
           />
         )}
 

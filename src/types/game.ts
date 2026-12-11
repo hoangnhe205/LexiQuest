@@ -934,6 +934,9 @@ export interface HeroSaveState {
   guildRaidClaimedWeeks?: string[];
   clearedCommunityStoryIds?: string[];
   likedCommunityStoryIds?: string[];
+  // Đợt 21: Hệ Thống Nạp Spritesheet PNG Thật & Nền Parallax 4 Lớp
+  graphicsMode?: 'procedural' | 'spritesheet';
+  parallaxEnabled?: boolean;
 }
 
 export interface BorrowedGuildItemState {
