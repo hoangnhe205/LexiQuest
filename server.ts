@@ -29,6 +29,49 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 app.set('trust proxy', 1);
+
+const isProd = process.env.NODE_ENV === 'production';
+const distPath = path.resolve(__dirname, 'dist');
+const distAssetsPath = path.join(distPath, 'assets');
+
+// Đăng ký express.static TRƯỚC mọi middleware API & Rate Limiter để không bao giờ chặn/treo file tĩnh JS/CSS/SVG/manifest
+if (isProd && fs.existsSync(distPath)) {
+  if (fs.existsSync(distAssetsPath)) {
+    app.use(
+      '/assets',
+      express.static(distAssetsPath, {
+        immutable: true,
+        maxAge: '1y',
+        setHeaders(res) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        },
+      })
+    );
+  }
+  app.use(
+    express.static(distPath, {
+      index: false,
+      setHeaders(res, filePath) {
+        const base = path.basename(filePath);
+        if (
+          base === 'index.html' ||
+          base === 'sw.js' ||
+          base === 'registerSW.js' ||
+          base === 'manifest.webmanifest'
+        ) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+        }
+      },
+    })
+  );
+  // Trả 404 ngay cho chunk/asset không tồn tại thay vì trả index.html gây lỗi MIME hoặc treo tải
+  app.use('/assets', (_req, res) => {
+    res.status(404).type('text/plain').send('Asset not found');
+  });
+}
+
 app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -1379,8 +1422,6 @@ registerPronunciationCoachRoutes(app);
 registerGuildVaultAndStoryRoutes(app);
 
 async function startServer() {
-  const isProd = process.env.NODE_ENV === 'production';
-
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1388,14 +1429,14 @@ async function startServer() {
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
-      app.get('*', (_req, res) => {
-        res.sendFile(path.join(distPath, 'index.html'));
-      });
-    }
+  } else if (fs.existsSync(distPath)) {
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api/') || req.path.startsWith('/assets/')) {
+        return next();
+      }
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
   }
 
   app.listen(PORT, '0.0.0.0', () => {

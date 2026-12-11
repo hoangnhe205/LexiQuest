@@ -98,28 +98,38 @@ export default defineConfig(() => {
     build: {
       rollupOptions: {
         output: {
-          manualChunks(id) {
-            const normalizedId = id.replace(/\\/g, '/');
-            if (
-              normalizedId.includes('/src/lib/pixelfx/core/') ||
-              normalizedId.includes('/src/utils/pixelfxAdapter.ts')
-            ) {
-              return 'pixelfx-stage';
-            }
-            if (!normalizedId.includes('/node_modules/')) return;
-            if (
-              normalizedId.includes('/node_modules/react/') ||
-              normalizedId.includes('/node_modules/react-dom/') ||
-              normalizedId.includes('/node_modules/scheduler/')
-            ) {
-              return 'react-vendor';
-            }
-            if (normalizedId.includes('/node_modules/@supabase/')) {
-              return 'supabase-vendor';
-            }
-            if (normalizedId.includes('/node_modules/lucide-react/')) {
-              return 'icons-vendor';
-            }
+          codeSplitting: {
+            minSize: 20_000,
+            groups: [
+              {
+                name: 'react-vendor',
+                priority: 30,
+                test: /[\\/]node_modules[\\/](react|react-dom|scheduler|lucide-react)[\\/]/,
+              },
+              {
+                name: 'supabase-vendor',
+                priority: 25,
+                test: /[\\/]node_modules[\\/]@supabase[\\/]/,
+              },
+              {
+                name: 'pixelfx-stage',
+                priority: 20,
+                includeDependenciesRecursively: false,
+                test: /[\\/]src[\\/](lib[\\/]pixelfx[\\/]core|utils[\\/](pixelfxAdapter|knightPixelRenderer|monsterPixelRenderer))/,
+              },
+              {
+                name: 'game-data',
+                priority: 15,
+                includeDependenciesRecursively: false,
+                test: /[\\/]src[\\/](data|assets)[\\/]/,
+              },
+              {
+                name: 'app-core',
+                priority: 10,
+                includeDependenciesRecursively: false,
+                test: /[\\/]src[\\/](utils|types)[\\/]|[\\/]src[\\/]components[\\/]PixelSprites\.tsx/,
+              },
+            ],
           },
         },
       },
