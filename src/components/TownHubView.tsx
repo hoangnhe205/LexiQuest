@@ -10,6 +10,7 @@ import {
   Coins,
   Compass,
   Crown,
+  Droplets,
   Film,
   Flame,
   GraduationCap,
@@ -23,6 +24,7 @@ import {
   Shield,
   Skull,
   Sparkles,
+  Sprout,
   Star,
   Swords,
   Target,
@@ -86,12 +88,24 @@ import {
 } from '../utils/featureUnlocks';
 import { computeMasteryConstellation } from '../utils/masteryConstellation';
 import { GRAMMAR_SCROLLS } from '../data/grammarScrolls';
+import {
+  LEXI_PASS_MAX_TIER,
+  getAvatarFrameById,
+  getLexiPassTier,
+  getSeasonThemeForKey,
+  syncLexiPassPeriod,
+} from '../utils/lexiPass';
+import { normalizeScholarEstateState } from '../utils/scholarEstate';
 
 interface TownHubViewProps {
   hero: HeroSaveState;
   claimableQuests: number;
   claimableAchievements: number;
   claimableGoalTrackRewards?: number;
+  lexiPassAlerts?: number;
+  scholarEstateAlerts?: number;
+  onOpenLexiPass?: () => void;
+  onOpenScholarEstate?: () => void;
   onOpenWorldBoss: () => void;
   onOpenGhostArena: () => void;
   onOpenTower: () => void;
@@ -137,6 +151,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   claimableQuests,
   claimableAchievements,
   claimableGoalTrackRewards = 0,
+  lexiPassAlerts = 0,
+  scholarEstateAlerts = 0,
+  onOpenLexiPass,
+  onOpenScholarEstate,
   onOpenWorldBoss,
   onOpenGhostArena,
   onOpenTower,
@@ -275,6 +293,13 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const shadowingLocked = getLocked('shadowing_coach');
   const scrollDebuggerLocked = getLocked('scroll_debugger');
   const masteryConstellationLocked = getLocked('mastery_constellation');
+  const scholarEstateLocked = getLocked('scholar_estate');
+  const lexiPassLocked = getLocked('lexi_pass');
+  const syncedLexiPass = syncLexiPassPeriod(hero.lexiPass);
+  const lexiPassTheme = getSeasonThemeForKey(syncedLexiPass.seasonKey);
+  const lexiPassTier = getLexiPassTier(syncedLexiPass.xp);
+  const scholarEstate = normalizeScholarEstateState(hero.scholarEstate);
+  const equippedAvatarFrameMeta = getAvatarFrameById(hero.equippedAvatarFrame);
   const masterySummary = computeMasteryConstellation(hero);
   const clearedGrammarScrollsCount = new Set(
     hero.grammarDebugStats?.clearedScrollIds ?? []
@@ -389,6 +414,11 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <Ticket className="w-4 h-4" />
             {summonTickets} Triệu Hồi
           </span>
+          <span className="text-slate-600">|</span>
+          <span className="flex items-center gap-1.5 text-cyan-300 font-bold">
+            <Droplets className="w-4 h-4" />
+            {scholarEstate.arcaneDew} Sương
+          </span>
         </div>
       </div>
 
@@ -400,8 +430,21 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           <HeroAuraFrame aura={activeHeroAura} compact>
             <div
-              className="w-12 h-12 bg-[#121624] border-2 flex items-center justify-center text-2xl shrink-0"
-              style={{ borderColor: activeHeroClass.accentColor }}
+              className={`w-12 h-12 bg-[#121624] flex items-center justify-center text-2xl shrink-0 ${
+                equippedAvatarFrameMeta
+                  ? equippedAvatarFrameMeta.cssClass
+                  : 'border-2'
+              }`}
+              style={
+                equippedAvatarFrameMeta
+                  ? undefined
+                  : { borderColor: activeHeroClass.accentColor }
+              }
+              title={
+                equippedAvatarFrameMeta
+                  ? `${equippedAvatarFrameMeta.nameVi} — ${equippedAvatarFrameMeta.descriptionVi}`
+                  : activeHeroClass.nameVi
+              }
             >
               <span aria-hidden="true">{activeHeroClass.icon}</span>
             </div>
@@ -420,6 +463,17 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               >
                 {activeHeroClass.icon} {activeHeroClass.nameVi}
               </span>
+              {equippedAvatarFrameMeta && (
+                <span
+                  className="px-2 py-0.5 text-[10px] font-bold bg-[#121624] border"
+                  style={{
+                    color: equippedAvatarFrameMeta.borderColor,
+                    borderColor: equippedAvatarFrameMeta.borderColor,
+                  }}
+                >
+                  {equippedAvatarFrameMeta.icon} {equippedAvatarFrameMeta.nameVi}
+                </span>
+              )}
               <span className="px-2 py-0.5 text-[10px] font-mono-num bg-emerald-950/70 border border-emerald-400/60 text-emerald-300">
                 Đổi miễn phí
               </span>
@@ -662,6 +716,67 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </div>
       )}
 
+      {/* Mốc 2: Mùa Giải Học Tập — Seasonal LexiPass 30 Bậc */}
+      {onOpenLexiPass && (
+        <button
+          type="button"
+          onClick={guardAction('lexi_pass', onOpenLexiPass)}
+          className={`pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            lexiPassLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : `border-amber-400/85 bg-gradient-to-r ${lexiPassTheme.bannerGradientClass} hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)]`
+          }`}
+        >
+          {!lexiPassLocked && lexiPassAlerts > 0 && (
+            <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
+              +{lexiPassAlerts} thưởng!
+            </span>
+          )}
+          <div className="flex items-start sm:items-center gap-4">
+            <div
+              className="w-12 h-12 bg-[#121624] border-2 flex items-center justify-center text-2xl shrink-0"
+              style={{ borderColor: lexiPassLocked ? '#43507a' : lexiPassTheme.accentColor }}
+            >
+              {lexiPassLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <span aria-hidden="true">{lexiPassTheme.icon}</span>
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                  Mùa Giải LexiPass · {lexiPassTheme.nameVi}
+                </h2>
+                {renderLockBadge(lexiPassLocked)}
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-200">
+                  Bậc {lexiPassTier}/{LEXI_PASS_MAX_TIER} · {syncedLexiPass.xp} XP
+                </span>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-emerald-950/70 border border-emerald-400/60 text-emerald-300">
+                  30 Bậc Miễn Phí
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Hoàn thành nhiệm vụ Ngày &amp; Tuần để mở 30 bậc thưởng Vàng, Mảnh, Sương Cổ Ngữ, Cuộn Triệu Hồi, 3 Khung Avatar Mùa &amp; 2 Danh Hiệu Mùa!
+              </p>
+            </div>
+          </div>
+          <span
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+              lexiPassLocked
+                ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                : 'bg-amber-500 group-hover:bg-amber-400 text-[#121624]'
+            }`}
+          >
+            {lexiPassLocked
+              ? `🔒 ${lexiPassLocked.shortConditionVi}`
+              : lexiPassAlerts > 0
+                ? 'Nhận Thưởng Mùa Giải →'
+                : 'Mở Mùa Giải LexiPass →'}
+          </span>
+        </button>
+      )}
+
       {/* Mốc 3: Thành Quách Viễn Chinh — NPC Thủ Hộ Tổng Chỉ Huy Valerius */}
       {renderDistrictGuardianStrip(3)}
 
@@ -769,6 +884,64 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             {masteryConstellationLocked
               ? `🔒 ${masteryConstellationLocked.shortConditionVi}`
               : 'Ngắm Bản Đồ Tinh Tú →'}
+          </span>
+        </button>
+      )}
+
+      {/* Featured Banner (Mốc 1): Dinh Thự Học Giả — Vườn SRS & Thám Hiểm Linh Thú */}
+      {onOpenScholarEstate && (
+        <button
+          type="button"
+          onClick={guardAction('scholar_estate', onOpenScholarEstate)}
+          className={`pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            scholarEstateLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-emerald-400/85 bg-gradient-to-r from-[#122026] via-[#172b28] to-[#121b28] hover:border-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.18)]'
+          }`}
+        >
+          {!scholarEstateLocked && scholarEstateAlerts > 0 && (
+            <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
+              {scholarEstateAlerts} sẵn sàng!
+            </span>
+          )}
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
+              {scholarEstateLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Sprout className="w-6 h-6" aria-hidden="true" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
+                  Dinh Thự Học Giả (Vườn SRS &amp; Thám Hiểm Linh Thú)
+                </h2>
+                {renderLockBadge(scholarEstateLocked)}
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                  {scholarEstate.unlockedPlots}/6 Ô Đất · {scholarEstate.arcaneDew} Sương
+                </span>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-rose-950/70 border border-rose-400/60 text-rose-200">
+                  Từ Bị Nguyền x1.5
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Gieo hạt từ vựng SRS (15p/60p), tưới Sương Cổ Ngữ thu hoạch Vàng, Mảnh &amp; Pass XP; cử Linh Thú dự bị đi thám hiểm 3 tuyến nhận thưởng thụ động!
+              </p>
+            </div>
+          </div>
+          <span
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+              scholarEstateLocked
+                ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                : 'bg-emerald-500 group-hover:bg-emerald-400 text-[#121624]'
+            }`}
+          >
+            {scholarEstateLocked
+              ? `🔒 ${scholarEstateLocked.shortConditionVi}`
+              : scholarEstateAlerts > 0
+                ? 'Thu Hoạch Ngay →'
+                : 'Vào Dinh Thự →'}
           </span>
         </button>
       )}

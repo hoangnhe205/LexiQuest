@@ -447,4 +447,6 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   seenUnlockMilestones: [],
   fastBattleMode: false,
   showHotkeyHints: true,
+  unlockedAvatarFrames: [],
+  equippedAvatarFrame: null,
 };

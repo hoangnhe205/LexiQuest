@@ -22,6 +22,8 @@ import {
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { recordGoalTrackActivity } from '../utils/goalTrack';
 import { recordDailyLearningActivity } from '../utils/learningAnalytics';
+import { recordLexiPassProgress } from '../utils/lexiPass';
+import { grantBattleArcaneDew } from '../utils/scholarEstate';
 import { contributeGuildXp } from '../utils/social';
 import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
@@ -403,8 +405,26 @@ export function applyBattleRewardsToHero(
       isTowerBattle && !payload.victory ? [] : prev.towerRunAugments,
   };
 
+  // Đợt 14: Thưởng +1 Sương Cổ Ngữ (tối đa 20) khi thắng Chiến dịch / Daily Dungeon & ghi nhận tiến độ LexiPass
+  let enrichedHero = nextHero;
+  if (payload.victory && (isMainCampaignBattle || isDailyDungeon)) {
+    enrichedHero = grantBattleArcaneDew(enrichedHero, 1);
+  }
+  if (payload.victory && !isTutorialBattle) {
+    enrichedHero = recordLexiPassProgress(enrichedHero, 'battle_win', 1);
+  }
+  const hasHeavyHit = payload.turnResults.some(
+    (t) => t.actionType === 'heavy_attack' && t.correct
+  );
+  if (hasHeavyHit) {
+    enrichedHero = recordLexiPassProgress(enrichedHero, 'skill_practice', 1);
+  }
+  if (payload.victory && (isDailyDungeon || isWorldBossBattle)) {
+    enrichedHero = recordLexiPassProgress(enrichedHero, 'raid_or_daily', 1);
+  }
+
   return {
-    nextHero,
+    nextHero: enrichedHero,
     leveledUp,
     summonTicketGained,
     summonTicketReasonVi,

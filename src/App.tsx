@@ -102,6 +102,9 @@ const LearningAnalyticsModal = lazy(() =>
 const LexiconView = lazy(() =>
   import('./components/LexiconView').then((m) => ({ default: m.LexiconView }))
 );
+const LexiPassModal = lazy(() =>
+  import('./components/LexiPassModal').then((m) => ({ default: m.LexiPassModal }))
+);
 const MemoryLibraryModal = lazy(() =>
   import('./components/MemoryLibraryModal').then((m) => ({ default: m.MemoryLibraryModal }))
 );
@@ -119,6 +122,11 @@ const RealtimeRoomModal = lazy(() =>
 const RoleplayTavernModal = lazy(() =>
   import('./components/RoleplayTavernModal').then((m) => ({
     default: m.RoleplayTavernModal,
+  }))
+);
+const ScholarEstateModal = lazy(() =>
+  import('./components/ScholarEstateModal').then((m) => ({
+    default: m.ScholarEstateModal,
   }))
 );
 const ScrollDebuggerModal = lazy(() =>
@@ -240,6 +248,19 @@ import {
   computeMasteryConstellation,
   type ConstellationRecommendedAction,
 } from './utils/masteryConstellation';
+import {
+  AVATAR_FRAME_CATALOG,
+  countClaimableLexiPassItems,
+  getLexiPassTier,
+  normalizeLexiPassState,
+  recordLexiPassProgress,
+  syncLexiPassPeriod,
+} from './utils/lexiPass';
+import {
+  countScholarEstateAlerts,
+  grantBattleArcaneDew,
+  normalizeScholarEstateState,
+} from './utils/scholarEstate';
 import { contributeGuildXp, type GuildChestTier } from './utils/social';
 import {
   isMuted as isSfxMuted,
@@ -317,6 +338,21 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     parsed?.equippedBadgeIds,
     normalizedUnlockedAchievements
   );
+  const normalizedUnlockedAvatarFrames = Array.isArray(parsed?.unlockedAvatarFrames)
+    ? Array.from(
+        new Set(
+          parsed.unlockedAvatarFrames.filter(
+            (id): id is string =>
+              typeof id === 'string' && Boolean(AVATAR_FRAME_CATALOG[id])
+          )
+        )
+      )
+    : [];
+  const normalizedEquippedAvatarFrame =
+    typeof parsed?.equippedAvatarFrame === 'string' &&
+    normalizedUnlockedAvatarFrames.includes(parsed.equippedAvatarFrame)
+      ? parsed.equippedAvatarFrame
+      : null;
 
   return {
     ...INITIAL_HERO_STATE,
@@ -620,6 +656,10 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
             totalAttempts: 0,
             categoryFixes: {},
           },
+    lexiPass: normalizeLexiPassState(parsed?.lexiPass),
+    unlockedAvatarFrames: normalizedUnlockedAvatarFrames,
+    equippedAvatarFrame: normalizedEquippedAvatarFrame,
+    scholarEstate: normalizeScholarEstateState(parsed?.scholarEstate),
   };
 }
 
@@ -711,6 +751,8 @@ export default function App() {
   const [shadowingCoachOpen, setShadowingCoachOpen] = useState(false);
   const [scrollDebuggerOpen, setScrollDebuggerOpen] = useState(false);
   const [masteryConstellationOpen, setMasteryConstellationOpen] = useState(false);
+  const [lexiPassModalOpen, setLexiPassModalOpen] = useState(false);
+  const [scholarEstateModalOpen, setScholarEstateModalOpen] = useState(false);
   const [cefrExamModalOpen, setCefrExamModalOpen] = useState(false);
   const [achievementToastQueue, setAchievementToastQueue] = useState<
     Achievement25Definition[]
@@ -908,7 +950,7 @@ export default function App() {
       const prevClaimed = sameDate ? (prevStats.rewardsClaimedToday ?? 0) : 0;
       const nextClaimed = prevClaimed + (payload.rewardClaimed ? 1 : 0);
 
-      return {
+      const updated: HeroSaveState = {
         ...prev,
         gold: prev.gold + payload.goldGained,
         runeShards: prev.runeShards + payload.shardsGained,
@@ -929,6 +971,7 @@ export default function App() {
           rewardsClaimedToday: nextClaimed,
         },
       };
+      return recordLexiPassProgress(updated, 'skill_practice', 1);
     });
   };
 
@@ -952,7 +995,7 @@ export default function App() {
         }
       }
 
-      return {
+      const updated: HeroSaveState = {
         ...prev,
         gold: prev.gold + payload.goldGained,
         runeShards: prev.runeShards + payload.shardsGained,
@@ -972,6 +1015,11 @@ export default function App() {
           categoryFixes: nextCategoryFixes,
         },
       };
+      return recordLexiPassProgress(
+        recordLexiPassProgress(updated, 'skill_practice', 1),
+        'scroll_debug',
+        1
+      );
     });
   };
 
@@ -1066,6 +1114,10 @@ export default function App() {
 
       if (replayUnlockMilestoneId !== null) {
         setReplayUnlockMilestoneId(null);
+      } else if (lexiPassModalOpen) {
+        setLexiPassModalOpen(false);
+      } else if (scholarEstateModalOpen) {
+        setScholarEstateModalOpen(false);
       } else if (gachaModalOpen) {
         setGachaModalOpen(false);
       } else if (memoryLibraryOpen) {
@@ -1125,6 +1177,8 @@ export default function App() {
     endingChoiceOpen,
     pendingTowerEvent,
     replayUnlockMilestoneId,
+    lexiPassModalOpen,
+    scholarEstateModalOpen,
     gachaModalOpen,
     memoryLibraryOpen,
     learningAnalyticsOpen,
@@ -1527,16 +1581,23 @@ export default function App() {
         hero.labyrinthLastRewardDate
       );
       playLevelUp();
-      setHero((prev) => ({
-        ...prev,
-        gold: prev.gold + rewards.gold,
-        runeShards: prev.runeShards + rewards.runeShards,
-        summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
-        labyrinthClears: (prev.labyrinthClears ?? 0) + 1,
-        labyrinthBestFloor: 3,
-        labyrinthLastRewardDate: todayKey,
-        activeLabyrinthRun: null,
-      }));
+      setHero((prev) => {
+        const updated: HeroSaveState = {
+          ...prev,
+          gold: prev.gold + rewards.gold,
+          runeShards: prev.runeShards + rewards.runeShards,
+          summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
+          labyrinthClears: (prev.labyrinthClears ?? 0) + 1,
+          labyrinthBestFloor: 3,
+          labyrinthLastRewardDate: todayKey,
+          activeLabyrinthRun: null,
+        };
+        return recordLexiPassProgress(
+          recordLexiPassProgress(grantBattleArcaneDew(updated, 1), 'battle_win', 1),
+          'labyrinth_floor',
+          1
+        );
+      });
       setLabyrinthSummary({
         clearedAll: true,
         rewards,
@@ -1566,11 +1627,18 @@ export default function App() {
         pendingRewardRelicIds: rewardRelics,
       };
       playLevelUp();
-      setHero((prev) => ({
-        ...prev,
-        activeLabyrinthRun: nextFloorRun,
-        labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, nextFloor),
-      }));
+      setHero((prev) => {
+        const updated: HeroSaveState = {
+          ...prev,
+          activeLabyrinthRun: nextFloorRun,
+          labyrinthBestFloor: Math.max(prev.labyrinthBestFloor ?? 0, nextFloor),
+        };
+        return recordLexiPassProgress(
+          recordLexiPassProgress(grantBattleArcaneDew(updated, 1), 'battle_win', 1),
+          'labyrinth_floor',
+          1
+        );
+      });
       setView('TOWN');
       setLabyrinthModalOpen(true);
       return;
@@ -1585,13 +1653,20 @@ export default function App() {
         completedRun.clearedRoomsCount * 67
     ).map((r) => r.id);
 
-    setHero((prev) => ({
-      ...prev,
-      activeLabyrinthRun: {
-        ...completedRun,
-        pendingRewardRelicIds: rewardRelics,
-      },
-    }));
+    setHero((prev) => {
+      const updated: HeroSaveState = {
+        ...prev,
+        activeLabyrinthRun: {
+          ...completedRun,
+          pendingRewardRelicIds: rewardRelics,
+        },
+      };
+      return recordLexiPassProgress(
+        grantBattleArcaneDew(updated, 1),
+        'battle_win',
+        1
+      );
+    });
     setView('TOWN');
     setLabyrinthModalOpen(true);
   };
@@ -1750,7 +1825,7 @@ export default function App() {
         payload.passed && !prevCleared.includes(payload.scenarioId)
           ? [...prevCleared, payload.scenarioId]
           : prevCleared;
-      return {
+      const updated: HeroSaveState = {
         ...prev,
         gold: prev.gold + payload.goldGained,
         runeShards: prev.runeShards + payload.shardsGained,
@@ -1758,6 +1833,7 @@ export default function App() {
         clearedRoleplayScenarioIds: nextCleared,
         roleplaySessionsCompleted: (prev.roleplaySessionsCompleted ?? 0) + 1,
       };
+      return recordLexiPassProgress(updated, 'roleplay_clear', 1);
     });
     if (payload.ticketsGained > 0) {
       setGemDropToast(
@@ -2280,6 +2356,10 @@ export default function App() {
   const unlockedAchCount = achievementEval.unlockedIds.length;
   const claimableAchCount = achievementEval.claimableIds.length;
   const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
+  const lexiPassSynced = syncLexiPassPeriod(hero.lexiPass);
+  const lexiPassTier = getLexiPassTier(lexiPassSynced.xp);
+  const lexiPassAlerts = countClaimableLexiPassItems(hero).total;
+  const scholarEstateAlerts = countScholarEstateAlerts(hero).total;
   const featureUnlocks = getFeatureUnlockMap(hero);
   const masterySnapshot = computeMasteryConstellation(hero);
   const clearedGrammarScrollsCount = new Set(
@@ -2446,13 +2526,29 @@ export default function App() {
         unlockedAchievementsCount={unlockedAchCount}
         totalAchievementsCount={ACHIEVEMENTS_CATALOG.length}
         claimableAchievements={claimableAchCount}
+        onOpenLexiPass={() => {
+          playClick();
+          setLexiPassModalOpen(true);
+        }}
+        lexiPassTier={lexiPassTier}
+        lexiPassAlerts={lexiPassAlerts}
+        onOpenScholarEstate={() => {
+          playClick();
+          setScholarEstateModalOpen(true);
+        }}
+        scholarEstateAlerts={scholarEstateAlerts}
         onOpenCloudSync={() => {
           playClick();
           setCloudModalOpen(true);
         }}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={claimableDailyCount}
-        townAlerts={claimableAchCount + claimableGoalTrackCount}
+        townAlerts={
+          claimableAchCount +
+          claimableGoalTrackCount +
+          lexiPassAlerts +
+          scholarEstateAlerts
+        }
         onOpenDailyQuests={() => {
           playClick();
           setDailyModalOpen(true);
@@ -2530,6 +2626,16 @@ export default function App() {
               claimableQuests={claimableDailyCount}
               claimableAchievements={claimableAchCount}
               claimableGoalTrackRewards={claimableGoalTrackCount}
+              lexiPassAlerts={lexiPassAlerts}
+              scholarEstateAlerts={scholarEstateAlerts}
+              onOpenLexiPass={() => {
+                playClick();
+                setLexiPassModalOpen(true);
+              }}
+              onOpenScholarEstate={() => {
+                playClick();
+                setScholarEstateModalOpen(true);
+              }}
               onOpenWorldBoss={() => {
                 sfx.click(hero.soundEnabled);
                 setGlobalRaidModalOpen(true);
@@ -3147,13 +3253,14 @@ export default function App() {
             onRaidDamageSubmitted={(weekKey, damageDealt) => {
               setHero((prev) => {
                 const prevMap = prev.raidContributedWeeks ?? {};
-                return {
+                const updated: HeroSaveState = {
                   ...prev,
                   raidContributedWeeks: {
                     ...prevMap,
                     [weekKey]: (prevMap[weekKey] ?? 0) + damageDealt,
                   },
                 };
+                return recordLexiPassProgress(updated, 'raid_or_daily', 1);
               });
             }}
             onClaimWeeklyChest={(weekKey) => {
@@ -3177,13 +3284,21 @@ export default function App() {
           <PvpArenaModal
             hero={hero}
             onMatchComplete={({ won, newRating, goldReward, shardsReward }) => {
-              setHero((prev) => ({
-                ...prev,
-                pvpRating: Math.max(800, Math.round(newRating)),
-                pvpWins: (prev.pvpWins ?? 0) + (won ? 1 : 0),
-                gold: prev.gold + goldReward,
-                runeShards: prev.runeShards + shardsReward,
-              }));
+              setHero((prev) => {
+                const updated: HeroSaveState = {
+                  ...prev,
+                  pvpRating: Math.max(800, Math.round(newRating)),
+                  pvpWins: (prev.pvpWins ?? 0) + (won ? 1 : 0),
+                  gold: prev.gold + goldReward,
+                  runeShards: prev.runeShards + shardsReward,
+                };
+                if (!won) return updated;
+                return recordLexiPassProgress(
+                  recordLexiPassProgress(updated, 'pvp_or_realtime', 1),
+                  'battle_win',
+                  1
+                );
+              });
             }}
             onClose={() => setPvpArenaModalOpen(false)}
           />
@@ -3198,7 +3313,7 @@ export default function App() {
                 const prevClaimed = sameDate
                   ? Math.max(0, prev.realtimeRewardsClaimedToday ?? 0)
                   : 0;
-                return {
+                const updated: HeroSaveState = {
                   ...prev,
                   gold: prev.gold + payload.goldReward,
                   runeShards: prev.runeShards + payload.shardsReward,
@@ -3207,6 +3322,12 @@ export default function App() {
                   realtimeRewardsClaimedToday:
                     prevClaimed + (payload.rewardClaimed ? 1 : 0),
                 };
+                if (!payload.won) return updated;
+                return recordLexiPassProgress(
+                  recordLexiPassProgress(updated, 'pvp_or_realtime', 1),
+                  'battle_win',
+                  1
+                );
               });
             }}
             onClose={() => setRealtimeRoomModalOpen(false)}
@@ -3295,6 +3416,26 @@ export default function App() {
             hero={hero}
             onTriggerRecommendedAction={handleMasteryRecommendedAction}
             onClose={() => setMasteryConstellationOpen(false)}
+          />
+        )}
+
+        {lexiPassModalOpen && (
+          <LexiPassModal
+            hero={hero}
+            onUpdateHero={(nextHero) => setHero(nextHero)}
+            onClose={() => setLexiPassModalOpen(false)}
+          />
+        )}
+
+        {scholarEstateModalOpen && (
+          <ScholarEstateModal
+            hero={hero}
+            onUpdateHero={(nextHero) => setHero(nextHero)}
+            onOpenGachaAltar={() => {
+              setGachaModalTab('summon');
+              setGachaModalOpen(true);
+            }}
+            onClose={() => setScholarEstateModalOpen(false)}
           />
         )}
 

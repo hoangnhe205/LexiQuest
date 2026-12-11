@@ -727,6 +727,72 @@ export type AuraId =
 
 export type AuraPreference = AuraId | 'auto' | 'off';
 
+// Đợt 14: Vòng Lặp Giữ Chân (Seasonal LexiPass & Dinh Thự Học Giả)
+export type LexiPassThemeId =
+  | 'frost_runes'
+  | 'dawn_stars'
+  | 'obsidian_flame'
+  | 'infinite_chrono';
+
+export type LexiPassQuestPeriod = 'daily' | 'weekly';
+
+export type LexiPassEventType =
+  | 'battle_win'
+  | 'garden_harvest'
+  | 'skill_practice'
+  | 'labyrinth_floor'
+  | 'pvp_or_realtime'
+  | 'roleplay_clear'
+  | 'scroll_debug'
+  | 'raid_or_daily';
+
+export interface LexiPassState {
+  seasonKey: string; // YYYY-MM (UTC+7)
+  xp: number; // 0..3000 (30 tiers * 100 XP)
+  claimedTiers: number[]; // 1..30
+  dailyDateKey: string; // YYYY-MM-DD (UTC+7)
+  dailyProgress: Record<string, number>;
+  dailyClaimedIds: string[];
+  weeklyKey: string; // YYYY-Www (UTC+7)
+  weeklyProgress: Record<string, number>;
+  weeklyClaimedIds: string[];
+  unlockedSeasonalTitles?: string[];
+}
+
+export type GardenSeedMode = 'quick' | 'deep';
+export type GardenPlotStage = 'seed' | 'sprout' | 'bloom';
+
+export interface GardenPlotSeed {
+  plotIndex: number; // 0..5
+  word: string;
+  meaningVi: string;
+  phonetic?: string;
+  exampleEn?: string;
+  mode: GardenSeedMode;
+  plantedAt: number;
+  readyAt: number;
+  isCursedSource: boolean;
+  cursedWordId?: string;
+}
+
+export type DispatchRouteId = 'ink_woods' | 'clockwork_vault' | 'obsidian_ruins';
+
+export interface ActiveCompanionDispatch {
+  companionId: CompanionId;
+  routeId: DispatchRouteId;
+  startedAt: number;
+  endsAt: number;
+}
+
+export interface ScholarEstateState {
+  unlockedPlots: number; // mặc định 4, tối đa 6
+  arcaneDew: number; // Sương Cổ Ngữ
+  plots: Record<number, GardenPlotSeed | null>;
+  totalHarvests: number;
+  activeDispatches: Record<string, ActiveCompanionDispatch>;
+  totalDispatchesClaimed: number;
+}
+
 export interface HeroSaveState {
   heroClass?: HeroClassId;
   level: number;
@@ -824,6 +890,11 @@ export interface HeroSaveState {
     totalAttempts: number;
     categoryFixes: Record<string, number>;
   };
+  // Đợt 14: Vòng Lặp Giữ Chân (Seasonal LexiPass & Dinh Thự Học Giả)
+  lexiPass?: LexiPassState;
+  unlockedAvatarFrames?: string[];
+  equippedAvatarFrame?: string | null;
+  scholarEstate?: ScholarEstateState;
 }
 
 export interface PvpGhostSnapshot {
@@ -837,6 +908,7 @@ export interface PvpGhostSnapshot {
   weaponNameVi?: string | null;
   equippedBadgeIds?: string[];
   auraId?: AuraId;
+  avatarFrameId?: string | null;
 }
 
 export interface PvpGhostProfile {

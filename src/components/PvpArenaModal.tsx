@@ -47,6 +47,7 @@ import {
   normalizeAuraId,
   resolveHeroAura,
 } from '../utils/visualAura';
+import { getAvatarFrameById } from '../utils/lexiPass';
 import { HeroAuraFrame } from './HeroAuraFrame';
 
 interface PvpArenaModalProps {
@@ -117,6 +118,10 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
   );
   const myEquippedBadges = useMemo(() => getEquippedBadges(hero), [hero]);
   const myHeroAura = useMemo(() => resolveHeroAura(hero), [hero]);
+  const myAvatarFrame = useMemo(
+    () => getAvatarFrameById(hero.equippedAvatarFrame),
+    [hero.equippedAvatarFrame]
+  );
 
   const currentRating = hero.pvpRating ?? 1000;
   const currentWins = hero.pvpWins ?? 0;
@@ -234,6 +239,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
       weaponNameVi: stats.equippedItems.weapon?.nameVi ?? null,
       equippedBadgeIds: myEquippedBadges.map((b) => b.id),
       auraId: myHeroAura,
+      avatarFrameId: hero.equippedAvatarFrame ?? null,
     };
 
     try {
@@ -737,6 +743,14 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                     <span className="px-2 py-0.5 bg-[#1c2236] border border-purple-400/50 text-purple-200">
                       Linh Thú: {equippedCompanionDef ? equippedCompanionDef.nameVi : 'Chưa trang bị'}
                     </span>
+                    {myAvatarFrame && (
+                      <span
+                        className={`px-2 py-0.5 bg-[#1c2236] font-bold ${myAvatarFrame.cssClass}`}
+                        style={{ color: myAvatarFrame.borderColor }}
+                      >
+                        {myAvatarFrame.icon} {myAvatarFrame.nameVi}
+                      </span>
+                    )}
                   </div>
                   {myEquippedBadges.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -845,6 +859,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                   const oppRank = getArenaRank(opp.rating);
                   const oppBadges = resolveBadgesFromIds(opp.snapshot.equippedBadgeIds);
                   const oppAura = normalizeAuraId(opp.snapshot.auraId);
+                  const oppFrame = getAvatarFrameById(opp.snapshot.avatarFrameId);
                   return (
                     <HeroAuraFrame
                       key={opp.syncCode}
@@ -853,7 +868,9 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                       className="w-full"
                     >
                       <div
-                        className="w-full p-3.5 bg-[#121624] border-2 border-[#343e5c] hover:border-sky-400/70 transition-colors flex flex-col justify-between gap-3"
+                        className={`w-full p-3.5 bg-[#121624] border-2 hover:border-sky-400/70 transition-colors flex flex-col justify-between gap-3 ${
+                          oppFrame ? oppFrame.cssClass : 'border-[#343e5c]'
+                        }`}
                       >
                         <div className="space-y-1.5">
                           <div className="flex items-start justify-between gap-2">
@@ -862,6 +879,18 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
                                 <span className="font-bold text-sm text-white truncate">
                                   {opp.playerName}
                                 </span>
+                                {oppFrame && (
+                                  <span
+                                    title={oppFrame.descriptionVi}
+                                    className="px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border shrink-0"
+                                    style={{
+                                      color: oppFrame.borderColor,
+                                      borderColor: oppFrame.borderColor,
+                                    }}
+                                  >
+                                    {oppFrame.icon} {oppFrame.nameVi}
+                                  </span>
+                                )}
                                 {oppAura !== 'none' && (
                                   <span
                                     title={AURA_META[oppAura].nameVi}

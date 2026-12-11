@@ -11,6 +11,7 @@ import {
   ChevronDown,
   Cloud,
   Compass,
+  Crown,
   Download,
   Flame,
   Globe2,
@@ -23,6 +24,7 @@ import {
   Music,
   Skull,
   Sparkles,
+  Sprout,
   Star,
   Swords,
   Ticket,
@@ -72,6 +74,11 @@ interface TopBarProps {
   unlockedAchievementsCount?: number;
   totalAchievementsCount?: number;
   claimableAchievements?: number;
+  onOpenLexiPass?: () => void;
+  lexiPassTier?: number;
+  lexiPassAlerts?: number;
+  onOpenScholarEstate?: () => void;
+  scholarEstateAlerts?: number;
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
@@ -190,6 +197,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   unlockedAchievementsCount = 0,
   totalAchievementsCount = 25,
   claimableAchievements = 0,
+  onOpenLexiPass,
+  lexiPassTier = 0,
+  lexiPassAlerts = 0,
+  onOpenScholarEstate,
+  scholarEstateAlerts = 0,
   onOpenCloudSync,
   streakCount,
   claimableQuests,
@@ -277,7 +289,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   const activeMeta = ACTIVE_VIEW_META[activeView] ?? ACTIVE_VIEW_META.MAP;
   const ActiveIcon = activeMeta.icon;
   const hasTownAlert =
-    claimableQuests > 0 || townAlerts > 0 || claimableAchievements > 0;
+    claimableQuests > 0 ||
+    townAlerts > 0 ||
+    claimableAchievements > 0 ||
+    lexiPassAlerts > 0 ||
+    scholarEstateAlerts > 0;
 
   const adventureItems: DropdownMenuItem[] = [
     {
@@ -437,6 +453,21 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenLexiPass
+      ? [
+          {
+            id: 'lexi_pass',
+            featureId: 'lexi_pass' as FeatureId,
+            label: 'Mùa Giải LexiPass',
+            desc: '30 bậc thưởng miễn phí & Khung Avatar Mùa',
+            icon: Crown,
+            accentClass: 'text-amber-300',
+            badge: `Bậc ${lexiPassTier}/30`,
+            alertDot: lexiPassAlerts > 0,
+            onSelect: onOpenLexiPass,
+          },
+        ]
+      : []),
   ];
 
   const systemItems: DropdownMenuItem[] = [
@@ -451,6 +482,21 @@ export const TopBar: React.FC<TopBarProps> = ({
       alertDot: hasTownAlert,
       onSelect: () => onNavigate('TOWN'),
     },
+    ...(onOpenScholarEstate
+      ? [
+          {
+            id: 'scholar_estate',
+            featureId: 'scholar_estate' as FeatureId,
+            label: 'Dinh Thự (Vườn SRS)',
+            desc: 'Gieo hạt từ vựng & Thám hiểm Linh thú',
+            icon: Sprout,
+            accentClass: 'text-emerald-300',
+            badge: 'VƯỜN SRS',
+            alertDot: scholarEstateAlerts > 0,
+            onSelect: onOpenScholarEstate,
+          },
+        ]
+      : []),
     ...(onOpenCefrExam
       ? [
           {

@@ -11,6 +11,7 @@ export type FeatureId =
   | 'gacha'
   | 'custom_dungeon'
   | 'mastery_constellation'
+  | 'scholar_estate'
   // Mốc 2 (clearedStagesCount >= 8) — Quảng Trường Học Giả
   | 'classes'
   | 'roleplay'
@@ -19,6 +20,7 @@ export type FeatureId =
   | 'achievements'
   | 'shadowing_coach'
   | 'scroll_debugger'
+  | 'lexi_pass'
   // Mốc 3 (clearedStagesCount >= 36 hoặc qua Boss Ch.1 hoặc hero.level >= 8) — Thành Quách Viễn Chinh
   | 'daily_dungeon'
   | 'tower'
@@ -152,6 +154,14 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     guideMessageVi:
       'Vượt 3 ải Chiến dịch để mở khóa Bản Đồ Tinh Tú Tri Thức tại Khu Công Xưởng & Đài Cổ Ngữ.',
   },
+  scholar_estate: {
+    milestone: 1,
+    labelVi: 'Dinh Thự Học Giả (Vườn SRS)',
+    shortDescVi: 'Gieo hạt từ vựng SRS nhận Vàng/Pass XP & cử Linh Thú dự bị đi thám hiểm.',
+    requiredLabel: 'Qua Ải 3',
+    guideMessageVi:
+      'Vượt 3 ải Chiến dịch để mở khóa Dinh Thự Học Giả (Vườn SRS & Thám Hiểm Linh Thú) cùng Huyền Sư Lyra.',
+  },
 
   // Mốc 2 (>= 8 ải) — Quảng Trường Học Giả
   classes: {
@@ -209,6 +219,14 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     requiredLabel: 'Qua Ải 8',
     guideMessageVi:
       'Vượt 8 ải Chiến dịch để mở khóa Thợ Săn Lỗi Ngữ Pháp (Scroll Debugger) tại Quảng Trường Học Giả.',
+  },
+  lexi_pass: {
+    milestone: 2,
+    labelVi: 'Mùa Giải LexiPass (30 Bậc)',
+    shortDescVi: 'Chinh phục 30 bậc phần thưởng miễn phí, nhiệm vụ Ngày/Tuần & Khung Avatar Mùa.',
+    requiredLabel: 'Qua Ải 8',
+    guideMessageVi:
+      'Vượt 8 ải Chiến dịch để mở khóa Mùa Giải Học Tập (Seasonal LexiPass 30 Bậc) cùng Đạo Sư Aldric.',
   },
 
   // Mốc 3 (>= 36 ải hoặc qua Boss Ch.1 hoặc Level >= 8) — Thành Quách Viễn Chinh
@@ -291,6 +309,7 @@ const M1_FEATURES: FeatureId[] = [
   'gacha',
   'custom_dungeon',
   'mastery_constellation',
+  'scholar_estate',
 ];
 const M2_FEATURES: FeatureId[] = [
   'classes',
@@ -300,6 +319,7 @@ const M2_FEATURES: FeatureId[] = [
   'achievements',
   'shadowing_coach',
   'scroll_debugger',
+  'lexi_pass',
 ];
 const M3_FEATURES: FeatureId[] = [
   'daily_dungeon',
