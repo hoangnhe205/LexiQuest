@@ -91,6 +91,8 @@ interface TopBarProps {
   onToggleSfxMute?: () => void;
   bgmEnabled?: boolean;
   onToggleBgm?: () => void;
+  bgmVolume?: number;
+  onChangeBgmVolume?: (volume: number) => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   featureUnlocks?: FeatureUnlockMap;
@@ -216,6 +218,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleSfxMute,
   bgmEnabled = true,
   onToggleBgm,
+  bgmVolume = 0.35,
+  onChangeBgmVolume,
   canInstallPwa = false,
   onInstallPwa,
   featureUnlocks,
@@ -226,6 +230,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   const closeTimerRef = useRef<number | null>(null);
   const lastHoverOpenTsRef = useRef<number>(0);
 
+  const [bgmPopoverOpen, setBgmPopoverOpen] = useState(false);
+  const bgmContainerRef = useRef<HTMLDivElement | null>(null);
+  const bgmCloseTimerRef = useRef<number | null>(null);
+  const lastBgmHoverOpenTsRef = useRef<number>(0);
+
   const clearCloseTimer = () => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
@@ -233,9 +242,74 @@ export const TopBar: React.FC<TopBarProps> = ({
     }
   };
 
+  const clearBgmCloseTimer = () => {
+    if (bgmCloseTimerRef.current !== null) {
+      window.clearTimeout(bgmCloseTimerRef.current);
+      bgmCloseTimerRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    return () => clearCloseTimer();
+    return () => {
+      clearCloseTimer();
+      clearBgmCloseTimer();
+    };
   }, []);
+
+  useEffect(() => {
+    if (!bgmPopoverOpen) return;
+    const handleOutsidePointer = (e: PointerEvent) => {
+      if (
+        bgmContainerRef.current &&
+        !bgmContainerRef.current.contains(e.target as Node)
+      ) {
+        setBgmPopoverOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setBgmPopoverOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', handleOutsidePointer);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutsidePointer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [bgmPopoverOpen]);
+
+  const handleBgmMouseEnter = () => {
+    if (!onChangeBgmVolume) return;
+    clearBgmCloseTimer();
+    if (!bgmPopoverOpen) {
+      lastBgmHoverOpenTsRef.current = Date.now();
+      setBgmPopoverOpen(true);
+    }
+  };
+
+  const handleBgmMouseLeave = () => {
+    if (!onChangeBgmVolume) return;
+    clearBgmCloseTimer();
+    bgmCloseTimerRef.current = window.setTimeout(() => {
+      setBgmPopoverOpen(false);
+      bgmCloseTimerRef.current = null;
+    }, 180);
+  };
+
+  const handleBgmButtonClick = () => {
+    if (!onChangeBgmVolume) {
+      onToggleBgm?.();
+      return;
+    }
+    clearBgmCloseTimer();
+    // Nếu trên PC vừa di chuột mở pop-over rồi bấm trực tiếp vào nút BGM thì bật/tắt nhanh
+    if (bgmPopoverOpen && Date.now() - lastBgmHoverOpenTsRef.current < 300) {
+      onToggleBgm?.();
+      return;
+    }
+    setBgmPopoverOpen((prev) => !prev);
+  };
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -896,27 +970,77 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
 
           {onToggleBgm && (
-            <button
-              type="button"
-              onClick={onToggleBgm}
-              aria-pressed={bgmEnabled}
-              aria-label={bgmEnabled ? 'Tắt nhạc nền 8-bit' : 'Bật nhạc nền 8-bit'}
-              title={
-                bgmEnabled
-                  ? 'Tắt nhạc nền Chiptune 8-bit (BGM)'
-                  : 'Bật nhạc nền Chiptune 8-bit (BGM)'
-              }
-              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
-                bgmEnabled
-                  ? 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/60 text-amber-300'
-                  : 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
-              }`}
+            <div
+              ref={bgmContainerRef}
+              className="relative shrink-0"
+              onMouseEnter={handleBgmMouseEnter}
+              onMouseLeave={handleBgmMouseLeave}
             >
-              <Music className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span className="hidden xl:inline font-pixel text-[10px]">
-                {bgmEnabled ? 'BGM' : 'TẮT'}
-              </span>
-            </button>
+              <button
+                type="button"
+                onClick={handleBgmButtonClick}
+                aria-pressed={bgmEnabled}
+                aria-expanded={onChangeBgmVolume ? bgmPopoverOpen : undefined}
+                aria-haspopup={onChangeBgmVolume ? 'dialog' : undefined}
+                aria-label={bgmEnabled ? 'Điều chỉnh nhạc nền 8-bit' : 'Bật nhạc nền 8-bit'}
+                title={
+                  bgmEnabled
+                    ? 'Nhạc nền Chiptune 8-bit (Di chuột/bấm để chỉnh âm lượng)'
+                    : 'Bật nhạc nền Chiptune 8-bit (BGM)'
+                }
+                className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                  bgmEnabled
+                    ? 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/60 text-amber-300'
+                    : 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline font-pixel text-[10px]">
+                  {bgmEnabled ? 'BGM' : 'TẮT'}
+                </span>
+              </button>
+
+              {onChangeBgmVolume && bgmPopoverOpen && (
+                <div
+                  role="dialog"
+                  aria-label="Điều chỉnh âm lượng nhạc nền BGM"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-52 pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1">
+                      <Music className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <span>BGM</span>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono-num text-slate-300">
+                        {bgmEnabled ? `${Math.round(bgmVolume * 100)}%` : '0%'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onToggleBgm}
+                        className={`px-1.5 py-0.5 border text-[10px] font-bold cursor-pointer ${
+                          bgmEnabled
+                            ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 hover:bg-amber-500/30'
+                            : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {bgmEnabled ? 'Đang bật' : 'Đang tắt'}
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    aria-label="Âm lượng nhạc nền"
+                    value={bgmEnabled ? bgmVolume : 0}
+                    onChange={(e) => onChangeBgmVolume(Number(e.target.value))}
+                    className="w-full h-1.5 accent-amber-400 cursor-pointer"
+                  />
+                </div>
+              )}
+            </div>
           )}
 
           {onToggleSfxMute && (

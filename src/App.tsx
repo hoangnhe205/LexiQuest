@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Download, Lock, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { Download, Lock, Sparkles } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { PixelModalLoader } from './components/PixelModalLoader';
@@ -2659,6 +2659,8 @@ export default function App() {
         onToggleSfxMute={handleToggleSfxMute}
         bgmEnabled={isBgmEnabled}
         onToggleBgm={handleToggleBgm}
+        bgmVolume={currentBgmVolume}
+        onChangeBgmVolume={handleChangeBgmVolume}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();
@@ -3109,47 +3111,6 @@ export default function App() {
           </div>
         </div>
       )}
-
-      {/* Floating Chiptune BGM & SFX Audio Bar (Bottom-Left) */}
-      <div className="fixed bottom-4 left-4 z-40 flex items-center gap-2 rounded-full border border-slate-600/80 bg-[#181d2f]/95 px-3 py-1.5 text-xs text-slate-200 shadow-lg backdrop-blur">
-        <button
-          type="button"
-          onClick={handleToggleBgm}
-          title={isBgmEnabled ? 'Tắt nhạc nền Chiptune' : 'Bật nhạc nền Chiptune'}
-          className={`flex items-center gap-1 font-semibold cursor-pointer ${
-            isBgmEnabled ? 'text-amber-300' : 'text-slate-500'
-          }`}
-        >
-          <Music className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">BGM</span>
-        </button>
-
-        <input
-          type="range"
-          min={0}
-          max={1}
-          step={0.05}
-          aria-label="Âm lượng nhạc nền"
-          value={isBgmEnabled ? currentBgmVolume : 0}
-          onChange={(e) => handleChangeBgmVolume(Number(e.target.value))}
-          className="w-16 sm:w-20 accent-amber-400 cursor-pointer"
-        />
-
-        <button
-          type="button"
-          onClick={handleToggleSfxMute}
-          title={sfxMuted ? 'Bật hiệu ứng SFX 8-bit' : 'Tắt hiệu ứng SFX 8-bit'}
-          className={`pl-1.5 border-l border-slate-600 cursor-pointer ${
-            !sfxMuted ? 'text-sky-300' : 'text-slate-500'
-          }`}
-        >
-          {!sfxMuted ? (
-            <Volume2 className="w-3.5 h-3.5" />
-          ) : (
-            <VolumeX className="w-3.5 h-3.5" />
-          )}
-        </button>
-      </div>
 
       {/* Floating Class & Skill Points Shortcut (Bottom-Right) */}
       {view === 'MAP' && hero.heroClass && (

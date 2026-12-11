@@ -72,6 +72,15 @@ export interface PainterLike {
   place(x: number, y: number, flip?: boolean, angle?: number): PainterLike;
   put(sx: number, sy: number, color: number, alpha?: number): void;
   add(sx: number, sy: number, color: number, k?: number): void;
+  blendPx(sx: number, sy: number, color: number, alpha: number): void;
+  blend(x: number, y: number, color: number, alpha: number): void;
+  disc(
+    cx: number,
+    cy: number,
+    r: number,
+    color: number | ((d: number, ang: number) => number),
+    alpha: number | ((d: number, ang: number) => number)
+  ): void;
   px(x: number, y: number, color: number): void;
   dot(x: number, y: number, color: number, alpha?: number): void;
   light(x: number, y: number, color: number, k?: number): void;
@@ -81,6 +90,21 @@ export interface PainterLike {
     y0: number,
     x1: number,
     y1: number,
+    color: number,
+    alpha?: number
+  ): void;
+  poly(
+    pts: ReadonlyArray<readonly [number, number]>,
+    color: number,
+    alpha?: number
+  ): void;
+  tri(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
     color: number,
     alpha?: number
   ): void;
@@ -94,6 +118,15 @@ export interface PainterLike {
     alpha?: number
   ): void;
   glow(x: number, y: number, r: number, color: number, k?: number): void;
+  glowLine(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    r: number,
+    color: number,
+    k?: number
+  ): void;
   glowRing(
     x: number,
     y: number,

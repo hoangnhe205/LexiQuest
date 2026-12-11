@@ -214,4 +214,39 @@ describe('drawMonsterOnFrame', () => {
       }
     }
   });
+
+  it('Đợt 18: vẽ chi tiết chuẩn 16-bit/32-bit trên khung 400x176 kèm rimColor, không dùng đen tuyền #000', () => {
+    const frame = createPixelFrame(400, 176);
+    for (const a of MONSTER_ARCHETYPES) {
+      frame.color.fill(0);
+      frame.light.fill(0);
+      const profile = resolveMonsterVisualProfile({
+        name: archetypeNames[a],
+        isBoss: a === 'dragon_boss' || a === 'slime',
+      });
+      expect(() =>
+        drawMonsterOnFrame(frame, {
+          x: 320,
+          groundY: 165,
+          state: a === 'dragon_boss' ? 'telegraph' : 'idle',
+          progress: 0.5,
+          timeSec: 1.2,
+          profile,
+          rimColor: '#e9b8ff',
+        })
+      ).not.toThrow();
+
+      let nonEmpty = 0;
+      let pureBlack = 0;
+      for (let i = 0; i < frame.color.length; i += 1) {
+        const px = frame.color[i];
+        if (px !== 0) {
+          nonEmpty += 1;
+          if (px === 0xff000000) pureBlack += 1;
+        }
+      }
+      expect(nonEmpty).toBeGreaterThan(260);
+      expect(pureBlack).toBe(0);
+    }
+  });
 });

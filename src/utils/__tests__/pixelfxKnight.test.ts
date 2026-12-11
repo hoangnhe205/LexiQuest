@@ -9,8 +9,15 @@ import type {
   WeaponArchetype,
 } from '../../types/game';
 import {
+  computeStageLayout,
+  drawAmbientAtmosphere,
+  resolveStageAtmosphere,
+  TARGET_STAGE_INTERNAL_HEIGHT,
+} from '../../components/BattlePixelStage';
+import {
   drawKnightOnFrame,
   getKnightPoseTransform,
+  makeSelectiveOutline,
   resolveKnightVisualLoadout,
 } from '../knightPixelRenderer';
 import {
@@ -433,6 +440,99 @@ describe('Đợt 16: Hệ thống pixelfx 32 hiệu ứng, 7 chủng loại vũ 
       expect(mod, `Module ${id} phải nạp được`).not.toBeNull();
       const fx = createPixelFx(mod!, { x: 48, y: 48, seed: 3 });
       expect(() => fx.update(0.03)).not.toThrow();
+    }
+  });
+
+  it('17. Đợt 18: computeStageLayout nâng độ phân giải nội bộ mịn (~400x176) chống Mixels và giữ tỷ lệ mục tiêu', () => {
+    const desktop = computeStageLayout(880, 305);
+    expect(desktop.h).toBe(TARGET_STAGE_INTERNAL_HEIGHT);
+    expect(desktop.w).toBeGreaterThanOrEqual(400);
+    expect(desktop.pc).toBeLessThanOrEqual(2.15);
+    expect(desktop.heroX / desktop.w).toBeCloseTo(0.165, 2);
+    expect(desktop.targetX / desktop.w).toBeCloseTo(0.845, 2);
+    expect(desktop.heroX).toBeLessThan(desktop.targetX);
+
+    const compact = computeStageLayout(704, 308);
+    expect(compact.w).toBeGreaterThanOrEqual(400);
+    expect(compact.h).toBeGreaterThanOrEqual(170);
+
+    const mobile = computeStageLayout(360, 275);
+    expect(mobile.w).toBeGreaterThanOrEqual(160);
+    expect(mobile.h).toBeGreaterThanOrEqual(140);
+    expect(mobile.heroX).toBeLessThan(mobile.targetX);
+  });
+
+  it('18. Đợt 18: resolveStageAtmosphere và drawAmbientAtmosphere hỗ trợ đủ 3 chương (10–14 hạt sáng)', () => {
+    const meadow = resolveStageAtmosphere('meadow');
+    const clockwork = resolveStageAtmosphere(2);
+    const citadel = resolveStageAtmosphere('citadel');
+
+    expect(meadow.motion).toBe('firefly');
+    expect(clockwork.motion).toBe('dust');
+    expect(citadel.motion).toBe('ember');
+
+    for (const theme of [meadow, clockwork, citadel]) {
+      expect(theme.particleCount).toBeGreaterThanOrEqual(10);
+      expect(theme.particleCount).toBeLessThanOrEqual(14);
+      expect(theme.rimColor).toMatch(HEX6_RE);
+
+      const frame = createPixelFrame(400, 176);
+      expect(() =>
+        drawAmbientAtmosphere(frame, 165, 1.25, theme, false)
+      ).not.toThrow();
+      const litPixels = frame.color.reduce((acc, px) => (px !== 0 ? acc + 1 : acc), 0);
+      expect(litPixels).toBeGreaterThanOrEqual(theme.particleCount);
+    }
+  });
+
+  it('19. Đợt 18: Hiệp Sĩ ~34x46 px dùng Selective Outlining (không viền đen tuyền #000) và vẽ mượt Crown of Lexiconia', () => {
+    expect(makeSelectiveOutline(0xff000000)).not.toBe(0xff000000);
+
+    const crown = LEGENDARY_GACHA_ITEMS.find(
+      (i) => i.id === 'gacha_leg_crown_of_lexiconia'
+    )!;
+    const wordbreaker = LEGENDARY_GACHA_ITEMS.find(
+      (i) => i.id === 'gacha_leg_wordbreaker'
+    )!;
+    const frame = createPixelFrame(96, 80);
+    const states: KnightAnimState[] = [
+      'idle',
+      'windup',
+      'slash',
+      'cast',
+      'parry',
+      'hurt',
+    ];
+
+    for (const anim of states) {
+      clearPixelFrame(frame);
+      const loadout = resolveKnightVisualLoadout(null, {
+        weapon: wordbreaker,
+        helm: crown,
+        heroClass: 'scholar',
+      });
+      expect(() =>
+        drawKnightOnFrame(frame, {
+          x: 44,
+          groundY: 68,
+          anim,
+          phase: 0.45,
+          loadout,
+          rimColor: '#fde68a',
+        })
+      ).not.toThrow();
+
+      let nonEmpty = 0;
+      let pureBlack = 0;
+      for (let i = 0; i < frame.color.length; i += 1) {
+        const px = frame.color[i];
+        if (px !== 0) {
+          nonEmpty += 1;
+          if (px === 0xff000000) pureBlack += 1;
+        }
+      }
+      expect(nonEmpty).toBeGreaterThan(280);
+      expect(pureBlack).toBe(0);
     }
   });
 });

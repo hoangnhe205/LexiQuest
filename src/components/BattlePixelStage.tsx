@@ -17,6 +17,7 @@ import {
   getFramePainter,
   hexToUint32,
   presentFrameToCanvas,
+  type FrameBuffer,
   type FxInstance,
 } from '../utils/pixelfxAdapter';
 import {
@@ -125,27 +126,146 @@ interface StageLayout {
 
 const DEFAULT_CSS_W = 880;
 const DEFAULT_CSS_H = 305;
+/** Độ phân giải dọc mục tiêu chuẩn 16-bit/32-bit (~400x176 trên desktop) để khử lỗi lệch cỡ pixel (Mixels). */
+export const TARGET_STAGE_INTERNAL_HEIGHT = 176;
+
+export interface StageAtmosphereTheme {
+  chapterKey: 'meadow' | 'clockwork' | 'citadel';
+  particleCount: number;
+  colors: readonly [string, string, string];
+  motion: 'firefly' | 'dust' | 'ember';
+  rimColor: string;
+}
+
+const ATMOSPHERE_THEMES: Record<
+  StageAtmosphereTheme['chapterKey'],
+  StageAtmosphereTheme
+> = {
+  meadow: {
+    chapterKey: 'meadow',
+    particleCount: 12,
+    colors: ['#bef264', '#fde047', '#fef08a'],
+    motion: 'firefly',
+    rimColor: '#e4fca8',
+  },
+  clockwork: {
+    chapterKey: 'clockwork',
+    particleCount: 12,
+    colors: ['#d97706', '#fbbf24', '#fde68a'],
+    motion: 'dust',
+    rimColor: '#fde68a',
+  },
+  citadel: {
+    chapterKey: 'citadel',
+    particleCount: 13,
+    colors: ['#f43f5e', '#fb7185', '#c084fc'],
+    motion: 'ember',
+    rimColor: '#e9b8ff',
+  },
+};
+
+/** Chọn bảng hạt ánh sáng môi trường & màu ánh sáng viền (rim light) theo chương sân đấu. */
+export function resolveStageAtmosphere(
+  chapterId?: number | string
+): StageAtmosphereTheme {
+  if (chapterId === 2 || chapterId === 'clockwork') {
+    return ATMOSPHERE_THEMES.clockwork;
+  }
+  if (chapterId === 3 || chapterId === 'citadel') {
+    return ATMOSPHERE_THEMES.citadel;
+  }
+  return ATMOSPHERE_THEMES.meadow;
+}
 
 /**
- * Chuyển kích thước khu vực sân đấu (CSS px) thành layout pixel nội bộ.
- * Hiệp Sĩ ở góc dưới trái, quái vật ở góc dưới phải, cùng độ cao mặt đất.
+ * Vẽ 10–14 hạt sáng pixel siêu nhẹ bay lơ lửng theo chương (đom đóm Chương 1,
+ * bụi vàng đồng Chương 2, tàn lửa tím đỏ Chương 3) giúp hòa trộn nhân vật vào nền tối.
+ */
+export function drawAmbientAtmosphere(
+  frame: FrameBuffer,
+  groundY: number,
+  timeSec: number,
+  theme: StageAtmosphereTheme,
+  reducedMotion = false
+): void {
+  const p = getFramePainter(frame);
+  const w = frame.w;
+  const minY = Math.max(18, Math.round(frame.h * 0.28));
+  const maxY = Math.max(minY + 12, groundY - 4);
+  const spanY = maxY - minY;
+  const cols = theme.colors.map(hexToUint32);
+  const t = reducedMotion ? 0.5 : timeSec;
+
+  p.reset();
+  p.place(0, 0);
+
+  for (let i = 0; i < theme.particleCount; i += 1) {
+    // Hạt giống tất định theo chỉ số i để tránh cấp phát mảng mỗi frame
+    const seedA = ((i * 73 + 19) % 100) / 100;
+    const seedB = ((i * 41 + 11) % 100) / 100;
+    const speed = 0.45 + (i % 4) * 0.18;
+    const col = cols[i % cols.length];
+
+    let px: number;
+    let py: number;
+    let alpha: number;
+
+    if (theme.motion === 'firefly') {
+      px = ((seedA * w + Math.sin(t * speed + i * 1.7) * 14 + t * (2.5 + (i % 3))) % w + w) % w;
+      py = minY + seedB * spanY + Math.cos(t * (speed * 1.4) + i * 2.3) * 6;
+      const blink = 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(t * (1.8 + (i % 3) * 0.6) + i * 1.9), 2);
+      alpha = 0.42 + 0.45 * blink;
+    } else if (theme.motion === 'dust') {
+      px = ((seedA * w + t * (4.5 + (i % 3) * 1.6)) % w + w) % w;
+      py =
+        minY +
+        ((seedB * spanY + t * (2.0 + (i % 2)) + Math.sin(t * 1.2 + i) * 4) % spanY);
+      const shimmer = 0.5 + 0.5 * Math.sin(t * 2.4 + i * 1.5);
+      alpha = 0.3 + 0.42 * shimmer;
+    } else {
+      // Citadel rising embers
+      px =
+        ((seedA * w + Math.sin(t * (1.4 + speed * 0.4) + i * 2.1) * 9 + t * 1.5) % w + w) %
+        w;
+      const rise = (seedB * spanY + t * (8 + (i % 4) * 3.2)) % spanY;
+      py = maxY - rise;
+      const lifeFade = Math.sin((rise / Math.max(1, spanY)) * Math.PI);
+      alpha = 0.25 + 0.65 * lifeFade;
+    }
+
+    const rx = Math.round(px);
+    const ry = Math.round(py);
+    p.blend(rx, ry, col, alpha);
+    p.light(rx, ry, col, alpha * 0.55);
+    if (i % 3 === 0) {
+      p.glow(rx, ry, 2.8, col, alpha * 0.16);
+    }
+  }
+}
+
+/**
+ * Chuyển kích thước khu vực sân đấu (CSS px) thành layout pixel nội bộ mịn chuẩn 16-bit/32-bit
+ * (~400..508 x 176 trên desktop, pixel vuông 1:1 chống Mixels).
+ * Giữ tỷ lệ phần trăm giữa Hiệp Sĩ bên trái và Quái bên phải để pixelfx đánh trúng tâm mục tiêu.
  */
 export function computeStageLayout(cssW: number, cssH: number): StageLayout {
   const safeW = Math.max(120, cssW);
   const safeH = Math.max(120, cssH);
-  const pc = Math.min(3.2, Math.max(2.4, safeH / 100));
+  const pc = Math.min(2.15, Math.max(1.45, safeH / TARGET_STAGE_INTERNAL_HEIGHT));
+  const w = Math.max(160, Math.round(safeW / pc));
+  const h = Math.max(110, Math.round(safeH / pc));
   const narrow = safeW < 640;
-  const heroCssX = narrow ? 64 : 120;
-  const targetCssX = safeW - (narrow ? 16 : 56) - 54;
-  const groundCssY = safeH - 16;
+  const heroRatio = narrow ? 0.19 : 0.165;
+  const targetRatio = narrow ? 0.81 : 0.845;
+  const groundRatio = 0.94;
   return {
-    w: Math.max(60, Math.round(safeW / pc)),
-    h: Math.max(60, Math.round(safeH / pc)),
+    w,
+    h,
     pc,
-    heroX: Math.round(heroCssX / pc),
-    targetX: Math.round(targetCssX / pc),
-    groundY: Math.round(groundCssY / pc),
-    targetMidH: Math.round(54 / pc),
+    heroX: Math.round(w * heroRatio),
+    targetX: Math.round(w * targetRatio),
+    groundY: Math.round(h * groundRatio),
+    targetMidH: Math.round(h * 0.17),
   };
 }
 /** Vị trí X của quái: lùi vào trong khi quái to để không bị tràn mép phải. */
@@ -154,8 +274,8 @@ export function monsterXFor(
   scale: number,
   archetype: string
 ): number {
-  const extra = archetype === 'dragon_boss' ? 12 : 0;
-  return Math.round(targetX - (scale - 1) * 12 - extra);
+  const extra = archetype === 'dragon_boss' ? 18 : 0;
+  return Math.round(targetX - (scale - 1) * 14 - extra);
 }
 
 interface MonsterAnimHolder {
@@ -220,8 +340,14 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     [enemy, enemyNameVi]
   );
 
+  const atmosphere = useMemo(
+    () => resolveStageAtmosphere(enemy?.chapterId),
+    [enemy?.chapterId]
+  );
+
   const stateRef = useRef({
     profile: monsterProfile,
+    atmosphere,
     monsterTelegraph,
     monsterStunned,
     monsterDefeated,
@@ -253,6 +379,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   });
 
   stateRef.current.profile = monsterProfile;
+  stateRef.current.atmosphere = atmosphere;
   stateRef.current.monsterTelegraph = monsterTelegraph;
   stateRef.current.monsterStunned = monsterStunned;
   stateRef.current.monsterDefeated = monsterDefeated;
@@ -679,10 +806,19 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         st.shakeAmp = 0;
       }
 
-      // Vẽ khung hình chuẩn 4 bước: Back FX -> Quái/Boss -> Hiệp Sĩ 4 lớp -> Front FX
+      // Vẽ khung hình chuẩn 5 bước: Hạt môi trường -> Back FX -> Quái/Boss -> Hiệp Sĩ 4 lớp -> Front FX
       frame.ox = -sx;
       frame.oy = -sy;
       clearPixelFrame(frame);
+
+      // Lớp ánh sáng môi trường theo chương (đom đóm / bụi vàng đồng / tàn lửa tím đỏ)
+      drawAmbientAtmosphere(
+        frame,
+        GROUND_Y,
+        st.idleClock,
+        st.atmosphere,
+        reducedMotion
+      );
 
       for (const entry of st.activeFx) {
         if (entry.layer === 'back') {
@@ -693,7 +829,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         }
       }
 
-      // Quái / Boss bên phải, cùng mặt đất
+      // Quái / Boss bên phải, cùng mặt đất (có bóng tiếp đất 2 lớp + rim light theo chương)
       const prof = st.profile;
       let mState: MonsterAnimState;
       let mProgress: number;
@@ -720,6 +856,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         progress: mProgress,
         timeSec: st.idleClock,
         profile: prof,
+        rimColor: st.atmosphere.rimColor,
       });
 
       const animPhase =
@@ -734,6 +871,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         phase: animPhase,
         loadout: st.loadout,
         scale: 1,
+        rimColor: st.atmosphere.rimColor,
       });
 
       for (const entry of st.activeFx) {
