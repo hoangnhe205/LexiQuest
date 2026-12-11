@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ENCOUNTERS } from '../data/gameData';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 
 interface AnalyticsViewProps {
   hero: HeroSaveState;
@@ -126,7 +127,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         new Set([...weakWords, ...hero.cursedQueue.map((c) => c.word)])
       ).slice(0, 12);
 
-      const res = await fetch('/api/ai/grammar-doctor', {
+      const res = await fetch(apiUrl('/api/ai/grammar-doctor'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

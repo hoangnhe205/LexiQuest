@@ -14,6 +14,10 @@ import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
 import { registerStudyGuildRoutes } from './src/server/studyGuilds';
 import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoach';
 import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStories';
+import { registerDocDungeonAndCoachRoutes } from './src/server/docDungeonAndCoach';
+import { createCorsMiddleware, isAllowedCorsOrigin } from './src/server/corsConfig';
+
+export { isAllowedCorsOrigin };
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -72,6 +76,7 @@ if (isProd && fs.existsSync(distPath)) {
   });
 }
 
+app.use(createCorsMiddleware());
 app.use(express.json({ limit: '10mb' }));
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -410,6 +415,8 @@ app.use(
     '/api/quest/generate-farm',
     '/api/dungeon/generate',
     '/api/dungeon/generate-from-image',
+    '/api/doc-dungeon',
+    '/api/battle/review-mistakes',
     '/api/roleplay',
     '/api/pronunciation',
   ],
@@ -1420,6 +1427,9 @@ registerPronunciationCoachRoutes(app);
 
 // 16. Guild Vault, Guild Raid Boss & Community Stories API (Đợt 15, đặt phía trên SPA fallback)
 registerGuildVaultAndStoryRoutes(app);
+
+// 17. Real-Document Dungeon & Post-Battle Coach API (Đợt 22, đặt phía trên SPA fallback)
+registerDocDungeonAndCoachRoutes(app);
 
 async function startServer() {
   if (!isProd) {

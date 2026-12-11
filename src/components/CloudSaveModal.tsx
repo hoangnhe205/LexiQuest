@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 import { getSavedPlayerName } from '../utils/community';
 import { playClick, playVictory } from '../utils/sfx8bit';
 
@@ -86,7 +87,7 @@ export const CloudSaveModal: React.FC<CloudSaveModalProps> = ({
     try {
       const playerName =
         getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`;
-      const res = await fetch('/api/cloud-save/push', {
+      const res = await fetch(apiUrl('/api/cloud-save/push'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -142,7 +143,7 @@ export const CloudSaveModal: React.FC<CloudSaveModalProps> = ({
     setPendingPull(null);
 
     try {
-      const res = await fetch(`/api/cloud-save/${encodeURIComponent(normalized)}`);
+      const res = await fetch(apiUrl(`/api/cloud-save/${encodeURIComponent(normalized)}`));
       const data = await res.json();
       if (!res.ok) {
         setStatus({

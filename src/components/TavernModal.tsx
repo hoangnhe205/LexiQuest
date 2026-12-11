@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 
 interface TavernModalProps {
   hero: HeroSaveState;
@@ -183,7 +184,7 @@ export const TavernModal: React.FC<TavernModalProps> = ({
 
     try {
       const userTurnCount = nextThread.filter((m) => m.role === 'user').length;
-      const res = await fetch('/api/ai/tavern-chat', {
+      const res = await fetch(apiUrl('/api/ai/tavern-chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

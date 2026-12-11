@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { ARTWORK } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type {
   CommunityStoryCefrLevel,
   CommunityStoryDraft,
@@ -164,7 +165,7 @@ export const CommunityStoryModal: React.FC<CommunityStoryModalProps> = ({
         if (nextCefr !== 'all') params.set('cefr', nextCefr);
         if (nextQuery.trim()) params.set('q', nextQuery.trim());
 
-        const res = await fetch(`/api/community-stories?${params.toString()}`);
+        const res = await fetch(apiUrl(`/api/community-stories?${params.toString()}`));
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(
@@ -204,7 +205,7 @@ export const CommunityStoryModal: React.FC<CommunityStoryModalProps> = ({
       )
     );
     try {
-      await fetch(`/api/community-stories/${encodeURIComponent(story.id)}/action`, {
+      await fetch(apiUrl(`/api/community-stories/${encodeURIComponent(story.id)}/action`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'like' }),
@@ -218,7 +219,7 @@ export const CommunityStoryModal: React.FC<CommunityStoryModalProps> = ({
 
   const handlePlayStoryClick = (story: CommunityStoryRecord) => {
     playClick();
-    fetch(`/api/community-stories/${encodeURIComponent(story.id)}/action`, {
+    fetch(apiUrl(`/api/community-stories/${encodeURIComponent(story.id)}/action`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'play' }),
@@ -378,7 +379,7 @@ export const CommunityStoryModal: React.FC<CommunityStoryModalProps> = ({
 
     setPublishing(true);
     try {
-      const res = await fetch('/api/community-stories', {
+      const res = await fetch(apiUrl('/api/community-stories'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

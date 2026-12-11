@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { COMPANION_CATALOG, ENCOUNTERS } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type {
   GlobalRaidBossInfo,
   HeroSaveState,
@@ -107,7 +108,7 @@ export const GlobalRaidModal: React.FC<GlobalRaidModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/global-raid');
+      const res = await fetch(apiUrl('/api/global-raid'));
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.boss) {
         throw new Error(
@@ -160,7 +161,7 @@ export const GlobalRaidModal: React.FC<GlobalRaidModalProps> = ({
       setLastSubmittedDamage(clampedDamage);
 
       try {
-        const res = await fetch('/api/global-raid/attack', {
+        const res = await fetch(apiUrl('/api/global-raid/attack'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

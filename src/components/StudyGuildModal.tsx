@@ -29,6 +29,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { COMPANION_CATALOG, ENCOUNTERS } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import {
   normalizeGearRarity,
   type BorrowedGuildItemState,
@@ -360,7 +361,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
   const fetchTopGuilds = useCallback(async (q: string) => {
     try {
       const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-      const res = await fetch(`/api/guilds${qs}`);
+      const res = await fetch(apiUrl(`/api/guilds${qs}`));
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error || 'Không thể tải danh sách Bang Hội.');
@@ -381,7 +382,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
     setVaultLoading(true);
     setVaultWarning(null);
     try {
-      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/vault`);
+      const res = await fetch(apiUrl(`/api/guilds/${encodeURIComponent(guildId)}/vault`));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || 'Không thể tải Kho Đồ Bang Hội.');
@@ -403,7 +404,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
     setRaidLoading(true);
     setRaidWarning(null);
     try {
-      const res = await fetch(`/api/guilds/${encodeURIComponent(guildId)}/raid`);
+      const res = await fetch(apiUrl(`/api/guilds/${encodeURIComponent(guildId)}/raid`));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data?.error || 'Không thể tải Đột Kích Boss Bang.');
@@ -429,11 +430,13 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
       setErrorMsg(null);
       try {
         const [meRes, listRes] = await Promise.all([
-          fetch(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`),
+          fetch(apiUrl(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`)),
           fetch(
-            q.trim()
-              ? `/api/guilds?q=${encodeURIComponent(q.trim())}`
-              : '/api/guilds'
+            apiUrl(
+              q.trim()
+                ? `/api/guilds?q=${encodeURIComponent(q.trim())}`
+                : '/api/guilds'
+            )
           ),
         ]);
 
@@ -511,7 +514,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
     setBusy(true);
     try {
-      const res = await fetch('/api/guilds/create', {
+      const res = await fetch(apiUrl('/api/guilds/create'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -572,7 +575,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
     setBusy(true);
     try {
-      const res = await fetch('/api/guilds/join', {
+      const res = await fetch(apiUrl('/api/guilds/join'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -622,7 +625,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
     setBusy(true);
 
     try {
-      const res = await fetch('/api/guilds/contribute', {
+      const res = await fetch(apiUrl('/api/guilds/contribute'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -669,7 +672,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
     setBusy(true);
 
     try {
-      const res = await fetch('/api/guilds/leave', {
+      const res = await fetch(apiUrl('/api/guilds/leave'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ syncCode }),
@@ -745,7 +748,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
     try {
       const res = await fetch(
-        `/api/guilds/${encodeURIComponent(myGuild.id)}/vault/donate`,
+        apiUrl(`/api/guilds/${encodeURIComponent(myGuild.id)}/vault/donate`),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -812,7 +815,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
     try {
       const res = await fetch(
-        `/api/guilds/${encodeURIComponent(myGuild.id)}/vault/borrow`,
+        apiUrl(`/api/guilds/${encodeURIComponent(myGuild.id)}/vault/borrow`),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -864,7 +867,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
     try {
       const res = await fetch(
-        `/api/guilds/${encodeURIComponent(myGuild.id)}/vault/return`,
+        apiUrl(`/api/guilds/${encodeURIComponent(myGuild.id)}/vault/return`),
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -930,7 +933,7 @@ export const StudyGuildModal: React.FC<StudyGuildModalProps> = ({
 
       try {
         const res = await fetch(
-          `/api/guilds/${encodeURIComponent(myGuild.id)}/raid/attack`,
+          apiUrl(`/api/guilds/${encodeURIComponent(myGuild.id)}/raid/attack`),
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },

@@ -31,6 +31,7 @@ import {
 } from '../data/roleplayScenarios';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 import {
   playClick,
   playDefeat,
@@ -220,7 +221,7 @@ export const RoleplayTavernModal: React.FC<RoleplayTavernModalProps> = ({
       let base64 = roleplayTtsCache.get(cacheKey);
       if (!base64) {
         setLoadingTtsId(msgId);
-        const res = await fetch('/api/audio/tts', {
+        const res = await fetch(apiUrl('/api/audio/tts'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text: text.trim().slice(0, 350), voiceName }),
@@ -306,7 +307,7 @@ export const RoleplayTavernModal: React.FC<RoleplayTavernModalProps> = ({
     setErrorMsg(null);
 
     try {
-      const res = await fetch('/api/roleplay/turn', {
+      const res = await fetch(apiUrl('/api/roleplay/turn'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

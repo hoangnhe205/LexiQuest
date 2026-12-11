@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 import {
   getDrillsByCategory,
   SHADOWING_CATEGORY_META,
@@ -248,7 +249,7 @@ export const ShadowingCoachModal: React.FC<ShadowingCoachModalProps> = ({
 
     setTtsLoading(true);
     try {
-      const res = await fetch('/api/audio/tts', {
+      const res = await fetch(apiUrl('/api/audio/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, voiceName: 'Kore' }),
@@ -291,7 +292,7 @@ export const ShadowingCoachModal: React.FC<ShadowingCoachModalProps> = ({
     setLastRewardNotice(null);
 
     try {
-      const res = await fetch('/api/pronunciation/analyze', {
+      const res = await fetch(apiUrl('/api/pronunciation/analyze'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

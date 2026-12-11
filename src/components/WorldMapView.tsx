@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { ARTWORK, CHAPTERS, ENCOUNTERS, TUTORIAL_ENCOUNTER } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type {
   ChapterId,
   EncounterNode,
@@ -70,7 +71,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     setFarmError(null);
     try {
       const weakWords = hero.cursedQueue.slice(0, 4).map((c) => c.word);
-      const res = await fetch('/api/quest/generate-farm', {
+      const res = await fetch(apiUrl('/api/quest/generate-farm'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

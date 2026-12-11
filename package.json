@@ -7,6 +7,8 @@
     "dev": "tsx server.ts",
     "start": "NODE_ENV=production tsx server.ts",
     "build": "vite build",
+    "build:itch": "node scripts/build-target.mjs itch && node scripts/package-itch.mjs",
+    "build:android": "node scripts/build-target.mjs capacitor",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",

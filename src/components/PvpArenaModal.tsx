@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { COMPANION_CATALOG, ENCOUNTERS } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type {
   HeroSaveState,
   PvpGhostProfile,
@@ -183,7 +184,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
         syncCode,
         rating: String(currentRating),
       });
-      const res = await fetch(`/api/pvp/opponents?${qs.toString()}`);
+      const res = await fetch(apiUrl(`/api/pvp/opponents?${qs.toString()}`));
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(
@@ -244,7 +245,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
 
     try {
       playClick();
-      const res = await fetch('/api/pvp/register', {
+      const res = await fetch(apiUrl('/api/pvp/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -316,7 +317,7 @@ export const PvpArenaModal: React.FC<PvpArenaModalProps> = ({
 
       setSubmittingResult(true);
       try {
-        const res = await fetch('/api/pvp/result', {
+        const res = await fetch(apiUrl('/api/pvp/result'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

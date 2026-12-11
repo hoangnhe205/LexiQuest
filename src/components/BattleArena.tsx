@@ -31,6 +31,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CHAPTERS, GEAR_CATALOG } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type { LoreDiaryEntry } from '../data/loreDiaries';
 import type {
   AttackStance,
@@ -126,6 +127,8 @@ import {
   SyntaxWeaverMiniGame,
   type SyntaxWeaverResult,
 } from './SyntaxWeaverMiniGame';
+import { PostBattleReviewCard } from './PostBattleReviewCard';
+import type { BattleMistakeRecord } from '../utils/postBattleCoach';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import { useBattleHotkeys } from '../hooks/useBattleHotkeys';
 import { getBattleTransitionDelay } from '../utils/battleHotkeys';
@@ -234,6 +237,7 @@ interface BattleArenaProps {
   onSpendGold?: (amount: number) => void;
   onConsumeHintScroll?: () => void;
   onPurifyCursedWord?: (cursedWordId: string) => void;
+  onAddCursedWords?: (mistakes: BattleMistakeRecord[]) => number;
   onUpdateBattleTelemetry?: (delta: BattleTelemetryDelta) => void;
   onRetreat: () => void;
   onReplay: () => void;
@@ -282,6 +286,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onSpendGold,
   onConsumeHintScroll,
   onPurifyCursedWord,
+  onAddCursedWords,
   onUpdateBattleTelemetry,
   onRetreat,
   onReplay,
@@ -720,8 +725,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   } | null>(null);
 
   const [turnResults, setTurnResults] = useState<BattleTurnRecord[]>([]);
+  const [battleMistakes, setBattleMistakes] = useState<BattleMistakeRecord[]>([]);
   const [outcome, setOutcome] = useState<BattleCompletionPayload | null>(null);
   const [equippedDropped, setEquippedDropped] = useState(false);
+
+  useEffect(() => {
+    setBattleMistakes([]);
+  }, [encounter.id]);
 
   const activeTutorialGuide =
     isTutorial && encounter.tutorialSteps
@@ -1266,7 +1276,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       let base64 = clientTtsCache.get(cacheKey);
       if (!base64) {
         setVoiceChantTtsLoading(true);
-        const res = await fetch('/api/audio/tts', {
+        const res = await fetch(apiUrl('/api/audio/tts'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text, voiceName: 'Kore' }),
@@ -2604,6 +2614,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         (w, i) => w.toLowerCase() === scrambleData.expectedWords[i].toLowerCase()
       );
 
+    if (!isCorrect && activeChallenge) {
+      setBattleMistakes((prev) => [
+        ...prev,
+        {
+          prompt: `Xếp từ thành câu: ${scrambleData.originalSentence}`,
+          focusWord: activeChallenge.focusWord,
+          userAnswer: chosenWords.join(' ') || '(Trống)',
+          correctAnswer: scrambleData.originalSentence,
+          skillType: 'reading',
+          meaningVi: activeChallenge.focusMeaningVi,
+          exampleEn: activeChallenge.exampleEn,
+        },
+      ]);
+    }
+
     resolvePlayerAttack({
       correct: isCorrect,
       baseMultiplier: isCorrect ? 1.15 : 0,
@@ -2632,6 +2657,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     const isCorrect =
       typed.toLowerCase() === dictationData.missingWord.toLowerCase();
+
+    if (!isCorrect && activeChallenge) {
+      setBattleMistakes((prev) => [
+        ...prev,
+        {
+          prompt: `Nghe điền từ còn thiếu: "${dictationData.audioText}"`,
+          focusWord: activeChallenge.focusWord,
+          userAnswer: typed,
+          correctAnswer: dictationData.missingWord,
+          skillType: 'listening',
+          meaningVi: activeChallenge.focusMeaningVi,
+          exampleEn: activeChallenge.exampleEn,
+        },
+      ]);
+    }
 
     resolvePlayerAttack({
       correct: isCorrect,
@@ -2898,6 +2938,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (activeChallenge.skill === 'writing') return;
 
     const rightAnswer = activeChallenge.options[activeChallenge.correctIndex];
+    setBattleMistakes((prev) => [
+      ...prev,
+      {
+        prompt: activeChallenge.question,
+        focusWord: activeChallenge.focusWord,
+        userAnswer: '(Hết giờ)',
+        correctAnswer: rightAnswer,
+        skillType: activeDefense === 'dodge' ? 'dodge' : 'parry',
+        meaningVi: activeChallenge.focusMeaningVi,
+        exampleEn: activeChallenge.exampleEn,
+      },
+    ]);
     resolveDefenseTurn(
       false,
       true,
@@ -2924,6 +2976,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const rightAnswer = activeChallenge.options[activeChallenge.correctIndex];
     const transcript =
       activeChallenge.skill === 'listening' ? activeChallenge.audioText : undefined;
+
+    if (!isCorrect) {
+      setBattleMistakes((prev) => [
+        ...prev,
+        {
+          prompt: activeChallenge.question,
+          focusWord: activeChallenge.focusWord,
+          userAnswer: activeChallenge.options[idx] ?? '',
+          correctAnswer: rightAnswer,
+          skillType:
+            phase === 'ENEMY_DEFENSE'
+              ? activeDefense === 'dodge'
+                ? 'dodge'
+                : 'parry'
+              : activeChallenge.skill,
+          meaningVi: activeChallenge.focusMeaningVi,
+          exampleEn: activeChallenge.exampleEn,
+        },
+      ]);
+    }
 
     if (phase === 'ENEMY_DEFENSE') {
       resolveDefenseTurn(
@@ -3002,7 +3074,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       let base64 = clientTtsCache.get(cacheKey);
       if (!base64) {
         setAudioLoading(true);
-        const res = await fetch('/api/audio/tts', {
+        const res = await fetch(apiUrl('/api/audio/tts'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -3073,7 +3145,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setWritingError(null);
 
     try {
-      const res = await fetch('/api/combat/evaluate-writing', {
+      const res = await fetch(apiUrl('/api/combat/evaluate-writing'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -3146,6 +3218,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           writtenSentence: trimmed,
         });
       } else if (evalRes.verdict === 'GRAZE') {
+        setBattleMistakes((prev) => [
+          ...prev,
+          {
+            prompt: activeChallenge.promptVi,
+            focusWord: activeChallenge.focusWord,
+            userAnswer: trimmed,
+            correctAnswer: evalRes.correctedSentence || activeChallenge.sampleAnswer,
+            skillType: 'writing',
+            meaningVi: activeChallenge.focusMeaningVi,
+            exampleEn: activeChallenge.exampleEn,
+          },
+        ]);
         resolvePlayerAttack({
           correct: false,
           baseMultiplier: 0.45 * gearWriteMult,
@@ -3158,6 +3242,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           writtenSentence: trimmed,
         });
       } else {
+        setBattleMistakes((prev) => [
+          ...prev,
+          {
+            prompt: activeChallenge.promptVi,
+            focusWord: activeChallenge.focusWord,
+            userAnswer: trimmed,
+            correctAnswer: evalRes.correctedSentence || activeChallenge.sampleAnswer,
+            skillType: 'writing',
+            meaningVi: activeChallenge.focusMeaningVi,
+            exampleEn: activeChallenge.exampleEn,
+          },
+        ]);
         resolvePlayerAttack({
           correct: false,
           baseMultiplier: 0,
@@ -6135,6 +6231,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 )}
               </div>
+            )}
+
+            {outcome.victory && encounter.id.startsWith('doc_dungeon_') && (
+              <div className="p-3 bg-amber-950/55 border border-amber-400/70 text-amber-200 text-xs sm:text-sm flex items-center justify-between gap-2">
+                <span className="font-bold">
+                  📜 Thưởng Chinh Phục Tài Liệu Thật!
+                </span>
+                <span className="font-mono-num font-bold text-emerald-300">
+                  +35 LexiPass XP
+                </span>
+              </div>
+            )}
+
+            {battleMistakes.length > 0 && (
+              <PostBattleReviewCard
+                mistakes={battleMistakes}
+                stageName={encounter.nameVi}
+                outcome={outcome.victory ? 'victory' : 'defeat'}
+                onAddMistakesToCursedQueue={onAddCursedWords}
+              />
             )}
 
             <div className="flex flex-wrap items-center justify-end gap-3 pt-2">

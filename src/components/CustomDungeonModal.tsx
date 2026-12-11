@@ -37,6 +37,7 @@ import type {
   WritingChallenge,
 } from '../types/game';
 import { getSavedPlayerName } from '../utils/community';
+import { apiUrl } from '../utils/apiConfig';
 import {
   compressImageToBase64,
   parseVocabImport,
@@ -317,7 +318,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
         if (queryText.trim()) {
           params.set('q', queryText.trim());
         }
-        const res = await fetch(`/api/community-dungeons?${params.toString()}`);
+        const res = await fetch(apiUrl(`/api/community-dungeons?${params.toString()}`));
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           throw new Error(
@@ -360,7 +361,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     ).slice(0, 32);
 
     try {
-      const res = await fetch('/api/community-dungeons', {
+      const res = await fetch(apiUrl('/api/community-dungeons'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -403,7 +404,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     setLikingDungeonId(dungeon.id);
     setError(null);
     try {
-      const res = await fetch(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`, {
+      const res = await fetch(apiUrl(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: 'like' }),
@@ -441,7 +442,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
 
   const handlePlayCommunityDungeon = (dungeon: CommunityDungeonRecord) => {
     // Ghi nhận lượt chơi nền không chặn vào trận
-    void fetch(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`, {
+    void fetch(apiUrl(`/api/community-dungeons/${encodeURIComponent(dungeon.id)}/action`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ type: 'play' }),
@@ -551,7 +552,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
       }
       setLoading(true);
       try {
-        const res = await fetch('/api/dungeon/generate-from-image', {
+        const res = await fetch(apiUrl('/api/dungeon/generate-from-image'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -648,7 +649,7 @@ export const CustomDungeonModal: React.FC<CustomDungeonModalProps> = ({
     setLoading(true);
 
     try {
-      const res = await fetch('/api/dungeon/generate', {
+      const res = await fetch(apiUrl('/api/dungeon/generate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

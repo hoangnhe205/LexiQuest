@@ -22,9 +22,10 @@ import {
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { recordGoalTrackActivity } from '../utils/goalTrack';
 import { recordDailyLearningActivity } from '../utils/learningAnalytics';
-import { recordLexiPassProgress } from '../utils/lexiPass';
+import { grantLexiPassXp, recordLexiPassProgress } from '../utils/lexiPass';
 import { grantBattleArcaneDew } from '../utils/scholarEstate';
 import { contributeGuildXp } from '../utils/social';
+import { apiUrl } from '../utils/apiConfig';
 import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
 
@@ -58,6 +59,7 @@ export function applyBattleRewardsToHero(
   const isLabyrinthBattle = payload.encounter.id.startsWith('labyrinth_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
   const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
+  const isDocDungeonBattle = payload.encounter.id.startsWith('doc_dungeon_');
   const isCommunityStoryBattle =
     payload.encounter.id.startsWith('community_story_');
   const communityStoryId = isCommunityStoryBattle
@@ -439,6 +441,9 @@ export function applyBattleRewardsToHero(
   if (payload.victory && !isTutorialBattle) {
     enrichedHero = recordLexiPassProgress(enrichedHero, 'battle_win', 1);
   }
+  if (payload.victory && isDocDungeonBattle) {
+    enrichedHero = grantLexiPassXp(enrichedHero, 35);
+  }
   const hasHeavyHit = payload.turnResults.some(
     (t) => t.actionType === 'heavy_attack' && t.correct
   );
@@ -516,7 +521,7 @@ export function useBattleRewards({
     // Đợt 10: Tự động cống hiến nền +10 điểm cho Bang Hội Học Tập (Study Guilds) khi thắng trận hoặc Daily Dungeon
     if (payload.victory && hero.guildId && payload.encounter.kind !== 'tutorial') {
       const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
-      fetch('/api/guilds/contribute', {
+      fetch(apiUrl('/api/guilds/contribute'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -567,6 +572,7 @@ export function useBattleRewards({
     const isBossRushBattle = payload.encounter.id.startsWith('boss_rush_');
     const isLabyrinthBattle = payload.encounter.id.startsWith('labyrinth_');
     const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
+  const isDocDungeonBattle = payload.encounter.id.startsWith('doc_dungeon_');
     const isBossBattle =
       payload.encounter.kind === 'boss' ||
       payload.encounter.id.includes('boss');

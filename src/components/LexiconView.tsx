@@ -19,6 +19,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { CHAPTERS } from '../data/gameData';
+import { apiUrl } from '../utils/apiConfig';
 import type {
   BlitzCompletionPayload,
   BlitzRewardOutcome,
@@ -314,7 +315,7 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
           const controller = new AbortController();
           const timeoutId = window.setTimeout(() => controller.abort(), 3500);
           try {
-            const res = await fetch('/api/audio/tts', {
+            const res = await fetch(apiUrl('/api/audio/tts'), {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               signal: controller.signal,

@@ -70,6 +70,9 @@ const CommunityStoryModal = lazy(() =>
 const CustomDungeonModal = lazy(() =>
   import('./components/CustomDungeonModal').then((m) => ({ default: m.CustomDungeonModal }))
 );
+const DocDungeonModal = lazy(() =>
+  import('./components/DocDungeonModal').then((m) => ({ default: m.DocDungeonModal }))
+);
 const DailyDungeonView = lazy(() =>
   import('./components/DailyDungeonView').then((m) => ({ default: m.DailyDungeonView }))
 );
@@ -184,6 +187,7 @@ import {
   type ChapterId,
   type CommunityStoryRecord,
   type CompanionId,
+  type CursedWord,
   type CutsceneId,
   type EncounterNode,
   type EndingId,
@@ -196,6 +200,8 @@ import {
   type LegacyCompanionId,
   type TacticalHeroClassId,
 } from './types/game';
+import type { DocDungeonKeyTerm } from './utils/docDungeon';
+import type { BattleMistakeRecord } from './utils/postBattleCoach';
 import {
   buildLabyrinthEncounter,
   calculateLabyrinthMetaRewards,
@@ -840,6 +846,7 @@ export default function App() {
     event: TowerMysteryEvent;
   } | null>(null);
   const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
+  const [docDungeonModalOpen, setDocDungeonModalOpen] = useState(false);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
@@ -1273,6 +1280,8 @@ export default function App() {
         setRoleplayTavernModalOpen(false);
       } else if (tavernModalOpen) {
         setTavernModalOpen(false);
+      } else if (docDungeonModalOpen) {
+        setDocDungeonModalOpen(false);
       } else if (customDungeonModalOpen) {
         setCustomDungeonModalOpen(false);
       } else if (towerModalOpen) {
@@ -1320,6 +1329,7 @@ export default function App() {
     worldBossModalOpen,
     roleplayTavernModalOpen,
     tavernModalOpen,
+    docDungeonModalOpen,
     customDungeonModalOpen,
     towerModalOpen,
     dailyModalOpen,
@@ -2582,6 +2592,10 @@ export default function App() {
           playClick();
           setCustomDungeonModalOpen(true);
         }}
+        onOpenDocDungeon={() => {
+          playClick();
+          setDocDungeonModalOpen(true);
+        }}
         onOpenTower={() => {
           playClick();
           setTowerModalOpen(true);
@@ -2811,6 +2825,10 @@ export default function App() {
                 sfx.click(hero.soundEnabled);
                 setCustomDungeonModalOpen(true);
               }}
+              onOpenDocDungeon={() => {
+                playClick();
+                setDocDungeonModalOpen(true);
+              }}
               onOpenTavern={() => {
                 sfx.click(hero.soundEnabled);
                 setTavernModalOpen(true);
@@ -2987,6 +3005,73 @@ export default function App() {
                 },
               }))
             }
+            onAddCursedWords={(mistakes: BattleMistakeRecord[]) => {
+              const snapshotKeys = new Set(
+                hero.cursedQueue.map((c) => c.word.trim().toLowerCase())
+              );
+              const expectedAdded = mistakes.filter((m) => {
+                const w = m.focusWord.trim().toLowerCase();
+                if (!w || snapshotKeys.has(w)) return false;
+                snapshotKeys.add(w);
+                return true;
+              }).length;
+
+              const now = Date.now();
+              setHero((prev) => {
+                const existingKeys = new Set(
+                  prev.cursedQueue.map((c) => c.word.trim().toLowerCase())
+                );
+                const newItems: CursedWord[] = [];
+                for (let idx = 0; idx < mistakes.length; idx++) {
+                  const m = mistakes[idx];
+                  const word = m.focusWord.trim();
+                  if (!word) continue;
+                  const key = word.toLowerCase();
+                  if (existingKeys.has(key)) continue;
+                  existingKeys.add(key);
+                  const meaningVi =
+                    m.meaningVi?.trim() || m.correctAnswer.trim() || word;
+                  const exampleEn =
+                    m.exampleEn?.trim() ||
+                    `Review "${word}" carefully in context.`;
+                  newItems.push({
+                    id: `cursed-coach-${key}-${now}-${idx}`,
+                    word,
+                    meaningVi,
+                    chapterId: activeEncounter.chapterId,
+                    addedAt: now,
+                    challenge: {
+                      id: `coach-ch-${now}-${idx}`,
+                      skill: 'reading',
+                      focusWord: word,
+                      focusMeaningVi: meaningVi,
+                      exampleEn,
+                      passage: exampleEn,
+                      clueSubstring: word,
+                      question:
+                        m.prompt ||
+                        `Chọn đáp án đúng cho từ khóa "${word}" (${meaningVi}):`,
+                      options: [
+                        m.correctAnswer || meaningVi,
+                        m.userAnswer && m.userAnswer !== m.correctAnswer
+                          ? m.userAnswer
+                          : 'Phương án gây nhiễu A',
+                        'Phương án gây nhiễu B',
+                        'Phương án gây nhiễu C',
+                      ],
+                      correctIndex: 0,
+                      explanationVi: `Đáp án chuẩn là "${m.correctAnswer || meaningVi}".`,
+                    },
+                  });
+                }
+                if (newItems.length === 0) return prev;
+                return {
+                  ...prev,
+                  cursedQueue: [...prev.cursedQueue, ...newItems].slice(-18),
+                };
+              });
+              return expectedAdded;
+            }}
             onUpdateBattleTelemetry={(delta) =>
               setHero((prev) => ({
                 ...prev,
@@ -3324,6 +3409,44 @@ export default function App() {
             maxHp={pendingTowerEvent.maxHp}
             event={pendingTowerEvent.event}
             onCompleteEvent={handleCompleteTowerEvent}
+          />
+        )}
+
+        {docDungeonModalOpen && (
+          <DocDungeonModal
+            onStartEncounter={startEncounter}
+            onSaveKeyTermsToLexicon={(
+              terms: DocDungeonKeyTerm[],
+              sourceTitleVi: string
+            ) => {
+              const validTerms = terms.filter((t) => t.word.trim().length > 0);
+              const now = Date.now();
+              setHero((prev) => {
+                const nextLexicon = { ...prev.lexicon };
+                for (const term of validTerms) {
+                  const key = term.word.trim().toLowerCase();
+                  const existing = nextLexicon[key];
+                  nextLexicon[key] = {
+                    word: term.word.trim(),
+                    phonetic: term.ipa || existing?.phonetic || '',
+                    meaningVi: term.meaningVi.trim(),
+                    exampleEn: term.contextEn.trim(),
+                    chapterId: existing?.chapterId ?? 'clockwork',
+                    monsterSourceVi: sourceTitleVi || 'Hầm Ngục Tài Liệu',
+                    correctCount: existing?.correctCount ?? 0,
+                    wrongCount: existing?.wrongCount ?? 0,
+                    lastSeenAt: now,
+                    srs: existing?.srs,
+                  };
+                }
+                return {
+                  ...prev,
+                  lexicon: nextLexicon,
+                };
+              });
+              return validTerms.length;
+            }}
+            onClose={() => setDocDungeonModalOpen(false)}
           />
         )}
 

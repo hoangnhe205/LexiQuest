@@ -1,4 +1,5 @@
 import type { EncounterNode } from '../types/game';
+import { apiUrl } from './apiConfig';
 
 export interface WordLookupResult {
   word: string;
@@ -34,7 +35,7 @@ export async function lookupWordInBattle(
   if (cached) return cached;
 
   try {
-    const res = await fetch('/api/ai/define-word', {
+    const res = await fetch(apiUrl('/api/ai/define-word'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ word: clean, contextSentence }),

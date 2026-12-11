@@ -10,6 +10,7 @@ export type FeatureId =
   | 'forge'
   | 'gacha'
   | 'custom_dungeon'
+  | 'doc_dungeon'
   | 'mastery_constellation'
   | 'scholar_estate'
   // Mốc 2 (clearedStagesCount >= 8) — Quảng Trường Học Giả
@@ -146,6 +147,14 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     requiredLabel: 'Qua Ải 3',
     guideMessageVi:
       'Vượt 3 ải Chiến dịch để triệu hồi Hầm Ngục AI tại Khu Công Xưởng & Đài Cổ Ngữ.',
+  },
+  doc_dungeon: {
+    milestone: 1,
+    labelVi: 'Hầm Ngục Tài Liệu Thật',
+    shortDescVi: 'Dán email, bài đọc TOEIC/IELTS hoặc tài liệu IT để dựng Boss & câu hỏi ngữ cảnh.',
+    requiredLabel: 'Qua Ải 3',
+    guideMessageVi:
+      'Vượt 3 ải Chiến dịch để mở khóa Hầm Ngục Tài Liệu Thật tại Khu Công Xưởng & Đài Cổ Ngữ.',
   },
   mastery_constellation: {
     milestone: 1,
@@ -317,6 +326,7 @@ const M1_FEATURES: FeatureId[] = [
   'forge',
   'gacha',
   'custom_dungeon',
+  'doc_dungeon',
   'mastery_constellation',
   'scholar_estate',
 ];

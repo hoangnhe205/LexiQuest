@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
+import { apiUrl } from '../utils/apiConfig';
 import {
   buildPodcastPlaylist,
   isFallbackPlaylist,
@@ -316,7 +317,7 @@ export const AudioPodcastModal: React.FC<AudioPodcastModalProps> = ({
             abortControllerRef.current = controller;
             const fetchTimeout = window.setTimeout(() => controller.abort(), 5000);
             try {
-              const res = await fetch('/api/audio/tts', {
+              const res = await fetch(apiUrl('/api/audio/tts'), {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 signal: controller.signal,

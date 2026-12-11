@@ -694,6 +694,32 @@ export function recordLexiPassProgress(
   };
 }
 
+/**
+ * Cộng trực tiếp Pass XP cho Mùa Giải LexiPass (giới hạn tại LEXI_PASS_MAX_XP).
+ */
+export function grantLexiPassXp(
+  hero: HeroSaveState,
+  xpAmount: number,
+  now: Date = new Date()
+): HeroSaveState {
+  const safeXp = Math.max(0, Math.floor(Number.isFinite(xpAmount) ? xpAmount : 0));
+  if (safeXp <= 0) return hero;
+
+  const synced = syncLexiPassPeriod(hero.lexiPass, now);
+  const nextXp = Math.min(LEXI_PASS_MAX_XP, synced.xp + safeXp);
+  if (nextXp === synced.xp && synced === hero.lexiPass) {
+    return hero;
+  }
+
+  return {
+    ...hero,
+    lexiPass: {
+      ...synced,
+      xp: nextXp,
+    },
+  };
+}
+
 export interface ClaimPassQuestResult {
   ok: boolean;
   error?: string;

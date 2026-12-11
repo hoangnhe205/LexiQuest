@@ -11,6 +11,7 @@ import type {
   Rarity,
   SpriteType,
 } from '../types/game';
+import { apiUrl } from './apiConfig';
 import { getSavedPlayerName } from './community';
 import { computeHeroStats } from './stats';
 
@@ -292,7 +293,7 @@ export function formatCountdownSec(totalSec: number): string {
 }
 
 export async function fetchDailyDungeon(): Promise<DailyDungeonApiResponse> {
-  const res = await fetch('/api/daily-dungeon');
+  const res = await fetch(apiUrl('/api/daily-dungeon'));
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error || 'Không thể tải dữ liệu Hầm Ngục Ngày.');
@@ -310,7 +311,7 @@ export async function submitDailyDungeonScore(payload: {
   loadoutSnapshot: LoadoutSnapshot;
 }): Promise<{ ok: boolean; updated?: boolean; message: string; status: number }> {
   try {
-    const res = await fetch('/api/daily-dungeon/submit', {
+    const res = await fetch(apiUrl('/api/daily-dungeon/submit'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -339,7 +340,7 @@ export async function submitDailyDungeonScore(payload: {
 }
 
 export async function fetchWeeklyTowerLeaderboard(): Promise<TowerWeeklyApiResponse> {
-  const res = await fetch('/api/leaderboard/tower');
+  const res = await fetch(apiUrl('/api/leaderboard/tower'));
   const data = await res.json();
   if (!res.ok) {
     throw new Error(data.error || 'Không thể tải Bảng Xếp Hạng Tháp Tuần.');
@@ -355,7 +356,7 @@ export async function submitWeeklyTowerRecord(payload: {
   loadoutSnapshot: LoadoutSnapshot;
 }): Promise<{ ok: boolean; updated?: boolean; message: string; status: number }> {
   try {
-    const res = await fetch('/api/leaderboard/tower', {
+    const res = await fetch(apiUrl('/api/leaderboard/tower'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),

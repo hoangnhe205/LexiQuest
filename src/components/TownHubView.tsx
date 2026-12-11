@@ -11,6 +11,7 @@ import {
   Compass,
   Crown,
   Droplets,
+  FileText,
   Film,
   Flame,
   GraduationCap,
@@ -112,6 +113,7 @@ interface TownHubViewProps {
   onOpenGhostArena: () => void;
   onOpenTower: () => void;
   onOpenCustomDungeon: () => void;
+  onOpenDocDungeon?: () => void;
   onOpenTavern: () => void;
   onOpenRoleplayTavern?: () => void;
   onOpenDailyQuests: () => void;
@@ -162,6 +164,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenGhostArena,
   onOpenTower,
   onOpenCustomDungeon,
+  onOpenDocDungeon,
   onOpenTavern,
   onOpenRoleplayTavern,
   onOpenDailyQuests,
@@ -291,6 +294,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const pvpLocked = getLocked('pvp');
   const achievementsLocked = getLocked('achievements');
   const customDungeonLocked = getLocked('custom_dungeon');
+  const docDungeonLocked = getLocked('doc_dungeon');
   const towerLocked = getLocked('tower');
   const globalRaidLocked = getLocked('global_raid');
   const podcastLocked = getLocked('podcast');
@@ -903,6 +907,54 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
       {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
       {renderDistrictGuardianStrip(1)}
+
+      {/* Featured Banner (Mốc 1): Hầm Ngục Tài Liệu Thật — Real-Document Dungeon */}
+      {onOpenDocDungeon && (
+        <button
+          type="button"
+          onClick={guardAction('doc_dungeon', onOpenDocDungeon)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            docDungeonLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-amber-400/85 bg-gradient-to-r from-[#1d192e] via-[#262038] to-[#172133] hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)]'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
+              {docDungeonLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <FileText className="w-6 h-6" aria-hidden="true" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                  Hầm Ngục Tài Liệu Thật (Real-Doc Dungeon)
+                </h2>
+                {renderLockBadge(docDungeonLocked)}
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
+                  +85V · +3 Mảnh · +35 Pass XP
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Dán email công việc, tài liệu API/Cloud, bài đọc TOEIC hoặc tin công nghệ để AI trích từ khóa &amp; dựng Boss 6–8 câu hỏi thực chiến!
+              </p>
+            </div>
+          </div>
+          <span
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+              docDungeonLocked
+                ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                : 'bg-amber-500 group-hover:bg-amber-400 text-[#121624]'
+            }`}
+          >
+            {docDungeonLocked
+              ? `🔒 ${docDungeonLocked.shortConditionVi}`
+              : 'Dán Tài Liệu & Đánh Boss →'}
+          </span>
+        </button>
+      )}
 
       {/* Featured Banner (Mốc 1): Bản Đồ Tinh Tú Tri Thức — Mastery Constellation */}
       {onOpenMasteryConstellation && (

@@ -39,6 +39,7 @@ import {
   type CefrExamQuestion,
 } from '../utils/cefrExam';
 import { renderCefrCertificateDataUrl } from '../utils/certificateCanvas';
+import { apiUrl } from '../utils/apiConfig';
 import { getSavedPlayerName, savePlayerName } from '../utils/community';
 import { getEquippedTitle } from '../utils/companionsAndAchievements';
 import { playClick, playLevelUp, playVictory } from '../utils/sfx8bit';
@@ -267,7 +268,7 @@ export const CefrExamModal: React.FC<CefrExamModalProps> = ({
     };
 
     try {
-      const res = await fetch('/api/audio/tts', {
+      const res = await fetch(apiUrl('/api/audio/tts'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, voiceName }),
@@ -383,7 +384,7 @@ export const CefrExamModal: React.FC<CefrExamModalProps> = ({
     let finalScore = 0;
 
     try {
-      const res = await fetch('/api/writing/evaluate', {
+      const res = await fetch(apiUrl('/api/writing/evaluate'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

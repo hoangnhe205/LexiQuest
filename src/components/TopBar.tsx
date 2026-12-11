@@ -13,6 +13,7 @@ import {
   Compass,
   Crown,
   Download,
+  FileText,
   Film,
   Flame,
   Globe2,
@@ -48,6 +49,7 @@ interface TopBarProps {
   onNavigate: (view: GameView) => void;
   onQuickBattle: () => void;
   onOpenCustomDungeon?: () => void;
+  onOpenDocDungeon?: () => void;
   onOpenTower?: () => void;
   onOpenLabyrinth?: () => void;
   hasActiveLabyrinthRun?: boolean;
@@ -178,6 +180,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onNavigate,
   onQuickBattle,
   onOpenCustomDungeon,
+  onOpenDocDungeon,
   onOpenTower,
   onOpenLabyrinth,
   hasActiveLabyrinthRun = false,
@@ -407,6 +410,20 @@ export const TopBar: React.FC<TopBarProps> = ({
             icon: Sparkles,
             accentClass: 'text-emerald-300',
             onSelect: onOpenCustomDungeon,
+          },
+        ]
+      : []),
+    ...(onOpenDocDungeon
+      ? [
+          {
+            id: 'doc_dungeon',
+            featureId: 'doc_dungeon' as FeatureId,
+            label: 'Hầm Ngục Tài Liệu',
+            desc: 'Dán bài báo/IT/TOEIC dựng Boss AI',
+            icon: FileText,
+            accentClass: 'text-amber-300',
+            badge: 'DOC AI',
+            onSelect: onOpenDocDungeon,
           },
         ]
       : []),
