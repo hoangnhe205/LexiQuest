@@ -446,6 +446,157 @@
 .hero-aura-mote.mote-2 { right: 8%; top: 18%; animation-delay: 0.8s; }
 .hero-aura-mote.mote-3 { left: 48%; top: -4px; animation-delay: 1.5s; }
 
+/* ============================================================================
+ * Đợt 12: Lễ Mở Khóa Khu Vực (Area Unlock Ceremony — 3 Distinct Effects)
+ * ============================================================================ */
+
+/* Effect 1: arcane_circle — Vòng trận cổ ngữ xoay mở + hạt sao vàng/tím bùng tỏa */
+@keyframes ceremony-arcane-spin {
+  0% {
+    transform: rotate(0deg) scale(0.86);
+    opacity: 0.45;
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+    opacity: 0.95;
+  }
+  100% {
+    transform: rotate(360deg) scale(0.86);
+    opacity: 0.45;
+  }
+}
+
+@keyframes ceremony-arcane-spin-rev {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ceremony-star-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--burst-x, 40px)), calc(-50% + var(--burst-y, -40px))) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.ceremony-arcane-ring {
+  animation: ceremony-arcane-spin 8s linear infinite;
+}
+
+.ceremony-arcane-ring-inner {
+  animation: ceremony-arcane-spin-rev 6s linear infinite;
+}
+
+.ceremony-star-particle {
+  animation: ceremony-star-burst 1.85s ease-out infinite;
+}
+
+/* Effect 2: scroll_ember — Cuộn thư cổ bung ngang + đốm lửa ấm bay lên */
+@keyframes ceremony-scroll-unfurl {
+  0% {
+    transform: scaleX(0.18);
+    opacity: 0.25;
+  }
+  70% {
+    transform: scaleX(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ceremony-ember-rise {
+  0% {
+    transform: translateY(14px) scale(0.65);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-76px) translateX(var(--drift-x, 8px)) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.ceremony-scroll-unfurl {
+  transform-origin: center center;
+  animation: ceremony-scroll-unfurl 560ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ceremony-ember-spark {
+  animation: ceremony-ember-rise 2.1s ease-out infinite;
+}
+
+/* Effect 3: seal_shatter — Phong ấn nứt vỡ + chớp sáng xanh ngọc/vàng kim + rung chấn ngắn */
+@keyframes ceremony-seal-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  15% {
+    transform: translate3d(-7px, 3px, 0);
+  }
+  30% {
+    transform: translate3d(7px, -4px, 0);
+  }
+  45% {
+    transform: translate3d(-5px, -2px, 0);
+  }
+  65% {
+    transform: translate3d(5px, 2px, 0);
+  }
+  80% {
+    transform: translate3d(-2px, 1px, 0);
+  }
+}
+
+@keyframes ceremony-seal-flash {
+  0% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes ceremony-shard-fly {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(1);
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--shard-x, 56px)), calc(-50% + var(--shard-y, -48px))) rotate(var(--shard-rot, 140deg)) scale(0.35);
+    opacity: 0;
+  }
+}
+
+.ceremony-seal-shake {
+  animation: ceremony-seal-shake 480ms ease-out;
+}
+
+.ceremony-seal-flash {
+  animation: ceremony-seal-flash 650ms ease-out forwards;
+}
+
+.ceremony-seal-shard {
+  animation: ceremony-shard-fly 1.7s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-sprite-bob,
   .animate-lunge-right,
@@ -463,11 +614,19 @@
   .hero-aura-obsidian-storm .hero-aura-ring,
   .hero-aura-bolt,
   .hero-aura-chrono-orbit,
-  .hero-aura-mote {
+  .hero-aura-mote,
+  .ceremony-arcane-ring,
+  .ceremony-arcane-ring-inner,
+  .ceremony-star-particle,
+  .ceremony-scroll-unfurl,
+  .ceremony-ember-spark,
+  .ceremony-seal-shake,
+  .ceremony-seal-shard {
     animation: none !important;
   }
 
-  .animate-cutscene-flash {
+  .animate-cutscene-flash,
+  .ceremony-seal-flash {
     animation: none !important;
     opacity: 0 !important;
   }

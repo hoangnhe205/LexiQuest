@@ -16,6 +16,7 @@ import {
   GraduationCap,
   Headphones,
   LineChart,
+  Lock,
   MessageSquare,
   Music,
   Skull,
@@ -28,6 +29,11 @@ import {
   Wifi,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
+import type {
+  FeatureId,
+  FeatureUnlockMap,
+  FeatureUnlockStatus,
+} from '../utils/featureUnlocks';
 
 interface TopBarProps {
   activeView: GameView;
@@ -69,6 +75,8 @@ interface TopBarProps {
   onToggleBgm?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
+  featureUnlocks?: FeatureUnlockMap;
+  onLockedFeatureClick?: (status: FeatureUnlockStatus) => void;
 }
 
 interface ActiveViewMeta {
@@ -129,6 +137,7 @@ const PixelSpeakerIcon: React.FC<{ muted: boolean }> = ({ muted }) => (
 
 interface DropdownMenuItem {
   id: string;
+  featureId?: FeatureId;
   label: string;
   desc: string;
   icon: React.ComponentType<{ className?: string }>;
@@ -179,6 +188,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleBgm,
   canInstallPwa = false,
   onInstallPwa,
+  featureUnlocks,
+  onLockedFeatureClick,
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -258,6 +269,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const adventureItems: DropdownMenuItem[] = [
     {
       id: 'map',
+      featureId: 'map',
       label: 'Bản đồ',
       desc: 'Chiến dịch 3 chương (108 ải)',
       icon: Compass,
@@ -269,6 +281,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'ai_dungeon',
+            featureId: 'custom_dungeon' as FeatureId,
             label: 'Hầm Ngục AI',
             desc: 'Triệu hồi ải tự tạo bằng Gemini',
             icon: Sparkles,
@@ -279,6 +292,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       : []),
     {
       id: 'daily_dungeon',
+      featureId: 'daily_dungeon',
       label: 'Daily Dungeon',
       desc: 'Hầm ngục biến thể mỗi ngày',
       icon: CalendarClock,
@@ -290,6 +304,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'endless_tower',
+            featureId: 'tower' as FeatureId,
             label: 'Tháp Vô Tận',
             desc: 'Leo tầng vô hạn & Lõi nâng cấp',
             icon: TowerControl,
@@ -302,6 +317,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'labyrinth',
+            featureId: 'labyrinth' as FeatureId,
             label: 'Mê Cung Cổ Ngữ',
             desc: 'Roguelike phân nhánh 3 tầng & Di Vật',
             icon: Compass,
@@ -316,6 +332,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'boss_rush',
+            featureId: 'boss_rush' as FeatureId,
             label: 'Boss Rush',
             desc: 'Liên chiến 3 Đại Boss tốc độ',
             icon: Skull,
@@ -328,6 +345,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'realtime_room',
+            featureId: 'realtime_room' as FeatureId,
             label: 'Phòng Đấu 1v1 / Co-op',
             desc: 'Ghép mã 4 ký tự · 1v1 & Co-op Boss',
             icon: Wifi,
@@ -341,6 +359,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'pvp_arena',
+            featureId: 'pvp' as FeatureId,
             label: 'Đấu Trường PvP',
             desc: 'Đấu Bóng Ma 8 hiệp & Top 15 Elo',
             icon: Award,
@@ -354,6 +373,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'global_raid',
+            featureId: 'global_raid' as FeatureId,
             label: 'World Boss Raid',
             desc: 'Hợp sức toàn server & Rương Tuần',
             icon: Globe2,
@@ -366,6 +386,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'audio_podcast',
+            featureId: 'podcast' as FeatureId,
             label: 'Nghe Rảnh Tay (Podcast)',
             desc: 'Máy Cassette ôn từ vựng khi di chuyển',
             icon: Headphones,
@@ -380,6 +401,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const systemItems: DropdownMenuItem[] = [
     {
       id: 'town',
+      featureId: 'town',
       label: 'Thị Trấn',
       desc: 'Quảng trường, Bang hội & Linh thú',
       icon: Castle,
@@ -392,6 +414,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'cefr_exam',
+            featureId: 'cefr_exam' as FeatureId,
             label: 'Sát Hạch CEFR',
             desc: 'Thi 5 kỹ năng (10p) & Xuất Chứng Chỉ PNG',
             icon: GraduationCap,
@@ -405,6 +428,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'study_guild',
+            featureId: 'guilds' as FeatureId,
             label: 'Bang Hội Học Tập',
             desc: 'Chuỗi Bang, Điểm Danh & Buff +10–15%',
             icon: Users,
@@ -418,6 +442,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'roleplay_tavern',
+            featureId: 'roleplay' as FeatureId,
             label: 'Quán Trọ AI',
             desc: 'Nhập vai 3 kịch bản 5 lượt cùng NPC',
             icon: MessageSquare,
@@ -431,6 +456,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'encyclopedia_300',
+            featureId: 'gacha' as FeatureId,
             label: 'Bách Khoa 300 Món',
             desc: 'Bộ sưu tập Gacha & Hợp Thành 5→1',
             icon: BookOpen,
@@ -442,6 +468,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       : []),
     {
       id: 'forge',
+      featureId: 'forge',
       label: 'Trang bị & Lò Rèn',
       desc: 'Cường hóa, Khảm ngọc & Kỹ năng',
       icon: Anvil,
@@ -451,6 +478,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     },
     {
       id: 'lexicon',
+      featureId: 'inventory',
       label: 'Sổ Từ Vựng',
       desc: 'Ôn tập SRS & Flashcard Blitz',
       icon: BookMarked,
@@ -460,6 +488,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     },
     {
       id: 'learning_analytics',
+      featureId: 'inventory',
       label: 'Phân Tích',
       desc: 'Heatmap học tập & Từ hay sai',
       icon: BarChart3,
@@ -474,6 +503,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     },
     {
       id: 'analytics_view',
+      featureId: 'inventory',
       label: 'Thống Kê',
       desc: 'Hồ sơ kỹ năng & Lịch sử viết',
       icon: LineChart,
@@ -485,6 +515,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'achievements_25',
+            featureId: 'achievements' as FeatureId,
             label: `Thành Tựu (${unlockedAchievementsCount}/${totalAchievementsCount})`,
             desc: '25 mốc vinh quang & Ghim 3 Huy Hiệu',
             icon: Trophy,
@@ -497,6 +528,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       : []),
     {
       id: 'cloud_save',
+      featureId: 'cloud_save',
       label: 'Cloud Save',
       desc: 'Đồng bộ file lưu đa thiết bị',
       icon: Cloud,
@@ -504,6 +536,14 @@ export const TopBar: React.FC<TopBarProps> = ({
       onSelect: onOpenCloudSync,
     },
   ];
+
+  const getLockStatus = (featureId?: FeatureId): FeatureUnlockStatus | null => {
+    if (!featureId || !featureUnlocks) return null;
+    const st = featureUnlocks[featureId];
+    return st && !st.unlocked ? st : null;
+  };
+
+  const gachaLockedStatus = getLockStatus('gacha');
 
   return (
     <header className="sticky top-0 z-40 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
@@ -573,33 +613,58 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <div className="space-y-0.5">
                         {adventureItems.map((item) => {
                           const Icon = item.icon;
+                          const lockStatus = getLockStatus(item.featureId);
+                          const locked = Boolean(lockStatus);
                           return (
                             <button
                               key={item.id}
                               type="button"
                               role="menuitem"
-                              onClick={() => runAndClose(item.onSelect)}
+                              title={locked ? lockStatus?.guideMessageVi : undefined}
+                              onClick={() =>
+                                runAndClose(() => {
+                                  if (locked && lockStatus) {
+                                    onLockedFeatureClick?.(lockStatus);
+                                  } else {
+                                    item.onSelect();
+                                  }
+                                })
+                              }
                               className={`w-full text-left px-2 py-1 border flex items-center gap-2 transition-colors cursor-pointer ${
-                                item.active
-                                  ? 'bg-[#262e47] border-amber-400/80 text-white'
-                                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-amber-400/60 text-slate-200'
+                                locked
+                                  ? 'bg-[#151a2b] border-[#252e47] text-slate-400 hover:border-amber-500/40 opacity-80'
+                                  : item.active
+                                    ? 'bg-[#262e47] border-amber-400/80 text-white'
+                                    : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-amber-400/60 text-slate-200'
                               }`}
                             >
                               <div className="w-6 h-6 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
-                                <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
+                                {locked ? (
+                                  <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                                ) : (
+                                  <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
+                                )}
                               </div>
                               <div className="min-w-0 flex-1 leading-tight">
                                 <div className="flex items-center justify-between gap-1.5">
                                   <span className="text-[11px] font-bold truncate">
                                     {item.label}
                                   </span>
-                                  {item.badge && (
-                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-300 shrink-0 leading-none">
-                                      {item.badge}
+                                  {locked && lockStatus ? (
+                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-slate-600 text-amber-300/90 shrink-0 leading-none">
+                                      {lockStatus.shortConditionVi}
                                     </span>
-                                  )}
-                                  {item.alertDot && (
-                                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                                  ) : (
+                                    <>
+                                      {item.badge && (
+                                        <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-300 shrink-0 leading-none">
+                                          {item.badge}
+                                        </span>
+                                      )}
+                                      {item.alertDot && (
+                                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                                      )}
+                                    </>
                                   )}
                                 </div>
                                 <div className="text-[10px] text-slate-400 truncate">
@@ -620,33 +685,58 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <div className="space-y-0.5">
                         {systemItems.map((item) => {
                           const Icon = item.icon;
+                          const lockStatus = getLockStatus(item.featureId);
+                          const locked = Boolean(lockStatus);
                           return (
                             <button
                               key={item.id}
                               type="button"
                               role="menuitem"
-                              onClick={() => runAndClose(item.onSelect)}
+                              title={locked ? lockStatus?.guideMessageVi : undefined}
+                              onClick={() =>
+                                runAndClose(() => {
+                                  if (locked && lockStatus) {
+                                    onLockedFeatureClick?.(lockStatus);
+                                  } else {
+                                    item.onSelect();
+                                  }
+                                })
+                              }
                               className={`w-full text-left px-2 py-1 border flex items-center gap-2 transition-colors cursor-pointer ${
-                                item.active
-                                  ? 'bg-[#262e47] border-amber-400/80 text-white'
-                                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-sky-400/60 text-slate-200'
+                                locked
+                                  ? 'bg-[#151a2b] border-[#252e47] text-slate-400 hover:border-amber-500/40 opacity-80'
+                                  : item.active
+                                    ? 'bg-[#262e47] border-amber-400/80 text-white'
+                                    : 'bg-[#1c2236] hover:bg-[#262e47] border-[#2e3856] hover:border-sky-400/60 text-slate-200'
                               }`}
                             >
                               <div className="w-6 h-6 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0">
-                                <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
+                                {locked ? (
+                                  <Lock className="w-3 h-3 text-slate-400" aria-hidden="true" />
+                                ) : (
+                                  <Icon className={`w-3.5 h-3.5 ${item.accentClass}`} />
+                                )}
                               </div>
                               <div className="min-w-0 flex-1 leading-tight">
                                 <div className="flex items-center justify-between gap-1.5">
                                   <span className="text-[11px] font-bold truncate">
                                     {item.label}
                                   </span>
-                                  {item.badge && (
-                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0 leading-none">
-                                      {item.badge}
+                                  {locked && lockStatus ? (
+                                    <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-slate-600 text-amber-300/90 shrink-0 leading-none">
+                                      {lockStatus.shortConditionVi}
                                     </span>
-                                  )}
-                                  {item.alertDot && (
-                                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                                  ) : (
+                                    <>
+                                      {item.badge && (
+                                        <span className="px-1.5 py-0.5 text-[9px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0 leading-none">
+                                          {item.badge}
+                                        </span>
+                                      )}
+                                      {item.alertDot && (
+                                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                                      )}
+                                    </>
                                   )}
                                 </div>
                                 <div className="text-[10px] text-slate-400 truncate">
@@ -746,17 +836,38 @@ export const TopBar: React.FC<TopBarProps> = ({
           {onOpenGachaAltar && (
             <button
               type="button"
-              onClick={onOpenGachaAltar}
-              title="Mở Đài Triệu Hồi 300 Cổ Vật (Gacha)"
-              className="pixel-btn relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              onClick={() => {
+                if (gachaLockedStatus) {
+                  onLockedFeatureClick?.(gachaLockedStatus);
+                } else {
+                  onOpenGachaAltar();
+                }
+              }}
+              title={
+                gachaLockedStatus
+                  ? gachaLockedStatus.guideMessageVi
+                  : 'Mở Đài Triệu Hồi 300 Cổ Vật (Gacha)'
+              }
+              className={`pixel-btn relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                gachaLockedStatus
+                  ? 'bg-[#151a2b] border-[#343e5c] text-slate-400 hover:border-amber-400/50'
+                  : 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300'
+              }`}
             >
-              <Ticket
-                className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0"
-                aria-hidden="true"
-              />
+              {gachaLockedStatus ? (
+                <Lock
+                  className="w-3.5 h-3.5 text-slate-400 shrink-0"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Ticket
+                  className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0"
+                  aria-hidden="true"
+                />
+              )}
               <span className="hidden md:inline">Triệu Hồi</span>
               <span className="font-mono-num px-1 py-0.5 text-[10px] bg-amber-500/20 border border-amber-400/60 text-amber-200 leading-none">
-                {summonTickets}
+                {gachaLockedStatus ? gachaLockedStatus.shortConditionVi : summonTickets}
               </span>
             </button>
           )}

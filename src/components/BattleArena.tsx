@@ -116,7 +116,7 @@ import {
   calculateDailyDungeonScore,
   formatClearTimeMs,
 } from '../utils/dailyDungeonClient';
-import { CompanionSprite } from './CompanionModal';
+import { CompanionSprite } from './CompanionSprite';
 import {
   GachaCompanionSprite,
   GearPixelIcon,
@@ -128,6 +128,8 @@ import {
   type SyntaxWeaverResult,
 } from './SyntaxWeaverMiniGame';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
+import { useBattleHotkeys } from '../hooks/useBattleHotkeys';
+import { getBattleTransitionDelay } from '../utils/battleHotkeys';
 import {
   buildSyntaxPuzzle,
   pickSyntaxSourceForEncounter,
@@ -225,6 +227,9 @@ interface BattleArenaProps {
   onUpdateBattleTelemetry?: (delta: BattleTelemetryDelta) => void;
   onRetreat: () => void;
   onReplay: () => void;
+  fastBattleMode?: boolean;
+  showHotkeyHints?: boolean;
+  onToggleFastBattleMode?: () => void;
 }
 
 interface FloatingBanner {
@@ -270,7 +275,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onUpdateBattleTelemetry,
   onRetreat,
   onReplay,
+  fastBattleMode,
+  showHotkeyHints,
+  onToggleFastBattleMode,
 }) => {
+  const isFastBattle = fastBattleMode ?? Boolean(hero.fastBattleMode);
+  const hotkeyHintsEnabled = showHotkeyHints ?? (hero.showHotkeyHints ?? true);
+  const delayMs = (baseMs: number) =>
+    getBattleTransitionDelay(baseMs, isFastBattle);
+
+  const renderHotkeyBadge = (
+    label: string,
+    toneClass = 'bg-[#121624] border-slate-500/80 text-slate-200'
+  ) =>
+    hotkeyHintsEnabled ? (
+      <kbd
+        aria-hidden="true"
+        className={`hidden md:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-num font-bold leading-none border shrink-0 ${toneClass}`}
+      >
+        [{label}]
+      </kbd>
+    ) : null;
   const isTower = encounter.id.startsWith('tower_floor_');
   const isBossRush = Boolean(bossRushContext);
   const isLabyrinth = Boolean(labyrinthContext);
@@ -653,7 +678,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const triggerScreenShake = (kind: 'crit' | 'heavy') => {
     setScreenShake(kind);
-    window.setTimeout(() => setScreenShake(null), 420);
+    window.setTimeout(() => setScreenShake(null), delayMs(420));
   };
 
   const pushBanner = (
@@ -665,16 +690,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setBanners((prev) => [...prev.slice(-3), { id, side, text, tone }]);
     setTimeout(() => {
       setBanners((prev) => prev.filter((b) => b.id !== id));
-    }, 1050);
+    }, delayMs(1050));
   };
 
   const triggerAnim = (who: 'hero' | 'enemy', kind: 'lunge' | 'shake' | 'dodge') => {
     if (who === 'hero') {
       setHeroAnim(kind);
-      setTimeout(() => setHeroAnim('idle'), 380);
+      setTimeout(() => setHeroAnim('idle'), delayMs(380));
     } else if (kind !== 'dodge') {
       setEnemyAnim(kind);
-      setTimeout(() => setEnemyAnim('idle'), 380);
+      setTimeout(() => setEnemyAnim('idle'), delayMs(380));
     }
   };
 
@@ -928,7 +953,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setPhase('TURN_FEEDBACK');
 
       if (nextEnemyHp <= 0) {
-        setTimeout(() => finalizeBattle(true, turnResults, heroHp), 900);
+        setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(900));
       }
       return;
     }
@@ -976,7 +1001,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), 900);
+      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), delayMs(900));
     }
   };
 
@@ -1231,7 +1256,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setPhase('TURN_FEEDBACK');
 
       if (nextEnemyHp <= 0) {
-        setTimeout(() => finalizeBattle(true, turnResults, nextHeroHp), 900);
+        setTimeout(() => finalizeBattle(true, turnResults, nextHeroHp), delayMs(900));
       }
       return;
     }
@@ -1284,7 +1309,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), 900);
+      setTimeout(() => finalizeBattle(false, turnResults, nextHeroHp), delayMs(900));
     }
   };
 
@@ -1755,7 +1780,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       );
 
       if (nextEnemyHp <= 0) {
-        setTimeout(() => finalizeBattle(true, turnResults, heroHp), 900);
+        setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(900));
       }
       return;
     }
@@ -2337,9 +2362,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextEnemyHp <= 0) {
-      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), 900);
+      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), delayMs(900));
     } else if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), 900);
+      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), delayMs(900));
     }
   };
 
@@ -2613,9 +2638,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPhase('TURN_FEEDBACK');
 
     if (nextEnemyHp <= 0) {
-      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), 950);
+      setTimeout(() => finalizeBattle(true, updatedHistory, nextHeroHp), delayMs(950));
     } else if (nextHeroHp <= 0) {
-      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), 950);
+      setTimeout(() => finalizeBattle(false, updatedHistory, nextHeroHp), delayMs(950));
     }
   };
 
@@ -3042,107 +3067,110 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const heavyLockedByTutorial =
     isTutorial && activeTutorialGuide?.mode === 'player_normal';
 
-  // Phím tắt bàn phím PC
-  const shortcutRef = useRef({
-    phase,
-    bossIntroDone,
-    challengeMode,
-    activeChallenge,
-    outcome,
-    isTutorial,
-    voiceChantCooldown,
-    normalLockedByTutorial,
-    heavyLockedByTutorial,
-    audioLoading,
-    eliminatedOptions,
-    handleSelectAttackStance,
-    handleStartVoiceChant,
-    handleSelectChoice,
-    handlePlayListeningAudio,
-    handleContinueAfterFeedback,
-  });
-  shortcutRef.current = {
-    phase,
-    bossIntroDone,
-    challengeMode,
-    activeChallenge,
-    outcome,
-    isTutorial,
-    voiceChantCooldown,
-    normalLockedByTutorial,
-    heavyLockedByTutorial,
-    audioLoading,
-    eliminatedOptions,
-    handleSelectAttackStance,
-    handleStartVoiceChant,
-    handleSelectChoice,
-    handlePlayListeningAudio,
-    handleContinueAfterFeedback,
-  };
+  const hasMultipleChoiceActive = Boolean(
+    (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+      challengeMode === 'standard' &&
+      activeChallenge &&
+      activeChallenge.skill !== 'writing'
+  );
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || target?.isContentEditable) {
-        return;
-      }
-
-      const s = shortcutRef.current;
-      if (s.outcome || !s.bossIntroDone) return;
-
-      if (s.phase === 'PLAYER_SELECT') {
-        if (e.key === '1' && !s.normalLockedByTutorial) {
-          e.preventDefault();
-          s.handleSelectAttackStance('normal');
-        } else if (e.key === '2' && !s.heavyLockedByTutorial) {
-          e.preventDefault();
-          s.handleSelectAttackStance('heavy');
-        } else if (
-          e.key === '3' &&
-          !s.isTutorial &&
-          s.voiceChantCooldown === 0
-        ) {
-          e.preventDefault();
-          s.handleStartVoiceChant();
-        }
-        return;
-      }
-
-      if (
-        (s.phase === 'PLAYER_CHALLENGE' || s.phase === 'ENEMY_DEFENSE') &&
-        s.activeChallenge &&
-        s.activeChallenge.skill !== 'writing'
-      ) {
-        if (s.challengeMode === 'standard' && ['1', '2', '3', '4'].includes(e.key)) {
-          const idx = Number(e.key) - 1;
+  // Phím tắt bàn phím PC (Đợt 12: 1–4, Space, Q/W/E/R/H + Enter/Space chuyển lượt)
+  useBattleHotkeys({
+    disabled:
+      Boolean(outcome) ||
+      !bossIntroDone ||
+      phase === 'SYNTAX_WEAVER' ||
+      phase === 'SPEAKING_ULTIMATE',
+    hasMultipleChoice: hasMultipleChoiceActive,
+    canUltimate: canActivateCompanionUltimate,
+    canContinueFeedback: phase === 'TURN_FEEDBACK' && !outcome && bossIntroDone,
+    onContinueFeedback: handleContinueAfterFeedback,
+    onAction: (action) => {
+      switch (action.type) {
+        case 'SELECT_CHOICE': {
           if (
-            idx < s.activeChallenge.options.length &&
-            !s.eliminatedOptions.includes(idx)
+            !hasMultipleChoiceActive ||
+            !activeChallenge ||
+            activeChallenge.skill === 'writing'
           ) {
-            e.preventDefault();
-            s.handleSelectChoice(idx);
+            return false;
           }
-        } else if (
-          e.code === 'Space' &&
-          s.activeChallenge.skill === 'listening' &&
-          !s.audioLoading
-        ) {
-          e.preventDefault();
-          s.handlePlayListeningAudio(false);
+          if (
+            action.index < activeChallenge.options.length &&
+            !eliminatedOptions.includes(action.index)
+          ) {
+            handleSelectChoice(action.index);
+            return true;
+          }
+          return false;
         }
-        return;
+        case 'REPLAY_TTS': {
+          if (phase === 'VOICE_CHANT' && voiceChantTarget && !voiceChantTtsLoading) {
+            void handlePlayVoiceChantSample();
+            return true;
+          }
+          if (
+            (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+            activeChallenge
+          ) {
+            if (activeChallenge.skill === 'listening' && !audioLoading) {
+              handlePlayListeningAudio(false);
+              return true;
+            }
+            if (activeChallenge.skill === 'reading') {
+              speakSingleWord(activeChallenge.focusWord);
+              return true;
+            }
+          }
+          return false;
+        }
+        case 'NORMAL_ATTACK': {
+          if (phase === 'PLAYER_SELECT' && !normalLockedByTutorial) {
+            handleSelectAttackStance('normal');
+            return true;
+          }
+          return false;
+        }
+        case 'HEAVY_ATTACK': {
+          if (phase === 'PLAYER_SELECT' && !heavyLockedByTutorial) {
+            handleSelectAttackStance('heavy');
+            return true;
+          }
+          return false;
+        }
+        case 'VOICE_CHANT': {
+          if (
+            phase === 'PLAYER_SELECT' &&
+            !isTutorial &&
+            voiceChantCooldown === 0
+          ) {
+            handleStartVoiceChant();
+            return true;
+          }
+          return false;
+        }
+        case 'COMPANION_ULTIMATE': {
+          if (canActivateCompanionUltimate) {
+            handleActivateCompanionUltimate();
+            return true;
+          }
+          return false;
+        }
+        case 'USE_HINT': {
+          if (
+            (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+            canUseBattleHint
+          ) {
+            handleUseBattleHint();
+            return true;
+          }
+          return false;
+        }
+        default:
+          return false;
       }
-
-      if (s.phase === 'TURN_FEEDBACK' && (e.key === 'Enter' || e.code === 'Space')) {
-        e.preventDefault();
-        s.handleContinueAfterFeedback();
-      }
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    },
+  });
 
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
@@ -3195,6 +3223,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           <span>
             {encounter.nameVi} · {encounter.cefrLevel} · Hiệp {roundNumber}
           </span>
+          {onToggleFastBattleMode && (
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isFastBattle}
+              onClick={onToggleFastBattleMode}
+              title={
+                isFastBattle
+                  ? 'Đang bật Chế Độ Đánh Nhanh (giảm thời gian chờ chuyển lượt)'
+                  : 'Bật Chế Độ Đánh Nhanh để rút ngắn thời gian chờ hiệu ứng'
+              }
+              className={`pixel-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                isFastBattle
+                  ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#343e5c] text-slate-300'
+              }`}
+            >
+              <span>⚡ Nhanh</span>
+              <span className="text-[10px] font-pixel">
+                {isFastBattle ? 'BẬT' : 'TẮT'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -3885,6 +3936,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     ? 'Kích Hoạt Tuyệt Chiêu!'
                     : `Tích Nộ (${companionRage}/${companionUltimate.rageCost})`}
                 </span>
+                {renderHotkeyBadge(
+                  'R',
+                  canActivateCompanionUltimate
+                    ? 'bg-[#121624] border-yellow-200 text-amber-300'
+                    : 'bg-[#121624] border-[#343e5c] text-slate-400'
+                )}
               </button>
             </div>
           </div>
@@ -4005,6 +4062,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-emerald-400">
                     <Swords className="w-4 h-4 shrink-0" />
                     Đòn Đánh Thường
+                    {renderHotkeyBadge('Q', 'bg-[#181e30] border-emerald-400/70 text-emerald-300')}
                   </span>
                   <span className="text-xs font-mono-num text-slate-300">
                     1.0x ATK · 15% Chí Mạng
@@ -4032,6 +4090,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-amber-400">
                     <Flame className="w-4 h-4 shrink-0" />
                     Đòn Trọng Kích
+                    {renderHotkeyBadge('W', 'bg-[#181e30] border-amber-400/70 text-amber-300')}
                   </span>
                   <span className="text-xs font-mono-num text-rose-300">
                     {(
@@ -4074,6 +4133,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-cyan-300">
                       <Mic className="w-4 h-4 shrink-0" />
                       Hô Chú Ngữ (Nói)
+                      {renderHotkeyBadge('E', 'bg-[#181e30] border-cyan-400/70 text-cyan-200')}
                     </span>
                     <span
                       className={`text-xs font-mono-num font-semibold ${
@@ -4568,6 +4628,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             ? 'Gợi Ý · Miễn phí từ Hồ Ly'
                             : `Dùng Gợi Ý (${hero.hintScrolls})`}
                       </span>
+                      {!turnHintUsed &&
+                        renderHotkeyBadge('H', 'bg-[#121624] border-amber-400/70 text-amber-200')}
                     </button>
                   )}
                 </div>
@@ -4746,6 +4808,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               ? 'Đang phát...'
                               : 'Nghe 1.0x'}
                           </span>
+                          {renderHotkeyBadge('Space', 'bg-[#121624] border-sky-200 text-sky-200')}
                         </button>
 
                         {stats.perks.slowAudioFree && (
@@ -4967,12 +5030,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             type="button"
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
-                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
+                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
-                            <span className="font-mono-num text-amber-400 mr-2">
-                              {String.fromCharCode(65 + idx)}.
+                            <span>
+                              <span className="font-mono-num text-amber-400 mr-2">
+                                {String.fromCharCode(65 + idx)}.
+                              </span>
+                              {opt}
                             </span>
-                            {opt}
+                            {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-amber-400/50 text-amber-300 mt-0.5')}
                           </button>
                         );
                       })}
@@ -5019,6 +5085,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               ? 'Đang phát...'
                               : 'Phát âm thanh 1.0x'}
                           </span>
+                          {renderHotkeyBadge('Space', 'bg-[#121624] border-sky-200 text-sky-200')}
                         </button>
 
                         {stats.perks.slowAudioFree && (
@@ -5086,12 +5153,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             type="button"
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
-                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default ${style}`}
+                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
-                            <span className="font-mono-num text-sky-400 mr-2">
-                              {String.fromCharCode(65 + idx)}.
+                            <span>
+                              <span className="font-mono-num text-sky-400 mr-2">
+                                {String.fromCharCode(65 + idx)}.
+                              </span>
+                              {opt}
                             </span>
-                            {opt}
+                            {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-sky-400/50 text-sky-300 mt-0.5')}
                           </button>
                         );
                       })}
@@ -5360,12 +5430,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         )}
 
-        <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
-          <span>
-            Phím tắt PC: [1] Đánh Thường · [2] Trọng Kích{!isTutorial ? ' · [3] Hô Chú Ngữ' : ''} · [1–4] Chọn đáp án A–D
-          </span>
-          <span>[Space] Phát lại Audio · [Enter] Tiếp tục</span>
-        </div>
+        {hotkeyHintsEnabled && (
+          <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
+            <span>
+              Phím tắt PC: [Q] Đánh Thường · [W] Trọng Kích{!isTutorial ? ' · [E] Hô Chú Ngữ' : ''} · [R] Tuyệt Chiêu · [H] Gợi Ý · [1–4] Chọn đáp án
+            </span>
+            <span>[Space] Phát lại Audio · [Enter] Tiếp tục</span>
+          </div>
+        )}
       </section>
 
       {/* Victory / Defeat Loot & Tower Augment Picker Modal */}

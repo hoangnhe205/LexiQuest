@@ -444,4 +444,7 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   realtimeWins: 0,
   realtimeRewardDate: null,
   realtimeRewardsClaimedToday: 0,
+  seenUnlockMilestones: [],
+  fastBattleMode: false,
+  showHotkeyHints: true,
 };

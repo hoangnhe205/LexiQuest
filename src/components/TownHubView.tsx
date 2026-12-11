@@ -15,6 +15,7 @@ import {
   Hammer,
   Headphones,
   Layers,
+  Lock,
   MessageSquare,
   ScrollText,
   Shield,
@@ -70,7 +71,16 @@ import {
   evaluateAchievements,
   getEquippedBadges,
 } from '../utils/achievements';
-import { CompanionSprite } from './CompanionModal';
+import { CompanionSprite } from './CompanionSprite';
+import { GuardianNpcPortrait } from './GuardianNpcPortrait';
+import {
+  getFeatureUnlockMap,
+  getUnlockedMilestoneFlags,
+  getUnlockMilestoneById,
+  type FeatureId,
+  type FeatureUnlockStatus,
+  type UnlockMilestoneId,
+} from '../utils/featureUnlocks';
 
 interface TownHubViewProps {
   hero: HeroSaveState;
@@ -99,6 +109,8 @@ interface TownHubViewProps {
   onOpenCefrExam?: () => void;
   onSelectPreferredAura?: (pref: AuraPreference) => void;
   onSelectHeroClass: (classId: TacticalHeroClassId) => void;
+  onLockedFeatureClick?: (status: FeatureUnlockStatus) => void;
+  onReplayUnlockCeremony?: (milestoneId: UnlockMilestoneId) => void;
 }
 
 function getLocalArenaRating(): number {
@@ -139,8 +151,116 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenCefrExam,
   onSelectPreferredAura,
   onSelectHeroClass,
+  onLockedFeatureClick,
+  onReplayUnlockCeremony,
 }) => {
   const [classTempleOpen, setClassTempleOpen] = useState(false);
+  const featureUnlocks = getFeatureUnlockMap(hero);
+  const milestoneFlags = getUnlockedMilestoneFlags(hero);
+  const getLocked = (id: FeatureId): FeatureUnlockStatus | null => {
+    const st = featureUnlocks[id];
+    return st && !st.unlocked ? st : null;
+  };
+  const guardAction = (id: FeatureId, action?: () => void) => () => {
+    const locked = getLocked(id);
+    if (locked) {
+      onLockedFeatureClick?.(locked);
+      return;
+    }
+    action?.();
+  };
+  const renderLockBadge = (locked: FeatureUnlockStatus | null) =>
+    locked ? (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
+        <Lock className="w-3 h-3" aria-hidden="true" />
+        <span>{locked.requiredLabel}</span>
+      </span>
+    ) : null;
+
+  const renderDistrictGuardianStrip = (milestoneId: UnlockMilestoneId) => {
+    const milestone = getUnlockMilestoneById(milestoneId);
+    const unlocked = milestoneFlags[milestoneId];
+    if (!unlocked) {
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#151a2b] border border-[#2c3654]">
+          <div className="flex items-center gap-2 min-w-0">
+            <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+            <span className="font-pixel text-xs text-slate-300 truncate">
+              {milestone.areaNameVi}
+            </span>
+          </div>
+          <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
+            🔒 {milestone.requiredLabel}
+          </span>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className="pixel-panel px-3.5 py-2.5 bg-[#161c2e] border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        style={{ borderColor: `${milestone.accentColor}80` }}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => onReplayUnlockCeremony?.(milestoneId)}
+            title={`Nghe lại hướng dẫn từ ${milestone.npc.nameVi} & xem lại hiệu ứng mở khu vực`}
+            className="p-0.5 bg-[#121624] border-2 shrink-0 cursor-pointer hover:brightness-110 transition-all"
+            style={{ borderColor: milestone.npc.accentColor }}
+          >
+            <GuardianNpcPortrait npcId={milestone.npc.id} size={40} />
+          </button>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-pixel text-xs text-white">
+                {milestone.areaNameVi}
+              </span>
+              <span
+                className="px-2 py-0.5 text-[10px] font-bold bg-[#121624] border"
+                style={{
+                  color: milestone.npc.accentColor,
+                  borderColor: `${milestone.npc.accentColor}99`,
+                }}
+              >
+                {milestone.npc.nameVi} · {milestone.npc.roleVi}
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-300 truncate mt-0.5">
+              {milestone.npc.guideTipVi}
+            </p>
+          </div>
+        </div>
+
+        {onReplayUnlockCeremony && (
+          <button
+            type="button"
+            onClick={() => onReplayUnlockCeremony(milestoneId)}
+            className="pixel-btn px-3 py-1.5 bg-[#1c2236] hover:bg-[#262e47] border-[#43507a] text-amber-200 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-center"
+          >
+            ✨ Nghe {milestone.npc.nameVi.split(' ').slice(-1)[0]} &amp; Xem Hiệu Ứng
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const classesLocked = getLocked('classes');
+  const cefrLocked = getLocked('cefr_exam');
+  const gachaLocked = getLocked('gacha');
+  const dailyDungeonLocked = getLocked('daily_dungeon');
+  const bossRushLocked = getLocked('boss_rush');
+  const goalTrackLocked = getLocked('goal_track');
+  const labyrinthLocked = getLocked('labyrinth');
+  const roleplayLocked = getLocked('roleplay');
+  const realtimeLocked = getLocked('realtime_room');
+  const guildsLocked = getLocked('guilds');
+  const pvpLocked = getLocked('pvp');
+  const achievementsLocked = getLocked('achievements');
+  const customDungeonLocked = getLocked('custom_dungeon');
+  const towerLocked = getLocked('tower');
+  const globalRaidLocked = getLocked('global_raid');
+  const podcastLocked = getLocked('podcast');
   const activeHeroClass = getHeroClassSpec(hero.heroClass);
   const activeHeroAura = resolveHeroAura(hero);
   const unlockedAuras = resolveUnlockedAuras(hero);
@@ -252,6 +372,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </div>
       </div>
 
+      {/* Mốc 2: Quảng Trường Học Giả — NPC Thủ Hộ Đạo Sư Aldric */}
+      {renderDistrictGuardianStrip(2)}
+
       {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
       <section className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-4 min-w-0">
@@ -294,7 +417,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                   <button
                     key={badge.id}
                     type="button"
-                    onClick={onOpenAchievements}
+                    onClick={guardAction('achievements', onOpenAchievements)}
                     title={badge.descriptionVi}
                     className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold bg-[#121624] border hover:opacity-85 cursor-pointer"
                     style={{
@@ -309,7 +432,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               ) : (
                 <button
                   type="button"
-                  onClick={onOpenAchievements}
+                  onClick={guardAction('achievements', onOpenAchievements)}
                   className="text-[11px] text-slate-400 hover:text-amber-300 underline cursor-pointer"
                 >
                   Chưa ghim (mở Thành Tựu để chọn tối đa 3 huy hiệu)
@@ -403,30 +526,55 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
         <button
           type="button"
-          onClick={() => setClassTempleOpen(true)}
-          className="pixel-btn px-4 py-2.5 bg-sky-500 hover:bg-sky-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center gap-2"
+          onClick={guardAction('classes', () => setClassTempleOpen(true))}
+          className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer inline-flex items-center justify-center gap-2 ${
+            classesLocked
+              ? 'bg-[#181e30] border-[#43507a] text-slate-300 hover:border-amber-400/60'
+              : 'bg-sky-500 hover:bg-sky-400 text-[#121624]'
+          }`}
         >
-          <Shield className="w-4 h-4" aria-hidden="true" />
-          <span>Mở Đền Chức Nghiệp →</span>
+          {classesLocked ? (
+            <>
+              <Lock className="w-4 h-4 text-amber-300" aria-hidden="true" />
+              <span>{classesLocked.shortConditionVi}</span>
+            </>
+          ) : (
+            <>
+              <Shield className="w-4 h-4" aria-hidden="true" />
+              <span>Mở Đền Chức Nghiệp →</span>
+            </>
+          )}
         </button>
       </section>
+
+      {/* Mốc 3: Thành Quách Viễn Chinh — NPC Thủ Hộ Tổng Chỉ Huy Valerius */}
+      {renderDistrictGuardianStrip(3)}
 
       {/* Featured Banner: Sát Hạch Thăng Hạng CEFR & Chứng Chỉ PNG */}
       {onOpenCefrExam && (
         <button
           type="button"
-          onClick={onOpenCefrExam}
-          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/85 bg-gradient-to-r from-[#141a2e] via-[#251f33] to-[#1a2236] hover:border-amber-300 transition-colors cursor-pointer group shadow-[0_0_22px_rgba(251,191,36,0.16)]"
+          onClick={guardAction('cefr_exam', onOpenCefrExam)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            cefrLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-amber-400/85 bg-gradient-to-r from-[#141a2e] via-[#251f33] to-[#1a2236] hover:border-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.16)]'
+          }`}
         >
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
-              <GraduationCap className="w-6 h-6" aria-hidden="true" />
+              {cefrLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <GraduationCap className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
                   Sát Hạch Thăng Hạng CEFR &amp; Chứng Chỉ PNG
                 </h2>
+                {renderLockBadge(cefrLocked)}
                 {latestCefr ? (
                   <span className="px-2.5 py-0.5 text-[11px] font-pixel font-bold bg-amber-500 text-[#121624] border border-yellow-200">
                     HẠNG {latestCefr.cefrLevel} · {latestCefr.overallScore}/100
@@ -442,27 +590,47 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-            {latestCefr ? 'Xem Chứng Chỉ / Thi Lại →' : 'Vào Phòng Sát Hạch →'}
+          <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+            cefrLocked
+              ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+              : 'bg-amber-500 group-hover:bg-amber-400 text-[#121624]'
+          }`}>
+            {cefrLocked
+              ? `🔒 ${cefrLocked.shortConditionVi}`
+              : latestCefr
+                ? 'Xem Chứng Chỉ / Thi Lại →'
+                : 'Vào Phòng Sát Hạch →'}
           </span>
         </button>
       )}
 
+      {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
+      {renderDistrictGuardianStrip(1)}
+
       {/* Featured Banner: Đài Triệu Hồi (Gacha) & Linh Thú Cổ Ngữ */}
       <button
         type="button"
-        onClick={onOpenGachaAltar}
-        className="pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400 bg-gradient-to-r from-[#1c2236] via-[#221c38] to-[#2a2018] hover:border-yellow-300 transition-colors cursor-pointer group shadow-[0_0_24px_rgba(251,191,36,0.16)]"
+        onClick={guardAction('gacha', onOpenGachaAltar)}
+        className={`pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+          gachaLocked
+            ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+            : 'border-amber-400 bg-gradient-to-r from-[#1c2236] via-[#221c38] to-[#2a2018] hover:border-yellow-300 shadow-[0_0_24px_rgba(251,191,36,0.16)]'
+        }`}
       >
         <div className="flex items-start sm:items-center gap-4">
           <div className="w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
-            <Ticket className="w-6 h-6" aria-hidden="true" />
+            {gachaLocked ? (
+              <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+            ) : (
+              <Ticket className="w-6 h-6" aria-hidden="true" />
+            )}
           </div>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
                 Đài Triệu Hồi (Gacha) &amp; Linh Thú Cổ Ngữ
               </h2>
+              {renderLockBadge(gachaLocked)}
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-mono-num font-bold bg-amber-500 text-[#121624] border border-yellow-200">
                 <Ticket className="w-3 h-3" />
                 {summonTickets} Cuộn Triệu Hồi
@@ -476,26 +644,39 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </p>
           </div>
         </div>
-        <span className="pixel-btn px-4 py-2.5 bg-gradient-to-r from-amber-500 to-yellow-400 group-hover:from-amber-400 group-hover:to-yellow-300 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-          Mở Đài Triệu Hồi →
+        <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+          gachaLocked
+            ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+            : 'bg-gradient-to-r from-amber-500 to-yellow-400 group-hover:from-amber-400 group-hover:to-yellow-300 text-[#121624]'
+        }`}>
+          {gachaLocked ? `🔒 ${gachaLocked.shortConditionVi}` : 'Mở Đài Triệu Hồi →'}
         </span>
       </button>
 
       {/* Featured Banner: Daily Dungeon & Leaderboard */}
       <button
         type="button"
-        onClick={onOpenDailyDungeon}
-        className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/70 hover:border-amber-300 transition-colors cursor-pointer group"
+        onClick={guardAction('daily_dungeon', onOpenDailyDungeon)}
+        className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+          dailyDungeonLocked
+            ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+            : 'border-amber-400/70 hover:border-amber-300'
+        }`}
       >
         <div className="flex items-start sm:items-center gap-4">
           <div className="w-12 h-12 bg-amber-950/70 border-2 border-amber-400/70 flex items-center justify-center text-amber-300 shrink-0">
-            <Calendar className="w-6 h-6" aria-hidden="true" />
+            {dailyDungeonLocked ? (
+              <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+            ) : (
+              <Calendar className="w-6 h-6" aria-hidden="true" />
+            )}
           </div>
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-amber-200 transition-colors">
                 Hầm Ngục Ngày &amp; Bảng Xếp Hạng Top 20
               </h2>
+              {renderLockBadge(dailyDungeonLocked)}
               <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-amber-500/20 border border-amber-400/60 text-amber-300">
                 Reset 00:00 UTC+7
               </span>
@@ -505,8 +686,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </p>
           </div>
         </div>
-        <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-          Vào Hầm Ngục &amp; BXH →
+        <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+          dailyDungeonLocked
+            ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+            : 'bg-amber-500 group-hover:bg-amber-400 text-[#121624]'
+        }`}>
+          {dailyDungeonLocked
+            ? `🔒 ${dailyDungeonLocked.shortConditionVi}`
+            : 'Vào Hầm Ngục & BXH →'}
         </span>
       </button>
 
@@ -515,22 +702,31 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         {/* Boss Rush (Tử Chiến Thức Tỉnh) */}
         <button
           type="button"
-          onClick={onOpenBossRush}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-rose-500/80 bg-gradient-to-r from-[#1c2236] via-[#261829] to-[#1c2236] hover:border-rose-400 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(244,63,94,0.16)]"
+          onClick={guardAction('boss_rush', onOpenBossRush)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            bossRushLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-rose-500/80 bg-gradient-to-r from-[#1c2236] via-[#261829] to-[#1c2236] hover:border-rose-400 shadow-[0_0_20px_rgba(244,63,94,0.16)]'
+          }`}
         >
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 bg-rose-950/80 border-2 border-rose-400 flex items-center justify-center text-rose-300 shrink-0">
-              <Swords className="w-6 h-6" aria-hidden="true" />
+              {bossRushLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Swords className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-rose-300 group-hover:text-rose-200 transition-colors">
                   Boss Rush (Tử Chiến)
                 </h2>
+                {renderLockBadge(bossRushLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-rose-400/60 text-rose-200">
                   3 Boss Thức Tỉnh
                 </span>
-                {!clearedChapter1 && (
+                {!clearedChapter1 && !bossRushLocked && (
                   <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-950/70 border border-amber-400/60 text-amber-300">
                     Độ khó cao
                   </span>
@@ -547,17 +743,23 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               Phá đảo: <strong className="text-amber-300">{bossRushBestClears}</strong>
               {bossRushBestTurns ? ` · Kỷ lục ${bossRushBestTurns} lượt` : ''}
             </span>
-            <span className="text-rose-300 font-bold">Vào Tử Chiến →</span>
+            <span className={bossRushLocked ? 'text-amber-300 font-bold' : 'text-rose-300 font-bold'}>
+              {bossRushLocked ? `🔒 ${bossRushLocked.shortConditionVi}` : 'Vào Tử Chiến →'}
+            </span>
           </div>
         </button>
 
         {/* Lộ Trình Mục Tiêu 30 Ngày (Goal Track) */}
         <button
           type="button"
-          onClick={onOpenGoalTrack}
-          className="pixel-panel relative p-5 text-left flex flex-col justify-between gap-4 border-emerald-400/80 bg-gradient-to-r from-[#1c2236] via-[#15282c] to-[#1c2236] hover:border-emerald-300 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(16,185,129,0.14)]"
+          onClick={guardAction('goal_track', onOpenGoalTrack)}
+          className={`pixel-panel relative p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            goalTrackLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-emerald-400/80 bg-gradient-to-r from-[#1c2236] via-[#15282c] to-[#1c2236] hover:border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.14)]'
+          }`}
         >
-          {claimableGoalTrackRewards > 0 && (
+          {!goalTrackLocked && claimableGoalTrackRewards > 0 && (
             <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
               +{claimableGoalTrackRewards} thưởng!
             </span>
@@ -565,13 +767,18 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
           <div className="flex items-start gap-4">
             <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
-              <Target className="w-6 h-6" aria-hidden="true" />
+              {goalTrackLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Target className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
                   Lộ Trình Mục Tiêu 30 Ngày
                 </h2>
+                {renderLockBadge(goalTrackLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
                   {activeGoalTrackDef && goalTrackSummary
                     ? `${activeGoalTrackDef.shortLabelVi} · ${goalTrackSummary.synced.completedDays.length}/30`
@@ -592,10 +799,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 ? `Hôm nay: ${goalTrackSummary.tasksCompleted}/3 nhiệm vụ`
                 : 'Chưa chọn mục tiêu'}
             </span>
-            <span className="text-emerald-300 font-bold">
-              {claimableGoalTrackRewards > 0
-                ? 'Nhận thưởng lộ trình →'
-                : 'Mở Lộ Trình 30 Ngày →'}
+            <span className={goalTrackLocked ? 'text-amber-300 font-bold' : 'text-emerald-300 font-bold'}>
+              {goalTrackLocked
+                ? `🔒 ${goalTrackLocked.shortConditionVi}`
+                : claimableGoalTrackRewards > 0
+                  ? 'Nhận thưởng lộ trình →'
+                  : 'Mở Lộ Trình 30 Ngày →'}
             </span>
           </div>
         </button>
@@ -605,18 +814,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenLabyrinth && (
         <button
           type="button"
-          onClick={onOpenLabyrinth}
-          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-emerald-400/85 bg-gradient-to-r from-[#1c2236] via-[#132a2c] to-[#1c2236] hover:border-emerald-300 transition-colors cursor-pointer group shadow-[0_0_22px_rgba(16,185,129,0.16)]"
+          onClick={guardAction('labyrinth', onOpenLabyrinth)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            labyrinthLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-emerald-400/85 bg-gradient-to-r from-[#1c2236] via-[#132a2c] to-[#1c2236] hover:border-emerald-300 shadow-[0_0_22px_rgba(16,185,129,0.16)]'
+          }`}
         >
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
-              <Compass className="w-6 h-6" aria-hidden="true" />
+              {labyrinthLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Compass className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
                   Mê Cung Cổ Ngữ
                 </h2>
+                {renderLockBadge(labyrinthLocked)}
                 {activeLabRun ? (
                   <span className="px-2 py-0.5 text-[11px] font-pixel font-bold bg-amber-500 text-[#121624] border border-yellow-200 animate-pulse">
                     ĐANG CHƠI DỞ · TẦNG {activeLabRun.floor}/3
@@ -635,8 +853,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="pixel-btn px-4 py-2.5 bg-emerald-500 group-hover:bg-emerald-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-            {activeLabRun ? 'Tiếp Tục Mê Cung →' : 'Vào Mê Cung Cổ Ngữ →'}
+          <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+            labyrinthLocked
+              ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+              : 'bg-emerald-500 group-hover:bg-emerald-400 text-[#121624]'
+          }`}>
+            {labyrinthLocked
+              ? `🔒 ${labyrinthLocked.shortConditionVi}`
+              : activeLabRun
+                ? 'Tiếp Tục Mê Cung →'
+                : 'Vào Mê Cung Cổ Ngữ →'}
           </span>
         </button>
       )}
@@ -645,18 +871,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenRoleplayTavern && (
         <button
           type="button"
-          onClick={onOpenRoleplayTavern}
-          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/80 bg-gradient-to-r from-[#1c2236] via-[#261d2e] to-[#1c2236] hover:border-amber-300 transition-colors cursor-pointer group shadow-[0_0_20px_rgba(245,158,11,0.14)]"
+          onClick={guardAction('roleplay', onOpenRoleplayTavern)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            roleplayLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-amber-400/80 bg-gradient-to-r from-[#1c2236] via-[#261d2e] to-[#1c2236] hover:border-amber-300 shadow-[0_0_20px_rgba(245,158,11,0.14)]'
+          }`}
         >
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-amber-950/75 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
-              <MessageSquare className="w-6 h-6" aria-hidden="true" />
+              {roleplayLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <MessageSquare className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
                   Quán Trọ AI
                 </h2>
+                {renderLockBadge(roleplayLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
                   {clearedRoleplayCount}/3 Kịch Bản
                 </span>
@@ -669,8 +904,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-            Mở Quán Trọ AI →
+          <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+            roleplayLocked
+              ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+              : 'bg-amber-500 group-hover:bg-amber-400 text-[#121624]'
+          }`}>
+            {roleplayLocked ? `🔒 ${roleplayLocked.shortConditionVi}` : 'Mở Quán Trọ AI →'}
           </span>
         </button>
       )}
@@ -679,18 +918,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenRealtimeRoom && (
         <button
           type="button"
-          onClick={onOpenRealtimeRoom}
-          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-cyan-400/85 bg-gradient-to-r from-[#121d30] via-[#1c2236] to-[#122634] hover:border-cyan-300 transition-colors cursor-pointer group shadow-[0_0_24px_rgba(34,211,238,0.16)]"
+          onClick={guardAction('realtime_room', onOpenRealtimeRoom)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            realtimeLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-cyan-400/85 bg-gradient-to-r from-[#121d30] via-[#1c2236] to-[#122634] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)]'
+          }`}
         >
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
-              <Wifi className="w-6 h-6" aria-hidden="true" />
+              {realtimeLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Wifi className="w-6 h-6" aria-hidden="true" />
+              )}
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-cyan-300 group-hover:text-cyan-200 transition-colors">
                   Phòng Đấu Bạn Bè 1v1 &amp; Co-op Boss
                 </h2>
+                {renderLockBadge(realtimeLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-pixel font-bold bg-cyan-500 text-[#121624] border border-cyan-200">
                   REALTIME
                 </span>
@@ -703,8 +951,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="pixel-btn px-4 py-2.5 bg-cyan-500 group-hover:bg-cyan-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
-            Mở Phòng Đấu Realtime →
+          <span className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+            realtimeLocked
+              ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+              : 'bg-cyan-500 group-hover:bg-cyan-400 text-[#121624]'
+          }`}>
+            {realtimeLocked
+              ? `🔒 ${realtimeLocked.shortConditionVi}`
+              : 'Mở Phòng Đấu Realtime →'}
           </span>
         </button>
       )}
@@ -714,19 +968,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         {/* 1. Bang Hội Học Tập (Study Guilds) */}
         <button
           type="button"
-          onClick={onOpenGuild}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-indigo-400/70 hover:border-indigo-300 transition-colors cursor-pointer group"
+          onClick={guardAction('guilds', onOpenGuild)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            guildsLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-indigo-400/70 hover:border-indigo-300'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-indigo-950/70 border border-indigo-400/60 flex items-center justify-center text-indigo-300">
-                <Users className="w-6 h-6" />
+                {guildsLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Users className="w-6 h-6" />}
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-indigo-400/60 text-indigo-300">
-                {(hero.guildBuffPercent ?? 0) > 0
-                  ? `Buff +${hero.guildBuffPercent}% Vàng/EXP`
-                  : 'Buff +10–15% Vàng/EXP'}
-              </span>
+              {guildsLocked ? (
+                renderLockBadge(guildsLocked)
+              ) : (
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-indigo-400/60 text-indigo-300">
+                  {(hero.guildBuffPercent ?? 0) > 0
+                    ? `Buff +${hero.guildBuffPercent}% Vàng/EXP`
+                    : 'Buff +10–15% Vàng/EXP'}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -741,28 +1003,40 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-indigo-300 font-semibold border-t border-[#2c3654] pt-3">
-            {hero.guildName ? 'Mở Đại Sảnh Bang Hội →' : 'Tìm Bang hoặc Lập Bang Mới →'}
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${guildsLocked ? 'text-amber-300' : 'text-indigo-300'}`}>
+            {guildsLocked
+              ? `🔒 ${guildsLocked.shortConditionVi}`
+              : hero.guildName
+                ? 'Mở Đại Sảnh Bang Hội →'
+                : 'Tìm Bang hoặc Lập Bang Mới →'}
           </div>
         </button>
 
         {/* 2. Đấu Trường Bóng Ma PvP & Kèo Link */}
         <button
           type="button"
-          onClick={onOpenGhostArena}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-sky-500/60 hover:border-sky-400 transition-colors cursor-pointer group"
+          onClick={guardAction('pvp', onOpenGhostArena)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            pvpLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-sky-500/60 hover:border-sky-400'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-sky-950/70 border border-sky-400/60 flex items-center justify-center text-sky-300">
-                <Award className="w-6 h-6" />
+                {pvpLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Award className="w-6 h-6" />}
               </div>
-              <span
-                className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border"
-                style={{ color: arenaRank.color, borderColor: arenaRank.color }}
-              >
-                {arenaRank.labelVi} · {arenaRating}
-              </span>
+              {pvpLocked ? (
+                renderLockBadge(pvpLocked)
+              ) : (
+                <span
+                  className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border"
+                  style={{ color: arenaRank.color, borderColor: arenaRank.color }}
+                >
+                  {arenaRank.labelVi} · {arenaRating}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -775,8 +1049,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-sky-300 font-semibold border-t border-[#2c3654] pt-3">
-            Vào Đấu Trường Bóng Ma · {hero.pvpWins ?? 0} trận thắng →
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${pvpLocked ? 'text-amber-300' : 'text-sky-300'}`}>
+            {pvpLocked
+              ? `🔒 ${pvpLocked.shortConditionVi}`
+              : `Vào Đấu Trường Bóng Ma · ${hero.pvpWins ?? 0} trận thắng →`}
           </div>
         </button>
 
@@ -824,10 +1100,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         {/* 4. Thành Tựu & Danh Hiệu */}
         <button
           type="button"
-          onClick={onOpenAchievements}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-yellow-500/60 hover:border-yellow-400 transition-colors cursor-pointer group relative"
+          onClick={guardAction('achievements', onOpenAchievements)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group relative ${
+            achievementsLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-yellow-500/60 hover:border-yellow-400'
+          }`}
         >
-          {claimableAchievements > 0 && (
+          {!achievementsLocked && claimableAchievements > 0 && (
             <span className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-bold shadow-lg animate-bounce">
               +{claimableAchievements} mốc mới!
             </span>
@@ -836,11 +1116,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-yellow-950/70 border border-yellow-400/60 flex items-center justify-center text-yellow-300">
-                <Crown className="w-6 h-6" />
+                {achievementsLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Crown className="w-6 h-6" />}
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-yellow-400/50 text-yellow-300">
-                {unlockedAchCount}/{ACHIEVEMENTS_CATALOG.length} mốc
-              </span>
+              {achievementsLocked ? (
+                renderLockBadge(achievementsLocked)
+              ) : (
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-yellow-400/50 text-yellow-300">
+                  {unlockedAchCount}/{ACHIEVEMENTS_CATALOG.length} mốc
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -853,28 +1137,38 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-yellow-300 font-semibold border-t border-[#2c3654] pt-3">
-            {claimableAchievements > 0
-              ? `Nhận ngay ${claimableAchievements} thành tựu →`
-              : 'Xem 25 thành tựu & ghim huy hiệu →'}
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${achievementsLocked ? 'text-amber-300' : 'text-yellow-300'}`}>
+            {achievementsLocked
+              ? `🔒 ${achievementsLocked.shortConditionVi}`
+              : claimableAchievements > 0
+                ? `Nhận ngay ${claimableAchievements} thành tựu →`
+                : 'Xem 25 thành tựu & ghim huy hiệu →'}
           </div>
         </button>
 
         {/* 5. Hầm Ngục Tự Tạo AI & Quét Ảnh */}
         <button
           type="button"
-          onClick={onOpenCustomDungeon}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-emerald-500/60 hover:border-emerald-400 transition-colors cursor-pointer group"
+          onClick={guardAction('custom_dungeon', onOpenCustomDungeon)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            customDungeonLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-emerald-500/60 hover:border-emerald-400'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-emerald-950/70 border border-emerald-400/60 flex items-center justify-center text-emerald-300">
-                <Compass className="w-6 h-6" />
+                {customDungeonLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Compass className="w-6 h-6" />}
               </div>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">
-                <Camera className="w-3 h-3" />
-                Quét Ảnh AI
-              </span>
+              {customDungeonLocked ? (
+                renderLockBadge(customDungeonLocked)
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold bg-emerald-500/20 border border-emerald-400/60 text-emerald-300">
+                  <Camera className="w-3 h-3" />
+                  Quét Ảnh AI
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -887,25 +1181,35 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-emerald-400 font-semibold border-t border-[#2c3654] pt-3">
-            Triệu hồi Hầm Ngục AI ngay →
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${customDungeonLocked ? 'text-amber-300' : 'text-emerald-400'}`}>
+            {customDungeonLocked
+              ? `🔒 ${customDungeonLocked.shortConditionVi}`
+              : 'Triệu hồi Hầm Ngục AI ngay →'}
           </div>
         </button>
 
         {/* 6. Tháp Vô Tận Roguelike */}
         <button
           type="button"
-          onClick={onOpenTower}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-amber-500/60 hover:border-amber-400 transition-colors cursor-pointer group"
+          onClick={guardAction('tower', onOpenTower)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            towerLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-amber-500/60 hover:border-amber-400'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-amber-950/70 border border-amber-400/60 flex items-center justify-center text-amber-300">
-                <Trophy className="w-6 h-6" />
+                {towerLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Trophy className="w-6 h-6" />}
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-amber-400/50 text-amber-300">
-                Kỷ lục: Tầng {bestFloor}
-              </span>
+              {towerLocked ? (
+                renderLockBadge(towerLocked)
+              ) : (
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-amber-400/50 text-amber-300">
+                  Kỷ lục: Tầng {bestFloor}
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -919,26 +1223,36 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </div>
 
           <div className="text-xs font-mono-num text-amber-300 font-semibold border-t border-[#2c3654] pt-3">
-            {activeRunFloor > 0
-              ? `Tiếp tục Tầng ${activeRunFloor} (${activeAugCount} Lõi) →`
-              : 'Bắt đầu lượt leo từ Tầng 1 →'}
+            {towerLocked
+              ? `🔒 ${towerLocked.shortConditionVi}`
+              : activeRunFloor > 0
+                ? `Tiếp tục Tầng ${activeRunFloor} (${activeAugCount} Lõi) →`
+                : 'Bắt đầu lượt leo từ Tầng 1 →'}
           </div>
         </button>
 
         {/* 7. Boss Thế Giới Hàng Tuần */}
         <button
           type="button"
-          onClick={onOpenWorldBoss}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-rose-500/60 hover:border-rose-400 transition-colors cursor-pointer group"
+          onClick={guardAction('global_raid', onOpenWorldBoss)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            globalRaidLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-rose-500/60 hover:border-rose-400'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-rose-950/70 border border-rose-400/60 flex items-center justify-center text-rose-300">
-                <Skull className="w-6 h-6" />
+                {globalRaidLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Skull className="w-6 h-6" />}
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-rose-500/20 border border-rose-400/50 text-rose-300">
-                250.000 HP
-              </span>
+              {globalRaidLocked ? (
+                renderLockBadge(globalRaidLocked)
+              ) : (
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-rose-500/20 border border-rose-400/50 text-rose-300">
+                  250.000 HP
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -952,25 +1266,33 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-rose-300 font-semibold border-t border-[#2c3654] pt-3">
-            {resetCountdownVi} →
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${globalRaidLocked ? 'text-amber-300' : 'text-rose-300'}`}>
+            {globalRaidLocked ? `🔒 ${globalRaidLocked.shortConditionVi}` : `${resetCountdownVi} →`}
           </div>
         </button>
 
         {/* 8. Quán Rượu Giao Tiếp AI */}
         <button
           type="button"
-          onClick={onOpenTavern}
-          className="pixel-panel p-5 text-left flex flex-col justify-between gap-4 border-pink-500/50 hover:border-pink-400 transition-colors cursor-pointer group"
+          onClick={guardAction('roleplay', onOpenTavern)}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+            roleplayLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-pink-500/50 hover:border-pink-400'
+          }`}
         >
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="w-11 h-11 bg-pink-950/60 border border-pink-400/60 flex items-center justify-center text-pink-300">
-                <MessageSquare className="w-6 h-6" />
+                {roleplayLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <MessageSquare className="w-6 h-6" />}
               </div>
-              <span className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border border-pink-400/50 text-pink-300">
-                Voice & Chat
-              </span>
+              {roleplayLocked ? (
+                renderLockBadge(roleplayLocked)
+              ) : (
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border border-pink-400/50 text-pink-300">
+                  Voice & Chat
+                </span>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -983,8 +1305,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </div>
           </div>
 
-          <div className="text-xs font-mono-num text-pink-300 font-semibold border-t border-[#2c3654] pt-3">
-            Ghé Quán Rượu trò chuyện →
+          <div className={`text-xs font-mono-num font-semibold border-t border-[#2c3654] pt-3 ${roleplayLocked ? 'text-amber-300' : 'text-pink-300'}`}>
+            {roleplayLocked
+              ? `🔒 ${roleplayLocked.shortConditionVi}`
+              : 'Ghé Quán Rượu trò chuyện →'}
           </div>
         </button>
 
@@ -1128,19 +1452,31 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {/* Bottom Utility Bars: Audio Podcast, Memory Library & Cloud Sync */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {onOpenAudioPodcast && (
-          <section className="pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4 border-cyan-400/60 bg-gradient-to-br from-[#121624] via-[#152434] to-[#121624]">
+          <section className={`pixel-panel p-4 sm:p-5 flex flex-col justify-between gap-4 ${
+            podcastLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80'
+              : 'border-cyan-400/60 bg-gradient-to-br from-[#121624] via-[#152434] to-[#121624]'
+          }`}>
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 bg-cyan-950/70 border border-cyan-400/60 flex items-center justify-center text-cyan-300 shrink-0">
-                <Headphones className="w-5 h-5" aria-hidden="true" />
+                {podcastLocked ? (
+                  <Lock className="w-4 h-4 text-slate-300" aria-hidden="true" />
+                ) : (
+                  <Headphones className="w-5 h-5" aria-hidden="true" />
+                )}
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-sm text-white">
                     Nghe Rảnh Tay (Podcast)
                   </span>
-                  <span className="px-2 py-0.5 text-[10px] font-pixel bg-[#121624] border border-cyan-400/60 text-cyan-300">
-                    LEXI-FM
-                  </span>
+                  {podcastLocked ? (
+                    renderLockBadge(podcastLocked)
+                  ) : (
+                    <span className="px-2 py-0.5 text-[10px] font-pixel bg-[#121624] border border-cyan-400/60 text-cyan-300">
+                      LEXI-FM
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-slate-400 mt-0.5">
                   Đài Cassette Pixel tự đọc từ vựng, dừng tự nhớ nghĩa &amp; hỗ trợ màn hình khóa điện thoại.
@@ -1150,10 +1486,16 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
             <button
               type="button"
-              onClick={onOpenAudioPodcast}
-              className="pixel-btn w-full px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 border-cyan-200 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+              onClick={guardAction('podcast', onOpenAudioPodcast)}
+              className={`pixel-btn w-full px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer ${
+                podcastLocked
+                  ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                  : 'bg-cyan-500 hover:bg-cyan-400 border-cyan-200 text-[#121624]'
+              }`}
             >
-              Mở Đài Nghe Rảnh Tay →
+              {podcastLocked
+                ? `🔒 ${podcastLocked.shortConditionVi}`
+                : 'Mở Đài Nghe Rảnh Tay →'}
             </button>
           </section>
         )}

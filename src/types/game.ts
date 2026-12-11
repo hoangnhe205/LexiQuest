@@ -806,6 +806,10 @@ export interface HeroSaveState {
   // Đợt 11: Sát Hạch CEFR & Hào Quang Ngoại Trang
   cefrExamHistory?: CefrExamResult[];
   preferredAuraId?: AuraPreference;
+  // Đợt 12: Tân Trang & Tối Ưu Hệ Thống (Progressive Onboarding có NPC & Lễ Mở Khóa, Đánh Nhanh, Gợi ý Phím Tắt)
+  seenUnlockMilestones?: Array<1 | 2 | 3>;
+  fastBattleMode?: boolean;
+  showHotkeyHints?: boolean;
 }
 
 export interface PvpGhostSnapshot {

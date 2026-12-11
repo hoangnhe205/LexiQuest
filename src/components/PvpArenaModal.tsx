@@ -27,6 +27,7 @@ import type {
 } from '../types/game';
 import {
   getArenaRank,
+  getOrCreateCommunitySyncCode,
   getSavedPlayerName,
   pickArenaQuestions,
   savePlayerName,
@@ -59,32 +60,12 @@ interface PvpArenaModalProps {
   onClose: () => void;
 }
 
-const LOCAL_COMMUNITY_CODE_KEY = 'lexiquest_community_sync_code_v1';
-const SYNC_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const TOTAL_DUEL_ROUNDS = 8;
 const BASE_ROUND_SECONDS = 12;
 const PVP_WIN_GOLD = 90;
 const PVP_WIN_SHARDS = 2;
 
-export function getOrCreateCommunitySyncCode(heroSyncCode?: string | null): string {
-  if (heroSyncCode && heroSyncCode.trim().length >= 3) {
-    return heroSyncCode.trim().toUpperCase();
-  }
-  try {
-    const saved = localStorage.getItem(LOCAL_COMMUNITY_CODE_KEY);
-    if (saved && saved.trim().length >= 6) {
-      return saved.trim().toUpperCase();
-    }
-    let generated = '';
-    for (let i = 0; i < 6; i += 1) {
-      generated += SYNC_ALPHABET[Math.floor(Math.random() * SYNC_ALPHABET.length)];
-    }
-    localStorage.setItem(LOCAL_COMMUNITY_CODE_KEY, generated);
-    return generated;
-  } catch {
-    return 'HERO99';
-  }
-}
+export { getOrCreateCommunitySyncCode };
 
 export function computeHeroCombatPower(hero: HeroSaveState): number {
   const stats = computeHeroStats(hero);

@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
-import { getOrCreateCommunitySyncCode } from './PvpArenaModal';
+import { getOrCreateCommunitySyncCode } from '../utils/community';
 import { getSavedPlayerName, savePlayerName } from '../utils/community';
 import { getHeroClassSpec, normalizeHeroClassId } from '../utils/tacticalBuild';
 import { playClick, playLevelUp } from '../utils/sfx8bit';

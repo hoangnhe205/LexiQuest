@@ -2,52 +2,22 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useEffect, useRef, useState } from 'react';
-import { Download, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
-import { AchievementsModal } from './components/AchievementsModal';
-import { AnalyticsView } from './components/AnalyticsView';
-import { AudioPodcastModal } from './components/AudioPodcastModal';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Download, Lock, Music, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
-import { BossRushModal, type BossRushRunSummary } from './components/BossRushModal';
-import { CampForgeView } from './components/CampForgeView';
-import { CefrExamModal } from './components/CefrExamModal';
-import { ClassSelectModal } from './components/ClassSelectModal';
-import { CloudSaveModal } from './components/CloudSaveModal';
-import { CompanionModal } from './components/CompanionModal';
-import { CustomDungeonModal } from './components/CustomDungeonModal';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
-import { DailyDungeonView } from './components/DailyDungeonView';
-import { DailyQuestsModal } from './components/DailyQuestsModal';
-import { EndingChoiceModal } from './components/EndingChoiceModal';
-import { EndlessTowerModal } from './components/EndlessTowerModal';
-import { GachaAltarModal, type GachaAltarTab } from './components/GachaAltarModal';
-import { GhostArenaModal } from './components/GhostArenaModal';
-import { GlobalRaidModal } from './components/GlobalRaidModal';
-import { GoalTrackModal } from './components/GoalTrackModal';
-import { GuildModal } from './components/GuildModal';
-import {
-  LabyrinthModal,
-  type LabyrinthRunSummary,
-} from './components/LabyrinthModal';
-import { LearningAnalyticsModal } from './components/LearningAnalyticsModal';
-import { LexiconView, type QuickBlitzRequest } from './components/LexiconView';
-import { MemoryLibraryModal } from './components/MemoryLibraryModal';
-import { PvpArenaModal, getOrCreateCommunitySyncCode } from './components/PvpArenaModal';
-import {
-  RealtimeRoomModal,
-  type RealtimeMatchRewardPayload,
-} from './components/RealtimeRoomModal';
-import {
-  StudyGuildModal,
-  type StudyGuildSyncPayload,
-} from './components/StudyGuildModal';
-import {
-  RoleplayTavernModal,
-  type RoleplayCompletionPayload,
-} from './components/RoleplayTavernModal';
-import { TavernModal } from './components/TavernModal';
+import { PixelModalLoader } from './components/PixelModalLoader';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
+import { WorldMapView } from './components/WorldMapView';
+import type { BossRushRunSummary } from './components/BossRushModal';
+import type { GachaAltarTab } from './components/GachaAltarModal';
+import type { LabyrinthRunSummary } from './components/LabyrinthModal';
+import type { QuickBlitzRequest } from './components/LexiconView';
+import type { RealtimeMatchRewardPayload } from './components/RealtimeRoomModal';
+import type { RoleplayCompletionPayload } from './components/RoleplayTavernModal';
+import type { StudyGuildSyncPayload } from './components/StudyGuildModal';
+import type { TowerEventResolution } from './components/TowerEventModal';
 import { createGem, ensureForgeFields } from './utils/forgeSystem';
 import { GEM_META, type GemItem, type GemType } from './types/forge';
 import {
@@ -56,13 +26,109 @@ import {
 } from './hooks/useBattleRewards';
 import { useForgeActions } from './hooks/useForgeActions';
 import { usePwaInstall } from './hooks/usePwaInstall';
-import {
-  TowerEventModal,
-  type TowerEventResolution,
-} from './components/TowerEventModal';
-import { TownHubView } from './components/TownHubView';
-import { WorldBossModal } from './components/WorldBossModal';
-import { WorldMapView } from './components/WorldMapView';
+
+const AchievementsModal = lazy(() =>
+  import('./components/AchievementsModal').then((m) => ({ default: m.AchievementsModal }))
+);
+const AnalyticsView = lazy(() =>
+  import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const AreaUnlockCeremonyModal = lazy(() =>
+  import('./components/AreaUnlockCeremonyModal').then((m) => ({
+    default: m.AreaUnlockCeremonyModal,
+  }))
+);
+const AudioPodcastModal = lazy(() =>
+  import('./components/AudioPodcastModal').then((m) => ({ default: m.AudioPodcastModal }))
+);
+const BossRushModal = lazy(() =>
+  import('./components/BossRushModal').then((m) => ({ default: m.BossRushModal }))
+);
+const CampForgeView = lazy(() =>
+  import('./components/CampForgeView').then((m) => ({ default: m.CampForgeView }))
+);
+const CefrExamModal = lazy(() =>
+  import('./components/CefrExamModal').then((m) => ({ default: m.CefrExamModal }))
+);
+const ClassSelectModal = lazy(() =>
+  import('./components/ClassSelectModal').then((m) => ({ default: m.ClassSelectModal }))
+);
+const CloudSaveModal = lazy(() =>
+  import('./components/CloudSaveModal').then((m) => ({ default: m.CloudSaveModal }))
+);
+const CompanionModal = lazy(() =>
+  import('./components/CompanionModal').then((m) => ({ default: m.CompanionModal }))
+);
+const CustomDungeonModal = lazy(() =>
+  import('./components/CustomDungeonModal').then((m) => ({ default: m.CustomDungeonModal }))
+);
+const DailyDungeonView = lazy(() =>
+  import('./components/DailyDungeonView').then((m) => ({ default: m.DailyDungeonView }))
+);
+const DailyQuestsModal = lazy(() =>
+  import('./components/DailyQuestsModal').then((m) => ({ default: m.DailyQuestsModal }))
+);
+const EndingChoiceModal = lazy(() =>
+  import('./components/EndingChoiceModal').then((m) => ({ default: m.EndingChoiceModal }))
+);
+const EndlessTowerModal = lazy(() =>
+  import('./components/EndlessTowerModal').then((m) => ({ default: m.EndlessTowerModal }))
+);
+const GachaAltarModal = lazy(() =>
+  import('./components/GachaAltarModal').then((m) => ({ default: m.GachaAltarModal }))
+);
+const GhostArenaModal = lazy(() =>
+  import('./components/GhostArenaModal').then((m) => ({ default: m.GhostArenaModal }))
+);
+const GlobalRaidModal = lazy(() =>
+  import('./components/GlobalRaidModal').then((m) => ({ default: m.GlobalRaidModal }))
+);
+const GoalTrackModal = lazy(() =>
+  import('./components/GoalTrackModal').then((m) => ({ default: m.GoalTrackModal }))
+);
+const GuildModal = lazy(() =>
+  import('./components/GuildModal').then((m) => ({ default: m.GuildModal }))
+);
+const LabyrinthModal = lazy(() =>
+  import('./components/LabyrinthModal').then((m) => ({ default: m.LabyrinthModal }))
+);
+const LearningAnalyticsModal = lazy(() =>
+  import('./components/LearningAnalyticsModal').then((m) => ({
+    default: m.LearningAnalyticsModal,
+  }))
+);
+const LexiconView = lazy(() =>
+  import('./components/LexiconView').then((m) => ({ default: m.LexiconView }))
+);
+const MemoryLibraryModal = lazy(() =>
+  import('./components/MemoryLibraryModal').then((m) => ({ default: m.MemoryLibraryModal }))
+);
+const PvpArenaModal = lazy(() =>
+  import('./components/PvpArenaModal').then((m) => ({ default: m.PvpArenaModal }))
+);
+const RealtimeRoomModal = lazy(() =>
+  import('./components/RealtimeRoomModal').then((m) => ({ default: m.RealtimeRoomModal }))
+);
+const RoleplayTavernModal = lazy(() =>
+  import('./components/RoleplayTavernModal').then((m) => ({
+    default: m.RoleplayTavernModal,
+  }))
+);
+const StudyGuildModal = lazy(() =>
+  import('./components/StudyGuildModal').then((m) => ({ default: m.StudyGuildModal }))
+);
+const TavernModal = lazy(() =>
+  import('./components/TavernModal').then((m) => ({ default: m.TavernModal }))
+);
+const TowerEventModal = lazy(() =>
+  import('./components/TowerEventModal').then((m) => ({ default: m.TowerEventModal }))
+);
+const TownHubView = lazy(() =>
+  import('./components/TownHubView').then((m) => ({ default: m.TownHubView }))
+);
+const WorldBossModal = lazy(() =>
+  import('./components/WorldBossModal').then((m) => ({ default: m.WorldBossModal }))
+);
 import {
   getChapterEnterCutsceneId,
   getCutsceneById,
@@ -117,8 +183,18 @@ import {
 } from './utils/goalTrack';
 import {
   buildWorldBossEncounter,
+  getOrCreateCommunitySyncCode,
   getSavedPlayerName,
 } from './utils/community';
+import {
+  getFeatureUnlockMap,
+  getPendingUnlockMilestones,
+  getUnlockMilestoneById,
+  normalizeSeenUnlockMilestones,
+  type FeatureUnlockStatus,
+  type UnlockMilestoneId,
+} from './utils/featureUnlocks';
+import { isTypingTarget } from './utils/battleHotkeys';
 import {
   ACHIEVEMENTS_CATALOG,
   claimAchievementReward,
@@ -436,6 +512,13 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
           .slice(0, CEFR_EXAM_HISTORY_MAX)
       : [],
     preferredAuraId: normalizeAuraPreference(parsed?.preferredAuraId),
+    seenUnlockMilestones: normalizeSeenUnlockMilestones(
+      parsed?.seenUnlockMilestones
+    ),
+    fastBattleMode:
+      typeof parsed?.fastBattleMode === 'boolean' ? parsed.fastBattleMode : false,
+    showHotkeyHints:
+      typeof parsed?.showHotkeyHints === 'boolean' ? parsed.showHotkeyHints : true,
   };
 }
 
@@ -480,6 +563,9 @@ export default function App() {
   }));
   const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
+  const [lockedFeatureToast, setLockedFeatureToast] = useState<string | null>(null);
+  const [replayUnlockMilestoneId, setReplayUnlockMilestoneId] =
+    useState<UnlockMilestoneId | null>(null);
   const [lastBattleGemDrop, setLastBattleGemDrop] = useState<{ labelVi: string } | null>(null);
   const [lastBattleTicketReward, setLastBattleTicketReward] = useState<{
     count: number;
@@ -753,6 +839,134 @@ export default function App() {
     const timer = window.setTimeout(() => setGemDropToast(null), 4000);
     return () => window.clearTimeout(timer);
   }, [gemDropToast]);
+
+  useEffect(() => {
+    if (!lockedFeatureToast) return;
+    const timer = window.setTimeout(() => setLockedFeatureToast(null), 3800);
+    return () => window.clearTimeout(timer);
+  }, [lockedFeatureToast]);
+
+  const handleLockedFeatureClick = (status: FeatureUnlockStatus) => {
+    playClick();
+    setLockedFeatureToast(status.guideMessageVi);
+  };
+
+  const handleAcceptUnlockCeremony = (milestoneId: UnlockMilestoneId, isReplay: boolean) => {
+    if (isReplay) {
+      setReplayUnlockMilestoneId(null);
+      return;
+    }
+    setHero((prev) => ({
+      ...prev,
+      seenUnlockMilestones: normalizeSeenUnlockMilestones([
+        ...(prev.seenUnlockMilestones ?? []),
+        milestoneId,
+      ]),
+    }));
+  };
+
+  const handleToggleFastBattleMode = () => {
+    playClick();
+    setHero((prev) => ({
+      ...prev,
+      fastBattleMode: !prev.fastBattleMode,
+    }));
+  };
+
+  // Phím Escape đóng các modal thông thường (trừ cutscene/chọn kết cục/lễ mở khóa bắt buộc)
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isTypingTarget(e.target)) return;
+      if (activeCutscene || endingChoiceOpen || pendingTowerEvent) return;
+
+      if (replayUnlockMilestoneId !== null) {
+        setReplayUnlockMilestoneId(null);
+      } else if (gachaModalOpen) {
+        setGachaModalOpen(false);
+      } else if (memoryLibraryOpen) {
+        setMemoryLibraryOpen(false);
+      } else if (learningAnalyticsOpen) {
+        setLearningAnalyticsOpen(false);
+      } else if (cefrExamModalOpen) {
+        setCefrExamModalOpen(false);
+      } else if (audioPodcastModalOpen) {
+        setAudioPodcastModalOpen(false);
+      } else if (achievementsModalOpen) {
+        setAchievementsModalOpen(false);
+      } else if (companionModalOpen) {
+        setCompanionModalOpen(false);
+      } else if (guildModalOpen) {
+        setGuildModalOpen(false);
+      } else if (ghostArenaModalOpen) {
+        setGhostArenaModalOpen(false);
+      } else if (studyGuildModalOpen) {
+        setStudyGuildModalOpen(false);
+      } else if (realtimeRoomModalOpen) {
+        setRealtimeRoomModalOpen(false);
+      } else if (pvpArenaModalOpen) {
+        setPvpArenaModalOpen(false);
+      } else if (globalRaidModalOpen) {
+        setGlobalRaidModalOpen(false);
+      } else if (worldBossModalOpen) {
+        setWorldBossModalOpen(false);
+      } else if (roleplayTavernModalOpen) {
+        setRoleplayTavernModalOpen(false);
+      } else if (tavernModalOpen) {
+        setTavernModalOpen(false);
+      } else if (customDungeonModalOpen) {
+        setCustomDungeonModalOpen(false);
+      } else if (towerModalOpen) {
+        setTowerModalOpen(false);
+      } else if (dailyModalOpen) {
+        setDailyModalOpen(false);
+      } else if (labyrinthModalOpen) {
+        setLabyrinthModalOpen(false);
+        setLabyrinthSummary(null);
+      } else if (bossRushModalOpen) {
+        setBossRushModalOpen(false);
+        setBossRushSummary(null);
+      } else if (goalTrackModalOpen) {
+        setGoalTrackModalOpen(false);
+      } else if (cloudModalOpen) {
+        setCloudModalOpen(false);
+      } else if (showClassModal && hero.heroClass) {
+        setShowClassModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [
+    activeCutscene,
+    endingChoiceOpen,
+    pendingTowerEvent,
+    replayUnlockMilestoneId,
+    gachaModalOpen,
+    memoryLibraryOpen,
+    learningAnalyticsOpen,
+    cefrExamModalOpen,
+    audioPodcastModalOpen,
+    achievementsModalOpen,
+    companionModalOpen,
+    guildModalOpen,
+    ghostArenaModalOpen,
+    studyGuildModalOpen,
+    realtimeRoomModalOpen,
+    pvpArenaModalOpen,
+    globalRaidModalOpen,
+    worldBossModalOpen,
+    roleplayTavernModalOpen,
+    tavernModalOpen,
+    customDungeonModalOpen,
+    towerModalOpen,
+    dailyModalOpen,
+    labyrinthModalOpen,
+    bossRushModalOpen,
+    goalTrackModalOpen,
+    cloudModalOpen,
+    showClassModal,
+    hero.heroClass,
+  ]);
 
   // Tự động quét 25 Thành Tựu khi trạng thái người chơi thay đổi
   useEffect(() => {
@@ -1882,6 +2096,21 @@ export default function App() {
   const unlockedAchCount = achievementEval.unlockedIds.length;
   const claimableAchCount = achievementEval.claimableIds.length;
   const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
+  const featureUnlocks = getFeatureUnlockMap(hero);
+  const pendingUnlockMilestones = getPendingUnlockMilestones(hero);
+  const isUnlockCeremonyReplay = replayUnlockMilestoneId !== null;
+  const activeUnlockCeremonyId: UnlockMilestoneId | null =
+    replayUnlockMilestoneId ??
+    ((view === 'MAP' || view === 'TOWN') &&
+    !activeCutsceneDef &&
+    !endingChoiceOpen &&
+    !pendingTowerEvent &&
+    pendingUnlockMilestones.length > 0
+      ? pendingUnlockMilestones[0]
+      : null);
+  const activeUnlockCeremonyDef = activeUnlockCeremonyId
+    ? getUnlockMilestoneById(activeUnlockCeremonyId)
+    : null;
 
   return (
     <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col">
@@ -1990,6 +2219,8 @@ export default function App() {
           playClick();
           void handleInstallPwa();
         }}
+        featureUnlocks={featureUnlocks}
+        onLockedFeatureClick={handleLockedFeatureClick}
       />
 
       <main className="flex-1 pb-16">
@@ -2005,14 +2236,26 @@ export default function App() {
             onStartEncounter={startEncounter}
             onToggleSound={handleToggleSfxMute}
             onNavigateForge={() => {
+              if (!featureUnlocks.forge.unlocked) {
+                handleLockedFeatureClick(featureUnlocks.forge);
+                return;
+              }
               playClick();
               setView('FORGE');
             }}
             onOpenDailyDungeon={() => {
+              if (!featureUnlocks.daily_dungeon.unlocked) {
+                handleLockedFeatureClick(featureUnlocks.daily_dungeon);
+                return;
+              }
               playClick();
               setView('DAILY_DUNGEON');
             }}
             onOpenCustomDungeon={() => {
+              if (!featureUnlocks.custom_dungeon.unlocked) {
+                handleLockedFeatureClick(featureUnlocks.custom_dungeon);
+                return;
+              }
               playClick();
               setCustomDungeonModalOpen(true);
             }}
@@ -2020,109 +2263,118 @@ export default function App() {
         )}
 
         {view === 'DAILY_DUNGEON' && (
-          <DailyDungeonView
-            hero={hero}
-            lastNotice={lastDailyDungeonNotice}
-            onClearNotice={() => setLastDailyDungeonNotice(null)}
-            onStartDailyDungeon={(encounter) => {
-              setLastDailyDungeonNotice(null);
-              startEncounter(encounter);
-            }}
-          />
+          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Hầm Ngục Ngày..." />}>
+            <DailyDungeonView
+              hero={hero}
+              lastNotice={lastDailyDungeonNotice}
+              onClearNotice={() => setLastDailyDungeonNotice(null)}
+              onStartDailyDungeon={(encounter) => {
+                setLastDailyDungeonNotice(null);
+                startEncounter(encounter);
+              }}
+            />
+          </Suspense>
         )}
 
         {view === 'TOWN' && (
-          <TownHubView
-            hero={hero}
-            claimableQuests={claimableDailyCount}
-            claimableAchievements={claimableAchCount}
-            claimableGoalTrackRewards={claimableGoalTrackCount}
-            onOpenWorldBoss={() => {
-              sfx.click(hero.soundEnabled);
-              setGlobalRaidModalOpen(true);
-            }}
-            onOpenGhostArena={() => {
-              sfx.click(hero.soundEnabled);
-              setPvpArenaModalOpen(true);
-            }}
-            onOpenTower={() => {
-              sfx.click(hero.soundEnabled);
-              setTowerModalOpen(true);
-            }}
-            onOpenCustomDungeon={() => {
-              sfx.click(hero.soundEnabled);
-              setCustomDungeonModalOpen(true);
-            }}
-            onOpenTavern={() => {
-              sfx.click(hero.soundEnabled);
-              setTavernModalOpen(true);
-            }}
-            onOpenRoleplayTavern={() => {
-              playClick();
-              setRoleplayTavernModalOpen(true);
-            }}
-            onOpenDailyQuests={() => {
-              sfx.click(hero.soundEnabled);
-              setDailyModalOpen(true);
-            }}
-            onOpenCloudSync={() => {
-              sfx.click(hero.soundEnabled);
-              setCloudModalOpen(true);
-            }}
-            onOpenCompanion={() => {
-              sfx.click(hero.soundEnabled);
-              setCompanionModalOpen(true);
-            }}
-            onOpenAchievements={() => {
-              sfx.click(hero.soundEnabled);
-              setAchievementsModalOpen(true);
-            }}
-            onOpenAudioPodcast={() => {
-              playClick();
-              setAudioPodcastModalOpen(true);
-            }}
-            onOpenGuild={() => {
-              sfx.click(hero.soundEnabled);
-              setStudyGuildModalOpen(true);
-            }}
-            onOpenRealtimeRoom={() => {
-              playClick();
-              setRealtimeRoomModalOpen(true);
-            }}
-            onOpenDailyDungeon={() => {
-              sfx.click(hero.soundEnabled);
-              setView('DAILY_DUNGEON');
-            }}
-            onOpenMemoryLibrary={() => {
-              playClick();
-              setMemoryLibraryOpen(true);
-            }}
-            onOpenGachaAltar={() => {
-              playClick();
-              setGachaModalTab('summon');
-              setGachaModalOpen(true);
-            }}
-            onOpenGoalTrack={() => {
-              playClick();
-              setGoalTrackModalOpen(true);
-            }}
-            onOpenBossRush={() => {
-              playClick();
-              setBossRushSummary(null);
-              setBossRushModalOpen(true);
-            }}
-            onOpenLabyrinth={() => {
-              playClick();
-              setLabyrinthSummary(null);
-              setLabyrinthModalOpen(true);
-            }}
-            onOpenCefrExam={() => {
-              playClick();
-              setCefrExamModalOpen(true);
-            }}
-            onSelectPreferredAura={handleSelectPreferredAura}
-            onSelectHeroClass={handleSelectClass}
-          />
+          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang vào Thị Trấn..." />}>
+            <TownHubView
+              hero={hero}
+              claimableQuests={claimableDailyCount}
+              claimableAchievements={claimableAchCount}
+              claimableGoalTrackRewards={claimableGoalTrackCount}
+              onOpenWorldBoss={() => {
+                sfx.click(hero.soundEnabled);
+                setGlobalRaidModalOpen(true);
+              }}
+              onOpenGhostArena={() => {
+                sfx.click(hero.soundEnabled);
+                setPvpArenaModalOpen(true);
+              }}
+              onOpenTower={() => {
+                sfx.click(hero.soundEnabled);
+                setTowerModalOpen(true);
+              }}
+              onOpenCustomDungeon={() => {
+                sfx.click(hero.soundEnabled);
+                setCustomDungeonModalOpen(true);
+              }}
+              onOpenTavern={() => {
+                sfx.click(hero.soundEnabled);
+                setTavernModalOpen(true);
+              }}
+              onOpenRoleplayTavern={() => {
+                playClick();
+                setRoleplayTavernModalOpen(true);
+              }}
+              onOpenDailyQuests={() => {
+                sfx.click(hero.soundEnabled);
+                setDailyModalOpen(true);
+              }}
+              onOpenCloudSync={() => {
+                sfx.click(hero.soundEnabled);
+                setCloudModalOpen(true);
+              }}
+              onOpenCompanion={() => {
+                sfx.click(hero.soundEnabled);
+                setCompanionModalOpen(true);
+              }}
+              onOpenAchievements={() => {
+                sfx.click(hero.soundEnabled);
+                setAchievementsModalOpen(true);
+              }}
+              onOpenAudioPodcast={() => {
+                playClick();
+                setAudioPodcastModalOpen(true);
+              }}
+              onOpenGuild={() => {
+                sfx.click(hero.soundEnabled);
+                setStudyGuildModalOpen(true);
+              }}
+              onOpenRealtimeRoom={() => {
+                playClick();
+                setRealtimeRoomModalOpen(true);
+              }}
+              onOpenDailyDungeon={() => {
+                sfx.click(hero.soundEnabled);
+                setView('DAILY_DUNGEON');
+              }}
+              onOpenMemoryLibrary={() => {
+                playClick();
+                setMemoryLibraryOpen(true);
+              }}
+              onOpenGachaAltar={() => {
+                playClick();
+                setGachaModalTab('summon');
+                setGachaModalOpen(true);
+              }}
+              onOpenGoalTrack={() => {
+                playClick();
+                setGoalTrackModalOpen(true);
+              }}
+              onOpenBossRush={() => {
+                playClick();
+                setBossRushSummary(null);
+                setBossRushModalOpen(true);
+              }}
+              onOpenLabyrinth={() => {
+                playClick();
+                setLabyrinthSummary(null);
+                setLabyrinthModalOpen(true);
+              }}
+              onOpenCefrExam={() => {
+                playClick();
+                setCefrExamModalOpen(true);
+              }}
+              onSelectPreferredAura={handleSelectPreferredAura}
+              onSelectHeroClass={handleSelectClass}
+              onLockedFeatureClick={handleLockedFeatureClick}
+              onReplayUnlockCeremony={(milestoneId) => {
+                playClick();
+                setReplayUnlockMilestoneId(milestoneId);
+              }}
+            />
+          </Suspense>
         )}
 
         {view === 'BATTLE' && activeEncounter && (
@@ -2276,42 +2528,51 @@ export default function App() {
               setView('MAP');
             }}
             onReplay={() => startEncounter(activeEncounter)}
+            fastBattleMode={Boolean(hero.fastBattleMode)}
+            showHotkeyHints={hero.showHotkeyHints ?? true}
+            onToggleFastBattleMode={handleToggleFastBattleMode}
           />
         )}
 
         {view === 'FORGE' && (
-          <CampForgeView
-            hero={hero}
-            onEquip={handleEquipItem}
-            onUpgrade={handleUpgradeItem}
-            onCraft={handleCraftBlueprint}
-            onUnlockSkill={handleUnlockSkill}
-            onResetSkills={handleResetSkills}
-            onSaveLoadout={handleSaveGearLoadout}
-            onApplyLoadout={handleApplyGearLoadout}
-            onUpdateGearItem={handleUpdateGearItem}
-            onUpdateGems={handleUpdateGems}
-            onSpendForgeResources={handleSpendForgeResources}
-          />
+          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Lò Rèn & Trang Bị..." />}>
+            <CampForgeView
+              hero={hero}
+              onEquip={handleEquipItem}
+              onUpgrade={handleUpgradeItem}
+              onCraft={handleCraftBlueprint}
+              onUnlockSkill={handleUnlockSkill}
+              onResetSkills={handleResetSkills}
+              onSaveLoadout={handleSaveGearLoadout}
+              onApplyLoadout={handleApplyGearLoadout}
+              onUpdateGearItem={handleUpdateGearItem}
+              onUpdateGems={handleUpdateGems}
+              onSpendForgeResources={handleSpendForgeResources}
+            />
+          </Suspense>
         )}
 
         {view === 'LEXICON' && (
-          <LexiconView
-            hero={hero}
-            onHuntShadowMimic={handleHuntShadowMimic}
-            onReviewSrsWord={handleReviewSrsWord}
-            onCompleteBlitz={handleCompleteBlitz}
-            quickBlitzRequest={quickBlitzRequest}
-            onClearQuickBlitz={() => setQuickBlitzRequest(null)}
-          />
+          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Sổ Từ Vựng..." />}>
+            <LexiconView
+              hero={hero}
+              onHuntShadowMimic={handleHuntShadowMimic}
+              onReviewSrsWord={handleReviewSrsWord}
+              onCompleteBlitz={handleCompleteBlitz}
+              quickBlitzRequest={quickBlitzRequest}
+              onClearQuickBlitz={() => setQuickBlitzRequest(null)}
+            />
+          </Suspense>
         )}
 
         {view === 'ANALYTICS' && (
-          <AnalyticsView
-            hero={hero}
-            onHuntShadowMimic={handleHuntShadowMimic}
-            onResetSave={handleResetSave}
-          />
+          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Thống Kê..." />}>
+            <AnalyticsView
+              hero={hero}
+              onHuntShadowMimic={handleHuntShadowMimic}
+              onResetSave={handleResetSave}
+            />
+          </Suspense>
         )}
       </main>
 
@@ -2356,6 +2617,20 @@ export default function App() {
         >
           <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
           <span>{gemDropToast}</span>
+        </div>
+      )}
+
+      {/* Floating Progressive Unlock Guidance Toast */}
+      {lockedFeatureToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] pointer-events-none"
+        >
+          <div className="pixel-panel bg-[#121624]/95 border-2 border-amber-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-amber-100">
+            <Lock className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <span>{lockedFeatureToast}</span>
+          </div>
         </div>
       )}
 
@@ -2407,6 +2682,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => {
+                if (!featureUnlocks.forge.unlocked) {
+                  handleLockedFeatureClick(featureUnlocks.forge);
+                  return;
+                }
                 sfx.click(hero.soundEnabled);
                 setView('FORGE');
               }}
@@ -2418,6 +2697,10 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
+              if (!featureUnlocks.classes.unlocked) {
+                handleLockedFeatureClick(featureUnlocks.classes);
+                return;
+              }
               sfx.click(hero.soundEnabled);
               setShowClassModal(true);
             }}
@@ -2436,355 +2719,372 @@ export default function App() {
         </div>
       )}
 
-      {view === 'MAP' && !activeCutsceneDef && (!hero.heroClass || showClassModal) && (
-        <ClassSelectModal
-          currentClass={hero.heroClass}
-          onSelect={handleSelectClass}
-          onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
-        />
-      )}
+      <Suspense fallback={<PixelModalLoader />}>
+        {view === 'MAP' && !activeCutsceneDef && (!hero.heroClass || showClassModal) && (
+          <ClassSelectModal
+            currentClass={hero.heroClass}
+            onSelect={handleSelectClass}
+            onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
+          />
+        )}
 
-      {cloudModalOpen && (
-        <CloudSaveModal
-          hero={hero}
-          onSyncCodeUpdated={(syncCode, updatedAt) => {
-            setHero((prev) => {
-              const updated: HeroSaveState = {
-                ...prev,
+        {cloudModalOpen && (
+          <CloudSaveModal
+            hero={hero}
+            onSyncCodeUpdated={(syncCode, updatedAt) => {
+              setHero((prev) => {
+                const updated: HeroSaveState = {
+                  ...prev,
+                  cloudSyncCode: syncCode,
+                  cloudLastSyncedAt: updatedAt,
+                };
+                try {
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                } catch {
+                  // ignore quota errors
+                }
+                return updated;
+              });
+            }}
+            onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
+              const normalized = normalizeHeroState({
+                ...rawHeroState,
                 cloudSyncCode: syncCode,
                 cloudLastSyncedAt: updatedAt,
-              };
+              });
               try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
               } catch {
                 // ignore quota errors
               }
-              return updated;
-            });
-          }}
-          onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
-            const normalized = normalizeHeroState({
-              ...rawHeroState,
-              cloudSyncCode: syncCode,
-              cloudLastSyncedAt: updatedAt,
-            });
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-            } catch {
-              // ignore quota errors
+              setHero(normalized);
+              setHasSavedProgress(
+                normalized.clearedNodeIds.length > 0 ||
+                  normalized.xp > 0 ||
+                  normalized.tutorialCompleted
+              );
+              setCloudModalOpen(false);
+            }}
+            onClose={() => setCloudModalOpen(false)}
+          />
+        )}
+
+        {goalTrackModalOpen && (
+          <GoalTrackModal
+            hero={hero}
+            onSelectTrack={handleSelectGoalTrack}
+            onClaimDailyReward={handleClaimGoalTrackDaily}
+            onClaimMilestone={handleClaimGoalTrackMilestone}
+            onClose={() => setGoalTrackModalOpen(false)}
+          />
+        )}
+
+        {bossRushModalOpen && (
+          <BossRushModal
+            hero={hero}
+            summary={bossRushSummary}
+            onStartRun={handleStartBossRush}
+            onClearSummary={() => setBossRushSummary(null)}
+            onClose={() => {
+              setBossRushModalOpen(false);
+              setBossRushSummary(null);
+            }}
+          />
+        )}
+
+        {labyrinthModalOpen && (
+          <LabyrinthModal
+            hero={hero}
+            summary={labyrinthSummary}
+            onStartNewRun={handleStartNewLabyrinthRun}
+            onUpdateRun={handleUpdateLabyrinthRun}
+            onEnterCombatNode={handleEnterLabyrinthCombat}
+            onAbandonRun={handleAbandonLabyrinthRun}
+            onClearSummary={() => setLabyrinthSummary(null)}
+            onClose={() => {
+              setLabyrinthModalOpen(false);
+              setLabyrinthSummary(null);
+            }}
+          />
+        )}
+
+        {dailyModalOpen && (
+          <DailyQuestsModal
+            hero={hero}
+            onClaimQuest={handleClaimDailyQuest}
+            onClose={() => setDailyModalOpen(false)}
+          />
+        )}
+
+        {towerModalOpen && (
+          <EndlessTowerModal
+            hero={hero}
+            onStartFloor={handleStartTowerFloor}
+            onClose={() => setTowerModalOpen(false)}
+          />
+        )}
+
+        {pendingTowerEvent && (
+          <TowerEventModal
+            hero={hero}
+            nextFloor={pendingTowerEvent.nextFloor}
+            currentHp={pendingTowerEvent.carriedHp}
+            maxHp={pendingTowerEvent.maxHp}
+            event={pendingTowerEvent.event}
+            onCompleteEvent={handleCompleteTowerEvent}
+          />
+        )}
+
+        {customDungeonModalOpen && (
+          <CustomDungeonModal
+            clearedStageIds={customClearedIds}
+            hasCompletedStory={hasCompletedMainStory(hero)}
+            unwrittenIslandsCleared={hero.unwrittenIslandsCleared ?? 0}
+            defaultAuthorName={getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`}
+            likedCommunityDungeonIds={hero.likedCommunityDungeonIds ?? []}
+            onLikeCommunityDungeon={(dungeonId) => {
+              setHero((prev) => {
+                const prevLiked = prev.likedCommunityDungeonIds ?? [];
+                if (prevLiked.includes(dungeonId)) return prev;
+                return {
+                  ...prev,
+                  likedCommunityDungeonIds: [...prevLiked, dungeonId],
+                };
+              });
+            }}
+            onStartEncounter={startEncounter}
+            onClose={() => setCustomDungeonModalOpen(false)}
+          />
+        )}
+
+        {tavernModalOpen && (
+          <TavernModal
+            hero={hero}
+            onPurchaseOrReward={handleTavernPurchaseOrReward}
+            onClose={() => setTavernModalOpen(false)}
+          />
+        )}
+
+        {roleplayTavernModalOpen && (
+          <RoleplayTavernModal
+            hero={hero}
+            onCompleteSession={handleCompleteRoleplaySession}
+            onClose={() => setRoleplayTavernModalOpen(false)}
+          />
+        )}
+
+        {worldBossModalOpen && (
+          <WorldBossModal
+            hero={hero}
+            lastRaidNotice={lastWorldBossNotice}
+            onStartWorldBossRaid={handleStartWorldBossRaid}
+            onClose={() => setWorldBossModalOpen(false)}
+          />
+        )}
+
+        {globalRaidModalOpen && (
+          <GlobalRaidModal
+            hero={hero}
+            onRaidDamageSubmitted={(weekKey, damageDealt) => {
+              setHero((prev) => {
+                const prevMap = prev.raidContributedWeeks ?? {};
+                return {
+                  ...prev,
+                  raidContributedWeeks: {
+                    ...prevMap,
+                    [weekKey]: (prevMap[weekKey] ?? 0) + damageDealt,
+                  },
+                };
+              });
+            }}
+            onClaimWeeklyChest={(weekKey) => {
+              setHero((prev) => {
+                const prevClaimed = prev.raidClaimedWeeks ?? [];
+                if (prevClaimed.includes(weekKey)) return prev;
+                return {
+                  ...prev,
+                  summonTickets: (prev.summonTickets ?? 0) + 2,
+                  gold: prev.gold + 250,
+                  runeShards: prev.runeShards + 10,
+                  raidClaimedWeeks: [...prevClaimed, weekKey],
+                };
+              });
+            }}
+            onClose={() => setGlobalRaidModalOpen(false)}
+          />
+        )}
+
+        {pvpArenaModalOpen && (
+          <PvpArenaModal
+            hero={hero}
+            onMatchComplete={({ won, newRating, goldReward, shardsReward }) => {
+              setHero((prev) => ({
+                ...prev,
+                pvpRating: Math.max(800, Math.round(newRating)),
+                pvpWins: (prev.pvpWins ?? 0) + (won ? 1 : 0),
+                gold: prev.gold + goldReward,
+                runeShards: prev.runeShards + shardsReward,
+              }));
+            }}
+            onClose={() => setPvpArenaModalOpen(false)}
+          />
+        )}
+
+        {realtimeRoomModalOpen && (
+          <RealtimeRoomModal
+            hero={hero}
+            onMatchComplete={(payload: RealtimeMatchRewardPayload) => {
+              setHero((prev) => {
+                const sameDate = prev.realtimeRewardDate === payload.dateKey;
+                const prevClaimed = sameDate
+                  ? Math.max(0, prev.realtimeRewardsClaimedToday ?? 0)
+                  : 0;
+                return {
+                  ...prev,
+                  gold: prev.gold + payload.goldReward,
+                  runeShards: prev.runeShards + payload.shardsReward,
+                  realtimeWins: (prev.realtimeWins ?? 0) + (payload.won ? 1 : 0),
+                  realtimeRewardDate: payload.dateKey,
+                  realtimeRewardsClaimedToday:
+                    prevClaimed + (payload.rewardClaimed ? 1 : 0),
+                };
+              });
+            }}
+            onClose={() => setRealtimeRoomModalOpen(false)}
+          />
+        )}
+
+        {studyGuildModalOpen && (
+          <StudyGuildModal
+            hero={hero}
+            onGuildSync={(sync: StudyGuildSyncPayload) => {
+              setHero((prev) => ({
+                ...prev,
+                guildId: sync.guildId,
+                guildName: sync.guildName,
+                guildBuffPercent: sync.guildBuffPercent,
+              }));
+            }}
+            onClose={() => setStudyGuildModalOpen(false)}
+          />
+        )}
+
+        {ghostArenaModalOpen && (
+          <GhostArenaModal
+            hero={hero}
+            initialChallengeCode={incomingChallengeCode}
+            onClearInitialChallenge={() => setIncomingChallengeCode(null)}
+            onArenaReward={handleArenaReward}
+            onClose={() => setGhostArenaModalOpen(false)}
+          />
+        )}
+
+        {guildModalOpen && (
+          <GuildModal
+            hero={hero}
+            initialJoinCode={incomingGuildCode}
+            onGuildChanged={handleGuildChanged}
+            onClaimGuildChest={handleClaimGuildChest}
+            onClearInitialCode={() => setIncomingGuildCode(null)}
+            onClose={() => setGuildModalOpen(false)}
+          />
+        )}
+
+        {companionModalOpen && (
+          <CompanionModal
+            hero={hero}
+            onSelectCompanion={handleSelectCompanion}
+            onClose={() => setCompanionModalOpen(false)}
+          />
+        )}
+
+        {achievementsModalOpen && (
+          <AchievementsModal
+            hero={hero}
+            onClaimAchievement={handleClaimAchievement}
+            onClaimAllAchievements={handleClaimAllAchievements}
+            onToggleBadge={handleToggleBadge}
+            onClose={() => setAchievementsModalOpen(false)}
+          />
+        )}
+
+        {audioPodcastModalOpen && (
+          <AudioPodcastModal
+            hero={hero}
+            onClose={() => setAudioPodcastModalOpen(false)}
+          />
+        )}
+
+        {cefrExamModalOpen && (
+          <CefrExamModal
+            hero={hero}
+            onSaveResult={handleSaveCefrResult}
+            onSelectRecommendedChapter={(chId) => {
+              setSelectedChapter(chId);
+              setView('MAP');
+            }}
+            onClose={() => setCefrExamModalOpen(false)}
+          />
+        )}
+
+        {learningAnalyticsOpen && (
+          <LearningAnalyticsModal
+            hero={hero}
+            onQuickReviewWeakWords={(wordKeys) => {
+              setLearningAnalyticsOpen(false);
+              setQuickBlitzRequest({
+                id: Date.now(),
+                wordKeys,
+                titleVi: `Ôn Nhanh ${wordKeys.length} Từ Hay Sai`,
+              });
+              setView('LEXICON');
+            }}
+            onClose={() => setLearningAnalyticsOpen(false)}
+          />
+        )}
+
+        {memoryLibraryOpen && (
+          <MemoryLibraryModal
+            seenCutscenes={hero.seenCutscenes ?? []}
+            collectedDiaryIds={hero.collectedDiaryIds ?? []}
+            unlockedEndings={hero.unlockedEndings ?? []}
+            onWatchCutscene={handleReplayCutscene}
+            onClose={() => setMemoryLibraryOpen(false)}
+          />
+        )}
+
+        {endingChoiceOpen && (
+          <EndingChoiceModal
+            hero={hero}
+            onSelectEnding={handleSelectEnding}
+          />
+        )}
+
+        {gachaModalOpen && (
+          <GachaAltarModal
+            hero={hero}
+            initialTab={gachaModalTab}
+            onApplyGachaState={(nextState) => setHero(nextState)}
+            onEquipCompanion={handleEquipGachaCompanion}
+            onClose={() => setGachaModalOpen(false)}
+          />
+        )}
+
+        {activeUnlockCeremonyDef && (
+          <AreaUnlockCeremonyModal
+            milestone={activeUnlockCeremonyDef}
+            queuePosition={1}
+            queueTotal={isUnlockCeremonyReplay ? 1 : pendingUnlockMilestones.length}
+            isReplay={isUnlockCeremonyReplay}
+            onAccept={() =>
+              handleAcceptUnlockCeremony(
+                activeUnlockCeremonyDef.id,
+                isUnlockCeremonyReplay
+              )
             }
-            setHero(normalized);
-            setHasSavedProgress(
-              normalized.clearedNodeIds.length > 0 ||
-                normalized.xp > 0 ||
-                normalized.tutorialCompleted
-            );
-            setCloudModalOpen(false);
-          }}
-          onClose={() => setCloudModalOpen(false)}
-        />
-      )}
-
-      {goalTrackModalOpen && (
-        <GoalTrackModal
-          hero={hero}
-          onSelectTrack={handleSelectGoalTrack}
-          onClaimDailyReward={handleClaimGoalTrackDaily}
-          onClaimMilestone={handleClaimGoalTrackMilestone}
-          onClose={() => setGoalTrackModalOpen(false)}
-        />
-      )}
-
-      {bossRushModalOpen && (
-        <BossRushModal
-          hero={hero}
-          summary={bossRushSummary}
-          onStartRun={handleStartBossRush}
-          onClearSummary={() => setBossRushSummary(null)}
-          onClose={() => {
-            setBossRushModalOpen(false);
-            setBossRushSummary(null);
-          }}
-        />
-      )}
-
-      {labyrinthModalOpen && (
-        <LabyrinthModal
-          hero={hero}
-          summary={labyrinthSummary}
-          onStartNewRun={handleStartNewLabyrinthRun}
-          onUpdateRun={handleUpdateLabyrinthRun}
-          onEnterCombatNode={handleEnterLabyrinthCombat}
-          onAbandonRun={handleAbandonLabyrinthRun}
-          onClearSummary={() => setLabyrinthSummary(null)}
-          onClose={() => {
-            setLabyrinthModalOpen(false);
-            setLabyrinthSummary(null);
-          }}
-        />
-      )}
-
-      {dailyModalOpen && (
-        <DailyQuestsModal
-          hero={hero}
-          onClaimQuest={handleClaimDailyQuest}
-          onClose={() => setDailyModalOpen(false)}
-        />
-      )}
-
-      {towerModalOpen && (
-        <EndlessTowerModal
-          hero={hero}
-          onStartFloor={handleStartTowerFloor}
-          onClose={() => setTowerModalOpen(false)}
-        />
-      )}
-
-      {pendingTowerEvent && (
-        <TowerEventModal
-          hero={hero}
-          nextFloor={pendingTowerEvent.nextFloor}
-          currentHp={pendingTowerEvent.carriedHp}
-          maxHp={pendingTowerEvent.maxHp}
-          event={pendingTowerEvent.event}
-          onCompleteEvent={handleCompleteTowerEvent}
-        />
-      )}
-
-      {customDungeonModalOpen && (
-        <CustomDungeonModal
-          clearedStageIds={customClearedIds}
-          hasCompletedStory={hasCompletedMainStory(hero)}
-          unwrittenIslandsCleared={hero.unwrittenIslandsCleared ?? 0}
-          defaultAuthorName={getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`}
-          likedCommunityDungeonIds={hero.likedCommunityDungeonIds ?? []}
-          onLikeCommunityDungeon={(dungeonId) => {
-            setHero((prev) => {
-              const prevLiked = prev.likedCommunityDungeonIds ?? [];
-              if (prevLiked.includes(dungeonId)) return prev;
-              return {
-                ...prev,
-                likedCommunityDungeonIds: [...prevLiked, dungeonId],
-              };
-            });
-          }}
-          onStartEncounter={startEncounter}
-          onClose={() => setCustomDungeonModalOpen(false)}
-        />
-      )}
-
-      {tavernModalOpen && (
-        <TavernModal
-          hero={hero}
-          onPurchaseOrReward={handleTavernPurchaseOrReward}
-          onClose={() => setTavernModalOpen(false)}
-        />
-      )}
-
-      {roleplayTavernModalOpen && (
-        <RoleplayTavernModal
-          hero={hero}
-          onCompleteSession={handleCompleteRoleplaySession}
-          onClose={() => setRoleplayTavernModalOpen(false)}
-        />
-      )}
-
-      {worldBossModalOpen && (
-        <WorldBossModal
-          hero={hero}
-          lastRaidNotice={lastWorldBossNotice}
-          onStartWorldBossRaid={handleStartWorldBossRaid}
-          onClose={() => setWorldBossModalOpen(false)}
-        />
-      )}
-
-      {globalRaidModalOpen && (
-        <GlobalRaidModal
-          hero={hero}
-          onRaidDamageSubmitted={(weekKey, damageDealt) => {
-            setHero((prev) => {
-              const prevMap = prev.raidContributedWeeks ?? {};
-              return {
-                ...prev,
-                raidContributedWeeks: {
-                  ...prevMap,
-                  [weekKey]: (prevMap[weekKey] ?? 0) + damageDealt,
-                },
-              };
-            });
-          }}
-          onClaimWeeklyChest={(weekKey) => {
-            setHero((prev) => {
-              const prevClaimed = prev.raidClaimedWeeks ?? [];
-              if (prevClaimed.includes(weekKey)) return prev;
-              return {
-                ...prev,
-                summonTickets: (prev.summonTickets ?? 0) + 2,
-                gold: prev.gold + 250,
-                runeShards: prev.runeShards + 10,
-                raidClaimedWeeks: [...prevClaimed, weekKey],
-              };
-            });
-          }}
-          onClose={() => setGlobalRaidModalOpen(false)}
-        />
-      )}
-
-      {pvpArenaModalOpen && (
-        <PvpArenaModal
-          hero={hero}
-          onMatchComplete={({ won, newRating, goldReward, shardsReward }) => {
-            setHero((prev) => ({
-              ...prev,
-              pvpRating: Math.max(800, Math.round(newRating)),
-              pvpWins: (prev.pvpWins ?? 0) + (won ? 1 : 0),
-              gold: prev.gold + goldReward,
-              runeShards: prev.runeShards + shardsReward,
-            }));
-          }}
-          onClose={() => setPvpArenaModalOpen(false)}
-        />
-      )}
-
-      {realtimeRoomModalOpen && (
-        <RealtimeRoomModal
-          hero={hero}
-          onMatchComplete={(payload: RealtimeMatchRewardPayload) => {
-            setHero((prev) => {
-              const sameDate = prev.realtimeRewardDate === payload.dateKey;
-              const prevClaimed = sameDate
-                ? Math.max(0, prev.realtimeRewardsClaimedToday ?? 0)
-                : 0;
-              return {
-                ...prev,
-                gold: prev.gold + payload.goldReward,
-                runeShards: prev.runeShards + payload.shardsReward,
-                realtimeWins: (prev.realtimeWins ?? 0) + (payload.won ? 1 : 0),
-                realtimeRewardDate: payload.dateKey,
-                realtimeRewardsClaimedToday:
-                  prevClaimed + (payload.rewardClaimed ? 1 : 0),
-              };
-            });
-          }}
-          onClose={() => setRealtimeRoomModalOpen(false)}
-        />
-      )}
-
-      {studyGuildModalOpen && (
-        <StudyGuildModal
-          hero={hero}
-          onGuildSync={(sync: StudyGuildSyncPayload) => {
-            setHero((prev) => ({
-              ...prev,
-              guildId: sync.guildId,
-              guildName: sync.guildName,
-              guildBuffPercent: sync.guildBuffPercent,
-            }));
-          }}
-          onClose={() => setStudyGuildModalOpen(false)}
-        />
-      )}
-
-      {ghostArenaModalOpen && (
-        <GhostArenaModal
-          hero={hero}
-          initialChallengeCode={incomingChallengeCode}
-          onClearInitialChallenge={() => setIncomingChallengeCode(null)}
-          onArenaReward={handleArenaReward}
-          onClose={() => setGhostArenaModalOpen(false)}
-        />
-      )}
-
-      {guildModalOpen && (
-        <GuildModal
-          hero={hero}
-          initialJoinCode={incomingGuildCode}
-          onGuildChanged={handleGuildChanged}
-          onClaimGuildChest={handleClaimGuildChest}
-          onClearInitialCode={() => setIncomingGuildCode(null)}
-          onClose={() => setGuildModalOpen(false)}
-        />
-      )}
-
-      {companionModalOpen && (
-        <CompanionModal
-          hero={hero}
-          onSelectCompanion={handleSelectCompanion}
-          onClose={() => setCompanionModalOpen(false)}
-        />
-      )}
-
-      {achievementsModalOpen && (
-        <AchievementsModal
-          hero={hero}
-          onClaimAchievement={handleClaimAchievement}
-          onClaimAllAchievements={handleClaimAllAchievements}
-          onToggleBadge={handleToggleBadge}
-          onClose={() => setAchievementsModalOpen(false)}
-        />
-      )}
-
-      {audioPodcastModalOpen && (
-        <AudioPodcastModal
-          hero={hero}
-          onClose={() => setAudioPodcastModalOpen(false)}
-        />
-      )}
-
-      {cefrExamModalOpen && (
-        <CefrExamModal
-          hero={hero}
-          onSaveResult={handleSaveCefrResult}
-          onSelectRecommendedChapter={(chId) => {
-            setSelectedChapter(chId);
-            setView('MAP');
-          }}
-          onClose={() => setCefrExamModalOpen(false)}
-        />
-      )}
-
-      {learningAnalyticsOpen && (
-        <LearningAnalyticsModal
-          hero={hero}
-          onQuickReviewWeakWords={(wordKeys) => {
-            setLearningAnalyticsOpen(false);
-            setQuickBlitzRequest({
-              id: Date.now(),
-              wordKeys,
-              titleVi: `Ôn Nhanh ${wordKeys.length} Từ Hay Sai`,
-            });
-            setView('LEXICON');
-          }}
-          onClose={() => setLearningAnalyticsOpen(false)}
-        />
-      )}
-
-      {memoryLibraryOpen && (
-        <MemoryLibraryModal
-          seenCutscenes={hero.seenCutscenes ?? []}
-          collectedDiaryIds={hero.collectedDiaryIds ?? []}
-          unlockedEndings={hero.unlockedEndings ?? []}
-          onWatchCutscene={handleReplayCutscene}
-          onClose={() => setMemoryLibraryOpen(false)}
-        />
-      )}
-
-      {endingChoiceOpen && (
-        <EndingChoiceModal
-          hero={hero}
-          onSelectEnding={handleSelectEnding}
-        />
-      )}
-
-      {gachaModalOpen && (
-        <GachaAltarModal
-          hero={hero}
-          initialTab={gachaModalTab}
-          onApplyGachaState={(nextState) => setHero(nextState)}
-          onEquipCompanion={handleEquipGachaCompanion}
-          onClose={() => setGachaModalOpen(false)}
-        />
-      )}
+          />
+        )}
+      </Suspense>
 
       {activeCutsceneDef && (
         <CutsceneOverlay

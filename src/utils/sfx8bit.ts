@@ -662,6 +662,105 @@ export function playGemSocket(): void {
   });
 }
 
+/** Lễ mở khóa Mốc 1 (Vòng Trận Cổ Ngữ — Huyền Sư Lyra): arpeggio huyền bí lấp lánh */
+export function playUnlockArcane(): void {
+  runSafeSound((ctx, vol) => {
+    const notes = [440, 554.37, 659.25, 880, 1108.73, 1318.51, 1760];
+    notes.forEach((freq, idx) => {
+      const isLast = idx === notes.length - 1;
+      scheduleTone(ctx, vol, {
+        type: idx % 2 === 0 ? 'triangle' : 'sine',
+        freq,
+        delay: idx * 0.065,
+        duration: isLast ? 0.42 : 0.14,
+        gain: isLast ? 0.26 : 0.19,
+      });
+    });
+    // Arcane low harmonic drone
+    scheduleTone(ctx, vol, {
+      type: 'sine',
+      freq: 220,
+      endFreq: 440,
+      delay: 0.05,
+      duration: 0.52,
+      gain: 0.16,
+    });
+  });
+}
+
+/** Lễ mở khóa Mốc 2 (Cuộn Thư Cổ & Đốm Lửa Ấm — Đạo Sư Aldric): tiếng bung thư + hòa âm ấm áp */
+export function playUnlockEmber(): void {
+  runSafeSound((ctx, vol) => {
+    // Scroll unfurl soft swoosh
+    scheduleNoiseBurst(ctx, vol, {
+      duration: 0.18,
+      delay: 0,
+      gain: 0.13,
+      filterType: 'bandpass',
+      filterFreq: 950,
+    });
+    // Warm rising scholar fanfare (D major / pentatonic warmth)
+    const warmNotes = [293.66, 369.99, 440.0, 587.33, 739.99, 880.0];
+    warmNotes.forEach((freq, idx) => {
+      const isLast = idx === warmNotes.length - 1;
+      scheduleTone(ctx, vol, {
+        type: isLast ? 'triangle' : 'square',
+        freq,
+        delay: 0.08 + idx * 0.075,
+        duration: isLast ? 0.44 : 0.13,
+        gain: isLast ? 0.24 : 0.16,
+      });
+    });
+    // Subtle ember crackle
+    scheduleNoiseBurst(ctx, vol, {
+      duration: 0.06,
+      delay: 0.34,
+      gain: 0.1,
+      filterType: 'highpass',
+      filterFreq: 2800,
+    });
+  });
+}
+
+/** Lễ mở khóa Mốc 3 (Phong Ấn Nứt Vỡ — Tổng Chỉ Huy Valerius): tiếng nứt phá ấn + kèn hiệu hùng tráng */
+export function playUnlockSealShatter(): void {
+  runSafeSound((ctx, vol) => {
+    // Seal crack & shatter burst
+    scheduleNoiseBurst(ctx, vol, {
+      duration: 0.14,
+      delay: 0,
+      gain: 0.26,
+      filterType: 'highpass',
+      filterFreq: 2100,
+    });
+    scheduleTone(ctx, vol, {
+      type: 'sawtooth',
+      freq: 240,
+      endFreq: 72,
+      delay: 0,
+      duration: 0.16,
+      gain: 0.24,
+    });
+    // Crystalline shards + heroic brass-like 8-bit cadence
+    const cadence = [
+      { freq: 523.25, delay: 0.14, duration: 0.11, type: 'square' as OscillatorType },
+      { freq: 659.25, delay: 0.23, duration: 0.11, type: 'square' as OscillatorType },
+      { freq: 783.99, delay: 0.32, duration: 0.13, type: 'square' as OscillatorType },
+      { freq: 1046.5, delay: 0.43, duration: 0.45, type: 'triangle' as OscillatorType },
+      { freq: 1567.98, delay: 0.45, duration: 0.4, type: 'sine' as OscillatorType },
+    ];
+    for (const note of cadence) {
+      scheduleTone(ctx, vol, {
+        type: note.type,
+        freq: note.freq,
+        delay: note.delay,
+        duration: note.duration,
+        gain: 0.24,
+      });
+    }
+  });
+}
+
 export const sfx8bit = {
   isMuted,
   setMuted,
@@ -682,4 +781,7 @@ export const sfx8bit = {
   playLevelUp,
   playForgeSuccess,
   playGemSocket,
+  playUnlockArcane,
+  playUnlockEmber,
+  playUnlockSealShatter,
 };

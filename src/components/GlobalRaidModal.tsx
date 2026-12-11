@@ -45,7 +45,7 @@ import {
   normalizeHeroClassId,
 } from '../utils/tacticalBuild';
 import { MonsterSprite } from './PixelSprites';
-import { getOrCreateCommunitySyncCode } from './PvpArenaModal';
+import { getOrCreateCommunitySyncCode } from '../utils/community';
 
 interface GlobalRaidModalProps {
   hero: HeroSaveState;

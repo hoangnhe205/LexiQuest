@@ -7,7 +7,11 @@ import {
 } from '../data/loreDiaries';
 import type { GemItem } from '../types/forge';
 import type { CutsceneId, HeroSaveState } from '../types/game';
-import { getSavedPlayerName, submitWorldBossDamage } from '../utils/community';
+import {
+  getOrCreateCommunitySyncCode,
+  getSavedPlayerName,
+  submitWorldBossDamage,
+} from '../utils/community';
 import {
   buildLoadoutSnapshot,
   getEffectivePlayerName,
@@ -19,7 +23,6 @@ import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { recordGoalTrackActivity } from '../utils/goalTrack';
 import { recordDailyLearningActivity } from '../utils/learningAnalytics';
 import { contributeGuildXp } from '../utils/social';
-import { getOrCreateCommunitySyncCode } from '../components/PvpArenaModal';
 import { playLevelUp } from '../utils/sfx8bit';
 import { computeHeroStats } from '../utils/stats';
 
