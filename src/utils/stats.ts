@@ -16,6 +16,7 @@ import { getTowerAugmentEffects } from './endlessTower';
 import { getCompanionPassives } from './companionsAndAchievements';
 import { computeForgeBonuses } from './forgeSystem';
 import { computeEncyclopediaBonuses } from './gachaSystem';
+import { getEffectiveEquippedGear } from './guildVaultAndStories';
 import type { ForgeStatBonuses } from '../types/forge';
 import { normalizeGearRarity } from '../types/game';
 export const HERO_CLASSES: Record<LegacyHeroClassId, HeroClassDefinition> = {
@@ -408,11 +409,10 @@ export function computeHeroStats(
     mythic: 0,
   };
 
-  // 1. Trang bị đang mặc
+  // 1. Trang bị đang mặc (kèm trang bị mượn từ Kho Đồ Bang nếu còn hạn)
+  const effectiveGear = getEffectiveEquippedGear(hero);
   for (const slot of slots) {
-    const id = hero.equipped[slot];
-    if (!id) continue;
-    const found = hero.inventory.find((g) => g.id === id) ?? null;
+    const found = effectiveGear[slot];
     equippedItems[slot] = found;
     if (!found) continue;
 

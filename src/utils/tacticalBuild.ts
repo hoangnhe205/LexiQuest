@@ -7,6 +7,7 @@ import type {
   LegacyHeroClassId,
   TacticalHeroClassId,
 } from '../types/game';
+import { getEffectiveEquippedGear } from './guildVaultAndStories';
 
 export type TacticalSetId = 'scholar' | 'clockwork' | 'obsidian' | 'mythic';
 
@@ -386,10 +387,10 @@ export function computeActiveSetBonuses(hero: HeroSaveState): ActiveSetBonusResu
     'relic',
   ];
 
+  const effectiveGear = getEffectiveEquippedGear(hero);
   for (const slot of slots) {
-    const equippedId = hero.equipped[slot];
-    if (!equippedId) continue;
-    const item = hero.inventory.find((g) => g.id === equippedId);
+    const item = effectiveGear[slot];
+    if (!item) continue;
     const setId = resolveItemSetId(item);
     if (setId) {
       counts[setId] += 1;

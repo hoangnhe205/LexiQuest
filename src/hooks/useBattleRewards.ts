@@ -58,6 +58,15 @@ export function applyBattleRewardsToHero(
   const isLabyrinthBattle = payload.encounter.id.startsWith('labyrinth_');
   const isWorldBossBattle = payload.encounter.id.startsWith('world_boss_');
   const isDailyDungeon = payload.encounter.id.startsWith('daily_dungeon_');
+  const isCommunityStoryBattle =
+    payload.encounter.id.startsWith('community_story_');
+  const communityStoryId = isCommunityStoryBattle
+    ? payload.encounter.id.replace('community_story_', '')
+    : null;
+  const communityStoryAlreadyCleared = Boolean(
+    communityStoryId &&
+      (prev.clearedCommunityStoryIds ?? []).includes(communityStoryId)
+  );
   const dailyRunDate =
     payload.encounter.dailyRunDate ??
     (isDailyDungeon ? payload.encounter.id.replace('daily_dungeon_', '') : undefined);
@@ -98,6 +107,7 @@ export function applyBattleRewardsToHero(
     !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
+    !isCommunityStoryBattle &&
     !payload.encounter.isAiGenerated &&
     payload.encounter.kind !== 'shadow_mimic' &&
     !prev.clearedNodeIds.includes(payload.encounter.id)
@@ -258,9 +268,17 @@ export function applyBattleRewardsToHero(
   const floorNum = payload.encounter.stageNumber ?? 1;
 
   const goldEarned =
-    isDailyDungeon && dailyAlreadyRewarded ? 0 : payload.goldGained;
+    isDailyDungeon && dailyAlreadyRewarded
+      ? 0
+      : isCommunityStoryBattle && communityStoryAlreadyCleared
+        ? Math.min(20, payload.goldGained)
+        : payload.goldGained;
   const shardsEarned =
-    isDailyDungeon && dailyAlreadyRewarded ? 0 : payload.shardsGained;
+    isDailyDungeon && dailyAlreadyRewarded
+      ? 0
+      : isCommunityStoryBattle && communityStoryAlreadyCleared
+        ? Math.min(1, payload.shardsGained)
+        : payload.shardsGained;
 
   let nextDailyDungeonState = prev.dailyDungeonState;
   if (isDailyDungeon && payload.victory && dailyRunDate) {
@@ -292,6 +310,7 @@ export function applyBattleRewardsToHero(
     !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
+    !isCommunityStoryBattle &&
     !payload.encounter.isAiGenerated &&
     !prev.clearedNodeIds.includes(payload.encounter.id);
 
@@ -317,6 +336,7 @@ export function applyBattleRewardsToHero(
     !isLabyrinthBattle &&
     !isWorldBossBattle &&
     !isDailyDungeon &&
+    !isCommunityStoryBattle &&
     !isCustomAiDungeon &&
     payload.encounter.kind !== 'shadow_mimic';
 
@@ -392,6 +412,12 @@ export function applyBattleRewardsToHero(
     collectedDiaryIds: nextCollectedDiaryIds,
     seenCutscenes: nextSeenCutscenes,
     unwrittenIslandsCleared: nextUnwrittenIslandsCleared,
+    clearedCommunityStoryIds:
+      payload.victory &&
+      communityStoryId &&
+      !(prev.clearedCommunityStoryIds ?? []).includes(communityStoryId)
+        ? [...(prev.clearedCommunityStoryIds ?? []), communityStoryId]
+        : prev.clearedCommunityStoryIds ?? [],
     towerBestFloor:
       payload.victory && isTowerBattle
         ? Math.max(prev.towerBestFloor ?? 0, floorNum)
@@ -610,6 +636,7 @@ export function useBattleRewards({
       !isLabyrinthBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
+      !payload.encounter.id.startsWith('community_story_') &&
       !payload.encounter.isAiGenerated &&
       !hero.clearedNodeIds.includes(payload.encounter.id);
     const isDailyDungeonFirstClearToday =
@@ -630,6 +657,7 @@ export function useBattleRewards({
       !isLabyrinthBattle &&
       !payload.encounter.id.startsWith('world_boss_') &&
       !isDailyDungeon &&
+      !payload.encounter.id.startsWith('community_story_') &&
       !isCustomAiDungeon &&
       payload.encounter.kind !== 'shadow_mimic';
 

@@ -21,6 +21,7 @@ export type FeatureId =
   | 'shadowing_coach'
   | 'scroll_debugger'
   | 'lexi_pass'
+  | 'community_stories'
   // Mốc 3 (clearedStagesCount >= 36 hoặc qua Boss Ch.1 hoặc hero.level >= 8) — Thành Quách Viễn Chinh
   | 'daily_dungeon'
   | 'tower'
@@ -228,6 +229,14 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     guideMessageVi:
       'Vượt 8 ải Chiến dịch để mở khóa Mùa Giải Học Tập (Seasonal LexiPass 30 Bậc) cùng Đạo Sư Aldric.',
   },
+  community_stories: {
+    milestone: 2,
+    labelVi: 'Cốt Truyện Cộng Đồng',
+    shortDescVi: 'Chơi nhiệm vụ Cutscene + Boss do cộng đồng sáng tác hoặc tự viết cốt truyện song ngữ.',
+    requiredLabel: 'Qua Ải 8',
+    guideMessageVi:
+      'Vượt 8 ải Chiến dịch để mở khóa Cốt Truyện Cộng Đồng tại Quảng Trường Học Giả.',
+  },
 
   // Mốc 3 (>= 36 ải hoặc qua Boss Ch.1 hoặc Level >= 8) — Thành Quách Viễn Chinh
   daily_dungeon: {
@@ -320,6 +329,7 @@ const M2_FEATURES: FeatureId[] = [
   'shadowing_coach',
   'scroll_debugger',
   'lexi_pass',
+  'community_stories',
 ];
 const M3_FEATURES: FeatureId[] = [
   'daily_dungeon',

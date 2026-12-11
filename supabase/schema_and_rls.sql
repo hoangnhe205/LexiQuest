@@ -156,6 +156,54 @@ CREATE INDEX IF NOT EXISTS idx_pvp_ghosts_rating ON public.pvp_ghosts (rating DE
 CREATE INDEX IF NOT EXISTS idx_community_dungeons_likes ON public.community_dungeons (likes_count DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_community_dungeons_recent ON public.community_dungeons (created_at DESC);
 
+-- 11. Bảng Kho Đồ Bang Hội (Guild Vault - Đợt 15)
+CREATE TABLE IF NOT EXISTS public.guild_vault_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  guild_id UUID NOT NULL REFERENCES public.study_guilds(id) ON DELETE CASCADE,
+  donor_code TEXT NOT NULL,
+  donor_name TEXT NOT NULL,
+  item_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  rarity TEXT NOT NULL CHECK (rarity IN ('basic', 'intermediate', 'advanced', 'epic')),
+  borrower_code TEXT NULL,
+  borrower_name TEXT NULL,
+  borrowed_until TIMESTAMPTZ NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 12. Bảng Đột Kích Boss Riêng Của Bang (Guild Raid Bosses - Đợt 15)
+CREATE TABLE IF NOT EXISTS public.guild_raid_bosses (
+  guild_id UUID NOT NULL REFERENCES public.study_guilds(id) ON DELETE CASCADE,
+  week_key TEXT NOT NULL,
+  boss_name TEXT NOT NULL,
+  max_hp INT NOT NULL DEFAULT 80000 CHECK (max_hp > 0),
+  current_hp INT NOT NULL DEFAULT 80000 CHECK (current_hp >= 0),
+  contributors JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (guild_id, week_key)
+);
+
+-- 13. Bảng Cốt Truyện Cộng Đồng (Community Stories - Đợt 15)
+CREATE TABLE IF NOT EXISTS public.community_stories (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_code TEXT NOT NULL,
+  author_name TEXT NOT NULL,
+  title_vi TEXT NOT NULL CHECK (char_length(title_vi) BETWEEN 4 AND 60),
+  cefr_level TEXT NOT NULL CHECK (cefr_level IN ('A1-A2', 'A2-B1', 'B1-B2')),
+  frames JSONB NOT NULL DEFAULT '[]'::jsonb,
+  boss_name TEXT NOT NULL,
+  questions JSONB NOT NULL DEFAULT '[]'::jsonb,
+  likes_count INT NOT NULL DEFAULT 0 CHECK (likes_count >= 0),
+  plays_count INT NOT NULL DEFAULT 0 CHECK (plays_count >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_guild_vault_items_guild ON public.guild_vault_items (guild_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_guild_vault_items_borrower ON public.guild_vault_items (guild_id, borrower_code, borrowed_until);
+CREATE INDEX IF NOT EXISTS idx_guild_raid_bosses_week ON public.guild_raid_bosses (guild_id, week_key);
+CREATE INDEX IF NOT EXISTS idx_community_stories_likes ON public.community_stories (likes_count DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_community_stories_recent ON public.community_stories (created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_community_stories_cefr ON public.community_stories (cefr_level, likes_count DESC);
+
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================================================

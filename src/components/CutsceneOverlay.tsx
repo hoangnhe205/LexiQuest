@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, FastForward, Sparkles } from 'lucide-react';
-import type { CutsceneDefinition, CutsceneSpeakerRole } from '../data/cutscenes';
+import type {
+  CutsceneDefinition,
+  CutsceneFrame,
+  CutsceneSpeakerRole,
+} from '../data/cutscenes';
+import { ARTWORK } from '../data/gameData';
 import {
   playClick,
   playDamage,
@@ -10,7 +15,11 @@ import {
 import { MonsterSprite, PixelImage } from './PixelSprites';
 
 interface CutsceneOverlayProps {
-  cutscene: CutsceneDefinition;
+  cutscene?: CutsceneDefinition;
+  customFrames?: CutsceneFrame[];
+  customTitleVi?: string;
+  customChapterLabel?: string;
+  customBackdropUrl?: string;
   onComplete: () => void;
 }
 
@@ -49,6 +58,10 @@ const ROLE_STYLES: Record<
 
 export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   cutscene,
+  customFrames,
+  customTitleVi,
+  customChapterLabel,
+  customBackdropUrl,
   onComplete,
 }) => {
   const [frameIndex, setFrameIndex] = useState(0);
@@ -57,12 +70,27 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   const [flashActive, setFlashActive] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
-  const frames = cutscene.frames;
+  const frames =
+    customFrames && customFrames.length > 0
+      ? customFrames
+      : cutscene?.frames ?? [];
+  const effectiveTitleVi =
+    customTitleVi ?? cutscene?.titleVi ?? 'Cốt Truyện Cộng Đồng';
+  const effectiveChapterLabel =
+    customChapterLabel ?? cutscene?.chapterLabel ?? 'Cốt Truyện Tự Sáng Tác';
+  const effectiveBackdropUrl =
+    customBackdropUrl ?? cutscene?.backdropUrl ?? ARTWORK.meadowBackdrop;
+  const effectiveSceneId = cutscene?.id ?? `custom_${effectiveTitleVi}`;
+
   const currentFrame = frames[Math.min(frameIndex, Math.max(0, frames.length - 1))];
-  const fullText = currentFrame?.textVi ?? '';
-  const isTyping = visibleChars < fullText.length;
+  const fullTextEn = currentFrame?.textEn?.trim() ?? '';
+  const fullTextVi = currentFrame?.textVi ?? '';
+  const combinedLength = fullTextEn.length + fullTextVi.length;
+  const isTyping = visibleChars < combinedLength;
   const isLastFrame = frameIndex >= frames.length - 1;
-  const showCredits = Boolean(cutscene.isEnding && (currentFrame?.isCredits || isLastFrame));
+  const showCredits = Boolean(
+    cutscene?.isEnding && (currentFrame?.isCredits || isLastFrame)
+  );
 
   // Reset khi đổi sang cảnh phim khác
   useEffect(() => {
@@ -71,7 +99,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     setShakeActive(false);
     setFlashActive(false);
     setBackdropFailed(false);
-  }, [cutscene.id, cutscene.backdropUrl]);
+  }, [effectiveSceneId, effectiveBackdropUrl]);
 
   // Kích hoạt hiệu ứng shake / flash ngắn hạn mỗi khi chuyển frame (tự tắt, không bao giờ kẹt trắng)
   useEffect(() => {
@@ -98,11 +126,12 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     return undefined;
   }, [frameIndex, currentFrame]);
 
-  // Hiệu ứng Typewriter từng ký tự kèm tiếng bíp 8-bit nhẹ
+  // Hiệu ứng Typewriter từng ký tự kèm tiếng bíp 8-bit nhẹ (hỗ trợ cả thoại song ngữ EN + VI)
   useEffect(() => {
-    if (!currentFrame || visibleChars >= fullText.length) return;
+    if (!currentFrame || visibleChars >= combinedLength) return;
 
-    const nextChar = fullText[visibleChars];
+    const combinedText = fullTextEn + fullTextVi;
+    const nextChar = combinedText[visibleChars];
     const delay =
       nextChar === '.' || nextChar === '!' || nextChar === '?' || nextChar === '…'
         ? 90
@@ -119,7 +148,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     }, delay);
 
     return () => window.clearTimeout(timer);
-  }, [visibleChars, fullText, currentFrame]);
+  }, [visibleChars, combinedLength, fullTextEn, fullTextVi, currentFrame]);
 
   const handleAdvance = useCallback(() => {
     if (!currentFrame) {
@@ -128,7 +157,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     }
 
     if (isTyping) {
-      setVisibleChars(fullText.length);
+      setVisibleChars(combinedLength);
       return;
     }
 
@@ -140,7 +169,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
 
     setFrameIndex((prev) => prev + 1);
     setVisibleChars(1);
-  }, [currentFrame, fullText.length, isLastFrame, isTyping, onComplete]);
+  }, [currentFrame, combinedLength, isLastFrame, isTyping, onComplete]);
 
   const handleSkip = useCallback(
     (e: React.MouseEvent) => {
@@ -166,7 +195,15 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
   if (!currentFrame) return null;
 
   const roleStyle = ROLE_STYLES[currentFrame.speakerRole];
-  const displayedText = fullText.slice(0, Math.min(visibleChars, fullText.length));
+  const displayedTextEn = fullTextEn
+    ? fullTextEn.slice(0, Math.min(visibleChars, fullTextEn.length))
+    : '';
+  const viVisibleCount = Math.max(0, visibleChars - fullTextEn.length);
+  const displayedTextVi = fullTextVi.slice(
+    0,
+    Math.min(viVisibleCount, fullTextVi.length)
+  );
+  const isTypingEn = fullTextEn.length > 0 && visibleChars < fullTextEn.length;
   const hasCharacterVisual = Boolean(
     !showCredits && (currentFrame.portraitUrl || currentFrame.portraitSprite)
   );
@@ -175,7 +212,7 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Cảnh phim: ${cutscene.titleVi}`}
+      aria-label={`Cảnh phim: ${effectiveTitleVi}`}
       onClick={handleAdvance}
       className={`fixed inset-0 z-50 h-screen w-screen bg-[#0b0e17] flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
         shakeActive ? 'animate-screen-shake-heavy' : ''
@@ -189,10 +226,10 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
           </span>
           <div className="min-w-0">
             <div className="text-[10px] sm:text-xs font-mono-num uppercase tracking-wider text-slate-400 truncate">
-              {cutscene.chapterLabel}
+              {effectiveChapterLabel}
             </div>
             <h2 className="font-pixel text-xs sm:text-sm text-white truncate">
-              {cutscene.titleVi}
+              {effectiveTitleVi}
             </h2>
           </div>
         </div>
@@ -211,11 +248,11 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
       <div className="flex-1 relative min-h-0 flex flex-col justify-end overflow-hidden bg-gradient-to-b from-[#121624] via-[#1c2236] to-[#0b0e17]">
         {/* z-0: Fallback gradient + Moving Backdrop Image */}
         <div className="absolute inset-0 z-0 overflow-hidden bg-gradient-to-b from-[#121624] via-[#1c2236] to-[#0b0e17]">
-          {!backdropFailed && cutscene.backdropUrl && (
+          {!backdropFailed && effectiveBackdropUrl && (
             <img
-              key={cutscene.backdropUrl}
-              src={cutscene.backdropUrl}
-              alt={cutscene.titleVi}
+              key={effectiveBackdropUrl}
+              src={effectiveBackdropUrl}
+              alt={effectiveTitleVi}
               referrerPolicy="no-referrer"
               onError={() => setBackdropFailed(true)}
               className="pixel-art w-full h-full object-cover animate-cutscene-ken-burns"
@@ -239,13 +276,13 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-amber-500/15 border border-amber-400/60 text-amber-300 font-pixel text-[11px] sm:text-xs">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
-                    {cutscene.endingBadgeVi ?? 'LEXIQUEST — BẢN GIAO ƯỚC CÂM LẶNG'}
+                    {cutscene?.endingBadgeVi ?? 'LEXIQUEST — BẢN GIAO ƯỚC CÂM LẶNG'}
                   </span>
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                 </div>
 
                 <h3 className="font-pixel text-base sm:text-xl text-white">
-                  {cutscene.endingHeadingVi ?? cutscene.titleVi.toUpperCase()}
+                  {cutscene?.endingHeadingVi ?? effectiveTitleVi.toUpperCase()}
                 </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
@@ -379,16 +416,31 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
               </div>
 
               {/* Typewriter Text Area */}
-              <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[5.5rem] sm:min-h-[6rem] space-y-3">
-                <p className="text-sm sm:text-base text-slate-100 leading-relaxed tracking-wide">
-                  {displayedText}
-                  {isTyping && (
-                    <span
-                      aria-hidden="true"
-                      className="inline-block w-2 h-4 ml-1 align-middle bg-amber-400 animate-cutscene-cursor"
-                    />
+              <div className="flex-1 min-w-0 flex flex-col justify-between min-h-[5.5rem] sm:min-h-[6rem] space-y-2.5">
+                <div className="space-y-1.5">
+                  {fullTextEn && (
+                    <p className="text-sm sm:text-base text-sky-200 italic leading-relaxed tracking-wide">
+                      &ldquo;{displayedTextEn}&rdquo;
+                      {isTypingEn && (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-2 h-4 ml-1 align-middle bg-sky-300 animate-cutscene-cursor"
+                        />
+                      )}
+                    </p>
                   )}
-                </p>
+                  {(displayedTextVi || !fullTextEn) && (
+                    <p className="text-sm sm:text-base text-slate-100 leading-relaxed tracking-wide">
+                      {displayedTextVi}
+                      {isTyping && !isTypingEn && (
+                        <span
+                          aria-hidden="true"
+                          className="inline-block w-2 h-4 ml-1 align-middle bg-amber-400 animate-cutscene-cursor"
+                        />
+                      )}
+                    </p>
+                  )}
+                </div>
 
                 <div className="flex items-center justify-end gap-2 font-pixel text-[10px] sm:text-xs text-amber-300/90">
                   {isTyping ? (

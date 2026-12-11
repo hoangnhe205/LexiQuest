@@ -61,6 +61,11 @@ const CloudSaveModal = lazy(() =>
 const CompanionModal = lazy(() =>
   import('./components/CompanionModal').then((m) => ({ default: m.CompanionModal }))
 );
+const CommunityStoryModal = lazy(() =>
+  import('./components/CommunityStoryModal').then((m) => ({
+    default: m.CommunityStoryModal,
+  }))
+);
 const CustomDungeonModal = lazy(() =>
   import('./components/CustomDungeonModal').then((m) => ({ default: m.CustomDungeonModal }))
 );
@@ -159,6 +164,7 @@ import {
   getCutsceneById,
   getPostBossCutsceneId,
   getPreBossCutsceneId,
+  type CutsceneDefinition,
 } from './data/cutscenes';
 import { ENCOUNTERS, INITIAL_HERO_STATE, TUTORIAL_ENCOUNTER } from './data/gameData';
 import { ENDING_CHOICES, hasCompletedMainStory } from './data/loreDiaries';
@@ -170,6 +176,7 @@ import {
   type BossRushAugmentId,
   type CefrExamResult,
   type ChapterId,
+  type CommunityStoryRecord,
   type CompanionId,
   type CutsceneId,
   type EncounterNode,
@@ -261,6 +268,11 @@ import {
   grantBattleArcaneDew,
   normalizeScholarEstateState,
 } from './utils/scholarEstate';
+import {
+  buildCommunityStoryCutscene,
+  buildCommunityStoryEncounter,
+  GUILD_RAID_CHEST_REWARD,
+} from './utils/guildVaultAndStories';
 import { contributeGuildXp, type GuildChestTier } from './utils/social';
 import {
   isMuted as isSfxMuted,
@@ -660,6 +672,61 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     unlockedAvatarFrames: normalizedUnlockedAvatarFrames,
     equippedAvatarFrame: normalizedEquippedAvatarFrame,
     scholarEstate: normalizeScholarEstateState(parsed?.scholarEstate),
+    borrowedGuildItem:
+      parsed?.borrowedGuildItem &&
+      typeof parsed.borrowedGuildItem === 'object' &&
+      typeof parsed.borrowedGuildItem.vaultItemId === 'string' &&
+      typeof parsed.borrowedGuildItem.guildId === 'string' &&
+      typeof parsed.borrowedGuildItem.expiresAt === 'number' &&
+      Number.isFinite(parsed.borrowedGuildItem.expiresAt) &&
+      parsed.borrowedGuildItem.item &&
+      typeof parsed.borrowedGuildItem.item === 'object'
+        ? {
+            vaultItemId: parsed.borrowedGuildItem.vaultItemId,
+            guildId: parsed.borrowedGuildItem.guildId,
+            expiresAt: parsed.borrowedGuildItem.expiresAt,
+            item: ensureForgeFields({
+              ...parsed.borrowedGuildItem.item,
+              rarity: normalizeGearRarity(parsed.borrowedGuildItem.item.rarity),
+            }),
+          }
+        : null,
+    guildRaidAttackDate:
+      typeof parsed?.guildRaidAttackDate === 'string'
+        ? parsed.guildRaidAttackDate
+        : null,
+    guildRaidAttacksToday:
+      typeof parsed?.guildRaidAttacksToday === 'number' &&
+      Number.isFinite(parsed.guildRaidAttacksToday)
+        ? Math.max(0, Math.min(10, Math.floor(parsed.guildRaidAttacksToday)))
+        : 0,
+    guildRaidClaimedWeeks: Array.isArray(parsed?.guildRaidClaimedWeeks)
+      ? Array.from(
+          new Set(
+            parsed.guildRaidClaimedWeeks.filter(
+              (w): w is string => typeof w === 'string' && w.trim().length > 0
+            )
+          )
+        )
+      : [],
+    clearedCommunityStoryIds: Array.isArray(parsed?.clearedCommunityStoryIds)
+      ? Array.from(
+          new Set(
+            parsed.clearedCommunityStoryIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0
+            )
+          )
+        )
+      : [],
+    likedCommunityStoryIds: Array.isArray(parsed?.likedCommunityStoryIds)
+      ? Array.from(
+          new Set(
+            parsed.likedCommunityStoryIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0
+            )
+          )
+        )
+      : [],
   };
 }
 
@@ -761,6 +828,11 @@ export default function App() {
   const [guildModalOpen, setGuildModalOpen] = useState(false);
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
+  const [communityStoryModalOpen, setCommunityStoryModalOpen] = useState(false);
+  const [activeCustomCutscene, setActiveCustomCutscene] = useState<{
+    cutscene: CutsceneDefinition;
+    onAfterClose?: () => void;
+  } | null>(null);
   const [gachaModalOpen, setGachaModalOpen] = useState(false);
   const [gachaModalTab, setGachaModalTab] = useState<GachaAltarTab>('summon');
   const [goalTrackModalOpen, setGoalTrackModalOpen] = useState(false);
@@ -1110,10 +1182,12 @@ export default function App() {
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (isTypingTarget(e.target)) return;
-      if (activeCutscene || endingChoiceOpen || pendingTowerEvent) return;
+      if (activeCutscene || activeCustomCutscene || endingChoiceOpen || pendingTowerEvent) return;
 
       if (replayUnlockMilestoneId !== null) {
         setReplayUnlockMilestoneId(null);
+      } else if (communityStoryModalOpen) {
+        setCommunityStoryModalOpen(false);
       } else if (lexiPassModalOpen) {
         setLexiPassModalOpen(false);
       } else if (scholarEstateModalOpen) {
@@ -1174,9 +1248,11 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleEsc);
   }, [
     activeCutscene,
+    activeCustomCutscene,
     endingChoiceOpen,
     pendingTowerEvent,
     replayUnlockMilestoneId,
+    communityStoryModalOpen,
     lexiPassModalOpen,
     scholarEstateModalOpen,
     gachaModalOpen,
@@ -2122,6 +2198,25 @@ export default function App() {
     setActiveCutscene({ id });
   };
 
+  const handleCloseCustomCutscene = () => {
+    const after = activeCustomCutscene?.onAfterClose;
+    setActiveCustomCutscene(null);
+    after?.();
+  };
+
+  const handlePlayCommunityStory = (story: CommunityStoryRecord) => {
+    const alreadyCleared = (hero.clearedCommunityStoryIds ?? []).includes(
+      story.id
+    );
+    const customCutscene = buildCommunityStoryCutscene(story);
+    const storyEncounter = buildCommunityStoryEncounter(story, alreadyCleared);
+    setCommunityStoryModalOpen(false);
+    setActiveCustomCutscene({
+      cutscene: customCutscene,
+      onAfterClose: () => launchEncounterDirectly(storyEncounter),
+    });
+  };
+
   // Tự động phát cảnh mở đầu chương trên World Map khi mới vào hoặc vừa mở khóa chương mới
   useEffect(() => {
     if (view !== 'MAP' || activeCutscene) return;
@@ -2537,6 +2632,13 @@ export default function App() {
           setScholarEstateModalOpen(true);
         }}
         scholarEstateAlerts={scholarEstateAlerts}
+        onOpenCommunityStories={() => {
+          playClick();
+          setCommunityStoryModalOpen(true);
+        }}
+        clearedCommunityStoriesCount={
+          new Set(hero.clearedCommunityStoryIds ?? []).size
+        }
         onOpenCloudSync={() => {
           playClick();
           setCloudModalOpen(true);
@@ -2707,6 +2809,10 @@ export default function App() {
               onOpenMemoryLibrary={() => {
                 playClick();
                 setMemoryLibraryOpen(true);
+              }}
+              onOpenCommunityStories={() => {
+                playClick();
+                setCommunityStoryModalOpen(true);
               }}
               onOpenGachaAltar={() => {
                 playClick();
@@ -2885,6 +2991,11 @@ export default function App() {
               }
               if (activeEncounter.id.startsWith('daily_dungeon_')) {
                 setView('DAILY_DUNGEON');
+                return;
+              }
+              if (activeEncounter.id.startsWith('community_story_')) {
+                setView('TOWN');
+                setCommunityStoryModalOpen(true);
                 return;
               }
               if (activeEncounter.id.startsWith('world_boss_')) {
@@ -3345,6 +3456,53 @@ export default function App() {
                 guildBuffPercent: sync.guildBuffPercent,
               }));
             }}
+            onDonateGuildItem={(itemId) => {
+              setHero((prev) => ({
+                ...prev,
+                inventory: prev.inventory.filter((g) => g.id !== itemId),
+              }));
+            }}
+            onBorrowGuildItem={(borrowed) => {
+              setHero((prev) => ({
+                ...prev,
+                borrowedGuildItem: borrowed,
+              }));
+            }}
+            onReturnGuildItem={() => {
+              setHero((prev) => ({
+                ...prev,
+                borrowedGuildItem: null,
+              }));
+            }}
+            onGuildRaidAttackSubmitted={(attackDate) => {
+              setHero((prev) => {
+                const sameDay = prev.guildRaidAttackDate === attackDate;
+                const prevUsed = sameDay
+                  ? Math.max(0, prev.guildRaidAttacksToday ?? 0)
+                  : 0;
+                const updated: HeroSaveState = {
+                  ...prev,
+                  guildRaidAttackDate: attackDate,
+                  guildRaidAttacksToday: prevUsed + 1,
+                };
+                return recordLexiPassProgress(updated, 'raid_or_daily', 1);
+              });
+            }}
+            onClaimGuildRaidChest={(weekKey) => {
+              setHero((prev) => {
+                const prevClaimed = prev.guildRaidClaimedWeeks ?? [];
+                if (prevClaimed.includes(weekKey)) return prev;
+                return {
+                  ...prev,
+                  gold: prev.gold + GUILD_RAID_CHEST_REWARD.gold,
+                  runeShards: prev.runeShards + GUILD_RAID_CHEST_REWARD.runeShards,
+                  summonTickets:
+                    (prev.summonTickets ?? 0) +
+                    GUILD_RAID_CHEST_REWARD.summonTickets,
+                  guildRaidClaimedWeeks: [...prevClaimed, weekKey],
+                };
+              });
+            }}
             onClose={() => setStudyGuildModalOpen(false)}
           />
         )}
@@ -3472,8 +3630,37 @@ export default function App() {
             seenCutscenes={hero.seenCutscenes ?? []}
             collectedDiaryIds={hero.collectedDiaryIds ?? []}
             unlockedEndings={hero.unlockedEndings ?? []}
+            clearedCommunityStoriesCount={
+              new Set(hero.clearedCommunityStoryIds ?? []).size
+            }
             onWatchCutscene={handleReplayCutscene}
+            onOpenCommunityStories={() => {
+              if (!featureUnlocks.community_stories.unlocked) {
+                handleLockedFeatureClick(featureUnlocks.community_stories);
+                return;
+              }
+              setMemoryLibraryOpen(false);
+              setCommunityStoryModalOpen(true);
+            }}
             onClose={() => setMemoryLibraryOpen(false)}
+          />
+        )}
+
+        {communityStoryModalOpen && (
+          <CommunityStoryModal
+            hero={hero}
+            onPlayStory={handlePlayCommunityStory}
+            onLikeStory={(storyId) => {
+              setHero((prev) => {
+                const prevLiked = prev.likedCommunityStoryIds ?? [];
+                if (prevLiked.includes(storyId)) return prev;
+                return {
+                  ...prev,
+                  likedCommunityStoryIds: [...prevLiked, storyId],
+                };
+              });
+            }}
+            onClose={() => setCommunityStoryModalOpen(false)}
           />
         )}
 
@@ -3515,6 +3702,15 @@ export default function App() {
           key={activeCutsceneDef.id}
           cutscene={activeCutsceneDef}
           onComplete={handleCloseCutscene}
+        />
+      )}
+
+      {activeCustomCutscene && (
+        <CutsceneOverlay
+          key={`custom-${activeCustomCutscene.cutscene.titleVi}`}
+          cutscene={activeCustomCutscene.cutscene}
+          customFrames={activeCustomCutscene.cutscene.frames}
+          onComplete={handleCloseCustomCutscene}
         />
       )}
     </div>

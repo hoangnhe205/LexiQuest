@@ -13,6 +13,7 @@ import {
   Compass,
   Crown,
   Download,
+  Film,
   Flame,
   Globe2,
   GraduationCap,
@@ -79,6 +80,8 @@ interface TopBarProps {
   lexiPassAlerts?: number;
   onOpenScholarEstate?: () => void;
   scholarEstateAlerts?: number;
+  onOpenCommunityStories?: () => void;
+  clearedCommunityStoriesCount?: number;
   onOpenCloudSync: () => void;
   streakCount: number;
   claimableQuests: number;
@@ -202,6 +205,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   lexiPassAlerts = 0,
   onOpenScholarEstate,
   scholarEstateAlerts = 0,
+  onOpenCommunityStories,
+  clearedCommunityStoriesCount = 0,
   onOpenCloudSync,
   streakCount,
   claimableQuests,
@@ -536,6 +541,23 @@ export const TopBar: React.FC<TopBarProps> = ({
             accentClass: 'text-amber-300',
             badge: `${clearedRoleplayCount}/3`,
             onSelect: onOpenRoleplayTavern,
+          },
+        ]
+      : []),
+    ...(onOpenCommunityStories
+      ? [
+          {
+            id: 'community_stories',
+            featureId: 'community_stories' as FeatureId,
+            label: 'Cốt Truyện Cộng Đồng',
+            desc: 'Chơi & sáng tác Cutscene song ngữ + Boss',
+            icon: Film,
+            accentClass: 'text-violet-300',
+            badge:
+              clearedCommunityStoriesCount > 0
+                ? `${clearedCommunityStoriesCount} vượt`
+                : 'MỚI',
+            onSelect: onOpenCommunityStories,
           },
         ]
       : []),

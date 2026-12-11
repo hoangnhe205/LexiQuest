@@ -13,6 +13,7 @@ import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
 import { registerStudyGuildRoutes } from './src/server/studyGuilds';
 import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoach';
+import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStories';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -1373,6 +1374,9 @@ registerStudyGuildRoutes(app);
 
 // 15. AI Shadowing & Pronunciation Coach API (đặt phía trên SPA fallback)
 registerPronunciationCoachRoutes(app);
+
+// 16. Guild Vault, Guild Raid Boss & Community Stories API (Đợt 15, đặt phía trên SPA fallback)
+registerGuildVaultAndStoryRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

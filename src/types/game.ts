@@ -895,6 +895,88 @@ export interface HeroSaveState {
   unlockedAvatarFrames?: string[];
   equippedAvatarFrame?: string | null;
   scholarEstate?: ScholarEstateState;
+  // Đợt 15: Chặng cuối Cộng Đồng & Sáng Tạo (Kho Đồ Bang, Đột Kích Bang & Cốt Truyện Cộng Đồng)
+  borrowedGuildItem?: BorrowedGuildItemState | null;
+  guildRaidAttackDate?: string | null;
+  guildRaidAttacksToday?: number;
+  guildRaidClaimedWeeks?: string[];
+  clearedCommunityStoryIds?: string[];
+  likedCommunityStoryIds?: string[];
+}
+
+export interface BorrowedGuildItemState {
+  vaultItemId: string;
+  guildId: string;
+  item: GearItem;
+  expiresAt: number;
+}
+
+export type CommunityStoryCefrLevel = 'A1-A2' | 'A2-B1' | 'B1-B2';
+
+export interface CommunityStoryFrame {
+  speaker: string;
+  speakerRole?: 'narrator' | 'hero' | 'boss';
+  textEn: string;
+  textVi: string;
+}
+
+export interface CommunityStoryQuestion {
+  word: string;
+  meaningVi: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+  exampleEn?: string;
+}
+
+export interface CommunityStoryDraft {
+  titleVi: string;
+  cefrLevel: CommunityStoryCefrLevel;
+  bossName: string;
+  frames: CommunityStoryFrame[];
+  questions: CommunityStoryQuestion[];
+}
+
+export interface CommunityStoryRecord extends CommunityStoryDraft {
+  id: string;
+  authorCode: string;
+  authorName: string;
+  likesCount: number;
+  playsCount: number;
+  createdAt: string;
+}
+
+export interface GuildVaultItemInfo {
+  id: string;
+  guildId: string;
+  donorCode: string;
+  donorName: string;
+  rarity: 'basic' | 'intermediate' | 'advanced' | 'epic';
+  item: GearItem;
+  borrowerCode: string | null;
+  borrowerName: string | null;
+  borrowedUntil: string | null;
+  borrowedUntilMs: number | null;
+  createdAt: string;
+}
+
+export interface GuildRaidContributorInfo {
+  syncCode: string;
+  playerName: string;
+  totalDamage: number;
+  attacksCount: number;
+  updatedAt: string;
+}
+
+export interface GuildRaidBossInfo {
+  guildId: string;
+  weekKey: string;
+  bossName: string;
+  bossSubtitle: string;
+  bossSprite: SpriteType;
+  maxHp: number;
+  currentHp: number;
+  contributors: GuildRaidContributorInfo[];
+  updatedAt: string;
 }
 
 export interface PvpGhostSnapshot {

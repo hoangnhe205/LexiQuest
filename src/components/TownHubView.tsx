@@ -124,6 +124,7 @@ interface TownHubViewProps {
   onOpenRealtimeRoom?: () => void;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
+  onOpenCommunityStories?: () => void;
   onOpenGachaAltar: () => void;
   onOpenGoalTrack: () => void;
   onOpenBossRush: () => void;
@@ -173,6 +174,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenRealtimeRoom,
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
+  onOpenCommunityStories,
   onOpenGachaAltar,
   onOpenGoalTrack,
   onOpenBossRush,
@@ -295,6 +297,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const masteryConstellationLocked = getLocked('mastery_constellation');
   const scholarEstateLocked = getLocked('scholar_estate');
   const lexiPassLocked = getLocked('lexi_pass');
+  const communityStoriesLocked = getLocked('community_stories');
+  const clearedCommunityStoriesCount = new Set(
+    hero.clearedCommunityStoryIds ?? []
+  ).size;
   const syncedLexiPass = syncLexiPassPeriod(hero.lexiPass);
   const lexiPassTheme = getSeasonThemeForKey(syncedLexiPass.seasonKey);
   const lexiPassTier = getLexiPassTier(syncedLexiPass.xp);
@@ -773,6 +779,57 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               : lexiPassAlerts > 0
                 ? 'Nhận Thưởng Mùa Giải →'
                 : 'Mở Mùa Giải LexiPass →'}
+          </span>
+        </button>
+      )}
+
+      {/* Mốc 2: Cốt Truyện Cộng Đồng (Community Story Builder) */}
+      {onOpenCommunityStories && (
+        <button
+          type="button"
+          onClick={guardAction('community_stories', onOpenCommunityStories)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            communityStoriesLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-violet-400/85 bg-gradient-to-r from-[#181930] via-[#241c3c] to-[#181930] hover:border-violet-300 shadow-[0_0_22px_rgba(167,139,250,0.16)]'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-violet-950/80 border-2 border-violet-400 flex items-center justify-center text-violet-300 shrink-0">
+              {communityStoriesLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Film className="w-6 h-6" aria-hidden="true" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-violet-300 group-hover:text-violet-200 transition-colors">
+                  Cốt Truyện Cộng Đồng (Story Builder)
+                </h2>
+                {renderLockBadge(communityStoriesLocked)}
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-violet-400/60 text-violet-200">
+                  Đã vượt: {clearedCommunityStoriesCount} truyện
+                </span>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 border border-amber-400/60 text-amber-200">
+                  +80V &amp; +3 Mảnh lần đầu
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Thưởng thức Cutscene song ngữ Anh/Việt + đánh Boss do cộng đồng sáng tác, hoặc tự biên tập 2–5 khung thoại &amp; 5–8 câu hỏi từ Sổ Từ Vựng để xuất bản!
+              </p>
+            </div>
+          </div>
+          <span
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+              communityStoriesLocked
+                ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                : 'bg-violet-500 group-hover:bg-violet-400 text-white'
+            }`}
+          >
+            {communityStoriesLocked
+              ? `🔒 ${communityStoriesLocked.shortConditionVi}`
+              : 'Mở Cốt Truyện Cộng Đồng →'}
           </span>
         </button>
       )}

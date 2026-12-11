@@ -20,7 +20,9 @@ interface MemoryLibraryModalProps {
   seenCutscenes: CutsceneId[];
   collectedDiaryIds?: string[];
   unlockedEndings?: EndingId[];
+  clearedCommunityStoriesCount?: number;
   onWatchCutscene: (id: CutsceneId) => void;
+  onOpenCommunityStories?: () => void;
   onClose: () => void;
 }
 
@@ -38,7 +40,9 @@ export const MemoryLibraryModal: React.FC<MemoryLibraryModalProps> = ({
   seenCutscenes,
   collectedDiaryIds = [],
   unlockedEndings = [],
+  clearedCommunityStoriesCount = 0,
   onWatchCutscene,
+  onOpenCommunityStories,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<'cutscenes' | 'diaries'>(
@@ -159,6 +163,32 @@ export const MemoryLibraryModal: React.FC<MemoryLibraryModalProps> = ({
               </span>
             </button>
           </div>
+
+          {onOpenCommunityStories && (
+            <div className="p-2.5 bg-gradient-to-r from-[#1c2236] via-[#261f3d] to-[#1c2236] border border-violet-400/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Sparkles className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <div className="min-w-0">
+                  <div className="text-xs font-pixel text-amber-300 truncate">
+                    CỐT TRUYỆN CỘNG ĐỒNG ({clearedCommunityStoriesCount} đã vượt)
+                  </div>
+                  <div className="text-[11px] text-slate-300 truncate">
+                    Khám phá nhiệm vụ Cutscene + Boss do người chơi sáng tác hoặc tự viết cốt truyện song ngữ!
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  onOpenCommunityStories();
+                }}
+                className="pixel-btn px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] font-pixel text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Mở Cốt Truyện Cộng Đồng →
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Body */}

@@ -13,6 +13,8 @@ export interface CutsceneFrame {
   portraitUrl?: string;
   /** Sprite pixel dùng cho các Boss không có ảnh raster riêng (Slime King, Chronos) */
   portraitSprite?: SpriteType;
+  /** Dòng thoại tiếng Anh tùy chọn (dùng cho Cốt Truyện Cộng Đồng song ngữ EN/VI) */
+  textEn?: string;
   textVi: string;
   effect?: CutsceneEffect;
   /** Đánh dấu frame cuối cùng kèm màn hình Credit cuộn ngắn gọn */

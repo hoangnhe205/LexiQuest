@@ -6,6 +6,7 @@ import {
   type HeroSaveState,
 } from '../types/game';
 import { resolveItemSetId, type TacticalSetId } from './tacticalBuild';
+import { getEffectiveEquippedGear } from './guildVaultAndStories';
 
 export interface AuraMeta {
   id: AuraId;
@@ -106,7 +107,7 @@ export function normalizeAuraPreference(raw?: unknown): AuraPreference {
  * trả về theo đúng thứ tự ưu tiên từ cao xuống thấp.
  */
 export function resolveUnlockedAuras(
-  hero: Pick<HeroSaveState, 'equipped' | 'inventory'>
+  hero: Pick<HeroSaveState, 'equipped' | 'inventory' | 'borrowedGuildItem'>
 ): Exclude<AuraId, 'none'>[] {
   const slots: GearSlot[] = ['weapon', 'helm', 'armor', 'relic'];
   const setCounts: Record<TacticalSetId, number> = {
@@ -117,11 +118,10 @@ export function resolveUnlockedAuras(
   };
 
   let hasLegendaryEquipped = false;
+  const effectiveGear = getEffectiveEquippedGear(hero);
 
   for (const slot of slots) {
-    const equippedId = hero.equipped?.[slot];
-    if (!equippedId) continue;
-    const item = hero.inventory?.find((g) => g.id === equippedId);
+    const item = effectiveGear[slot];
     if (!item) continue;
 
     if (normalizeGearRarity(item.rarity) === 'legendary') {
@@ -165,7 +165,10 @@ export function resolveUnlockedAuras(
  * Tôn trọng tùy chọn hero.preferredAuraId ('auto' | 'off' | AuraId).
  */
 export function resolveHeroAura(
-  hero: Pick<HeroSaveState, 'equipped' | 'inventory' | 'preferredAuraId'>
+  hero: Pick<
+    HeroSaveState,
+    'equipped' | 'inventory' | 'preferredAuraId' | 'borrowedGuildItem'
+  >
 ): AuraId {
   const pref = normalizeAuraPreference(hero.preferredAuraId);
   if (pref === 'off' || pref === 'none') {
