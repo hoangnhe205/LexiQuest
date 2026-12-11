@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -139,6 +139,11 @@ import {
   type SyntaxPuzzle,
   type VoiceScoreResult,
 } from '../utils/voiceAndSyntax';
+import { getEffectiveEquippedGear } from '../utils/guildVaultAndStories';
+import type { CombatVfxAction } from '../utils/weaponVfxCatalog';
+import type { CombatStageEvent } from './BattlePixelStage';
+
+const BattlePixelStage = lazy(() => import('./BattlePixelStage'));
 
 export interface BattleTurnRecord {
   challenge: Challenge;
@@ -606,6 +611,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   );
   const [enemyAnim, setEnemyAnim] = useState<'idle' | 'lunge' | 'shake'>('idle');
   const [banners, setBanners] = useState<FloatingBanner[]>([]);
+  const combatStageSeqRef = useRef(0);
+  const [combatStageEvent, setCombatStageEvent] =
+    useState<CombatStageEvent | null>(null);
+  const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
+
+  const emitStageVfx = (
+    action: CombatVfxAction,
+    companionOverride?: string | null
+  ) => {
+    combatStageSeqRef.current += 1;
+    setCombatStageEvent({
+      seq: combatStageSeqRef.current,
+      action,
+      weapon: effectiveGear.weapon,
+      helm: effectiveGear.helm,
+      heroClass: hero.heroClass,
+      companionId:
+        companionOverride !== undefined
+          ? companionOverride
+          : activeGachaCompanion?.id ?? hero.companionId ?? null,
+    });
+  };
 
   // Active challenge input states
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
@@ -748,6 +775,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           Math.round(effectiveMaxHp * labMods.reviveOncePercent)
         );
         playLevelUp();
+        emitStageVfx('heal');
         pushBanner('hero', `🕊️ HỒI SINH CỔ NGỮ! (+${nextHeroHp} HP)`, 'heal');
         reviveNote = ` · 🕊️ Hồi Sinh Cổ Ngữ kích hoạt (+${nextHeroHp} HP)!`;
       }
@@ -838,6 +866,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (progress.triggeredBreak) {
       setIsEnemyBroken(true);
       playCrit();
+      emitStageVfx('skill_break');
       triggerScreenShake('crit');
       pushBanner('enemy', '⚡ PHÁ VỠ (BREAK!) · CHOÁNG 1 LƯỢT!', 'crit');
       return {
@@ -938,6 +967,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
+      emitStageVfx('skill_break');
       triggerScreenShake('crit');
       pushBanner('enemy', `-${bonusDmg} VỠ GIÁP · CHOÁNG 1 LƯỢT!`, 'crit');
 
@@ -973,6 +1003,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (!dmgRes.negatedBySet) {
       triggerAnim('enemy', 'lunge');
       triggerAnim('hero', 'shake');
+      emitStageVfx('enemy_attack');
       pushBanner(
         'hero',
         dmgRes.absorbedByShield > 0
@@ -1186,6 +1217,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
+      emitStageVfx('voice_chant');
       if (score.tier === 'crit' || breakRes.consumedBreakTurn) {
         triggerScreenShake('crit');
         playCrit();
@@ -1277,6 +1309,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (!dmgRes.negatedBySet) {
       setComboStreak(0);
       triggerAnim('hero', 'shake');
+      emitStageVfx('enemy_attack');
       if (dmgRes.hpLost > 0) {
         playDamage();
       } else {
@@ -1371,6 +1404,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
+      emitStageVfx('heavy');
       triggerScreenShake('crit');
       playCrit();
       pushBanner(
@@ -1383,6 +1417,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       const bonusHp = 22;
       setHeroHp((prev) => Math.min(effectiveMaxHp + bonusHp, prev + bonusHp));
       setUltimateCharge((prev) => Math.min(100, prev + 35));
+      emitStageVfx('heal');
       sfx.purify(hero.soundEnabled);
       pushBanner('hero', `+${bonusHp} HP & +35% NỘ KHỞI ĐẦU!`, 'heal');
     }
@@ -1731,6 +1766,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
     setCompanionRage(0);
     playLevelUp();
+    emitStageVfx('ultimate', activeGachaCompanion?.id ?? null);
 
     if (companionUltimate.effectType === 'ink_drake') {
       const trueDmg = Math.max(
@@ -2010,6 +2046,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
+        emitStageVfx('ultimate', activeGachaCompanion?.id ?? null);
         triggerScreenShake('crit');
         pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!${breakRes.note}`, 'crit');
         playCrit();
@@ -2214,6 +2251,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
+      emitStageVfx(isHeavy ? 'heavy' : 'normal');
       if (rolledCrit || isHeavy || breakRes.consumedBreakTurn) {
         triggerScreenShake('crit');
       }
@@ -2257,6 +2295,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           : dmgRes.noteVi;
       } else {
         triggerAnim('hero', 'shake');
+        emitStageVfx('enemy_attack');
         if (dmgRes.hpLost > 0) {
           playDamage();
         } else {
@@ -2451,6 +2490,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setDodgeCritBuff(true);
         triggerAnim('hero', 'dodge');
         triggerAnim('enemy', 'lunge');
+        emitStageVfx('parry');
         pushBanner('hero', 'NÉ ĐÒN HOÀN HẢO! (+15% CHÍ MẠNG)', 'dodge');
         playParry();
 
@@ -2482,6 +2522,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
+        emitStageVfx('parry');
         pushBanner(
           'enemy',
           `-${counterDmg} PARRY PHẢN CÔNG!${breakRes.note}`,
@@ -2557,6 +2598,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       } else {
         triggerAnim('enemy', 'lunge');
         triggerAnim('hero', 'shake');
+        emitStageVfx('enemy_attack');
         if (isDodge && dmgRes.hpLost > 0) {
           triggerScreenShake('heavy');
         }
@@ -3589,6 +3631,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </span>
             </div>
           </div>
+        </div>
+
+        {/* Live Pixel Combat Stage (4-Layer Knight + pixelfx 32 Effects) */}
+        <div className="relative z-10 mt-3 px-2 sm:px-6">
+          <Suspense
+            fallback={
+              <div className="w-full h-[120px] sm:h-[144px] border border-sky-400/25 bg-[#0c101d]/55 flex items-center justify-center text-xs text-slate-400">
+                Đang nạp sân khấu chiến đấu Pixel...
+              </div>
+            }
+          >
+            <BattlePixelStage
+              hero={hero}
+              combatEvent={combatStageEvent}
+              fastBattleMode={isFastBattle}
+              enemyNameVi={encounter.nameVi}
+              enemyEnraged={bossEnraged}
+              enemyBroken={isEnemyBroken}
+            />
+          </Suspense>
         </div>
 
         {/* Sprites Arena Floor */}

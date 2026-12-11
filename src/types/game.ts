@@ -14,6 +14,35 @@ export type ChallengeTier = 'normal' | 'heavy' | 'parry' | 'dodge';
 
 export type GearSlot = 'weapon' | 'helm' | 'armor' | 'relic';
 
+export type WeaponArchetype =
+  | 'sword'
+  | 'greatsword'
+  | 'dagger'
+  | 'hammer'
+  | 'scythe'
+  | 'bow'
+  | 'staff';
+
+export type VfxElement =
+  | 'steel'
+  | 'meadow'
+  | 'clockwork'
+  | 'obsidian'
+  | 'fire'
+  | 'ice'
+  | 'lightning'
+  | 'holy'
+  | 'shadow'
+  | 'mythic';
+
+export type KnightAnimState =
+  | 'idle'
+  | 'windup'
+  | 'slash'
+  | 'cast'
+  | 'parry'
+  | 'hurt';
+
 export type GearSetId = 'scholar' | 'meadow' | 'clockwork' | 'obsidian' | 'mythic';
 
 export type GachaRarity =
@@ -284,6 +313,8 @@ export interface GearItem {
   affixes?: EquipmentAffix[];
   maxSockets?: number;
   sockets?: (GemItem | null)[];
+  weaponType?: WeaponArchetype;
+  vfxElement?: VfxElement;
 }
 
 interface BaseChallenge {

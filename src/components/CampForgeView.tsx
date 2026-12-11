@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import {
   Anvil,
   Bookmark,
@@ -53,6 +53,9 @@ import { playClick } from '../utils/sfx8bit';
 import { GearPixelIcon, PixelImage } from './PixelSprites';
 import { AFFIX_META, GEM_META, type GemItem } from '../types/forge';
 import { ForgePanel } from './ForgePanel';
+import { getWeaponTypeElementLabelVi } from '../utils/weaponVfxCatalog';
+
+const WeaponVfxPreview = lazy(() => import('./WeaponVfxPreview'));
 
 interface CampForgeViewProps {
   hero: HeroSaveState;
@@ -150,6 +153,7 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'gear' | 'reforge' | 'skills'>('gear');
   const [slotFilter, setSlotFilter] = useState<'all' | GearSlot>('all');
+  const [previewWeapon, setPreviewWeapon] = useState<GearItem | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
 
@@ -770,6 +774,11 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                         <div className="min-w-0 flex-1 space-y-0.5">
                           <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-400">
                             <span>{SLOT_LABELS[slot]}</span>
+                            {item && slot === 'weapon' && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border border-sky-400/50 text-sky-300">
+                                {getWeaponTypeElementLabelVi(item)}
+                              </span>
+                            )}
                             {setDef && (
                               <span
                                 className="font-semibold"
@@ -800,10 +809,22 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                       </div>
 
                       {scaled && (
-                        <div className="text-[11px] font-mono-num text-slate-300 text-right shrink-0 space-y-0.5">
+                        <div className="text-[11px] font-mono-num text-slate-300 text-right shrink-0 space-y-1">
                           {scaled.atk > 0 && <div>+{scaled.atk} ATK</div>}
                           {scaled.hp > 0 && <div>+{scaled.hp} HP</div>}
                           {scaled.def > 0 && <div>+{scaled.def} DEF</div>}
+                          {item && slot === 'weapon' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                setPreviewWeapon(item);
+                              }}
+                              className="mt-1 px-2 py-0.5 text-[10px] font-sans font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/60 text-amber-300 cursor-pointer whitespace-nowrap"
+                            >
+                              ⚔️ Thử Chiêu
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1067,6 +1088,11 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                               <span className="text-slate-400">
                                 {SLOT_LABELS[item.slot]}
                               </span>
+                              {item.slot === 'weapon' && (
+                                <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border border-sky-400/50 text-sky-300">
+                                  {getWeaponTypeElementLabelVi(item)}
+                                </span>
+                              )}
                               {setDef && (
                                 <>
                                   <span className="text-slate-600" aria-hidden="true">
@@ -1210,6 +1236,19 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                                 : `Rèn +1 (${cost.gold}V·${cost.shards}M)`}
                             </span>
                           </button>
+
+                          {item.slot === 'weapon' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                setPreviewWeapon(item);
+                              }}
+                              className={`col-span-2 pixel-btn min-h-[36px] px-2.5 py-1.5 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/65 text-amber-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer touch-manipulation ${FOCUS_RING}`}
+                            >
+                              <span>⚔️ Thử Chiêu</span>
+                            </button>
+                          )}
                         </div>
                       </div>
                     );
@@ -1291,6 +1330,16 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           </div>
           </div>
         </div>
+      )}
+
+      {previewWeapon && (
+        <Suspense fallback={null}>
+          <WeaponVfxPreview
+            weapon={previewWeapon}
+            hero={hero}
+            onClose={() => setPreviewWeapon(null)}
+          />
+        </Suspense>
       )}
     </div>
   );

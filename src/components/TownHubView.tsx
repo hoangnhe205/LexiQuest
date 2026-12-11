@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import {
   Award,
   BookOpen,
@@ -96,6 +96,8 @@ import {
   syncLexiPassPeriod,
 } from '../utils/lexiPass';
 import { normalizeScholarEstateState } from '../utils/scholarEstate';
+
+const KnightIdleCanvas = lazy(() => import('./KnightIdleCanvas'));
 
 interface TownHubViewProps {
   hero: HeroSaveState;
@@ -436,7 +438,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           <HeroAuraFrame aura={activeHeroAura} compact>
             <div
-              className={`w-12 h-12 bg-[#121624] flex items-center justify-center text-2xl shrink-0 ${
+              className={`w-16 h-16 bg-[#121624] flex items-center justify-center overflow-hidden shrink-0 ${
                 equippedAvatarFrameMeta
                   ? equippedAvatarFrameMeta.cssClass
                   : 'border-2'
@@ -452,7 +454,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                   : activeHeroClass.nameVi
               }
             >
-              <span aria-hidden="true">{activeHeroClass.icon}</span>
+              <Suspense
+                fallback={
+                  <span aria-hidden="true" className="text-2xl">
+                    {activeHeroClass.icon}
+                  </span>
+                }
+              >
+                <KnightIdleCanvas hero={hero} width={64} height={64} />
+              </Suspense>
             </div>
           </HeroAuraFrame>
           <div className="space-y-1.5 min-w-0">

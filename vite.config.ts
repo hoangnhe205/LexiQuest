@@ -100,6 +100,12 @@ export default defineConfig(() => {
         output: {
           manualChunks(id) {
             const normalizedId = id.replace(/\\/g, '/');
+            if (
+              normalizedId.includes('/src/lib/pixelfx/core/') ||
+              normalizedId.includes('/src/utils/pixelfxAdapter.ts')
+            ) {
+              return 'pixelfx-stage';
+            }
             if (!normalizedId.includes('/node_modules/')) return;
             if (
               normalizedId.includes('/node_modules/react/') ||

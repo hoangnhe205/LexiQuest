@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -28,6 +28,7 @@ import {
   normalizeGearRarity,
   type CompanionId,
   type GachaRarity,
+  type GearItem,
   type GearSlot,
   type HeroSaveState,
 } from '../types/game';
@@ -70,6 +71,15 @@ import {
   MAX_COMPANION_LEVEL,
 } from '../utils/companionEvolution';
 import { GachaCompanionSprite, GearPixelIcon } from './PixelSprites';
+import {
+  getWeaponTypeElementLabelVi,
+  isCrownOfLexiconiaItem,
+} from '../utils/weaponVfxCatalog';
+
+const WeaponVfxPreview = lazy(() => import('./WeaponVfxPreview'));
+const GachaBurstCanvas = lazy(() =>
+  import('./WeaponVfxPreview').then((m) => ({ default: m.GachaBurstCanvas }))
+);
 
 export type GachaAltarTab = 'summon' | 'encyclopedia' | 'companions' | 'rates';
 
@@ -188,6 +198,8 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   const [rarityFilter, setRarityFilter] = useState<RarityFilter>('all');
   const [slotFilter, setSlotFilter] = useState<SlotFilter>('all');
   const [onlyDiscovered, setOnlyDiscovered] = useState(false);
+  const [previewWeapon, setPreviewWeapon] = useState<GearItem | null>(null);
+  const [gachaBurstKey, setGachaBurstKey] = useState(0);
   const animTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -316,14 +328,20 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
     if (outcome.highestRarity === 'legendary') {
       setShakeLegendary(true);
     }
+    if (
+      outcome.highestRarity === 'legendary' ||
+      outcome.highestRarity === 'epic'
+    ) {
+      setGachaBurstKey((k) => k + 1);
+    }
 
     triggerPullSfx(outcome.highestRarity);
 
     const animMs =
       outcome.highestRarity === 'legendary'
-        ? 1100
+        ? 1450
         : outcome.highestRarity === 'epic'
-          ? 800
+          ? 1100
           : 550;
 
     if (animTimerRef.current !== null) {
@@ -405,11 +423,28 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
             }}
           >
             <div className="animate-combo-pop space-y-4 max-w-md">
-              <div className="mx-auto w-20 h-20 border-2 border-amber-300 bg-[#1c2236] flex items-center justify-center shadow-[0_0_32px_rgba(251,191,36,0.65)]">
-                <Sparkles
-                  className={`w-10 h-10 ${RARITY_UI[flashRarity].textClass} animate-spin`}
-                />
-              </div>
+              {flashRarity === 'legendary' || flashRarity === 'epic' ? (
+                <Suspense
+                  fallback={
+                    <div className="mx-auto w-20 h-20 border-2 border-amber-300 bg-[#1c2236] flex items-center justify-center shadow-[0_0_32px_rgba(251,191,36,0.65)]">
+                      <Sparkles
+                        className={`w-10 h-10 ${RARITY_UI[flashRarity].textClass} animate-spin`}
+                      />
+                    </div>
+                  }
+                >
+                  <GachaBurstCanvas
+                    rarity={flashRarity}
+                    burstKey={gachaBurstKey}
+                  />
+                </Suspense>
+              ) : (
+                <div className="mx-auto w-20 h-20 border-2 border-amber-300 bg-[#1c2236] flex items-center justify-center shadow-[0_0_32px_rgba(251,191,36,0.65)]">
+                  <Sparkles
+                    className={`w-10 h-10 ${RARITY_UI[flashRarity].textClass} animate-spin`}
+                  />
+                </div>
+              )}
               <div
                 className={`font-pixel text-lg sm:text-2xl tracking-wider ${RARITY_UI[flashRarity].textClass}`}
               >
@@ -630,6 +665,21 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                         <span className="text-[9px] font-mono-num text-slate-400 mt-0.5">
                           ATK {leg.baseAtk} · HP {leg.baseHp}
                         </span>
+                        <span className="text-[9px] text-sky-300 font-semibold mt-0.5">
+                          {leg.slot === 'weapon'
+                            ? getWeaponTypeElementLabelVi(leg)
+                            : 'Vương Miện · Thánh Ngữ'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setPreviewWeapon(leg);
+                          }}
+                          className="mt-1.5 px-2 py-0.5 text-[10px] font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/70 text-amber-200 cursor-pointer"
+                        >
+                          ⚔️ Thử Chiêu
+                        </button>
                       </div>
                     ))}
                   </div>
@@ -854,8 +904,28 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                             </div>
                           </div>
 
-                          <div className="text-[10px] text-center text-slate-400 border-t border-white/10 pt-1.5">
-                            {item.gear ? SLOT_LABELS[item.gear.slot] : 'Trang Bị'}
+                          <div className="text-[10px] text-center text-slate-400 border-t border-white/10 pt-1.5 space-y-1">
+                            <div>
+                              {item.gear
+                                ? item.gear.slot === 'weapon'
+                                  ? getWeaponTypeElementLabelVi(item.gear)
+                                  : SLOT_LABELS[item.gear.slot]
+                                : 'Trang Bị'}
+                            </div>
+                            {item.gear &&
+                              (item.gear.slot === 'weapon' ||
+                                isCrownOfLexiconiaItem(item.gear)) && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playClick();
+                                    setPreviewWeapon(item.gear ?? null);
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/60 text-amber-200 cursor-pointer"
+                                >
+                                  ⚔️ Thử Chiêu
+                                </button>
+                              )}
                           </div>
                         </div>
                       );
@@ -1227,7 +1297,9 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                             {isUnlocked ? item.nameVi : '??? (Chưa mở khóa)'}
                           </div>
                           <div className="text-[10px] text-slate-400">
-                            {SLOT_LABELS[item.slot]}
+                            {item.slot === 'weapon'
+                              ? getWeaponTypeElementLabelVi(item)
+                              : SLOT_LABELS[item.slot]}
                           </div>
                         </div>
                       </div>
@@ -1242,6 +1314,20 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                         <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">
                           {item.perkLabelVi}
                         </div>
+                      )}
+
+                      {(item.slot === 'weapon' ||
+                        isCrownOfLexiconiaItem(item)) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClick();
+                            setPreviewWeapon(item);
+                          }}
+                          className="w-full py-1 px-2 text-[10px] font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/55 text-amber-200 cursor-pointer"
+                        >
+                          ⚔️ Thử Chiêu
+                        </button>
                       )}
                     </div>
                   );
@@ -1649,6 +1735,16 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
           )}
         </div>
       </div>
+
+      {previewWeapon && (
+        <Suspense fallback={null}>
+          <WeaponVfxPreview
+            weapon={previewWeapon}
+            hero={hero}
+            onClose={() => setPreviewWeapon(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };
