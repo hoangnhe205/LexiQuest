@@ -115,7 +115,7 @@ export default defineConfig(() => {
                 name: 'pixelfx-stage',
                 priority: 20,
                 includeDependenciesRecursively: false,
-                test: /[\\/]src[\\/](lib[\\/]pixelfx[\\/]core|utils[\\/](pixelfxAdapter|knightPixelRenderer|monsterPixelRenderer))/,
+                test: /[\\/]src[\\/](lib[\\/]pixelfx[\\/]core|utils[\\/](pixelfxAdapter|knightPixelRenderer|monsterPixelRenderer|companionPixelRenderer|battleWeatherRenderer|floatingCombatText))/,
               },
               {
                 name: 'game-data',

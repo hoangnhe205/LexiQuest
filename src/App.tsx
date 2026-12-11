@@ -5,6 +5,7 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Download, Lock, Sparkles } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
+import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { PixelModalLoader } from './components/PixelModalLoader';
 import { TitleScreen } from './components/TitleScreen';
@@ -793,6 +794,26 @@ export default function App() {
   const [activeEncounter, setActiveEncounter] = useState<EncounterNode | null>(null);
   const [towerStartHp, setTowerStartHp] = useState<number | undefined>(undefined);
   const [battleSessionKey, setBattleSessionKey] = useState(0);
+  const [battleTransitionKey, setBattleTransitionKey] = useState(0);
+  const prevViewForTransitionRef = useRef<GameView>('TITLE');
+  const prevBattleSessionRef = useRef<number>(0);
+
+  // Kích hoạt chuyển cảnh Diamond Wipe khi vào trận mới (từ Bản đồ/Thị trấn/Mê cung/Tháp) hoặc rời trận
+  useEffect(() => {
+    const prevView = prevViewForTransitionRef.current;
+    const prevSession = prevBattleSessionRef.current;
+    const enteringNewBattle =
+      view === 'BATTLE' &&
+      (prevView !== 'BATTLE' || battleSessionKey !== prevSession);
+    const leavingBattle = prevView === 'BATTLE' && view !== 'BATTLE';
+
+    if (enteringNewBattle || leavingBattle) {
+      setBattleTransitionKey((k) => k + 1);
+    }
+
+    prevViewForTransitionRef.current = view;
+    prevBattleSessionRef.current = battleSessionKey;
+  }, [view, battleSessionKey]);
   const [showClassModal, setShowClassModal] = useState(false);
   const [cloudModalOpen, setCloudModalOpen] = useState(false);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
@@ -3674,6 +3695,12 @@ export default function App() {
           onComplete={handleCloseCustomCutscene}
         />
       )}
+
+      <BattleTransitionOverlay
+        triggerKey={battleTransitionKey}
+        fastBattleMode={Boolean(hero.fastBattleMode)}
+        accentTone={activeEncounter?.kind === 'boss' ? 'gold' : 'violet'}
+      />
     </div>
   );
 }

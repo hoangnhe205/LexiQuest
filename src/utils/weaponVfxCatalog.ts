@@ -709,7 +709,7 @@ export function resolveCombatVfxSpec(
         projectile: true,
       };
     }
-    if (cid === 'chrono_owl' || cid === 'rune_owl') {
+    if (cid === 'chrono_owl' || cid === 'chronos_owl' || cid === 'rune_owl') {
       return {
         heroAnim: 'cast',
         backFxId: 'arcane/magic-circle-cast',
@@ -720,7 +720,7 @@ export function resolveCombatVfxSpec(
         shakeAmp: 3.6,
       };
     }
-    if (cid === 'lexi_fox' || cid === 'echo_cat') {
+    if (cid === 'lexi_fox' || cid === 'lexicon_fox' || cid === 'echo_cat') {
       return {
         heroAnim: 'cast',
         backFxId: 'holy/blessing',
@@ -732,7 +732,7 @@ export function resolveCombatVfxSpec(
         projectile: true,
       };
     }
-    if (cid === 'azure_slime') {
+    if (cid === 'azure_slime' || cid === 'ink_slime') {
       return {
         heroAnim: 'cast',
         backFxId: 'holy/healing-ring',

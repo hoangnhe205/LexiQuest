@@ -139,6 +139,12 @@ import {
 } from '../utils/voiceAndSyntax';
 import { getEffectiveEquippedGear } from '../utils/guildVaultAndStories';
 import type { CombatVfxAction } from '../utils/weaponVfxCatalog';
+import { resolveBattleWeather } from '../utils/battleWeatherRenderer';
+import { clampEvolutionStage } from '../utils/companionPixelRenderer';
+import type {
+  FloatingTextKind,
+  FloatingTextStageEvent,
+} from '../utils/floatingCombatText';
 import type { CombatStageEvent, StageAction } from './BattlePixelStage';
 
 const BattlePixelStage = lazy(() => import('./BattlePixelStage'));
@@ -609,10 +615,58 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   );
   const [enemyAnim, setEnemyAnim] = useState<'idle' | 'lunge' | 'shake'>('idle');
   const [banners, setBanners] = useState<FloatingBanner[]>([]);
+  const floatingTextSeqRef = useRef(0);
+  const [floatingTextEvents, setFloatingTextEvents] = useState<
+    FloatingTextStageEvent[]
+  >([]);
   const combatStageSeqRef = useRef(0);
   const [combatStageEvent, setCombatStageEvent] =
     useState<CombatStageEvent | null>(null);
   const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
+
+  const battleWeatherMode = encounter.id.startsWith('world_boss_')
+    ? 'world_boss'
+    : encounter.id.startsWith('guild_raid_')
+      ? 'guild_raid'
+      : isBossRush
+        ? 'boss_rush'
+        : isLabyrinth
+          ? labyrinthContext && labyrinthContext.floor >= 3
+            ? 'labyrinth_deep'
+            : 'labyrinth'
+          : isTower
+            ? 'tower'
+            : 'story';
+
+  const stageWeatherType = useMemo(
+    () =>
+      resolveBattleWeather({
+        chapterId: encounter.chapterId,
+        isBoss: encounter.kind === 'boss',
+        mode: battleWeatherMode,
+        floor: labyrinthContext?.floor,
+      }),
+    [encounter.chapterId, encounter.kind, battleWeatherMode, labyrinthContext?.floor]
+  );
+
+  const stageCompanionId =
+    activeGachaCompanion?.id ?? hero.equippedCompanion ?? hero.companionId ?? null;
+  const stageCompanionEvolution = activeGachaCompanion
+    ? clampEvolutionStage(gachaCompanionLevel)
+    : clampEvolutionStage(companionStage);
+
+  const emitFloatingText = (
+    target: 'hero' | 'enemy',
+    text: string,
+    kind: FloatingTextKind
+  ) => {
+    floatingTextSeqRef.current += 1;
+    const seq = floatingTextSeqRef.current;
+    setFloatingTextEvents((prev) => [
+      ...prev.slice(-11),
+      { seq, target, text, kind },
+    ]);
+  };
 
   const emitStageVfx = (
     action: StageAction,
@@ -716,6 +770,74 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setTimeout(() => {
       setBanners((prev) => prev.filter((b) => b.id !== id));
     }, delayMs(1050));
+
+    // Đồng bộ trực tiếp sang chữ nổi pixel trên Canvas của BattlePixelStage
+    const upper = text.toUpperCase();
+    const negMatch = text.match(/-(\d+)/);
+    const posMatch = text.match(/\+(\d+)/);
+
+    if (
+      upper.includes('BREAK') ||
+      upper.includes('PHÁ VỠ') ||
+      upper.includes('VỠ GIÁP')
+    ) {
+      emitFloatingText('enemy', 'BREAK!', 'break');
+      if (negMatch) {
+        emitFloatingText('enemy', `-${negMatch[1]}`, 'crit');
+      }
+      return;
+    }
+
+    if (upper.includes('PARRY') || upper.includes('MIỄN NHIỄM SAI')) {
+      emitFloatingText('hero', 'PARRY!', 'parry');
+      if (side === 'enemy' && negMatch) {
+        emitFloatingText(
+          'enemy',
+          tone === 'crit' ? `CRIT! -${negMatch[1]}` : `-${negMatch[1]}`,
+          tone === 'crit' ? 'crit' : 'damage'
+        );
+      }
+      return;
+    }
+
+    if (upper.includes('NÉ ĐÒN') || upper.includes('DODGE')) {
+      emitFloatingText('hero', 'DODGE!', 'dodge');
+      return;
+    }
+
+    if (upper.includes('KHIÊN') || upper.includes('LÁ CHẮN')) {
+      if (upper.includes('CHẶN')) {
+        if (negMatch && Number(negMatch[1]) > 0) {
+          emitFloatingText('hero', `-${negMatch[1]}`, 'hero_damage');
+        }
+        emitFloatingText('hero', '+SHIELD', 'shield');
+      } else {
+        emitFloatingText(
+          side,
+          posMatch ? `+${posMatch[1]} SHIELD` : '+SHIELD',
+          'shield'
+        );
+      }
+      return;
+    }
+
+    if (tone === 'heal') {
+      emitFloatingText(side, posMatch ? `+${posMatch[1]} HP` : '+HP', 'heal');
+      return;
+    }
+
+    if (side === 'enemy' && negMatch) {
+      if (tone === 'crit') {
+        emitFloatingText('enemy', `CRIT! -${negMatch[1]}`, 'crit');
+      } else {
+        emitFloatingText('enemy', `-${negMatch[1]}`, 'damage');
+      }
+      return;
+    }
+
+    if (side === 'hero' && negMatch) {
+      emitFloatingText('hero', `-${negMatch[1]}`, 'hero_damage');
+    }
   };
 
   const triggerAnim = (who: 'hero' | 'enemy', kind: 'lunge' | 'shake' | 'dodge') => {
@@ -3667,6 +3789,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               sprite: encounter.sprite,
               kind: encounter.kind,
             }}
+            equippedCompanion={stageCompanionId}
+            companionEvolutionStage={stageCompanionEvolution}
+            weatherType={stageWeatherType}
+            battleMode={battleWeatherMode}
+            floatingTextEvents={floatingTextEvents}
             monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
             monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
             monsterDefeated={enemyHp <= 0}
@@ -3676,7 +3803,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         {/* Sprites Arena Floor */}
         <div className="relative z-10 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2">
-          {/* Hero Sprite + Companion */}
+          {/* Hero Sprite + Companion (đã vẽ sống động trực tiếp trên Canvas) */}
           <div className="relative flex flex-col items-center">
             {banners
               .filter((b) => b.side === 'hero')
@@ -3692,51 +3819,31 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   {b.text}
                 </div>
               ))}
-            {/* Vị trí giữ chỗ cho Hiệp Sĩ Pixel (vẽ trên canvas phủ sân đấu) */}
+            {/* Vị trí giữ chỗ cho Hiệp Sĩ & Linh Thú Pixel (vẽ trên canvas phủ sân đấu) */}
             <div aria-hidden="true" className="w-24 h-24 sm:w-32 sm:h-32" />
 
-            {activeCompanion && (
+            {(activeGachaCompanion || activeCompanion) && (
               <div
-                title={`${activeCompanion.stageNamesVi[companionStage - 1]} (Cấp ${companionStage})`}
-                className="absolute -right-12 sm:-right-14 bottom-0 flex flex-col items-center animate-sprite-bob"
+                title={
+                  activeGachaCompanion
+                    ? `${activeGachaCompanion.nameVi} (${getCompanionLevelBadgeVi(gachaCompanionLevel)}): ${activeGachaCompanion.perkLabelVi}`
+                    : `${activeCompanion!.stageNamesVi[companionStage - 1]} (Cấp ${companionStage})`
+                }
+                className="absolute -left-2 bottom-0 z-30 pointer-events-none"
               >
-                <CompanionSprite
-                  companionId={activeCompanion.id}
-                  stage={companionStage}
-                  size={48}
-                />
-                <span className="text-[10px] font-mono-num px-1 bg-[#121624]/90 border border-[#343e5c] text-amber-300">
-                  Lv.{companionStage}
-                </span>
-              </div>
-            )}
-
-            {activeGachaCompanion && (
-              <div
-                title={`${activeGachaCompanion.nameVi} (${getCompanionLevelBadgeVi(gachaCompanionLevel)}): ${activeGachaCompanion.perkLabelVi}`}
-                className={`absolute ${
-                  activeCompanion
-                    ? '-left-14 sm:-left-16'
-                    : '-right-16 sm:-right-20'
-                } bottom-0 flex flex-col items-center animate-sprite-bob`}
-              >
-                <div
-                  className={`p-0.5 bg-[#121624]/85 border-2 ${
-                    canActivateCompanionUltimate
-                      ? 'border-yellow-300 shadow-[0_0_18px_rgba(251,191,36,0.85)]'
-                      : 'border-amber-400/75 shadow-[0_0_12px_rgba(251,191,36,0.28)]'
-                  }`}
-                >
-                  <GachaCompanionSprite
-                    companionId={activeGachaCompanion.id}
-                    size={42}
-                  />
-                </div>
                 <span
-                  className="mt-0.5 max-w-[100px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/95 border border-amber-400/60"
-                  style={{ color: activeGachaCompanion.accentColor }}
+                  className={`inline-block max-w-[120px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/90 border ${
+                    canActivateCompanionUltimate
+                      ? 'border-yellow-300 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
+                      : 'border-amber-400/60'
+                  }`}
+                  style={{
+                    color: activeGachaCompanion?.accentColor ?? '#fcd34d',
+                  }}
                 >
-                  {activeGachaCompanion.nameVi} · Lv.{gachaCompanionLevel}
+                  {activeGachaCompanion
+                    ? `${activeGachaCompanion.nameVi} · Lv.${gachaCompanionLevel}`
+                    : `${activeCompanion!.stageNamesVi[companionStage - 1]} · Lv.${companionStage}`}
                 </span>
               </div>
             )}

@@ -11,6 +11,28 @@ import {
   resolveKnightVisualLoadout,
 } from '../utils/knightPixelRenderer';
 import {
+  clampEvolutionStage,
+  drawCompanionOnFrame,
+  resolveCompanionEvolutionStage,
+  type CompanionAnimState,
+  type CompanionEvolutionStage,
+} from '../utils/companionPixelRenderer';
+import {
+  createWeatherParticles,
+  drawBattleWeatherLayer,
+  resolveBattleWeather,
+  stepWeatherParticles,
+  type BattleWeatherType,
+  type WeatherParticle,
+} from '../utils/battleWeatherRenderer';
+import {
+  drawFloatingCombatTexts,
+  spawnFloatingText,
+  stepFloatingTexts,
+  type FloatingCombatTextItem,
+  type FloatingTextStageEvent,
+} from '../utils/floatingCombatText';
+import {
   clearPixelFrame,
   createPixelFrame,
   createPixelFx,
@@ -70,6 +92,16 @@ export interface BattlePixelStageProps {
   monsterStunned?: boolean;
   /** Quái đã hết HP */
   monsterDefeated?: boolean;
+  /** Mã Linh Thú đang trang bị (ưu tiên truyền từ BattleArena, mặc định đọc từ hero) */
+  equippedCompanion?: string | null;
+  /** Cấp tiến hóa Linh Thú (1 | 2 | 3) để hiển thị hạt tinh anh & vương miện cổ ngữ */
+  companionEvolutionStage?: CompanionEvolutionStage;
+  /** Loại thời tiết chủ động (tự suy luận theo chương/Boss nếu bỏ trống) */
+  weatherType?: BattleWeatherType;
+  /** Chế độ trận đấu hỗ trợ suy luận thời tiết (vd: 'world_boss', 'guild_raid', 'labyrinth_deep') */
+  battleMode?: string;
+  /** Hàng đợi sự kiện chữ nổi sát thương / trạng thái từ BattleArena */
+  floatingTextEvents?: readonly FloatingTextStageEvent[];
   className?: string;
 }
 
@@ -303,6 +335,11 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   monsterTelegraph = false,
   monsterStunned = false,
   monsterDefeated = false,
+  equippedCompanion,
+  companionEvolutionStage,
+  weatherType,
+  battleMode,
+  floatingTextEvents,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -345,9 +382,41 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     [enemy?.chapterId]
   );
 
+  const resolvedCompanionId =
+    equippedCompanion !== undefined
+      ? equippedCompanion
+      : hero.equippedCompanion ?? hero.companionId ?? null;
+
+  const resolvedEvolutionStage: CompanionEvolutionStage = useMemo(() => {
+    if (companionEvolutionStage !== undefined) {
+      return clampEvolutionStage(companionEvolutionStage);
+    }
+    return resolveCompanionEvolutionStage(hero, resolvedCompanionId);
+  }, [companionEvolutionStage, hero, resolvedCompanionId]);
+
+  const resolvedWeather: BattleWeatherType = useMemo(
+    () =>
+      weatherType ??
+      resolveBattleWeather({
+        chapterId: enemy?.chapterId,
+        isBoss: enemy?.isBoss || enemy?.kind === 'boss',
+        mode: battleMode,
+      }),
+    [weatherType, enemy?.chapterId, enemy?.isBoss, enemy?.kind, battleMode]
+  );
+
   const stateRef = useRef({
     profile: monsterProfile,
     atmosphere,
+    weather: resolvedWeather,
+    weatherParticles: createWeatherParticles(resolvedWeather, layout.w, layout.h) as WeatherParticle[],
+    companionId: resolvedCompanionId,
+    companionEvolutionStage: resolvedEvolutionStage,
+    cAnim: 'idle' as CompanionAnimState,
+    cTimer: 0,
+    cDuration: 0.65,
+    floatingTexts: [] as FloatingCombatTextItem[],
+    lastFloatingSeq: -1,
     monsterTelegraph,
     monsterStunned,
     monsterDefeated,
@@ -380,6 +449,8 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
 
   stateRef.current.profile = monsterProfile;
   stateRef.current.atmosphere = atmosphere;
+  stateRef.current.companionId = resolvedCompanionId;
+  stateRef.current.companionEvolutionStage = resolvedEvolutionStage;
   stateRef.current.monsterTelegraph = monsterTelegraph;
   stateRef.current.monsterStunned = monsterStunned;
   stateRef.current.monsterDefeated = monsterDefeated;
@@ -387,6 +458,61 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   stateRef.current.fastBattleMode = fastBattleMode;
   stateRef.current.enemyEnraged = enemyEnraged;
   stateRef.current.enemyBroken = enemyBroken;
+
+  // Khởi tạo lại hệ hạt thời tiết tất định khi đổi thời tiết hoặc kích thước khung
+  useEffect(() => {
+    stateRef.current.weather = resolvedWeather;
+    stateRef.current.weatherParticles = createWeatherParticles(
+      resolvedWeather,
+      layout.w,
+      layout.h
+    );
+  }, [resolvedWeather, layout.w, layout.h]);
+
+  // Nạp các sự kiện chữ nổi sát thương/trạng thái mới từ BattleArena
+  useEffect(() => {
+    if (!floatingTextEvents || floatingTextEvents.length === 0) return;
+    const st = stateRef.current;
+    const lay = layoutRef.current;
+    const prof = st.profile;
+    const mX = monsterXFor(lay.targetX, prof.scale, prof.archetype);
+    const mHeight = MONSTER_HEIGHTS[prof.archetype] * prof.scale;
+
+    for (const ev of floatingTextEvents) {
+      if (ev.seq <= st.lastFloatingSeq) continue;
+      st.lastFloatingSeq = ev.seq;
+
+      const spawnX = ev.target === 'hero' ? lay.heroX + st.heroSlide : mX;
+      const spawnY =
+        ev.target === 'hero'
+          ? Math.max(24, lay.groundY - 52)
+          : Math.max(20, lay.groundY - mHeight - 10);
+
+      st.floatingTexts.push(
+        spawnFloatingText({
+          id: ev.seq,
+          text: ev.text,
+          kind: ev.kind,
+          x: spawnX,
+          y: spawnY,
+        })
+      );
+
+      // Linh Thú nhảy ăn mừng khi nổ CRIT, PARRY hoặc BREAK
+      if (
+        (ev.kind === 'crit' || ev.kind === 'parry' || ev.kind === 'break') &&
+        st.cAnim !== 'ultimate'
+      ) {
+        st.cAnim = 'cheer';
+        st.cTimer = 0;
+        st.cDuration = 0.68;
+      }
+    }
+
+    if (st.floatingTexts.length > 16) {
+      st.floatingTexts = st.floatingTexts.slice(-16);
+    }
+  }, [floatingTextEvents]);
 
   // Kích hoạt hoạt ảnh & hiệu ứng pixelfx mỗi khi combatEvent.seq thay đổi
   useEffect(() => {
@@ -471,6 +597,9 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           heroReact: 'dodge',
         });
       } else if (action === 'enemy_parried') {
+        st0.cAnim = 'cheer';
+        st0.cTimer = 0;
+        st0.cDuration = 0.7;
         st0.pendingImpacts.push({
           delay: impactDelay,
           fxId: 'impacts/hit-flash',
@@ -554,6 +683,16 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     );
 
     const st = stateRef.current;
+    if (action === 'ultimate') {
+      st.cAnim = 'ultimate';
+      st.cTimer = 0;
+      st.cDuration = 0.95;
+    } else if (action === 'parry' || action === 'skill_break') {
+      st.cAnim = 'cheer';
+      st.cTimer = 0;
+      st.cDuration = 0.68;
+    }
+
     if (spec.heroAnim === 'slash' || spec.heroAnim === 'cast') {
       st.anim = 'windup';
       st.queuedAnim = spec.heroAnim;
@@ -668,6 +807,27 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         st.hitStopLeft = Math.max(0, st.hitStopLeft - rawDt);
       } else {
         st.idleClock += dt;
+
+        // Cập nhật trạng thái hoạt ảnh Linh Thú
+        if (st.cAnim !== 'idle') {
+          st.cTimer += dt;
+          if (st.cTimer >= st.cDuration) {
+            st.cAnim = 'idle';
+            st.cTimer = 0;
+          }
+        }
+
+        // Cập nhật hạt thời tiết động & chữ nổi parabol
+        st.weatherParticles = stepWeatherParticles(
+          st.weatherParticles,
+          dt,
+          layout.w,
+          layout.h,
+          reducedMotion
+        );
+        if (st.floatingTexts.length > 0) {
+          st.floatingTexts = stepFloatingTexts(st.floatingTexts, dt);
+        }
 
         // Cập nhật trạng thái hoạt ảnh Hiệp Sĩ
         if (st.anim !== 'idle') {
@@ -806,30 +966,14 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         st.shakeAmp = 0;
       }
 
-      // Vẽ khung hình chuẩn 5 bước: Hạt môi trường -> Back FX -> Quái/Boss -> Hiệp Sĩ 4 lớp -> Front FX
+      // Vẽ khung hình chuẩn Đợt 19:
+      // Thời tiết nền xa -> Back FX -> Quái/Boss -> Linh Thú (sau) -> Hiệp Sĩ 4 lớp
+      // -> Linh Thú (khi lao lên Ultimate) -> Front FX -> Thời tiết tiền cảnh -> Chữ nổi trên cùng
       frame.ox = -sx;
       frame.oy = -sy;
       clearPixelFrame(frame);
 
-      // Lớp ánh sáng môi trường theo chương (đom đóm / bụi vàng đồng / tàn lửa tím đỏ)
-      drawAmbientAtmosphere(
-        frame,
-        GROUND_Y,
-        st.idleClock,
-        st.atmosphere,
-        reducedMotion
-      );
-
-      for (const entry of st.activeFx) {
-        if (entry.layer === 'back') {
-          entry.fx.draw(frame, 'back');
-          entry.fx.draw(frame, 'front');
-        } else {
-          entry.fx.draw(frame, 'back');
-        }
-      }
-
-      // Quái / Boss bên phải, cùng mặt đất (có bóng tiếp đất 2 lớp + rim light theo chương)
+      // Xác định trạng thái quái trước để truyền telegraph cho bão cực quang
       const prof = st.profile;
       let mState: MonsterAnimState;
       let mProgress: number;
@@ -849,6 +993,28 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         mState = 'idle';
         mProgress = 0;
       }
+
+      // 1. Lớp thời tiết động xa nền (đom đóm / mưa đồng hồ / tàn lửa / bão cực quang)
+      drawBattleWeatherLayer(frame, {
+        weather: st.weather,
+        particles: st.weatherParticles,
+        layer: 'back',
+        timeSec: st.idleClock,
+        bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
+        reducedMotion,
+      });
+
+      // 2. Back FX
+      for (const entry of st.activeFx) {
+        if (entry.layer === 'back') {
+          entry.fx.draw(frame, 'back');
+          entry.fx.draw(frame, 'front');
+        } else {
+          entry.fx.draw(frame, 'back');
+        }
+      }
+
+      // 3. Quái / Boss bên phải, cùng mặt đất (có bóng tiếp đất 2 lớp + rim light theo chương)
       drawMonsterOnFrame(frame, {
         x: monsterXFor(layoutTargetX, prof.scale, prof.archetype),
         groundY: GROUND_Y,
@@ -859,6 +1025,26 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         rimColor: st.atmosphere.rimColor,
       });
 
+      const cProgress =
+        st.cAnim === 'idle'
+          ? 0
+          : Math.min(1, st.cTimer / Math.max(0.01, st.cDuration));
+
+      // 4. Linh Thú phía sau Hiệp Sĩ (trạng thái idle / cheer)
+      if (st.companionId && st.cAnim !== 'ultimate') {
+        drawCompanionOnFrame(frame, {
+          heroX: HERO_X + st.heroSlide,
+          groundY: GROUND_Y,
+          companionId: st.companionId,
+          evolutionStage: st.companionEvolutionStage,
+          state: st.cAnim,
+          progress: cProgress,
+          timeSec: st.idleClock,
+          rimColor: st.atmosphere.rimColor,
+        });
+      }
+
+      // 5. Hiệp Sĩ 4 lớp
       const animPhase =
         st.anim === 'idle'
           ? st.idleClock
@@ -874,11 +1060,39 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         rimColor: st.atmosphere.rimColor,
       });
 
+      // 6. Linh Thú lao vọt lên trước Hiệp Sĩ khi thi triển Tuyệt Chiêu
+      if (st.companionId && st.cAnim === 'ultimate') {
+        drawCompanionOnFrame(frame, {
+          heroX: HERO_X + st.heroSlide,
+          groundY: GROUND_Y,
+          companionId: st.companionId,
+          evolutionStage: st.companionEvolutionStage,
+          state: 'ultimate',
+          progress: cProgress,
+          timeSec: st.idleClock,
+          rimColor: st.atmosphere.rimColor,
+        });
+      }
+
+      // 7. Front FX
       for (const entry of st.activeFx) {
         if (entry.layer === 'front') {
           entry.fx.draw(frame, 'front');
         }
       }
+
+      // 8. Lớp thời tiết gần camera (tiền cảnh tạo chiều sâu)
+      drawBattleWeatherLayer(frame, {
+        weather: st.weather,
+        particles: st.weatherParticles,
+        layer: 'front',
+        timeSec: st.idleClock,
+        bossTelegraph: mState === 'telegraph' || st.monsterTelegraph,
+        reducedMotion,
+      });
+
+      // 9. Lớp trên cùng: Số sát thương & trạng thái nổi font pixel sắc nét
+      drawFloatingCombatTexts(frame, st.floatingTexts);
 
       presentFrameToCanvas(ctx, frame, rgbaScratch, null, 1.05);
       rafId = window.requestAnimationFrame(tick);
