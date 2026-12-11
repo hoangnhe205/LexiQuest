@@ -10,12 +10,15 @@ export type FeatureId =
   | 'forge'
   | 'gacha'
   | 'custom_dungeon'
+  | 'mastery_constellation'
   // Mốc 2 (clearedStagesCount >= 8) — Quảng Trường Học Giả
   | 'classes'
   | 'roleplay'
   | 'goal_track'
   | 'podcast'
   | 'achievements'
+  | 'shadowing_coach'
+  | 'scroll_debugger'
   // Mốc 3 (clearedStagesCount >= 36 hoặc qua Boss Ch.1 hoặc hero.level >= 8) — Thành Quách Viễn Chinh
   | 'daily_dungeon'
   | 'tower'
@@ -141,6 +144,14 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     guideMessageVi:
       'Vượt 3 ải Chiến dịch để triệu hồi Hầm Ngục AI tại Khu Công Xưởng & Đài Cổ Ngữ.',
   },
+  mastery_constellation: {
+    milestone: 1,
+    labelVi: 'Bản Đồ Tinh Tú Tri Thức',
+    shortDescVi: 'Soi 6 chòm sao kỹ năng tiếng Anh và mở ngay bài luyện bù lỗ hổng.',
+    requiredLabel: 'Qua Ải 3',
+    guideMessageVi:
+      'Vượt 3 ải Chiến dịch để mở khóa Bản Đồ Tinh Tú Tri Thức tại Khu Công Xưởng & Đài Cổ Ngữ.',
+  },
 
   // Mốc 2 (>= 8 ải) — Quảng Trường Học Giả
   classes: {
@@ -182,6 +193,22 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
     requiredLabel: 'Qua Ải 8',
     guideMessageVi:
       'Vượt 8 ải Chiến dịch để mở khóa bảng Thành Tựu & Huy Hiệu tại Quảng Trường Học Giả.',
+  },
+  shadowing_coach: {
+    milestone: 2,
+    labelVi: 'Phòng Shadowing AI',
+    shortDescVi: 'Thu âm luyện 18 câu shadowing chuẩn giọng & soi lỗi phát âm bằng Gemini AI.',
+    requiredLabel: 'Qua Ải 8',
+    guideMessageVi:
+      'Vượt 8 ải Chiến dịch để mở khóa Phòng Luyện Shadowing & Soi Phát Âm AI tại Quảng Trường Học Giả.',
+  },
+  scroll_debugger: {
+    milestone: 2,
+    labelVi: 'Thợ Săn Lỗi Ngữ Pháp',
+    shortDescVi: 'Săn lỗi ngữ pháp trên 15 Cuộn Sớ Nguyền (Giao tiếp, TOEIC & Học thuật IT).',
+    requiredLabel: 'Qua Ải 8',
+    guideMessageVi:
+      'Vượt 8 ải Chiến dịch để mở khóa Thợ Săn Lỗi Ngữ Pháp (Scroll Debugger) tại Quảng Trường Học Giả.',
   },
 
   // Mốc 3 (>= 36 ải hoặc qua Boss Ch.1 hoặc Level >= 8) — Thành Quách Viễn Chinh
@@ -259,13 +286,20 @@ export const FEATURE_UNLOCK_META: Record<FeatureId, FeatureMeta> = {
   },
 };
 
-const M1_FEATURES: FeatureId[] = ['forge', 'gacha', 'custom_dungeon'];
+const M1_FEATURES: FeatureId[] = [
+  'forge',
+  'gacha',
+  'custom_dungeon',
+  'mastery_constellation',
+];
 const M2_FEATURES: FeatureId[] = [
   'classes',
   'roleplay',
   'goal_track',
   'podcast',
   'achievements',
+  'shadowing_coach',
+  'scroll_debugger',
 ];
 const M3_FEATURES: FeatureId[] = [
   'daily_dungeon',

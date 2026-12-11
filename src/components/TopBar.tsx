@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookMarked,
   BookOpen,
+  Bug,
   CalendarClock,
   Castle,
   ChevronDown,
@@ -18,9 +19,11 @@ import {
   LineChart,
   Lock,
   MessageSquare,
+  Mic,
   Music,
   Skull,
   Sparkles,
+  Star,
   Swords,
   Ticket,
   TowerControl,
@@ -56,6 +59,11 @@ interface TopBarProps {
   summonTickets?: number;
   onOpenLearningAnalytics?: () => void;
   onOpenAudioPodcast?: () => void;
+  onOpenShadowingCoach?: () => void;
+  onOpenScrollDebugger?: () => void;
+  clearedGrammarScrollsCount?: number;
+  onOpenMasteryConstellation?: () => void;
+  overallMasteryScore?: number;
   onOpenCefrExam?: () => void;
   latestCefrLevel?: string | null;
   onOpenRoleplayTavern?: () => void;
@@ -169,6 +177,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   summonTickets = 0,
   onOpenLearningAnalytics,
   onOpenAudioPodcast,
+  onOpenShadowingCoach,
+  onOpenScrollDebugger,
+  clearedGrammarScrollsCount = 0,
+  onOpenMasteryConstellation,
+  overallMasteryScore = 0,
   onOpenCefrExam,
   latestCefrLevel = null,
   onOpenRoleplayTavern,
@@ -396,6 +409,34 @@ export const TopBar: React.FC<TopBarProps> = ({
           },
         ]
       : []),
+    ...(onOpenShadowingCoach
+      ? [
+          {
+            id: 'shadowing_coach',
+            featureId: 'shadowing_coach' as FeatureId,
+            label: 'Phòng Shadowing AI',
+            desc: 'Thu âm & soi phát âm tiếng Anh bằng AI',
+            icon: Mic,
+            accentClass: 'text-sky-300',
+            badge: 'AI MIC',
+            onSelect: onOpenShadowingCoach,
+          },
+        ]
+      : []),
+    ...(onOpenScrollDebugger
+      ? [
+          {
+            id: 'scroll_debugger',
+            featureId: 'scroll_debugger' as FeatureId,
+            label: 'Thợ Săn Lỗi Ngữ Pháp',
+            desc: 'Thanh tẩy 15 Cuộn Sớ Nguyền ngữ pháp',
+            icon: Bug,
+            accentClass: 'text-emerald-300',
+            badge: `${clearedGrammarScrollsCount}/15`,
+            onSelect: onOpenScrollDebugger,
+          },
+        ]
+      : []),
   ];
 
   const systemItems: DropdownMenuItem[] = [
@@ -486,6 +527,20 @@ export const TopBar: React.FC<TopBarProps> = ({
       active: activeView === 'LEXICON',
       onSelect: () => onNavigate('LEXICON'),
     },
+    ...(onOpenMasteryConstellation
+      ? [
+          {
+            id: 'mastery_constellation',
+            featureId: 'mastery_constellation' as FeatureId,
+            label: 'Bản Đồ Tinh Tú Tri Thức',
+            desc: '6 chòm sao kỹ năng & đề xuất bù lỗ hổng',
+            icon: Star,
+            accentClass: 'text-indigo-300',
+            badge: `${overallMasteryScore}đ`,
+            onSelect: onOpenMasteryConstellation,
+          },
+        ]
+      : []),
     {
       id: 'learning_analytics',
       featureId: 'inventory',
@@ -601,9 +656,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               <div
                 role="menu"
                 aria-label="Menu điều hướng LexiQuest"
-                className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[560px] z-50"
+                className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[590px] z-50"
               >
-                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2.5 overflow-visible">
+                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2 overflow-visible">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {/* Column 1: Phiêu Lưu & Chiến Đấu */}
                     <div className="space-y-1">

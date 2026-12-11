@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Award,
   BookOpen,
+  Bug,
   Calendar,
   Camera,
   Check,
@@ -17,10 +18,12 @@ import {
   Layers,
   Lock,
   MessageSquare,
+  Mic,
   ScrollText,
   Shield,
   Skull,
   Sparkles,
+  Star,
   Swords,
   Target,
   Ticket,
@@ -81,6 +84,8 @@ import {
   type FeatureUnlockStatus,
   type UnlockMilestoneId,
 } from '../utils/featureUnlocks';
+import { computeMasteryConstellation } from '../utils/masteryConstellation';
+import { GRAMMAR_SCROLLS } from '../data/grammarScrolls';
 
 interface TownHubViewProps {
   hero: HeroSaveState;
@@ -98,6 +103,9 @@ interface TownHubViewProps {
   onOpenCompanion: () => void;
   onOpenAchievements: () => void;
   onOpenAudioPodcast?: () => void;
+  onOpenShadowingCoach?: () => void;
+  onOpenScrollDebugger?: () => void;
+  onOpenMasteryConstellation?: () => void;
   onOpenGuild: () => void;
   onOpenRealtimeRoom?: () => void;
   onOpenDailyDungeon: () => void;
@@ -140,6 +148,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenCompanion,
   onOpenAchievements,
   onOpenAudioPodcast,
+  onOpenShadowingCoach,
+  onOpenScrollDebugger,
+  onOpenMasteryConstellation,
   onOpenGuild,
   onOpenRealtimeRoom,
   onOpenDailyDungeon,
@@ -261,6 +272,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const towerLocked = getLocked('tower');
   const globalRaidLocked = getLocked('global_raid');
   const podcastLocked = getLocked('podcast');
+  const shadowingLocked = getLocked('shadowing_coach');
+  const scrollDebuggerLocked = getLocked('scroll_debugger');
+  const masteryConstellationLocked = getLocked('mastery_constellation');
+  const masterySummary = computeMasteryConstellation(hero);
+  const clearedGrammarScrollsCount = new Set(
+    hero.grammarDebugStats?.clearedScrollIds ?? []
+  ).size;
+  const pronSessions = hero.pronunciationStats?.sessionsCompleted ?? 0;
+  const pronBest = hero.pronunciationStats?.bestScore ?? 0;
   const activeHeroClass = getHeroClassSpec(hero.heroClass);
   const activeHeroAura = resolveHeroAura(hero);
   const unlockedAuras = resolveUnlockedAuras(hero);
@@ -547,6 +567,101 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </button>
       </section>
 
+      {/* Mốc 2 EdTech Chuyên Sâu: Phòng Luyện Shadowing AI & Thợ Săn Lỗi Ngữ Pháp */}
+      {(onOpenShadowingCoach || onOpenScrollDebugger) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {onOpenShadowingCoach && (
+            <button
+              type="button"
+              onClick={guardAction('shadowing_coach', onOpenShadowingCoach)}
+              className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+                shadowingLocked
+                  ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+                  : 'border-sky-400/80 bg-gradient-to-r from-[#141c2f] via-[#17243a] to-[#141c2f] hover:border-sky-300 shadow-[0_0_20px_rgba(56,189,248,0.14)]'
+              }`}
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 bg-sky-950/80 border-2 border-sky-400 flex items-center justify-center text-sky-300 shrink-0">
+                  {shadowingLocked ? (
+                    <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+                  ) : (
+                    <Mic className="w-6 h-6" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-pixel text-sm sm:text-base text-sky-300 group-hover:text-sky-200 transition-colors">
+                      Phòng Shadowing &amp; Soi Phát Âm AI
+                    </h2>
+                    {renderLockBadge(shadowingLocked)}
+                    <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-sky-200">
+                      18 câu · 0.8x / 1.0x
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Nghe giọng mẫu, thu âm và gửi Gemini AI chấm điểm Chính xác · Trôi chảy · Ngữ điệu, bắt lỗi từng âm cuối &amp; trọng âm! Đạt ≥75đ thưởng +40V &amp; +2 Mảnh.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs font-mono-num border-t border-[#2c3654] pt-3">
+                <span className="text-slate-300">
+                  {pronSessions > 0
+                    ? `Đã luyện ${pronSessions} lượt · Cao nhất ${pronBest}/100`
+                    : 'Chưa có lượt soi phát âm nào'}
+                </span>
+                <span className={shadowingLocked ? 'text-amber-300 font-bold' : 'text-sky-300 font-bold'}>
+                  {shadowingLocked ? `🔒 ${shadowingLocked.shortConditionVi}` : 'Vào Phòng Thu AI →'}
+                </span>
+              </div>
+            </button>
+          )}
+
+          {onOpenScrollDebugger && (
+            <button
+              type="button"
+              onClick={guardAction('scroll_debugger', onOpenScrollDebugger)}
+              className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
+                scrollDebuggerLocked
+                  ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+                  : 'border-emerald-400/80 bg-gradient-to-r from-[#142029] via-[#18292f] to-[#142029] hover:border-emerald-300 shadow-[0_0_20px_rgba(16,185,129,0.14)]'
+              }`}
+            >
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
+                  {scrollDebuggerLocked ? (
+                    <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+                  ) : (
+                    <Bug className="w-6 h-6" aria-hidden="true" />
+                  )}
+                </div>
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="font-pixel text-sm sm:text-base text-emerald-300 group-hover:text-emerald-200 transition-colors">
+                      Thợ Săn Lỗi Ngữ Pháp (Scroll Debugger)
+                    </h2>
+                    {renderLockBadge(scrollDebuggerLocked)}
+                    <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                      {clearedGrammarScrollsCount}/{GRAMMAR_SCROLLS.length} Cuộn Sớ
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Bấm thẳng vào đoạn văn bị nguyền để săn lỗi thì, hòa hợp, giới từ, từ loại (Giao tiếp, TOEIC &amp; Học thuật IT). Thanh tẩy thưởng +65V, +2 Mảnh (+30V lần đầu)!
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs font-mono-num border-t border-[#2c3654] pt-3">
+                <span className="text-slate-300">
+                  Đã sửa {hero.grammarDebugStats?.totalFixedBugs ?? 0} lỗi ngữ pháp
+                </span>
+                <span className={scrollDebuggerLocked ? 'text-amber-300 font-bold' : 'text-emerald-300 font-bold'}>
+                  {scrollDebuggerLocked ? `🔒 ${scrollDebuggerLocked.shortConditionVi}` : 'Săn Lỗi Ngữ Pháp →'}
+                </span>
+              </div>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Mốc 3: Thành Quách Viễn Chinh — NPC Thủ Hộ Tổng Chỉ Huy Valerius */}
       {renderDistrictGuardianStrip(3)}
 
@@ -606,6 +721,57 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
       {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
       {renderDistrictGuardianStrip(1)}
+
+      {/* Featured Banner (Mốc 1): Bản Đồ Tinh Tú Tri Thức — Mastery Constellation */}
+      {onOpenMasteryConstellation && (
+        <button
+          type="button"
+          onClick={guardAction('mastery_constellation', onOpenMasteryConstellation)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
+            masteryConstellationLocked
+              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
+              : 'border-indigo-400/85 bg-gradient-to-r from-[#13182e] via-[#1d1c3c] to-[#121a30] hover:border-indigo-300 shadow-[0_0_24px_rgba(129,140,248,0.18)]'
+          }`}
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-indigo-950/80 border-2 border-indigo-400 flex items-center justify-center text-indigo-300 shrink-0">
+              {masteryConstellationLocked ? (
+                <Lock className="w-5 h-5 text-slate-300" aria-hidden="true" />
+              ) : (
+                <Star className="w-6 h-6" aria-hidden="true" />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-indigo-300 group-hover:text-indigo-200 transition-colors">
+                  Bản Đồ Tinh Tú Tri Thức (Mastery Constellation)
+                </h2>
+                {renderLockBadge(masteryConstellationLocked)}
+                <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-indigo-400/60 text-indigo-200">
+                  Tinh Thông: {masterySummary.overallMastery}/100
+                </span>
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-rose-950/70 border border-rose-400/60 text-rose-200">
+                  Cần bù: {masterySummary.weakestCluster.shortLabelVi} ({masterySummary.weakestCluster.score}đ)
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                Quan sát 6 Chòm Sao Tri Thức (Từ vựng, Nghe, Phát âm, Viết, Ngữ pháp, Thực chiến), phát hiện lỗ hổng yếu nhất và nhảy thẳng vào bài luyện tương ứng!
+              </p>
+            </div>
+          </div>
+          <span
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center ${
+              masteryConstellationLocked
+                ? 'bg-[#1c2236] border-[#43507a] text-amber-300'
+                : 'bg-indigo-500 group-hover:bg-indigo-400 text-white'
+            }`}
+          >
+            {masteryConstellationLocked
+              ? `🔒 ${masteryConstellationLocked.shortConditionVi}`
+              : 'Ngắm Bản Đồ Tinh Tú →'}
+          </span>
+        </button>
+      )}
 
       {/* Featured Banner: Đài Triệu Hồi (Gacha) & Linh Thú Cổ Ngữ */}
       <button

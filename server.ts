@@ -12,6 +12,7 @@ import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
 import { registerStudyGuildRoutes } from './src/server/studyGuilds';
+import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoach';
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -366,6 +367,7 @@ app.use(
     '/api/dungeon/generate',
     '/api/dungeon/generate-from-image',
     '/api/roleplay',
+    '/api/pronunciation',
   ],
   aiRateLimitMiddleware
 );
@@ -1368,6 +1370,9 @@ registerRoleplayTavernRoutes(app);
 
 // 14. Study Guilds API (Bang Hội Học Tập, đặt phía trên SPA fallback)
 registerStudyGuildRoutes(app);
+
+// 15. AI Shadowing & Pronunciation Coach API (đặt phía trên SPA fallback)
+registerPronunciationCoachRoutes(app);
 
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';

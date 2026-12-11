@@ -810,6 +810,20 @@ export interface HeroSaveState {
   seenUnlockMilestones?: Array<1 | 2 | 3>;
   fastBattleMode?: boolean;
   showHotkeyHints?: boolean;
+  // Đợt 13: EdTech Chuyên Sâu (Shadowing AI & Scroll Debugger)
+  pronunciationStats?: {
+    sessionsCompleted: number;
+    totalScore: number;
+    bestScore: number;
+    lastRewardDate?: string | null;
+    rewardsClaimedToday?: number;
+  };
+  grammarDebugStats?: {
+    clearedScrollIds: string[];
+    totalFixedBugs: number;
+    totalAttempts: number;
+    categoryFixes: Record<string, number>;
+  };
 }
 
 export interface PvpGhostSnapshot {

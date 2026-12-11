@@ -16,6 +16,8 @@ import type { LabyrinthRunSummary } from './components/LabyrinthModal';
 import type { QuickBlitzRequest } from './components/LexiconView';
 import type { RealtimeMatchRewardPayload } from './components/RealtimeRoomModal';
 import type { RoleplayCompletionPayload } from './components/RoleplayTavernModal';
+import type { ScrollDebugCompletionPayload } from './components/ScrollDebuggerModal';
+import type { ShadowingCompletionPayload } from './components/ShadowingCoachModal';
 import type { StudyGuildSyncPayload } from './components/StudyGuildModal';
 import type { TowerEventResolution } from './components/TowerEventModal';
 import { createGem, ensureForgeFields } from './utils/forgeSystem';
@@ -103,6 +105,11 @@ const LexiconView = lazy(() =>
 const MemoryLibraryModal = lazy(() =>
   import('./components/MemoryLibraryModal').then((m) => ({ default: m.MemoryLibraryModal }))
 );
+const MasteryConstellationModal = lazy(() =>
+  import('./components/MasteryConstellationModal').then((m) => ({
+    default: m.MasteryConstellationModal,
+  }))
+);
 const PvpArenaModal = lazy(() =>
   import('./components/PvpArenaModal').then((m) => ({ default: m.PvpArenaModal }))
 );
@@ -112,6 +119,16 @@ const RealtimeRoomModal = lazy(() =>
 const RoleplayTavernModal = lazy(() =>
   import('./components/RoleplayTavernModal').then((m) => ({
     default: m.RoleplayTavernModal,
+  }))
+);
+const ScrollDebuggerModal = lazy(() =>
+  import('./components/ScrollDebuggerModal').then((m) => ({
+    default: m.ScrollDebuggerModal,
+  }))
+);
+const ShadowingCoachModal = lazy(() =>
+  import('./components/ShadowingCoachModal').then((m) => ({
+    default: m.ShadowingCoachModal,
   }))
 );
 const StudyGuildModal = lazy(() =>
@@ -219,6 +236,10 @@ import {
   type TowerMysteryEvent,
 } from './utils/endlessTower';
 import { recordDailyLearningActivity } from './utils/learningAnalytics';
+import {
+  computeMasteryConstellation,
+  type ConstellationRecommendedAction,
+} from './utils/masteryConstellation';
 import { contributeGuildXp, type GuildChestTier } from './utils/social';
 import {
   isMuted as isSfxMuted,
@@ -519,6 +540,86 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
       typeof parsed?.fastBattleMode === 'boolean' ? parsed.fastBattleMode : false,
     showHotkeyHints:
       typeof parsed?.showHotkeyHints === 'boolean' ? parsed.showHotkeyHints : true,
+    pronunciationStats:
+      parsed?.pronunciationStats && typeof parsed.pronunciationStats === 'object'
+        ? {
+            sessionsCompleted:
+              typeof parsed.pronunciationStats.sessionsCompleted === 'number' &&
+              Number.isFinite(parsed.pronunciationStats.sessionsCompleted)
+                ? Math.max(0, Math.floor(parsed.pronunciationStats.sessionsCompleted))
+                : 0,
+            totalScore:
+              typeof parsed.pronunciationStats.totalScore === 'number' &&
+              Number.isFinite(parsed.pronunciationStats.totalScore)
+                ? Math.max(0, Math.round(parsed.pronunciationStats.totalScore))
+                : 0,
+            bestScore:
+              typeof parsed.pronunciationStats.bestScore === 'number' &&
+              Number.isFinite(parsed.pronunciationStats.bestScore)
+                ? Math.max(0, Math.min(100, Math.round(parsed.pronunciationStats.bestScore)))
+                : 0,
+            lastRewardDate:
+              typeof parsed.pronunciationStats.lastRewardDate === 'string'
+                ? parsed.pronunciationStats.lastRewardDate
+                : null,
+            rewardsClaimedToday:
+              typeof parsed.pronunciationStats.rewardsClaimedToday === 'number' &&
+              Number.isFinite(parsed.pronunciationStats.rewardsClaimedToday)
+                ? Math.max(0, Math.floor(parsed.pronunciationStats.rewardsClaimedToday))
+                : 0,
+          }
+        : {
+            sessionsCompleted: 0,
+            totalScore: 0,
+            bestScore: 0,
+            lastRewardDate: null,
+            rewardsClaimedToday: 0,
+          },
+    grammarDebugStats:
+      parsed?.grammarDebugStats && typeof parsed.grammarDebugStats === 'object'
+        ? {
+            clearedScrollIds: Array.isArray(parsed.grammarDebugStats.clearedScrollIds)
+              ? Array.from(
+                  new Set(
+                    parsed.grammarDebugStats.clearedScrollIds.filter(
+                      (id): id is string => typeof id === 'string' && id.trim().length > 0
+                    )
+                  )
+                )
+              : [],
+            totalFixedBugs:
+              typeof parsed.grammarDebugStats.totalFixedBugs === 'number' &&
+              Number.isFinite(parsed.grammarDebugStats.totalFixedBugs)
+                ? Math.max(0, Math.floor(parsed.grammarDebugStats.totalFixedBugs))
+                : 0,
+            totalAttempts:
+              typeof parsed.grammarDebugStats.totalAttempts === 'number' &&
+              Number.isFinite(parsed.grammarDebugStats.totalAttempts)
+                ? Math.max(0, Math.floor(parsed.grammarDebugStats.totalAttempts))
+                : 0,
+            categoryFixes:
+              parsed.grammarDebugStats.categoryFixes &&
+              typeof parsed.grammarDebugStats.categoryFixes === 'object' &&
+              !Array.isArray(parsed.grammarDebugStats.categoryFixes)
+                ? Object.fromEntries(
+                    Object.entries(parsed.grammarDebugStats.categoryFixes)
+                      .filter(
+                        ([k, v]) =>
+                          typeof k === 'string' &&
+                          typeof v === 'number' &&
+                          Number.isFinite(v) &&
+                          v >= 0
+                      )
+                      .map(([k, v]) => [k, Math.floor(v)])
+                  )
+                : {},
+          }
+        : {
+            clearedScrollIds: [],
+            totalFixedBugs: 0,
+            totalAttempts: 0,
+            categoryFixes: {},
+          },
   };
 }
 
@@ -607,6 +708,9 @@ export default function App() {
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
   const [audioPodcastModalOpen, setAudioPodcastModalOpen] = useState(false);
+  const [shadowingCoachOpen, setShadowingCoachOpen] = useState(false);
+  const [scrollDebuggerOpen, setScrollDebuggerOpen] = useState(false);
+  const [masteryConstellationOpen, setMasteryConstellationOpen] = useState(false);
   const [cefrExamModalOpen, setCefrExamModalOpen] = useState(false);
   const [achievementToastQueue, setAchievementToastQueue] = useState<
     Achievement25Definition[]
@@ -787,6 +891,86 @@ export default function App() {
       return {
         ...prev,
         cefrExamHistory: [result, ...deduped].slice(0, CEFR_EXAM_HISTORY_MAX),
+      };
+    });
+  };
+
+  const handleCompleteShadowingAnalysis = (payload: ShadowingCompletionPayload) => {
+    setHero((prev) => {
+      const prevStats = prev.pronunciationStats ?? {
+        sessionsCompleted: 0,
+        totalScore: 0,
+        bestScore: 0,
+        lastRewardDate: null,
+        rewardsClaimedToday: 0,
+      };
+      const sameDate = prevStats.lastRewardDate === payload.dateKey;
+      const prevClaimed = sameDate ? (prevStats.rewardsClaimedToday ?? 0) : 0;
+      const nextClaimed = prevClaimed + (payload.rewardClaimed ? 1 : 0);
+
+      return {
+        ...prev,
+        gold: prev.gold + payload.goldGained,
+        runeShards: prev.runeShards + payload.shardsGained,
+        goalTrack: recordGoalTrackActivity(prev.goalTrack, {
+          writingOrVoiceCount: 1,
+        }),
+        learningActivity: recordDailyLearningActivity(prev.learningActivity, {
+          wordsStudied: 1,
+          correctCount: payload.passed ? 1 : 0,
+          wrongCount: payload.passed ? 0 : 1,
+          sessionsCount: 1,
+        }),
+        pronunciationStats: {
+          sessionsCompleted: prevStats.sessionsCompleted + 1,
+          totalScore: prevStats.totalScore + payload.overallScore,
+          bestScore: Math.max(prevStats.bestScore, payload.overallScore),
+          lastRewardDate: payload.dateKey,
+          rewardsClaimedToday: nextClaimed,
+        },
+      };
+    });
+  };
+
+  const handleCompleteScrollDebug = (payload: ScrollDebugCompletionPayload) => {
+    setHero((prev) => {
+      const prevStats = prev.grammarDebugStats ?? {
+        clearedScrollIds: [],
+        totalFixedBugs: 0,
+        totalAttempts: 0,
+        categoryFixes: {},
+      };
+      const nextCleared = Array.from(
+        new Set([...prevStats.clearedScrollIds, payload.scrollId])
+      );
+      const nextCategoryFixes: Record<string, number> = {
+        ...prevStats.categoryFixes,
+      };
+      for (const [cat, count] of Object.entries(payload.categoryFixes)) {
+        if (typeof count === 'number' && count > 0) {
+          nextCategoryFixes[cat] = (nextCategoryFixes[cat] ?? 0) + count;
+        }
+      }
+
+      return {
+        ...prev,
+        gold: prev.gold + payload.goldGained,
+        runeShards: prev.runeShards + payload.shardsGained,
+        goalTrack: recordGoalTrackActivity(prev.goalTrack, {
+          reviewOrAiDungeonCount: 1,
+        }),
+        learningActivity: recordDailyLearningActivity(prev.learningActivity, {
+          wordsStudied: payload.fixedBugs,
+          correctCount: payload.fixedBugs,
+          wrongCount: Math.max(0, payload.totalAttempts - payload.fixedBugs),
+          sessionsCount: 1,
+        }),
+        grammarDebugStats: {
+          clearedScrollIds: nextCleared,
+          totalFixedBugs: prevStats.totalFixedBugs + payload.fixedBugs,
+          totalAttempts: prevStats.totalAttempts + payload.totalAttempts,
+          categoryFixes: nextCategoryFixes,
+        },
       };
     });
   };
@@ -2097,6 +2281,55 @@ export default function App() {
   const claimableAchCount = achievementEval.claimableIds.length;
   const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
   const featureUnlocks = getFeatureUnlockMap(hero);
+  const masterySnapshot = computeMasteryConstellation(hero);
+  const clearedGrammarScrollsCount = new Set(
+    hero.grammarDebugStats?.clearedScrollIds ?? []
+  ).size;
+
+  const handleMasteryRecommendedAction = (
+    action: ConstellationRecommendedAction
+  ) => {
+    switch (action) {
+      case 'flashcard':
+        setView('LEXICON');
+        return;
+      case 'podcast':
+        if (!featureUnlocks.podcast.unlocked) {
+          handleLockedFeatureClick(featureUnlocks.podcast);
+          return;
+        }
+        setAudioPodcastModalOpen(true);
+        return;
+      case 'shadowing':
+        if (!featureUnlocks.shadowing_coach.unlocked) {
+          handleLockedFeatureClick(featureUnlocks.shadowing_coach);
+          return;
+        }
+        setShadowingCoachOpen(true);
+        return;
+      case 'scroll_debugger':
+        if (!featureUnlocks.scroll_debugger.unlocked) {
+          handleLockedFeatureClick(featureUnlocks.scroll_debugger);
+          return;
+        }
+        setScrollDebuggerOpen(true);
+        return;
+      case 'roleplay':
+        if (!featureUnlocks.roleplay.unlocked) {
+          handleLockedFeatureClick(featureUnlocks.roleplay);
+          return;
+        }
+        setRoleplayTavernModalOpen(true);
+        return;
+      case 'cefr_exam':
+        if (!featureUnlocks.cefr_exam.unlocked) {
+          handleLockedFeatureClick(featureUnlocks.cefr_exam);
+          return;
+        }
+        setCefrExamModalOpen(true);
+        return;
+    }
+  };
   const pendingUnlockMilestones = getPendingUnlockMilestones(hero);
   const isUnlockCeremonyReplay = replayUnlockMilestoneId !== null;
   const activeUnlockCeremonyId: UnlockMilestoneId | null =
@@ -2180,6 +2413,20 @@ export default function App() {
           playClick();
           setAudioPodcastModalOpen(true);
         }}
+        onOpenShadowingCoach={() => {
+          playClick();
+          setShadowingCoachOpen(true);
+        }}
+        onOpenScrollDebugger={() => {
+          playClick();
+          setScrollDebuggerOpen(true);
+        }}
+        clearedGrammarScrollsCount={clearedGrammarScrollsCount}
+        onOpenMasteryConstellation={() => {
+          playClick();
+          setMasteryConstellationOpen(true);
+        }}
+        overallMasteryScore={masterySnapshot.overallMastery}
         onOpenCefrExam={() => {
           playClick();
           setCefrExamModalOpen(true);
@@ -2326,6 +2573,18 @@ export default function App() {
               onOpenAudioPodcast={() => {
                 playClick();
                 setAudioPodcastModalOpen(true);
+              }}
+              onOpenShadowingCoach={() => {
+                playClick();
+                setShadowingCoachOpen(true);
+              }}
+              onOpenScrollDebugger={() => {
+                playClick();
+                setScrollDebuggerOpen(true);
+              }}
+              onOpenMasteryConstellation={() => {
+                playClick();
+                setMasteryConstellationOpen(true);
               }}
               onOpenGuild={() => {
                 sfx.click(hero.soundEnabled);
@@ -3012,6 +3271,30 @@ export default function App() {
           <AudioPodcastModal
             hero={hero}
             onClose={() => setAudioPodcastModalOpen(false)}
+          />
+        )}
+
+        {shadowingCoachOpen && (
+          <ShadowingCoachModal
+            hero={hero}
+            onCompleteAnalysis={handleCompleteShadowingAnalysis}
+            onClose={() => setShadowingCoachOpen(false)}
+          />
+        )}
+
+        {scrollDebuggerOpen && (
+          <ScrollDebuggerModal
+            hero={hero}
+            onCompleteScroll={handleCompleteScrollDebug}
+            onClose={() => setScrollDebuggerOpen(false)}
+          />
+        )}
+
+        {masteryConstellationOpen && (
+          <MasteryConstellationModal
+            hero={hero}
+            onTriggerRecommendedAction={handleMasteryRecommendedAction}
+            onClose={() => setMasteryConstellationOpen(false)}
           />
         )}
 
