@@ -32,6 +32,7 @@ import {
   TowerControl,
   Trophy,
   Users,
+  Vibrate,
   Wifi,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
@@ -93,6 +94,8 @@ interface TopBarProps {
   onToggleBgm?: () => void;
   bgmVolume?: number;
   onChangeBgmVolume?: (volume: number) => void;
+  hapticsEnabled?: boolean;
+  onToggleHaptics?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   featureUnlocks?: FeatureUnlockMap;
@@ -220,6 +223,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleBgm,
   bgmVolume = 0.35,
   onChangeBgmVolume,
+  hapticsEnabled = true,
+  onToggleHaptics,
   canInstallPwa = false,
   onInstallPwa,
   featureUnlocks,
@@ -279,8 +284,10 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [bgmPopoverOpen]);
 
+  const hasQuickSettingsPopover = Boolean(onChangeBgmVolume || onToggleHaptics);
+
   const handleBgmMouseEnter = () => {
-    if (!onChangeBgmVolume) return;
+    if (!hasQuickSettingsPopover) return;
     clearBgmCloseTimer();
     if (!bgmPopoverOpen) {
       lastBgmHoverOpenTsRef.current = Date.now();
@@ -289,7 +296,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   const handleBgmMouseLeave = () => {
-    if (!onChangeBgmVolume) return;
+    if (!hasQuickSettingsPopover) return;
     clearBgmCloseTimer();
     bgmCloseTimerRef.current = window.setTimeout(() => {
       setBgmPopoverOpen(false);
@@ -298,7 +305,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   const handleBgmButtonClick = () => {
-    if (!onChangeBgmVolume) {
+    if (!hasQuickSettingsPopover) {
       onToggleBgm?.();
       return;
     }
@@ -980,13 +987,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={handleBgmButtonClick}
                 aria-pressed={bgmEnabled}
-                aria-expanded={onChangeBgmVolume ? bgmPopoverOpen : undefined}
-                aria-haspopup={onChangeBgmVolume ? 'dialog' : undefined}
-                aria-label={bgmEnabled ? 'Điều chỉnh nhạc nền 8-bit' : 'Bật nhạc nền 8-bit'}
+                aria-expanded={hasQuickSettingsPopover ? bgmPopoverOpen : undefined}
+                aria-haspopup={hasQuickSettingsPopover ? 'dialog' : undefined}
+                aria-label={bgmEnabled ? 'Cài đặt nhanh nhạc nền và rung' : 'Bật nhạc nền 8-bit và cài đặt rung'}
                 title={
                   bgmEnabled
-                    ? 'Nhạc nền Chiptune 8-bit (Di chuột/bấm để chỉnh âm lượng)'
-                    : 'Bật nhạc nền Chiptune 8-bit (BGM)'
+                    ? 'Nhạc nền 8-bit & Rung (Di chuột/bấm để chỉnh nhanh)'
+                    : 'Bật nhạc nền 8-bit & Cài đặt Rung'
                 }
                 className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                   bgmEnabled
@@ -1000,44 +1007,71 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </span>
               </button>
 
-              {onChangeBgmVolume && bgmPopoverOpen && (
+              {hasQuickSettingsPopover && bgmPopoverOpen && (
                 <div
                   role="dialog"
-                  aria-label="Điều chỉnh âm lượng nhạc nền BGM"
-                  className="absolute right-0 top-full mt-1.5 z-50 w-52 pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2"
+                  aria-label="Cài đặt nhanh âm thanh và rung"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-56 pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2.5"
                 >
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1">
-                      <Music className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <span>BGM</span>
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono-num text-slate-300">
-                        {bgmEnabled ? `${Math.round(bgmVolume * 100)}%` : '0%'}
+                  {onChangeBgmVolume && (
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1">
+                          <Music className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          <span>BGM</span>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono-num text-slate-300">
+                            {bgmEnabled ? `${Math.round(bgmVolume * 100)}%` : '0%'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={onToggleBgm}
+                            className={`px-1.5 py-0.5 border text-[10px] font-bold cursor-pointer ${
+                              bgmEnabled
+                                ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 hover:bg-amber-500/30'
+                                : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
+                            }`}
+                          >
+                            {bgmEnabled ? 'Đang bật' : 'Đang tắt'}
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        aria-label="Âm lượng nhạc nền"
+                        value={bgmEnabled ? bgmVolume : 0}
+                        onChange={(e) => onChangeBgmVolume(Number(e.target.value))}
+                        className="w-full h-1.5 accent-amber-400 cursor-pointer"
+                      />
+                    </div>
+                  )}
+
+                  {onToggleHaptics && (
+                    <div className="pt-2 border-t border-[#2d3756] flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-pixel text-[10px] text-emerald-300 flex items-center gap-1">
+                        <Vibrate className="w-3 h-3 shrink-0" aria-hidden="true" />
+                        <span>Rung</span>
                       </span>
                       <button
                         type="button"
-                        onClick={onToggleBgm}
-                        className={`px-1.5 py-0.5 border text-[10px] font-bold cursor-pointer ${
-                          bgmEnabled
-                            ? 'bg-amber-500/20 border-amber-400/70 text-amber-200 hover:bg-amber-500/30'
+                        role="switch"
+                        aria-checked={hapticsEnabled}
+                        aria-label="Bật hoặc tắt rung phản hồi Haptics"
+                        onClick={onToggleHaptics}
+                        className={`px-2 py-0.5 border text-[10px] font-bold cursor-pointer transition-colors ${
+                          hapticsEnabled
+                            ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200 hover:bg-emerald-500/30'
                             : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
                         }`}
                       >
-                        {bgmEnabled ? 'Đang bật' : 'Đang tắt'}
+                        {hapticsEnabled ? 'Bật (Haptics)' : 'Tắt'}
                       </button>
                     </div>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    aria-label="Âm lượng nhạc nền"
-                    value={bgmEnabled ? bgmVolume : 0}
-                    onChange={(e) => onChangeBgmVolume(Number(e.target.value))}
-                    className="w-full h-1.5 accent-amber-400 cursor-pointer"
-                  />
+                  )}
                 </div>
               )}
             </div>

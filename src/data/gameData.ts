@@ -407,6 +407,7 @@ export const INITIAL_HERO_STATE: HeroSaveState = {
   soundEnabled: true,
   bgmEnabled: true,
   bgmVolume: 0.35,
+  hapticsEnabled: true,
   unlockedSkills: {},
   towerRunAugments: [],
   towerCurrentFloor: 0,

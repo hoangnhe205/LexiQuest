@@ -3,13 +3,51 @@
 
 export type Bgm8BitTheme = 'town' | 'meadow' | 'clockwork' | 'citadel' | 'boss';
 
+export type BgmIntensity = 'normal' | 'enrage';
+
 export const BGM_ENABLED_STORAGE_KEY = 'lexiquest_bgm_enabled_v1';
 export const BGM_VOLUME_STORAGE_KEY = 'lexiquest_bgm_volume_v1';
 
 export const DEFAULT_BGM_ENABLED = true;
 export const DEFAULT_BGM_VOLUME = 0.25;
 export const BGM_URGENT_TEMPO_MULTIPLIER = 1.18;
+export const BGM_ENRAGE_TEMPO_MULTIPLIER = 1.25;
 export const BGM_DUCK_GAIN_FACTOR = 0.25; // Giảm còn 25% khi phát TTS / Voice Chant
+
+export interface BossEnrageResolution {
+  isEnraged: boolean;
+  tempoMultiplier: number;
+}
+
+/**
+ * Hàm thuần xác định trạng thái Boss Phase 2 Enrage (<= 30% HP và vẫn còn sống).
+ */
+export function resolveBossEnrageState(params: {
+  isBoss: boolean;
+  currentHp: number;
+  maxHp: number;
+}): BossEnrageResolution {
+  const { isBoss, currentHp, maxHp } = params;
+  if (
+    isBoss === true &&
+    typeof maxHp === 'number' &&
+    Number.isFinite(maxHp) &&
+    maxHp > 0 &&
+    typeof currentHp === 'number' &&
+    Number.isFinite(currentHp) &&
+    currentHp > 0 &&
+    currentHp / maxHp <= 0.3
+  ) {
+    return {
+      isEnraged: true,
+      tempoMultiplier: BGM_ENRAGE_TEMPO_MULTIPLIER,
+    };
+  }
+  return {
+    isEnraged: false,
+    tempoMultiplier: 1.0,
+  };
+}
 
 export interface BgmThemeConfig {
   id: Bgm8BitTheme;
@@ -125,6 +163,7 @@ export interface BgmEngineState {
   volume: number;
   theme: Bgm8BitTheme;
   urgent: boolean;
+  intensity: BgmIntensity;
   ducked: boolean;
   playing: boolean;
   effectiveBpm: number;
@@ -137,6 +176,7 @@ export interface Bgm8BitEngine {
   playTheme: (theme: Bgm8BitTheme) => void;
   stop: () => void;
   setUrgentMode: (urgent: boolean) => void;
+  setBgmIntensity: (intensity: BgmIntensity) => void;
   setDucked: (ducked: boolean) => void;
   duck: (ducked: boolean) => void;
   isEnabled: () => boolean;
@@ -146,6 +186,7 @@ export interface Bgm8BitEngine {
   setVolume: (volume: number) => number;
   getTheme: () => Bgm8BitTheme;
   isUrgentMode: () => boolean;
+  getIntensity: () => BgmIntensity;
   isDucked: () => boolean;
   getBaseBpm: (theme?: Bgm8BitTheme) => number;
   getEffectiveBpm: () => number;
@@ -214,6 +255,7 @@ export function createBgmEngine(): Bgm8BitEngine {
   let stepIndex = 0;
   let currentTheme: Bgm8BitTheme = 'town';
   let urgentMode = false;
+  let intensity: BgmIntensity = 'normal';
   let ducked = false;
   let wantPlaying = false;
   let userUnlocked = false;
@@ -256,9 +298,13 @@ export function createBgmEngine(): Bgm8BitEngine {
 
   const getEffectiveBpm = (): number => {
     const base = getBaseBpm(currentTheme);
-    return Number(
-      (urgentMode ? base * BGM_URGENT_TEMPO_MULTIPLIER : base).toFixed(2)
-    );
+    const multiplier =
+      intensity === 'enrage'
+        ? BGM_ENRAGE_TEMPO_MULTIPLIER
+        : urgentMode
+          ? BGM_URGENT_TEMPO_MULTIPLIER
+          : 1.0;
+    return Number((base * multiplier).toFixed(2));
   };
 
   const getStepDurationMs = (): number => {
@@ -386,13 +432,29 @@ export function createBgmEngine(): Bgm8BitEngine {
         scheduleNote(harmFreq, stepSec * 0.72, cfg.harmonyWave, 0.14);
       }
       if (bassFreq > 0) {
-        if (urgentMode) {
-          // Chế độ căng thẳng (<30% HP): Bass arpeggio nhanh (gốc -> quãng 5 -> quãng 8)
+        if (intensity === 'enrage') {
+          // Boss Phase 2 Enrage: Bass arpeggio dồn dập (gốc -> quãng 5 -> quãng 8) + lớp nhịp 8-bit dồn
+          const subStep = stepSec * 0.34;
+          scheduleNote(bassFreq, subStep, 'triangle', 0.38, 0);
+          scheduleNote(bassFreq * 1.5, subStep, 'square', 0.22, stepSec * 0.33);
+          scheduleNote(bassFreq * 2.0, subStep, 'triangle', 0.28, stepSec * 0.66);
+        } else if (urgentMode) {
+          // Chế độ căng thẳng (<30% HP): Bass arpeggio nhanh (gốc -> quãng 5)
           const halfStep = stepSec * 0.45;
           scheduleNote(bassFreq, halfStep, 'triangle', 0.34, 0);
           scheduleNote(bassFreq * 1.5, halfStep, 'triangle', 0.26, stepSec * 0.48);
         } else {
           scheduleNote(bassFreq, stepSec * 0.88, 'triangle', 0.32);
+        }
+      }
+
+      if (intensity === 'enrage') {
+        // Lớp nhịp trống 8-bit dồn khi Boss cuồng nộ (kick trầm ở phách chẵn, hi-hat/snare pulse ở phách lẻ)
+        const isDownbeat = idx % 2 === 0;
+        if (isDownbeat) {
+          scheduleNote(68, Math.min(0.065, stepSec * 0.42), 'triangle', 0.28, 0);
+        } else {
+          scheduleNote(880, Math.min(0.032, stepSec * 0.24), 'square', 0.08, 0);
         }
       }
 
@@ -405,6 +467,7 @@ export function createBgmEngine(): Bgm8BitEngine {
     volume,
     theme: currentTheme,
     urgent: urgentMode,
+    intensity,
     ducked,
     playing: wantPlaying && enabled && volume > 0.005,
     effectiveBpm: getEffectiveBpm(),
@@ -461,6 +524,10 @@ export function createBgmEngine(): Bgm8BitEngine {
       const themeChanged = safeTheme !== currentTheme;
       currentTheme = safeTheme;
       wantPlaying = true;
+      // Tự trả về cường độ normal ngay khi đổi sang bản nhạc Thị Trấn
+      if (safeTheme === 'town' && intensity !== 'normal') {
+        intensity = 'normal';
+      }
       if (themeChanged) {
         stepIndex = 0;
       }
@@ -484,6 +551,7 @@ export function createBgmEngine(): Bgm8BitEngine {
   const stop = () => {
     try {
       wantPlaying = false;
+      intensity = 'normal';
       clearTimer();
       syncMasterGain();
       notify();
@@ -497,6 +565,20 @@ export function createBgmEngine(): Bgm8BitEngine {
       const normalized = Boolean(urgent);
       if (normalized === urgentMode) return;
       urgentMode = normalized;
+      if (wantPlaying && enabled && volume > 0.005) {
+        restartSequencer();
+      }
+      notify();
+    } catch {
+      // Never throw
+    }
+  };
+
+  const setBgmIntensity = (nextIntensity: BgmIntensity) => {
+    try {
+      const normalized: BgmIntensity = nextIntensity === 'enrage' ? 'enrage' : 'normal';
+      if (normalized === intensity) return;
+      intensity = normalized;
       if (wantPlaying && enabled && volume > 0.005) {
         restartSequencer();
       }
@@ -587,6 +669,7 @@ export function createBgmEngine(): Bgm8BitEngine {
     playTheme,
     stop,
     setUrgentMode,
+    setBgmIntensity,
     setDucked,
     duck: setDucked,
     isEnabled: () => enabled,
@@ -596,6 +679,7 @@ export function createBgmEngine(): Bgm8BitEngine {
     setVolume,
     getTheme: () => currentTheme,
     isUrgentMode: () => urgentMode,
+    getIntensity: () => intensity,
     isDucked: () => ducked,
     getBaseBpm,
     getEffectiveBpm,
@@ -607,3 +691,7 @@ export function createBgmEngine(): Bgm8BitEngine {
 }
 
 export const bgm8bit = createBgmEngine();
+
+export function setBgmIntensity(intensity: BgmIntensity): void {
+  bgm8bit.setBgmIntensity(intensity);
+}

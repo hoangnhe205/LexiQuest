@@ -845,6 +845,7 @@ export interface HeroSaveState {
   soundEnabled: boolean;
   bgmEnabled?: boolean;
   bgmVolume?: number;
+  hapticsEnabled?: boolean;
   unlockedSkills?: Record<string, number>;
   dailyState?: DailyQuestState;
   towerBestFloor?: number;

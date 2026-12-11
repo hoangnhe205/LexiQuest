@@ -28,6 +28,7 @@ import {
   getTotalQuestionCount,
 } from '../utils/stats';
 import { MonsterSprite, PixelImage } from './PixelSprites';
+import { InteractiveWorldMap } from './InteractiveWorldMap';
 
 interface WorldMapViewProps {
   hero: HeroSaveState;
@@ -52,6 +53,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 }) => {
   const [generatingFarm, setGeneratingFarm] = useState(false);
   const [farmError, setFarmError] = useState<string | null>(null);
+  const [mapViewMode, setMapViewMode] = useState<'continent' | 'list'>('continent');
 
   const stats = computeHeroStats(hero);
   const chapter = CHAPTERS.find((c) => c.id === selectedChapter) ?? CHAPTERS[0];
@@ -403,32 +405,37 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </section>
       )}
 
-      {/* Chapter Segmented Selector + AI Farm */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* View Mode Switcher (Bản Đồ Lục Địa / Dạng Danh Sách) + AI Farm */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
         <div
-          role="tablist"
-          aria-label="Chọn chương lộ trình"
-          className="flex flex-wrap items-center gap-1.5 p-1 bg-[#1c2236] border border-[#343e5c]"
+          role="group"
+          aria-label="Chế độ hiển thị bản đồ chiến dịch"
+          className="inline-flex items-center gap-1 p-1 bg-[#1c2236] border-2 border-[#343e5c] self-start"
         >
-          {CHAPTERS.map((ch) => {
-            const active = ch.id === selectedChapter;
-            return (
-              <button
-                key={ch.id}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => onSelectChapter(ch.id)}
-                className={`px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-amber-500 text-[#121624]'
-                    : 'text-slate-300 hover:text-white hover:bg-[#262e47]'
-                }`}
-              >
-                Chương {ch.order} · {ch.cefrLevel}
-              </button>
-            );
-          })}
+          <button
+            type="button"
+            aria-pressed={mapViewMode === 'continent'}
+            onClick={() => setMapViewMode('continent')}
+            className={`battle-touch-btn px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              mapViewMode === 'continent'
+                ? 'bg-amber-500 text-[#121624]'
+                : 'text-slate-300 hover:text-white hover:bg-[#262e47]'
+            }`}
+          >
+            🗺️ Bản Đồ Lục Địa
+          </button>
+          <button
+            type="button"
+            aria-pressed={mapViewMode === 'list'}
+            onClick={() => setMapViewMode('list')}
+            className={`battle-touch-btn px-3.5 py-2 text-xs sm:text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
+              mapViewMode === 'list'
+                ? 'bg-amber-500 text-[#121624]'
+                : 'text-slate-300 hover:text-white hover:bg-[#262e47]'
+            }`}
+          >
+            📋 Dạng Danh Sách
+          </button>
         </div>
 
         <button
@@ -457,136 +464,174 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </div>
       )}
 
-      {/* Biome Hero Banner */}
-      <section className="pixel-panel relative overflow-hidden min-h-[200px] flex items-end">
-        <PixelImage
-          src={chapter.backdropUrl}
-          alt={chapter.nameVi}
-          className="absolute inset-0 w-full h-full object-cover"
-          fallbackLabel={chapter.nameEn}
+      {mapViewMode === 'continent' ? (
+        <InteractiveWorldMap
+          hero={hero}
+          selectedChapter={selectedChapter}
+          onSelectChapter={onSelectChapter}
+          onStartEncounter={onStartEncounter}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#121624] via-[#121624]/65 to-[#121624]/25" />
-        <div className="relative z-10 w-full p-5 sm:p-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="text-xs text-amber-400 font-mono-num">
-              {chapter.nameEn} · Trình độ {chapter.cefrLevel} · 6 Màn chơi
-            </div>
-            <h2 className="font-pixel text-xl sm:text-2xl text-white">
-              {chapter.nameVi}
-            </h2>
-            <p className="text-sm text-slate-300 max-w-2xl">{chapter.themeVi}</p>
+      ) : (
+        <>
+          {/* Chapter Segmented Selector (List Mode) */}
+          <div
+            role="tablist"
+            aria-label="Chọn chương lộ trình"
+            className="flex flex-wrap items-center gap-1.5 p-1 bg-[#1c2236] border border-[#343e5c] w-fit"
+          >
+            {CHAPTERS.map((ch) => {
+              const active = ch.id === selectedChapter;
+              return (
+                <button
+                  key={ch.id}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => onSelectChapter(ch.id)}
+                  className={`battle-touch-btn px-4 py-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-amber-500 text-[#121624]'
+                      : 'text-slate-300 hover:text-white hover:bg-[#262e47]'
+                  }`}
+                >
+                  Chương {ch.order} · {ch.cefrLevel}
+                </button>
+              );
+            })}
           </div>
-          <div className="text-xs text-slate-300 font-mono-num whitespace-nowrap">
-            Tiến độ:{' '}
-            {chapterNodes.filter((n) => hero.clearedNodeIds.includes(n.id)).length}/
-            {chapterNodes.length} ải
-          </div>
-        </div>
-      </section>
 
-      {/* 6-Stage Roadmap Grid (3 columns x 2 rows on desktop) */}
-      <section
-        aria-label="Lộ trình 6 màn đánh quái và Boss"
-        className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
-      >
-        {chapterNodes.map((node, index) => {
-          const unlocked = isUnlocked(node);
-          const cleared = hero.clearedNodeIds.includes(node.id);
-          const totalQ = getTotalQuestionCount(node);
-          const kindLabel =
-            node.kind === 'boss'
-              ? 'Boss Chương'
-              : node.kind === 'elite'
-                ? 'Quái Tinh Anh'
-                : 'Quái Thường · Farm';
-          const kindColor =
-            node.kind === 'boss'
-              ? 'text-rose-400'
-              : node.kind === 'elite'
-                ? 'text-amber-400'
-                : 'text-emerald-400';
-
-          return (
-            <article
-              key={node.id}
-              className={`pixel-panel p-5 flex flex-col justify-between gap-4 transition-colors ${
-                unlocked ? 'hover:border-amber-400/70' : 'opacity-65'
-              }`}
-            >
-              <div className="space-y-3.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className={`font-semibold ${kindColor}`}>
-                    Ải {index + 1}/6 · {kindLabel}
-                  </span>
-                  <span className="font-mono-num text-slate-400">
-                    {node.cefrLevel}
-                  </span>
+          {/* Biome Hero Banner */}
+          <section className="pixel-panel relative overflow-hidden min-h-[200px] flex items-end">
+            <PixelImage
+              src={chapter.backdropUrl}
+              alt={chapter.nameVi}
+              className="absolute inset-0 w-full h-full object-cover"
+              fallbackLabel={chapter.nameEn}
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#121624] via-[#121624]/65 to-[#121624]/25" />
+            <div className="relative z-10 w-full p-5 sm:p-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-1.5">
+                <div className="text-xs text-amber-400 font-mono-num">
+                  {chapter.nameEn} · Trình độ {chapter.cefrLevel} · {chapterNodes.length} Màn chơi
                 </div>
-
-                <div className="h-32 bg-[#121624] border border-[#2c3654] flex items-center justify-center relative">
-                  <MonsterSprite
-                    sprite={node.sprite}
-                    size={node.kind === 'boss' ? 104 : 88}
-                    className={unlocked ? 'animate-sprite-bob' : 'grayscale opacity-50'}
-                  />
-                  {cleared && (
-                    <div className="absolute top-2 right-2 text-emerald-400 flex items-center gap-1 text-[11px] font-semibold">
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Đã vượt</span>
-                    </div>
-                  )}
-                  {!unlocked && (
-                    <div className="absolute inset-0 bg-[#121624]/68 flex flex-col items-center justify-center gap-1.5 text-slate-300 text-xs">
-                      <Lock className="w-5 h-5" />
-                      <span>Vượt ải trước để mở</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="space-y-1">
-                  <h3 className="font-pixel text-base text-white leading-snug">
-                    {node.nameVi}
-                  </h3>
-                  <div className="text-xs text-slate-300 font-mono-num">
-                    HP {node.maxHp} · ATK {node.atk} · {totalQ} câu hỏi (Đọc/Nghe/Viết)
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono-num">
-                    Parry {node.parryTimeSec ?? 15}s · Né {node.dodgeTimeSec ?? 10}s · +{node.rewardGold} Vàng · +{node.rewardShards} Mảnh
-                  </div>
-                </div>
+                <h2 className="font-pixel text-xl sm:text-2xl text-white">
+                  {chapter.nameVi}
+                </h2>
+                <p className="text-sm text-slate-300 max-w-2xl">{chapter.themeVi}</p>
               </div>
+              <div className="text-xs text-slate-300 font-mono-num whitespace-nowrap">
+                Tiến độ:{' '}
+                {chapterNodes.filter((n) => hero.clearedNodeIds.includes(n.id)).length}/
+                {chapterNodes.length} ải
+              </div>
+            </div>
+          </section>
 
-              <button
-                type="button"
-                disabled={!unlocked}
-                onClick={() => onStartEncounter(node)}
-                className={`pixel-btn w-full py-2.5 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                  node.kind === 'boss'
-                    ? 'bg-rose-500 hover:bg-rose-400 text-white'
-                    : node.kind === 'elite'
-                      ? 'bg-amber-500 hover:bg-amber-400 text-[#121624]'
-                      : 'bg-[#262e47] hover:bg-[#323d5e] text-white border-[#4b5b87]'
-                }`}
-              >
-                {node.kind === 'boss' ? (
-                  <Flame className="w-4 h-4 shrink-0" />
-                ) : (
-                  <Swords className="w-4 h-4 shrink-0" />
-                )}
-                <span>
-                  {!unlocked
-                    ? 'Chưa mở khóa'
-                    : cleared && node.isRepeatable
-                      ? 'Đánh lại để Farm'
-                      : node.kind === 'boss'
-                        ? 'Khiêu chiến Boss'
-                        : 'Vào trận'}
-                </span>
-              </button>
-            </article>
-          );
-        })}
-      </section>
+          {/* Stage Roadmap Grid */}
+          <section
+            aria-label={`Lộ trình ${chapterNodes.length} màn đánh quái và Boss`}
+            className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"
+          >
+            {chapterNodes.map((node, index) => {
+              const unlocked = isUnlocked(node);
+              const cleared = hero.clearedNodeIds.includes(node.id);
+              const totalQ = getTotalQuestionCount(node);
+              const kindLabel =
+                node.kind === 'boss'
+                  ? 'Boss Chương'
+                  : node.kind === 'elite'
+                    ? 'Quái Tinh Anh'
+                    : 'Quái Thường · Farm';
+              const kindColor =
+                node.kind === 'boss'
+                  ? 'text-rose-400'
+                  : node.kind === 'elite'
+                    ? 'text-amber-400'
+                    : 'text-emerald-400';
+
+              return (
+                <article
+                  key={node.id}
+                  className={`pixel-panel p-5 flex flex-col justify-between gap-4 transition-colors ${
+                    unlocked ? 'hover:border-amber-400/70' : 'opacity-65'
+                  }`}
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className={`font-semibold ${kindColor}`}>
+                        Ải {index + 1}/{chapterNodes.length} · {kindLabel}
+                      </span>
+                      <span className="font-mono-num text-slate-400">
+                        {node.cefrLevel}
+                      </span>
+                    </div>
+
+                    <div className="h-32 bg-[#121624] border border-[#2c3654] flex items-center justify-center relative">
+                      <MonsterSprite
+                        sprite={node.sprite}
+                        size={node.kind === 'boss' ? 104 : 88}
+                        className={unlocked ? 'animate-sprite-bob' : 'grayscale opacity-50'}
+                      />
+                      {cleared && (
+                        <div className="absolute top-2 right-2 text-emerald-400 flex items-center gap-1 text-[11px] font-semibold">
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Đã vượt</span>
+                        </div>
+                      )}
+                      {!unlocked && (
+                        <div className="absolute inset-0 bg-[#121624]/68 flex flex-col items-center justify-center gap-1.5 text-slate-300 text-xs">
+                          <Lock className="w-5 h-5" />
+                          <span>Vượt ải trước để mở</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <h3 className="font-pixel text-base text-white leading-snug">
+                        {node.nameVi}
+                      </h3>
+                      <div className="text-xs text-slate-300 font-mono-num">
+                        HP {node.maxHp} · ATK {node.atk} · {totalQ} câu hỏi (Đọc/Nghe/Viết)
+                      </div>
+                      <div className="text-xs text-slate-400 font-mono-num">
+                        Parry {node.parryTimeSec ?? 15}s · Né {node.dodgeTimeSec ?? 10}s · +{node.rewardGold} Vàng · +{node.rewardShards} Mảnh
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => onStartEncounter(node)}
+                    className={`pixel-btn w-full py-2.5 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      node.kind === 'boss'
+                        ? 'bg-rose-500 hover:bg-rose-400 text-white'
+                        : node.kind === 'elite'
+                          ? 'bg-amber-500 hover:bg-amber-400 text-[#121624]'
+                          : 'bg-[#262e47] hover:bg-[#323d5e] text-white border-[#4b5b87]'
+                    }`}
+                  >
+                    {node.kind === 'boss' ? (
+                      <Flame className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <Swords className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>
+                      {!unlocked
+                        ? 'Chưa mở khóa'
+                        : cleared && node.isRepeatable
+                          ? 'Đánh lại để Farm'
+                          : node.kind === 'boss'
+                            ? 'Khiêu chiến Boss'
+                            : 'Vào trận'}
+                    </span>
+                  </button>
+                </article>
+              );
+            })}
+          </section>
+        </>
+      )}
     </div>
   );
 };

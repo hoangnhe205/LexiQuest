@@ -286,6 +286,7 @@ import {
   subscribeSfxState,
 } from './utils/sfx8bit';
 import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
+import { triggerHaptic } from './utils/haptics';
 import { CEFR_EXAM_HISTORY_MAX } from './utils/cefrExam';
 import { normalizeAuraPreference } from './utils/visualAura';
 import { sfx } from './utils/sound';
@@ -391,6 +392,8 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     towerCurrentFloor: parsed?.towerCurrentFloor ?? 0,
     bgmEnabled: parsed?.bgmEnabled ?? true,
     bgmVolume: parsed?.bgmVolume ?? 0.35,
+    hapticsEnabled:
+      typeof parsed?.hapticsEnabled === 'boolean' ? parsed.hapticsEnabled : true,
     companionId: parsed?.companionId,
     unlockedAchievementIds: normalizedUnlockedAchievements,
     claimedAchievementIds: normalizedClaimedAchievements,
@@ -975,6 +978,7 @@ export default function App() {
   useEffect(() => {
     if (view !== 'BATTLE') {
       bgm8bit.setUrgentMode(false);
+      bgm8bit.setBgmIntensity('normal');
     }
     if (view === 'TITLE') {
       bgm8bit.stop();
@@ -986,9 +990,21 @@ export default function App() {
   useEffect(() => {
     return () => {
       bgm8bit.setUrgentMode(false);
+      bgm8bit.setBgmIntensity('normal');
       bgm8bit.stop();
     };
   }, []);
+
+  const handleToggleHaptics = () => {
+    setHero((prev) => {
+      const next = !(prev.hapticsEnabled ?? true);
+      if (next) {
+        triggerHaptic('tap', true);
+      }
+      return { ...prev, hapticsEnabled: next };
+    });
+    playClick();
+  };
 
   const handleToggleBgm = () => {
     const nextEnabled = bgm8bit.toggleEnabled();
@@ -2682,6 +2698,8 @@ export default function App() {
         onToggleBgm={handleToggleBgm}
         bgmVolume={currentBgmVolume}
         onChangeBgmVolume={handleChangeBgmVolume}
+        hapticsEnabled={hero.hapticsEnabled ?? true}
+        onToggleHaptics={handleToggleHaptics}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();

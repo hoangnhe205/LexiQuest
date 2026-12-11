@@ -61,6 +61,7 @@ import {
   playGemSocket,
   playLevelUp,
 } from '../utils/sfx8bit';
+import { triggerHaptic } from '../utils/haptics';
 import {
   evolveCompanion,
   getCompanionLevel,
@@ -333,6 +334,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
       outcome.highestRarity === 'epic'
     ) {
       setGachaBurstKey((k) => k + 1);
+      triggerHaptic('gacha_epic', hero.hapticsEnabled ?? true);
     }
 
     triggerPullSfx(outcome.highestRarity);
@@ -365,6 +367,12 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
 
     onApplyGachaState(outcome.nextState);
     triggerPullSfx(outcome.resultItem.rarity);
+    if (
+      outcome.resultItem.rarity === 'epic' ||
+      outcome.resultItem.rarity === 'legendary'
+    ) {
+      triggerHaptic('gacha_epic', hero.hapticsEnabled ?? true);
+    }
     setFusionNotice({
       item: outcome.resultItem,
       sourceLabel: GACHA_RARITY_META[sourceRarity].labelVi,

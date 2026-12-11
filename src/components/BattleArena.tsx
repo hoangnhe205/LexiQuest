@@ -97,7 +97,8 @@ import {
   getCompanionUltimateConfig,
   type CompanionRageAction,
 } from '../utils/companionEvolution';
-import { bgm8bit } from '../utils/bgm8bit';
+import { bgm8bit, resolveBossEnrageState } from '../utils/bgm8bit';
+import { triggerHaptic } from '../utils/haptics';
 import { bgm, sfx } from '../utils/sound';
 import { AURA_META, resolveHeroAura } from '../utils/visualAura';
 import { computeHeroStats } from '../utils/stats';
@@ -290,6 +291,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 }) => {
   const isFastBattle = fastBattleMode ?? Boolean(hero.fastBattleMode);
   const hotkeyHintsEnabled = showHotkeyHints ?? (hero.showHotkeyHints ?? true);
+  const hapticsEnabled = hero.hapticsEnabled ?? true;
   const delayMs = (baseMs: number) =>
     getBattleTransitionDelay(baseMs, isFastBattle);
 
@@ -434,6 +436,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const bossIntro = useMemo(() => getBossIntroDialogue(encounter), [encounter]);
   const [bossIntroDone, setBossIntroDone] = useState<boolean>(() => !bossIntro);
   const [bossEnraged, setBossEnraged] = useState(false);
+  const [showBossEnrageBanner, setShowBossEnrageBanner] = useState(false);
+  const bossPhase2AudioTriggeredRef = useRef(false);
+  const bossEnrageBannerTimerRef = useRef<number | null>(null);
 
   const effectiveEnemyAtk = bossEnraged
     ? Math.round(encounter.atk * 1.2)
@@ -729,6 +734,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     return () => {
       bgm.duck(false);
       bgm8bit.setUrgentMode(false);
+      bgm8bit.setBgmIntensity('normal');
+      if (bossEnrageBannerTimerRef.current !== null) {
+        window.clearTimeout(bossEnrageBannerTimerRef.current);
+        bossEnrageBannerTimerRef.current = null;
+      }
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -743,17 +753,49 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     };
   }, []);
 
-  // Nhạc nền 8-bit chế độ căng thẳng (1.18x tempo + bass arpeggio nhanh) khi máu Boss hoặc Hero < 30%
+  const bossEnrageState = useMemo(
+    () =>
+      resolveBossEnrageState({
+        isBoss,
+        currentHp: enemyHp,
+        maxHp: encounter.maxHp,
+      }),
+    [isBoss, enemyHp, encounter.maxHp]
+  );
+
+  // Nhạc nền 8-bit chế độ căng thẳng & Boss Phase 2 Enrage (<= 30% HP -> 1.25x tempo + lớp bass/nhịp dồn)
   useEffect(() => {
     if (outcome) {
       bgm8bit.setUrgentMode(false);
+      bgm8bit.setBgmIntensity('normal');
+      setShowBossEnrageBanner(false);
       return;
     }
     const heroLow = heroHp > 0 && heroHp / Math.max(1, effectiveMaxHp) < 0.3;
-    const bossLow =
-      isBoss && enemyHp > 0 && enemyHp / Math.max(1, encounter.maxHp) < 0.3;
-    bgm8bit.setUrgentMode(heroLow || bossLow);
-  }, [outcome, heroHp, effectiveMaxHp, isBoss, enemyHp, encounter.maxHp]);
+    bgm8bit.setUrgentMode(heroLow || bossEnrageState.isEnraged);
+    bgm8bit.setBgmIntensity(bossEnrageState.isEnraged ? 'enrage' : 'normal');
+
+    if (bossEnrageState.isEnraged && !bossPhase2AudioTriggeredRef.current) {
+      bossPhase2AudioTriggeredRef.current = true;
+      setShowBossEnrageBanner(true);
+      triggerHaptic('boss_enrage', hapticsEnabled);
+      triggerScreenShake('heavy');
+      pushBanner('enemy', '🔥 BOSS CUỒNG NỘ — PHASE 2!', 'crit');
+      if (bossEnrageBannerTimerRef.current !== null) {
+        window.clearTimeout(bossEnrageBannerTimerRef.current);
+      }
+      bossEnrageBannerTimerRef.current = window.setTimeout(() => {
+        setShowBossEnrageBanner(false);
+        bossEnrageBannerTimerRef.current = null;
+      }, 3400);
+    }
+  }, [
+    outcome,
+    heroHp,
+    effectiveMaxHp,
+    bossEnrageState.isEnraged,
+    hapticsEnabled,
+  ]);
 
   const triggerScreenShake = (kind: 'crit' | 'heavy') => {
     setScreenShake(kind);
@@ -865,6 +907,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (freeMistakeShieldsLeft > 0) {
       setFreeMistakeShieldsLeft((n) => Math.max(0, n - 1));
       playParry();
+      triggerHaptic('parry', hapticsEnabled);
       pushBanner('hero', '⏳ BỘ ĐỒNG HỒ: MIỄN NHIỄM SAI! (0 DMG)', 'parry');
       return {
         nextHeroHp: currentHp,
@@ -986,6 +1029,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (progress.triggeredBreak) {
       setIsEnemyBroken(true);
       playCrit();
+      triggerHaptic('break', hapticsEnabled);
       emitStageVfx('skill_break');
       triggerScreenShake('crit');
       pushBanner('enemy', '⚡ PHÁ VỠ (BREAK!) · CHOÁNG 1 LƯỢT!', 'crit');
@@ -1089,6 +1133,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       triggerAnim('enemy', 'shake');
       emitStageVfx('skill_break');
       triggerScreenShake('crit');
+      triggerHaptic('break', hapticsEnabled);
       pushBanner('enemy', `-${bonusDmg} VỠ GIÁP · CHOÁNG 1 LƯỢT!`, 'crit');
 
       setTurnFeedback({
@@ -1341,6 +1386,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (score.tier === 'crit' || breakRes.consumedBreakTurn) {
         triggerScreenShake('crit');
         playCrit();
+        triggerHaptic('crit', hapticsEnabled);
         pushBanner(
           'enemy',
           `-${dmg} CHÍ MẠNG CỘNG HƯỞNG! (1.65x)${shieldNote}`,
@@ -1348,6 +1394,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         );
       } else {
         playHit();
+        triggerHaptic('hit', hapticsEnabled);
         pushBanner('enemy', `-${dmg} CỘNG HƯỞNG! (1.35x)${shieldNote}`, 'hit');
       }
 
@@ -1432,8 +1479,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       emitStageVfx('enemy_attack');
       if (dmgRes.hpLost > 0) {
         playDamage();
+        triggerHaptic('hurt', hapticsEnabled);
       } else {
         playParry();
+        triggerHaptic('parry', hapticsEnabled);
       }
       pushBanner(
         'hero',
@@ -1527,6 +1576,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       emitStageVfx('heavy');
       triggerScreenShake('crit');
       playCrit();
+      triggerHaptic('crit', hapticsEnabled);
       pushBanner(
         'enemy',
         `-${openingDmg} ĐÒN PHỦ ĐẦU${isDragonBoss ? ' & VỠ 1 KHIÊN!' : '!'}`,
@@ -1926,6 +1976,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       playCrit();
+      triggerHaptic('crit', hapticsEnabled);
       triggerAnim('hero', 'lunge');
       triggerAnim('enemy', 'shake');
       triggerScreenShake('crit');
@@ -2170,6 +2221,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         triggerScreenShake('crit');
         pushBanner('enemy', `-${ultDmg} TUYỆT KỸ NGÔN TỪ!${breakRes.note}`, 'crit');
         playCrit();
+        triggerHaptic('crit', hapticsEnabled);
 
         const nextPhaseAfterUlt: 'ENEMY' | 'PLAYER' = breakRes.triggeredBreakNow
           ? 'PLAYER'
@@ -2385,8 +2437,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       if (rolledCrit || isHeavy || breakRes.consumedBreakTurn) {
         playCrit();
+        triggerHaptic('crit', hapticsEnabled);
       } else {
         playHit();
+        triggerHaptic('hit', hapticsEnabled);
       }
     } else {
       recoverEnemyBreakOnMiss();
@@ -2418,8 +2472,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         emitStageVfx('enemy_attack');
         if (dmgRes.hpLost > 0) {
           playDamage();
+          triggerHaptic('hurt', hapticsEnabled);
         } else {
           playParry();
+          triggerHaptic('parry', hapticsEnabled);
         }
         pushBanner(
           'hero',
@@ -2613,6 +2669,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         emitStageVfx('enemy_dodged');
         pushBanner('hero', 'NÉ ĐÒN HOÀN HẢO! (+15% CHÍ MẠNG)', 'dodge');
         playParry();
+        triggerHaptic('parry', hapticsEnabled);
 
         if (isTutorial && tutorialStepIdx >= 3) {
           nextEnemyHp = 0;
@@ -2652,6 +2709,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         );
         if (!breakRes.triggeredBreakNow) {
           playParry();
+          triggerHaptic('parry', hapticsEnabled);
         }
         defenseExtraNote += breakRes.note;
         if (companionPerks.parryHeal > 0) {
@@ -2730,8 +2788,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         }
         if (dmgRes.hpLost > 0) {
           playDamage();
+          triggerHaptic('hurt', hapticsEnabled);
         } else {
           playParry();
+          triggerHaptic('parry', hapticsEnabled);
         }
         pushBanner(
           'hero',
@@ -3558,10 +3618,24 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 1: 2D Pixel Battle Stage */}
       <section
-        className={`pixel-panel relative overflow-hidden min-h-[275px] sm:min-h-[305px] flex flex-col justify-between p-5 sm:p-6 ${
-          bossEnraged ? 'border-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.28)]' : ''
+        className={`pixel-panel relative overflow-hidden min-h-[260px] sm:min-h-[305px] flex flex-col justify-between p-4 sm:p-6 ${
+          bossEnrageState.isEnraged && !outcome
+            ? 'boss-enrage-arena-pulse'
+            : bossEnraged
+              ? 'border-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.28)]'
+              : ''
         }`}
       >
+        {/* Boss Phase 2 Enrage Short Banner (<= 30% HP) */}
+        {showBossEnrageBanner && !outcome && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 bg-rose-950/95 border-2 border-rose-400 text-amber-200 font-pixel text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(244,63,94,0.75)] whitespace-nowrap"
+          >
+            🔥 BOSS CUỒNG NỘ — PHASE 2!
+          </div>
+        )}
         <PixelImage
           src={chapter.backdropUrl}
           alt={chapter.nameVi}
@@ -3930,7 +4004,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       </section>
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
-      <section className="pixel-panel p-5 sm:p-6 space-y-5">
+      <section className="pixel-panel p-4 sm:p-6 space-y-4 sm:space-y-5 safe-bottom-pad">
         {/* BOSS INTRO ROLEPLAY DIALOGUE */}
         {!bossIntroDone && bossIntro && !outcome && (
           <div className="p-5 bg-[#121624] border-2 border-amber-400/70 space-y-4">
@@ -4153,13 +4227,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
         {/* === PHASE A: PLAYER ATTACK CHOICE === */}
         {bossIntroDone && phase === 'PLAYER_SELECT' && !outcome && (
-          <div className="space-y-4">
+          <div className="space-y-3 sm:space-y-4">
+            {/* Desktop Speaking Ultimate Banner (md+) */}
             {!isTutorial && (
               <button
                 type="button"
                 disabled={ultimateCharge < 100}
                 onClick={handleStartSpeakingUltimate}
-                className={`w-full text-left p-4 border-2 transition-all flex flex-wrap items-center justify-between gap-3 ${
+                className={`hidden md:flex battle-touch-btn w-full text-left p-4 border-2 transition-all flex-wrap items-center justify-between gap-3 ${
                   ultimateCharge >= 100
                     ? 'bg-gradient-to-r from-amber-950/70 via-rose-950/70 to-purple-950/70 border-amber-400 hover:border-amber-300 cursor-pointer shadow-[0_0_20px_rgba(251,191,36,0.25)]'
                     : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
@@ -4185,26 +4260,128 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </button>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-3">
-              <div className="font-semibold text-white text-base">
-                Chọn chiêu thức tấn công của bạn
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-2.5 sm:pb-3">
+              <div className="font-semibold text-white text-sm sm:text-base">
+                Chọn chiêu thức tấn công
               </div>
-              <div className="text-xs text-slate-400">
-                Lượt sau kẻ địch sẽ tung:{' '}
+              <div className="text-[11px] sm:text-xs text-slate-400">
+                Địch sắp tung:{' '}
                 <strong
                   className={
                     nextEnemyIntent === 'dodge' ? 'text-rose-400' : 'text-sky-400'
                   }
                 >
                   {nextEnemyIntent === 'dodge'
-                    ? `Trọng Kích (Buộc Né · ${dodgeLimit}s)`
+                    ? `Trọng Kích (Né · ${dodgeLimit}s)`
                     : `Đòn Thường (Parry · ${parryLimit}s)`}
                 </strong>
               </div>
             </div>
 
+            {/* Mobile One-Handed Thumb-Zone 2-Column Skill Grid (< md) */}
+            <div className="grid grid-cols-2 gap-2.5 md:hidden safe-bottom-pad">
+              <button
+                type="button"
+                disabled={normalLockedByTutorial}
+                onClick={() => handleSelectAttackStance('normal')}
+                className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  !normalLockedByTutorial &&
+                  isTutorial &&
+                  activeTutorialGuide?.mode === 'player_normal'
+                    ? 'bg-emerald-950/40 border-emerald-400'
+                    : 'bg-[#121624] border-[#343e5c] active:border-emerald-400'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 font-pixel text-xs text-emerald-400 leading-tight">
+                  <Swords className="w-3.5 h-3.5 shrink-0" />
+                  <span>Đánh Thường</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-slate-300">
+                  1.0x ATK · 15% Crit
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={heavyLockedByTutorial}
+                onClick={() => handleSelectAttackStance('heavy')}
+                className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  !heavyLockedByTutorial &&
+                  isTutorial &&
+                  activeTutorialGuide?.mode === 'player_heavy'
+                    ? 'bg-rose-950/45 border-amber-400'
+                    : 'bg-[#121624] border-[#343e5c] active:border-amber-400'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-400 leading-tight">
+                  <Flame className="w-3.5 h-3.5 shrink-0" />
+                  <span>Trọng Kích</span>
+                </span>
+                <span className="text-[11px] font-mono-num text-rose-300">
+                  {(
+                    1.75 *
+                    (1 +
+                      companionPerks.heavyAndVoiceBonus +
+                      bossRushEffects.heavyAndVoiceDmgBonus)
+                  ).toFixed(2)}
+                  x ATK · Crit cao
+                </span>
+              </button>
+
+              {!isTutorial && (
+                <button
+                  type="button"
+                  disabled={voiceChantCooldown > 0}
+                  onClick={handleStartVoiceChant}
+                  className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 ${
+                    voiceChantCooldown > 0
+                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                      : 'bg-[#121624] border-cyan-500/70 active:border-cyan-300 cursor-pointer'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 font-pixel text-xs text-cyan-300 leading-tight">
+                    <Mic className="w-3.5 h-3.5 shrink-0" />
+                    <span>Hô Chú Ngữ</span>
+                  </span>
+                  <span
+                    className={`text-[11px] font-mono-num ${
+                      voiceChantCooldown > 0 ? 'text-amber-300' : 'text-cyan-200'
+                    }`}
+                  >
+                    {voiceChantCooldown > 0
+                      ? `Hồi: ${voiceChantCooldown} lượt`
+                      : '1.35–1.65x · Nói'}
+                  </span>
+                </button>
+              )}
+
+              {!isTutorial && (
+                <button
+                  type="button"
+                  disabled={ultimateCharge < 100}
+                  onClick={handleStartSpeakingUltimate}
+                  className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 ${
+                    ultimateCharge >= 100
+                      ? 'bg-gradient-to-br from-amber-950/80 via-rose-950/80 to-purple-950/80 border-amber-400 cursor-pointer shadow-[0_0_16px_rgba(251,191,36,0.3)]'
+                      : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
+                  }`}
+                >
+                  <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 leading-tight">
+                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                    <span>Tuyệt Chiêu</span>
+                  </span>
+                  <span className="text-[11px] font-mono-num text-amber-200">
+                    {ultimateCharge >= 100
+                      ? 'ĐẦY NỘ! 2.6x ATK'
+                      : `Nộ: ${ultimateCharge}/100%`}
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Desktop Detailed Skill Cards (md+) */}
             <div
-              className={`grid grid-cols-1 ${
+              className={`hidden md:grid ${
                 isTutorial ? 'md:grid-cols-2' : 'md:grid-cols-3'
               } gap-4`}
             >
@@ -4213,7 +4390,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 type="button"
                 disabled={normalLockedByTutorial}
                 onClick={() => handleSelectAttackStance('normal')}
-                className={`text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`battle-touch-btn text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   !normalLockedByTutorial &&
                   isTutorial &&
                   activeTutorialGuide?.mode === 'player_normal'
@@ -4241,7 +4418,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 type="button"
                 disabled={heavyLockedByTutorial}
                 onClick={() => handleSelectAttackStance('heavy')}
-                className={`text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`battle-touch-btn text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   !heavyLockedByTutorial &&
                   isTutorial &&
                   activeTutorialGuide?.mode === 'player_heavy'
@@ -4286,7 +4463,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   type="button"
                   disabled={voiceChantCooldown > 0}
                   onClick={handleStartVoiceChant}
-                  className={`text-left p-5 border-2 transition-colors ${
+                  className={`battle-touch-btn text-left p-5 border-2 transition-colors ${
                     voiceChantCooldown > 0
                       ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
                       : 'bg-[#121624] border-cyan-500/70 hover:border-cyan-300 hover:bg-cyan-950/25 cursor-pointer'
@@ -5166,7 +5343,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.question}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
@@ -5193,10 +5370,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             type="button"
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
-                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
+                            className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
                             <span>
-                              <span className="font-mono-num text-amber-400 mr-2">
+                              <span className="font-mono-num text-amber-400 mr-1.5 sm:mr-2">
                                 {String.fromCharCode(65 + idx)}.
                               </span>
                               {opt}
@@ -5289,7 +5466,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.question}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
@@ -5316,10 +5493,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             type="button"
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
-                            className={`text-left p-3.5 border-2 text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
+                            className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
                             <span>
-                              <span className="font-mono-num text-sky-400 mr-2">
+                              <span className="font-mono-num text-sky-400 mr-1.5 sm:mr-2">
                                 {String.fromCharCode(65 + idx)}.
                               </span>
                               {opt}
