@@ -30,7 +30,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { ARTWORK, CHAPTERS, GEAR_CATALOG } from '../data/gameData';
+import { CHAPTERS, GEAR_CATALOG } from '../data/gameData';
 import type { LoreDiaryEntry } from '../data/loreDiaries';
 import type {
   AttackStance,
@@ -99,8 +99,7 @@ import {
 } from '../utils/companionEvolution';
 import { bgm8bit } from '../utils/bgm8bit';
 import { bgm, sfx } from '../utils/sound';
-import { resolveHeroAura } from '../utils/visualAura';
-import { HeroAuraFrame } from './HeroAuraFrame';
+import { AURA_META, resolveHeroAura } from '../utils/visualAura';
 import { computeHeroStats } from '../utils/stats';
 import {
   applySkillBreakProgress,
@@ -120,7 +119,6 @@ import { CompanionSprite } from './CompanionSprite';
 import {
   GachaCompanionSprite,
   GearPixelIcon,
-  MonsterSprite,
   PixelImage,
 } from './PixelSprites';
 import {
@@ -141,7 +139,7 @@ import {
 } from '../utils/voiceAndSyntax';
 import { getEffectiveEquippedGear } from '../utils/guildVaultAndStories';
 import type { CombatVfxAction } from '../utils/weaponVfxCatalog';
-import type { CombatStageEvent } from './BattlePixelStage';
+import type { CombatStageEvent, StageAction } from './BattlePixelStage';
 
 const BattlePixelStage = lazy(() => import('./BattlePixelStage'));
 
@@ -606,7 +604,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const lastTickSecRef = useRef<number>(-1);
 
   // Animations & Floating Numbers
-  const [heroAnim, setHeroAnim] = useState<'idle' | 'lunge' | 'shake' | 'dodge'>(
+  const [, setHeroAnim] = useState<'idle' | 'lunge' | 'shake' | 'dodge'>(
     'idle'
   );
   const [enemyAnim, setEnemyAnim] = useState<'idle' | 'lunge' | 'shake'>('idle');
@@ -617,7 +615,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
 
   const emitStageVfx = (
-    action: CombatVfxAction,
+    action: StageAction,
     companionOverride?: string | null
   ) => {
     combatStageSeqRef.current += 1;
@@ -2490,7 +2488,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         setDodgeCritBuff(true);
         triggerAnim('hero', 'dodge');
         triggerAnim('enemy', 'lunge');
-        emitStageVfx('parry');
+        emitStageVfx('enemy_dodged');
         pushBanner('hero', 'NÉ ĐÒN HOÀN HẢO! (+15% CHÍ MẠNG)', 'dodge');
         playParry();
 
@@ -2522,7 +2520,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
         triggerAnim('enemy', 'shake');
-        emitStageVfx('parry');
+        emitStageVfx('enemy_parried');
         pushBanner(
           'enemy',
           `-${counterDmg} PARRY PHẢN CÔNG!${breakRes.note}`,
@@ -2598,7 +2596,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       } else {
         triggerAnim('enemy', 'lunge');
         triggerAnim('hero', 'shake');
-        emitStageVfx('enemy_attack');
+        emitStageVfx(
+          isDodge
+            ? isBoss
+              ? 'enemy_boss_skill'
+              : 'enemy_heavy'
+            : 'enemy_attack'
+        );
         if (isDodge && dmgRes.hpLost > 0) {
           triggerScreenShake('heavy');
         }
@@ -3456,6 +3460,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 )}
                 <span>Hiệp Sĩ · Lv.{hero.level}</span>
+                {heroAura !== 'none' && (
+                  <span
+                    title={AURA_META[heroAura].nameVi}
+                    className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-[#1c2236] border"
+                    style={{
+                      color: AURA_META[heroAura].accentColor,
+                      borderColor: AURA_META[heroAura].accentColor,
+                    }}
+                  >
+                    {AURA_META[heroAura].icon} {AURA_META[heroAura].shortLabelVi}
+                  </span>
+                )}
                 <span
                   title={heroClassSpec.shortDescVi}
                   className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-[#1c2236] border"
@@ -3633,25 +3649,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         </div>
 
-        {/* Live Pixel Combat Stage (4-Layer Knight + pixelfx 32 Effects) */}
-        <div className="relative z-10 mt-3 px-2 sm:px-6">
-          <Suspense
-            fallback={
-              <div className="w-full h-[120px] sm:h-[144px] border border-sky-400/25 bg-[#0c101d]/55 flex items-center justify-center text-xs text-slate-400">
-                Đang nạp sân khấu chiến đấu Pixel...
-              </div>
-            }
-          >
-            <BattlePixelStage
-              hero={hero}
-              combatEvent={combatStageEvent}
-              fastBattleMode={isFastBattle}
-              enemyNameVi={encounter.nameVi}
-              enemyEnraged={bossEnraged}
-              enemyBroken={isEnemyBroken}
-            />
-          </Suspense>
-        </div>
+        {/* Live Pixel Combat Stage: phủ toàn bộ sân đấu, Hiệp Sĩ góc dưới trái đối diện quái vật góc dưới phải */}
+        <Suspense fallback={null}>
+          <BattlePixelStage
+            hero={hero}
+            combatEvent={combatStageEvent}
+            fastBattleMode={isFastBattle}
+            enemyNameVi={encounter.nameVi}
+            enemyEnraged={bossEnraged}
+            enemyBroken={isEnemyBroken}
+            enemy={{
+              id: encounter.id,
+              name: encounter.nameVi,
+              chapterId: encounter.chapterId,
+              isBoss: encounter.kind === 'boss',
+              isElite: encounter.kind === 'elite',
+              sprite: encounter.sprite,
+              kind: encounter.kind,
+            }}
+            monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
+            monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
+            monsterDefeated={enemyHp <= 0}
+            className="z-20"
+          />
+        </Suspense>
 
         {/* Sprites Arena Floor */}
         <div className="relative z-10 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2">
@@ -3671,26 +3692,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   {b.text}
                 </div>
               ))}
-            <HeroAuraFrame aura={heroAura} showBadge={heroAura !== 'none'}>
-              <div
-                className={`w-24 h-24 sm:w-32 sm:h-32 border-2 border-sky-400/80 bg-[#121624] overflow-hidden shadow-[0_8px_0_rgba(7,9,16,0.85)] transition-transform ${
-                  heroAnim === 'lunge'
-                    ? 'animate-lunge-right'
-                    : heroAnim === 'shake'
-                      ? 'animate-hit-shake'
-                      : heroAnim === 'dodge'
-                        ? '-translate-x-8 opacity-75 duration-200'
-                        : 'animate-sprite-bob'
-                }`}
-              >
-                <PixelImage
-                  src={ARTWORK.heroPortrait}
-                  alt="Hiệp sĩ Học giả"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="HERO"
-                />
-              </div>
-            </HeroAuraFrame>
+            {/* Vị trí giữ chỗ cho Hiệp Sĩ Pixel (vẽ trên canvas phủ sân đấu) */}
+            <div aria-hidden="true" className="w-24 h-24 sm:w-32 sm:h-32" />
 
             {activeCompanion && (
               <div
@@ -3806,24 +3809,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   {b.text}
                 </div>
               ))}
+            {/* Vị trí giữ chỗ cho Quái/Boss Pixel (vẽ trên canvas phủ sân đấu) */}
             <div
-              className={`rounded-lg p-1 ${
+              aria-hidden="true"
+              className={`w-24 h-24 sm:w-32 sm:h-32 rounded-lg ${
                 bossEnraged
                   ? 'ring-2 ring-rose-500 bg-rose-950/30 shadow-[0_0_24px_rgba(244,63,94,0.45)]'
                   : ''
-              } ${
-                enemyAnim === 'lunge'
-                  ? 'animate-lunge-left'
-                  : enemyAnim === 'shake'
-                    ? 'animate-hit-shake'
-                    : 'animate-sprite-bob'
               }`}
-            >
-              <MonsterSprite
-                sprite={encounter.sprite}
-                size={encounter.kind === 'boss' ? 124 : 108}
-              />
-            </div>
+            />
           </div>
         </div>
       </section>

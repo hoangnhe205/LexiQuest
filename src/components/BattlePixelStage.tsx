@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   GearItem,
   HeroClassId,
@@ -19,6 +19,17 @@ import {
   presentFrameToCanvas,
   type FxInstance,
 } from '../utils/pixelfxAdapter';
+import {
+  drawMonsterOnFrame,
+  MONSTER_HEIGHTS,
+  type MonsterAnimState,
+} from '../utils/monsterPixelRenderer';
+import {
+  resolveMonsterAttackVfx,
+  resolveMonsterVisualProfile,
+  type MonsterAttackKind,
+  type MonsterEnemyInput,
+} from '../utils/monsterVfxCatalog';
 import { loadPixelFxModule, type PixelFxId } from '../utils/pixelfxRegistry';
 import {
   applyFastBattleTiming,
@@ -26,9 +37,17 @@ import {
   type CombatVfxAction,
 } from '../utils/weaponVfxCatalog';
 
+export type MonsterStageAction =
+  | 'enemy_heavy'
+  | 'enemy_boss_skill'
+  | 'enemy_parried'
+  | 'enemy_dodged';
+
+export type StageAction = CombatVfxAction | MonsterStageAction;
+
 export interface CombatStageEvent {
   seq: number;
-  action: CombatVfxAction;
+  action: StageAction;
   weapon?: GearItem | null;
   helm?: GearItem | null;
   heroClass?: HeroClassId;
@@ -42,14 +61,26 @@ export interface BattlePixelStageProps {
   enemyNameVi?: string;
   enemyEnraged?: boolean;
   enemyBroken?: boolean;
+  /** Thông tin quái để chọn khuôn tạo hình pixel */
+  enemy?: MonsterEnemyInput;
+  /** Quái đang gồng chiêu / cửa sổ Parry-Dodge đang mở */
+  monsterTelegraph?: boolean;
+  /** Quái đang Choáng / bị Phá Điểm Yếu */
+  monsterStunned?: boolean;
+  /** Quái đã hết HP */
+  monsterDefeated?: boolean;
   className?: string;
 }
 
-const STAGE_W = 320;
-const STAGE_H = 144;
-const HERO_X = 76;
-const TARGET_X = 244;
-const GROUND_Y = 122;
+interface PendingSpawn {
+  delay: number;
+  fxId: PixelFxId;
+  layer: 'back' | 'front';
+  x: number;
+  y: number;
+  flip: boolean;
+  palette: string[];
+}
 
 interface ActiveFxEntry {
   fx: FxInstance;
@@ -65,6 +96,8 @@ interface PendingImpact {
   hitStopSec: number;
   shakeAmp: number;
   targetHero: boolean;
+  /** Hiệp Sĩ chạy hoạt ảnh khi nổ (mặc định 'hurt' nếu targetHero) */
+  heroReact?: KnightAnimState | 'dodge' | 'none';
 }
 
 function prefersReducedMotion(): boolean {
@@ -78,64 +111,65 @@ function prefersReducedMotion(): boolean {
   }
 }
 
-function drawArenaFloor(
-  frame: ReturnType<typeof createPixelFrame>,
-  enemyEnraged: boolean,
-  enemyBroken: boolean,
-  targetRecoil: number,
-  targetFlash: number,
-  timeSec: number
-): void {
-  const p = getFramePainter(frame);
-  p.reset();
-  p.place(0, 0);
+interface StageLayout {
+  w: number;
+  h: number;
+  /** Số CSS px trên mỗi pixel nội bộ của canvas */
+  pc: number;
+  heroX: number;
+  targetX: number;
+  groundY: number;
+  /** Độ cao tâm quái vật so với mặt đất (pixel nội bộ) */
+  targetMidH: number;
+}
 
-  // Nền đá pixel mỏng ở đáy sân khấu (trong suốt phía trên để hòa cùng backdrop)
-  const floorTop = hexToUint32('#3b4668');
-  const floorMid = hexToUint32('#1e2438');
-  const floorDark = hexToUint32('#121624');
-  const mortar = hexToUint32('#0d101b');
+const DEFAULT_CSS_W = 880;
+const DEFAULT_CSS_H = 305;
 
-  p.rect(0, GROUND_Y, STAGE_W, 2, floorTop, 0.9);
-  p.rect(0, GROUND_Y + 2, STAGE_W, STAGE_H - GROUND_Y - 2, floorMid, 0.85);
-  p.rect(0, GROUND_Y + 9, STAGE_W, STAGE_H - GROUND_Y - 9, floorDark, 0.9);
+/**
+ * Chuyển kích thước khu vực sân đấu (CSS px) thành layout pixel nội bộ.
+ * Hiệp Sĩ ở góc dưới trái, quái vật ở góc dưới phải, cùng độ cao mặt đất.
+ */
+export function computeStageLayout(cssW: number, cssH: number): StageLayout {
+  const safeW = Math.max(120, cssW);
+  const safeH = Math.max(120, cssH);
+  const pc = Math.min(3.2, Math.max(2.4, safeH / 100));
+  const narrow = safeW < 640;
+  const heroCssX = narrow ? 64 : 120;
+  const targetCssX = safeW - (narrow ? 16 : 56) - 54;
+  const groundCssY = safeH - 16;
+  return {
+    w: Math.max(60, Math.round(safeW / pc)),
+    h: Math.max(60, Math.round(safeH / pc)),
+    pc,
+    heroX: Math.round(heroCssX / pc),
+    targetX: Math.round(targetCssX / pc),
+    groundY: Math.round(groundCssY / pc),
+    targetMidH: Math.round(54 / pc),
+  };
+}
+/** Vị trí X của quái: lùi vào trong khi quái to để không bị tràn mép phải. */
+export function monsterXFor(
+  targetX: number,
+  scale: number,
+  archetype: string
+): number {
+  const extra = archetype === 'dragon_boss' ? 12 : 0;
+  return Math.round(targetX - (scale - 1) * 12 - extra);
+}
 
-  for (let x = 8; x < STAGE_W; x += 24) {
-    p.rect(x, GROUND_Y + 2, 1, STAGE_H - GROUND_Y - 2, mortar, 0.7);
-  }
-  p.rect(0, GROUND_Y + 11, STAGE_W, 1, mortar, 0.7);
+interface MonsterAnimHolder {
+  mAnim: MonsterAnimState;
+  mQueued: MonsterAnimState | null;
+  mTimer: number;
+  mDuration: number;
+}
 
-  // Điểm mục tiêu quái vật phía bên phải (đồng bộ giật lùi + chớp trắng khi trúng đòn)
-  const tx = Math.round(TARGET_X + targetRecoil);
-  const ty = GROUND_Y - 26;
-  const pulse = 0.6 + 0.3 * Math.sin(timeSec * 4.5);
-  const ringColor =
-    targetFlash > 0.15
-      ? hexToUint32('#ffffff')
-      : enemyBroken
-        ? hexToUint32('#fbbf24')
-        : enemyEnraged
-          ? hexToUint32('#f43f5e')
-          : hexToUint32('#38bdf8');
-
-  // Bóng chân mục tiêu
-  p.ellipse(tx, GROUND_Y + 1, 18, 4, hexToUint32('#090b12'), 0.65);
-  // Vòng mục tiêu cổ ngữ dưới đất
-  p.glowRing(tx, GROUND_Y - 1, 16, 4, ringColor, 0.35 * pulse);
-
-  // Hình bóng lõi mục tiêu khi bị trúng đòn hoặc đang choáng/cuồng nộ
-  if (targetFlash > 0.08) {
-    const white = hexToUint32('#ffffff');
-    p.ellipse(tx, ty, 15, 22, white, Math.min(1, targetFlash));
-    p.glow(tx, ty, 24, white, targetFlash * 0.75);
-  } else {
-    p.glow(tx, ty, 18, ringColor, enemyEnraged ? 0.35 * pulse : 0.18 * pulse);
-    // Dấu ngắm pixel tối giản ở tâm mục tiêu
-    p.rect(tx - 1, ty - 8, 2, 4, ringColor, 0.45);
-    p.rect(tx - 1, ty + 4, 2, 4, ringColor, 0.45);
-    p.rect(tx - 8, ty - 1, 4, 2, ringColor, 0.45);
-    p.rect(tx + 4, ty - 1, 4, 2, ringColor, 0.45);
-  }
+function triggerMonsterHurt(st: MonsterAnimHolder): void {
+  st.mAnim = 'hurt';
+  st.mQueued = null;
+  st.mTimer = 0;
+  st.mDuration = 0.4;
 }
 
 export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
@@ -145,13 +179,60 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   enemyNameVi,
   enemyEnraged = false,
   enemyBroken = false,
+  enemy,
+  monsterTelegraph = false,
+  monsterStunned = false,
+  monsterDefeated = false,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [layout, setLayout] = useState<StageLayout>(() =>
+    computeStageLayout(DEFAULT_CSS_W, DEFAULT_CSS_H)
+  );
+  const layoutRef = useRef<StageLayout>(layout);
+  layoutRef.current = layout;
+
+  // Theo dõi kích thước khu vực sân đấu để Hiệp Sĩ/quái luôn đứng đúng góc dưới
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const apply = (w: number, h: number) => {
+      const next = computeStageLayout(w, h);
+      setLayout((prev) =>
+        prev.w === next.w && prev.h === next.h && prev.pc === next.pc ? prev : next
+      );
+    };
+    apply(el.clientWidth || DEFAULT_CSS_W, el.clientHeight || DEFAULT_CSS_H);
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect;
+      if (rect && rect.width > 0 && rect.height > 0) apply(rect.width, rect.height);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const loadout = useMemo(() => resolveKnightVisualLoadout(hero), [hero]);
   const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
 
+  const monsterProfile = useMemo(
+    () => resolveMonsterVisualProfile(enemy ?? { name: enemyNameVi }),
+    [enemy, enemyNameVi]
+  );
+
   const stateRef = useRef({
+    profile: monsterProfile,
+    monsterTelegraph,
+    monsterStunned,
+    monsterDefeated,
+    mAnim: 'idle' as MonsterAnimState,
+    mQueued: null as MonsterAnimState | null,
+    mTimer: 0,
+    mDuration: 0.4,
+    mTelegraphTimer: 0,
+    mDefeatTimer: 0,
+    heroSlide: 0,
+    pendingSpawns: [] as PendingSpawn[],
     loadout,
     fastBattleMode,
     enemyEnraged,
@@ -171,6 +252,10 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     lastSeq: -1,
   });
 
+  stateRef.current.profile = monsterProfile;
+  stateRef.current.monsterTelegraph = monsterTelegraph;
+  stateRef.current.monsterStunned = monsterStunned;
+  stateRef.current.monsterDefeated = monsterDefeated;
   stateRef.current.loadout = loadout;
   stateRef.current.fastBattleMode = fastBattleMode;
   stateRef.current.enemyEnraged = enemyEnraged;
@@ -183,8 +268,144 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
 
     let cancelled = false;
 
+    const action = combatEvent.action;
+    const isMonsterAction =
+      action === 'enemy_attack' ||
+      action === 'enemy_heavy' ||
+      action === 'enemy_boss_skill' ||
+      action === 'enemy_parried' ||
+      action === 'enemy_dodged';
+
+    if (isMonsterAction) {
+      const st0 = stateRef.current;
+      const reduced = prefersReducedMotion();
+      const profile = st0.profile;
+      const kind: MonsterAttackKind =
+        action === 'enemy_boss_skill'
+          ? 'boss_skill'
+          : action === 'enemy_heavy' || action === 'enemy_dodged'
+            ? 'heavy'
+            : 'normal';
+      const vfx = resolveMonsterAttackVfx(profile, kind);
+      const timing0 = applyFastBattleTiming(1, vfx.hitStopSec, st0.fastBattleMode);
+      const lay = layoutRef.current;
+      const mHeight = MONSTER_HEIGHTS[profile.archetype] * profile.scale;
+      const mX = monsterXFor(lay.targetX, profile.scale, profile.archetype);
+      const mMidY = lay.groundY - mHeight * 0.5;
+      const T0 = 0.24;
+
+      // Quái: telegraph -> attack/cast
+      st0.mAnim = 'telegraph';
+      st0.mQueued = vfx.anim;
+      st0.mTimer = 0;
+      st0.mDuration = T0;
+
+      const fromMonster =
+        vfx.isProjectile === true ||
+        /breath|beam|missiles/.test(vfx.frontFxId);
+      const frontX = fromMonster ? mX - 22 : lay.heroX + 6;
+      const frontY = fromMonster ? mMidY + 6 : lay.groundY - 12;
+
+      if (vfx.backFxId) {
+        st0.pendingSpawns.push({
+          delay: T0 * 0.5,
+          fxId: vfx.backFxId,
+          layer: 'back',
+          x: mX,
+          y: lay.groundY,
+          flip: false,
+          palette: vfx.palette,
+        });
+      }
+      st0.pendingSpawns.push({
+        delay: T0,
+        fxId: vfx.frontFxId,
+        layer: 'front',
+        x: frontX,
+        y: frontY,
+        flip: vfx.flip,
+        palette: vfx.palette,
+      });
+
+      const impactDelay = T0 + (fromMonster ? 0.3 : 0.12);
+      const hitStop = reduced ? 0 : timing0.hitStopSec;
+      const shake = reduced ? 0 : vfx.shakeAmp;
+
+      if (action === 'enemy_dodged') {
+        st0.pendingImpacts.push({
+          delay: impactDelay,
+          fxId: 'impacts/hit-flash',
+          x: lay.heroX - 14,
+          y: lay.groundY - 6,
+          palette: vfx.palette,
+          hitStopSec: 0,
+          shakeAmp: 0,
+          targetHero: true,
+          heroReact: 'dodge',
+        });
+      } else if (action === 'enemy_parried') {
+        st0.pendingImpacts.push({
+          delay: impactDelay,
+          fxId: 'impacts/hit-flash',
+          x: lay.heroX + 14,
+          y: lay.groundY - 20,
+          palette: vfx.palette,
+          hitStopSec: hitStop,
+          shakeAmp: shake * 0.6,
+          targetHero: true,
+          heroReact: 'parry',
+        });
+        // Phản công: Hiệp Sĩ chém ngược, Quái giật hurt
+        const counterSpec = resolveCombatVfxSpec({
+          action: 'normal',
+          weapon:
+            combatEvent.weapon !== undefined
+              ? combatEvent.weapon
+              : effectiveGear.weapon,
+          helm:
+            combatEvent.helm !== undefined ? combatEvent.helm : effectiveGear.helm,
+          heroClass: combatEvent.heroClass ?? hero.heroClass,
+          companionId: null,
+        });
+        st0.pendingSpawns.push({
+          delay: impactDelay + 0.38,
+          fxId: counterSpec.frontFxId,
+          layer: 'front',
+          x: counterSpec.projectile ? lay.heroX + 26 : mX - 30,
+          y: lay.groundY - 10,
+          flip: false,
+          palette: counterSpec.palette,
+        });
+        st0.pendingImpacts.push({
+          delay: impactDelay + 0.5,
+          fxId: 'impacts/hit-flash',
+          x: mX,
+          y: mMidY,
+          palette: counterSpec.palette,
+          hitStopSec: reduced ? 0 : timing0.hitStopSec,
+          shakeAmp: reduced ? 0 : 2,
+          targetHero: false,
+        });
+      } else {
+        st0.pendingImpacts.push({
+          delay: impactDelay,
+          fxId: vfx.impactFxId,
+          x: lay.heroX,
+          y: lay.groundY - 22,
+          palette: vfx.palette,
+          hitStopSec: hitStop,
+          shakeAmp: shake,
+          targetHero: true,
+          heroReact: 'hurt',
+        });
+      }
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const spec = resolveCombatVfxSpec({
-      action: combatEvent.action,
+      action: action as CombatVfxAction,
       weapon:
         combatEvent.weapon !== undefined
           ? combatEvent.weapon
@@ -218,25 +439,31 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
       st.animDuration = spec.heroAnim === 'hurt' ? 0.42 : 0.48;
     }
 
-    const isEnemyHit = combatEvent.action === 'enemy_attack';
-    const isSelfEffect =
-      combatEvent.action === 'heal' || combatEvent.action === 'parry';
-    const frontX = isEnemyHit
+    const isSelfEffect = action === 'heal' || action === 'parry';
+    const {
+      heroX: HERO_X,
+      targetX: layoutTargetX,
+      groundY: GROUND_Y,
+    } = layoutRef.current;
+    const heroProfile = stateRef.current.profile;
+    const TARGET_X = monsterXFor(
+      layoutTargetX,
+      heroProfile.scale,
+      heroProfile.archetype
+    );
+    const targetMidH = Math.round(
+      MONSTER_HEIGHTS[heroProfile.archetype] * heroProfile.scale * 0.5
+    );
+    const frontX = isSelfEffect
       ? HERO_X
-      : isSelfEffect
-        ? HERO_X
-        : spec.projectile
-          ? HERO_X + 26
-          : TARGET_X - 42;
-    const frontY = isEnemyHit
-      ? GROUND_Y - 12
-      : isSelfEffect
-        ? GROUND_Y
-        : GROUND_Y - 8;
+      : spec.projectile
+        ? HERO_X + 26
+        : TARGET_X - 30;
+    const frontY = isSelfEffect ? GROUND_Y : GROUND_Y - 10;
 
-    const impactX = isEnemyHit || isSelfEffect ? HERO_X : TARGET_X;
-    const impactY =
-      combatEvent.action === 'heal' ? GROUND_Y : GROUND_Y - 22;
+    // Điểm nổ trùng đúng tâm quái vật (cùng mặt đất với Hiệp Sĩ)
+    const impactX = isSelfEffect ? HERO_X : TARGET_X;
+    const impactY = action === 'heal' ? GROUND_Y : GROUND_Y - targetMidH;
 
     const spawnEffect = async (
       fxId: PixelFxId,
@@ -260,7 +487,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     if (spec.backFxId) {
       void spawnEffect(spec.backFxId, 'back', HERO_X, GROUND_Y, false);
     }
-    void spawnEffect(spec.frontFxId, 'front', frontX, frontY, isEnemyHit);
+    void spawnEffect(spec.frontFxId, 'front', frontX, frontY, false);
 
     if (spec.impactFxId) {
       st.pendingImpacts.push({
@@ -271,11 +498,14 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         palette: spec.palette,
         hitStopSec: reducedMotion ? 0 : timing.hitStopSec,
         shakeAmp: reducedMotion ? 0 : spec.shakeAmp,
-        targetHero: isEnemyHit || isSelfEffect,
+        targetHero: isSelfEffect,
       });
     } else if (!reducedMotion && spec.shakeAmp > 0) {
       st.shakeAmp = Math.max(st.shakeAmp, spec.shakeAmp);
       st.shakeLeft = Math.max(st.shakeLeft, 0.22);
+    }
+    if (!isSelfEffect && !spec.impactFxId) {
+      triggerMonsterHurt(st);
     }
 
     return () => {
@@ -288,8 +518,10 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
-    const frame = createPixelFrame(STAGE_W, STAGE_H);
-    const rgbaScratch = new Uint8ClampedArray(STAGE_W * STAGE_H * 4);
+    const frame = createPixelFrame(layout.w, layout.h);
+    const rgbaScratch = new Uint8ClampedArray(layout.w * layout.h * 4);
+    const { heroX: HERO_X, groundY: GROUND_Y } = layout;
+    const layoutTargetX = layout.targetX;
 
     let rafId = 0;
     let lastTs = performance.now();
@@ -326,15 +558,78 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           }
         }
 
-        // Xử lý hàng đợi tác động (impactFx + hit-stop + screen shake + enemy flash)
+        // Cập nhật trạng thái hoạt ảnh quái
+        if (st.mAnim !== 'idle') {
+          st.mTimer += dt;
+          if (st.mTimer >= st.mDuration) {
+            if (st.mQueued) {
+              st.mAnim = st.mQueued;
+              st.mQueued = null;
+              st.mTimer = 0;
+              st.mDuration = 0.46;
+            } else {
+              st.mAnim = 'idle';
+              st.mTimer = 0;
+            }
+          }
+        }
+        if (st.monsterDefeated) {
+          st.mDefeatTimer += dt;
+        } else {
+          st.mDefeatTimer = 0;
+        }
+        if (st.monsterTelegraph && st.mAnim === 'idle') {
+          st.mTelegraphTimer += dt;
+        } else if (!st.monsterTelegraph) {
+          st.mTelegraphTimer = 0;
+        }
+        st.heroSlide *= Math.exp(-dt * 6);
+        if (Math.abs(st.heroSlide) < 0.2) st.heroSlide = 0;
+
+        // Sinh hiệu ứng trễ (chiêu quái, phản công)
+        if (st.pendingSpawns.length > 0) {
+          const waiting: PendingSpawn[] = [];
+          for (const sp of st.pendingSpawns) {
+            sp.delay -= dt;
+            if (sp.delay <= 0) {
+              void loadPixelFxModule(sp.fxId).then((mod) => {
+                if (!mod || unmounted) return;
+                const fx = createPixelFx(mod, {
+                  x: sp.x,
+                  y: sp.y,
+                  flip: sp.flip,
+                  palette: sp.palette,
+                  seed: Math.floor(st.idleClock * 100 + sp.x) % 997,
+                });
+                stateRef.current.activeFx.push({ fx, layer: sp.layer });
+              });
+            } else {
+              waiting.push(sp);
+            }
+          }
+          st.pendingSpawns = waiting;
+        }
+
+        // Xử lý hàng đợi tác động (impactFx + hit-stop + screen shake + phản ứng hai bên)
         if (st.pendingImpacts.length > 0) {
           const remaining: PendingImpact[] = [];
           for (const imp of st.pendingImpacts) {
             imp.delay -= dt;
             if (imp.delay <= 0) {
               if (!imp.targetHero) {
-                st.targetRecoil = 11;
-                st.targetFlash = 0.95;
+                triggerMonsterHurt(st);
+              } else if (imp.heroReact === 'dodge') {
+                st.heroSlide = -10;
+              } else if (imp.heroReact === 'parry') {
+                st.anim = 'parry';
+                st.queuedAnim = 'slash';
+                st.animTimer = 0;
+                st.animDuration = 0.36;
+              } else if (imp.heroReact === 'hurt') {
+                st.anim = 'hurt';
+                st.queuedAnim = null;
+                st.animTimer = 0;
+                st.animDuration = 0.42;
               }
               if (imp.hitStopSec > 0) {
                 st.hitStopLeft = Math.max(st.hitStopLeft, imp.hitStopSec);
@@ -369,11 +664,6 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           }
         }
         st.activeFx = liveFx;
-
-        // Giảm dần giật lùi & chớp trắng mục tiêu
-        st.targetRecoil *= Math.exp(-dt * 12);
-        if (Math.abs(st.targetRecoil) < 0.2) st.targetRecoil = 0;
-        st.targetFlash = Math.max(0, st.targetFlash - dt * 4.5);
       }
 
       // Screen Shake [sx, sy] (tắt khi prefers-reduced-motion)
@@ -389,19 +679,10 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         st.shakeAmp = 0;
       }
 
-      // Vẽ khung hình chuẩn 3 bước: Back FX -> Hiệp Sĩ 4 lớp -> Front FX
+      // Vẽ khung hình chuẩn 4 bước: Back FX -> Quái/Boss -> Hiệp Sĩ 4 lớp -> Front FX
       frame.ox = -sx;
       frame.oy = -sy;
       clearPixelFrame(frame);
-
-      drawArenaFloor(
-        frame,
-        st.enemyEnraged,
-        st.enemyBroken,
-        st.targetRecoil,
-        st.targetFlash,
-        st.idleClock
-      );
 
       for (const entry of st.activeFx) {
         if (entry.layer === 'back') {
@@ -412,13 +693,42 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
         }
       }
 
+      // Quái / Boss bên phải, cùng mặt đất
+      const prof = st.profile;
+      let mState: MonsterAnimState;
+      let mProgress: number;
+      if (st.monsterDefeated) {
+        mState = 'defeat';
+        mProgress = Math.min(1, st.mDefeatTimer / 1.1);
+      } else if (st.mAnim !== 'idle') {
+        mState = st.mAnim;
+        mProgress = Math.min(1, st.mTimer / Math.max(0.01, st.mDuration));
+      } else if (st.monsterStunned) {
+        mState = 'stunned';
+        mProgress = 0;
+      } else if (st.monsterTelegraph) {
+        mState = 'telegraph';
+        mProgress = Math.min(1, st.mTelegraphTimer / 0.4);
+      } else {
+        mState = 'idle';
+        mProgress = 0;
+      }
+      drawMonsterOnFrame(frame, {
+        x: monsterXFor(layoutTargetX, prof.scale, prof.archetype),
+        groundY: GROUND_Y,
+        state: mState,
+        progress: mProgress,
+        timeSec: st.idleClock,
+        profile: prof,
+      });
+
       const animPhase =
         st.anim === 'idle'
           ? st.idleClock
           : Math.min(1, st.animTimer / Math.max(0.01, st.animDuration));
 
       drawKnightOnFrame(frame, {
-        x: HERO_X,
+        x: HERO_X + st.heroSlide,
         groundY: GROUND_Y,
         anim: st.anim,
         phase: animPhase,
@@ -443,19 +753,21 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
       window.cancelAnimationFrame(rafId);
       stateRef.current.activeFx = [];
       stateRef.current.pendingImpacts = [];
+      stateRef.current.pendingSpawns = [];
     };
-  }, []);
+  }, [layout]);
 
   return (
     <div
-      className={`relative w-full overflow-hidden border border-sky-400/35 bg-[#0c101d]/65 ${className}`}
+      ref={wrapRef}
+      className={`absolute inset-0 w-full h-full pointer-events-none ${className}`}
     >
       <canvas
         ref={canvasRef}
-        width={STAGE_W}
-        height={STAGE_H}
+        width={layout.w}
+        height={layout.h}
         aria-label={`Sân khấu chiến đấu pixel của Hiệp Sĩ đối đầu ${enemyNameVi ?? 'Quái vật'}`}
-        className="block w-full h-auto max-h-[180px] object-contain"
+        className="block absolute inset-0 w-full h-full pointer-events-none"
         style={{ imageRendering: 'pixelated' }}
       />
     </div>
