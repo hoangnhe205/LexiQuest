@@ -8,6 +8,7 @@ import { BattleArena, type BattleCompletionPayload } from './components/BattleAr
 import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
 import { PixelModalLoader } from './components/PixelModalLoader';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
 import { WorldMapView } from './components/WorldMapView';
@@ -3903,6 +3904,7 @@ export default function App() {
         fastBattleMode={Boolean(hero.fastBattleMode)}
         accentTone={activeEncounter?.kind === 'boss' ? 'gold' : 'violet'}
       />
+      <PwaUpdateBanner />
     </div>
   );
 }

@@ -7,10 +7,8 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 
 const target = (process.argv[2] || '').trim().toLowerCase();
-if (target !== 'itch' && target !== 'capacitor') {
-  console.error(
-    'Sử dụng: node scripts/build-target.mjs <itch|capacitor>'
-  );
+if (target !== 'itch') {
+  console.error('Sử dụng: node scripts/build-target.mjs itch');
   process.exit(1);
 }
 

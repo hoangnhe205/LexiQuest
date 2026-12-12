@@ -7,8 +7,7 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   const buildTarget = (process.env.BUILD_TARGET || 'web').toLowerCase();
-  const isPackagedTarget =
-    buildTarget === 'itch' || buildTarget === 'capacitor';
+  const isPackagedTarget = buildTarget === 'itch';
 
   return {
     base: isPackagedTarget ? './' : '/',
@@ -60,6 +59,9 @@ export default defineConfig(() => {
                 ],
               },
               workbox: {
+                cleanupOutdatedCaches: true,
+                clientsClaim: true,
+                skipWaiting: true,
                 globPatterns: [
                   '**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2}',
                 ],
@@ -105,6 +107,28 @@ export default defineConfig(() => {
       },
     },
     build: {
+      modulePreload: {
+        resolveDependencies: (_filename, deps, {hostType}) => {
+          if (hostType !== 'html') {
+            return deps;
+          }
+          const corePriority = [
+            'rolldown-runtime',
+            'react-vendor',
+            'gameData',
+            'supabase-vendor',
+          ];
+          const scoreDep = (dep: string): number => {
+            const idx = corePriority.findIndex((prefix) =>
+              dep.includes(prefix)
+            );
+            return idx === -1 ? corePriority.length : idx;
+          };
+          return [...deps]
+            .sort((a, b) => scoreDep(a) - scoreDep(b))
+            .slice(0, 6);
+        },
+      },
       rollupOptions: {
         output: {
           codeSplitting: {

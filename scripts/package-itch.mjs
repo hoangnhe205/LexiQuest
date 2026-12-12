@@ -8,7 +8,13 @@ const __dirname = path.dirname(__filename);
 const rootDir = path.resolve(__dirname, '..');
 const distDir = path.resolve(rootDir, 'dist');
 const indexPath = path.join(distDir, 'index.html');
-const zipOutputPath = path.resolve(rootDir, 'lexiquest-itch-html5.zip');
+const zipFileName = 'lexiquest-itch-html5.zip';
+const zipOutputPath = path.resolve(rootDir, zipFileName);
+const MIN_VALID_ZIP_BYTES = 100 * 1024;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 if (!fs.existsSync(distDir) || !fs.existsSync(indexPath)) {
   console.error(
@@ -56,45 +62,94 @@ function walkStats(dir) {
   return { fileCount, totalBytes };
 }
 
+function removeZipIfExists() {
+  if (fs.existsSync(zipOutputPath)) {
+    fs.rmSync(zipOutputPath, { force: true });
+  }
+}
+
+async function packageOnWindows() {
+  const maxAttempts = 3; // 1 lần chính + tối đa 2 lần thử lại
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    removeZipIfExists();
+    await sleep(800);
+
+    const res = spawnSync(
+      'tar',
+      ['-a', '-c', '-f', zipFileName, '-C', 'dist', '.'],
+      {
+        cwd: rootDir,
+        stdio: 'inherit',
+      }
+    );
+
+    if (res.status === 0 && fs.existsSync(zipOutputPath)) {
+      return true;
+    }
+
+    if (attempt < maxAttempts) {
+      console.warn(
+        `[package-itch] Nén tar thử lần ${attempt}/${maxAttempts} chưa thành công (có thể do Windows Defender khóa tệp). Thử lại...`
+      );
+    }
+  }
+  return false;
+}
+
+function packageOnPosix() {
+  removeZipIfExists();
+  const zipRes = spawnSync('zip', ['-r', '-q', `../${zipFileName}`, '.'], {
+    cwd: distDir,
+    stdio: 'inherit',
+  });
+  if (zipRes.status === 0 && fs.existsSync(zipOutputPath)) {
+    return true;
+  }
+
+  removeZipIfExists();
+  const tarRes = spawnSync(
+    'tar',
+    ['-a', '-c', '-f', zipFileName, '-C', 'dist', '.'],
+    {
+      cwd: rootDir,
+      stdio: 'inherit',
+    }
+  );
+  return tarRes.status === 0 && fs.existsSync(zipOutputPath);
+}
+
 const stats = walkStats(distDir);
 const sizeMb = (stats.totalBytes / (1024 * 1024)).toFixed(2);
 
 console.log('====================================================');
 console.log(' LexiQuest HTML5 (itch.io) Verification Report');
 console.log('====================================================');
-console.log(`- Đường dẫn tương đối (./): HỢP LỆ`);
-console.log(`- PWA Service Worker: ĐÃ TẮT`);
+console.log('- Đường dẫn tương đối (./): HỢP LỆ');
+console.log('- PWA Service Worker: ĐÃ TẮT');
 console.log(`- Tổng số tệp trong dist/: ${stats.fileCount}`);
 console.log(`- Tổng dung lượng dist/: ${sizeMb} MB`);
 
-if (fs.existsSync(zipOutputPath)) {
-  fs.rmSync(zipOutputPath, { force: true });
+removeZipIfExists();
+
+const zipped =
+  process.platform === 'win32' ? await packageOnWindows() : packageOnPosix();
+
+if (!zipped || !fs.existsSync(zipOutputPath)) {
+  console.error(
+    `[package-itch] LỖI: Không thể tạo tệp ${zipFileName} từ thư mục dist/.`
+  );
+  process.exit(1);
 }
 
-let zipped = false;
-if (process.platform === 'win32') {
-  const psCmd = `Compress-Archive -Path "${path.join(distDir, '*')}" -DestinationPath "${zipOutputPath}" -Force`;
-  const res = spawnSync(
-    'powershell',
-    ['-NoProfile', '-NonInteractive', '-Command', psCmd],
-    { stdio: 'inherit' }
+const zipBytes = fs.statSync(zipOutputPath).size;
+if (zipBytes <= MIN_VALID_ZIP_BYTES) {
+  console.error(
+    `[package-itch] LỖI: Tệp ${zipFileName} quá nhỏ (${zipBytes} bytes <= 102400 bytes).`
   );
-  zipped = res.status === 0 && fs.existsSync(zipOutputPath);
-} else {
-  const res = spawnSync('zip', ['-r', '-q', zipOutputPath, '.'], {
-    cwd: distDir,
-    stdio: 'inherit',
-  });
-  zipped = res.status === 0 && fs.existsSync(zipOutputPath);
+  process.exit(1);
 }
 
-if (zipped) {
-  const zipMb = (fs.statSync(zipOutputPath).size / (1024 * 1024)).toFixed(2);
-  console.log(`- Đã nén thành công: lexiquest-itch-html5.zip (${zipMb} MB)`);
-  console.log('=> Sẵn sàng upload lên itch.io (Kind: HTML, Viewport: 1280x720).');
-} else {
-  console.log(
-    '- Không thể tự động gọi zip/PowerShell. Hãy nén toàn bộ nội dung bên trong thư mục dist/ thành lexiquest-itch-html5.zip.'
-  );
-}
+const zipMb = (zipBytes / (1024 * 1024)).toFixed(2);
+console.log(`- Đã nén thành công: ${zipFileName} (${zipMb} MB)`);
+console.log('=> Sẵn sàng upload lên itch.io (Kind: HTML, Viewport: 1280x720).');
 console.log('====================================================');
