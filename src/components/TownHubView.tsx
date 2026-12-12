@@ -100,8 +100,14 @@ import {
   syncLexiPassPeriod,
 } from '../utils/lexiPass';
 import { normalizeScholarEstateState } from '../utils/scholarEstate';
+import {
+  hasNewStoryChapterAvailable,
+  normalizeStoryProgress,
+} from '../utils/storyEngine';
 
-const KnightIdleCanvas = lazy(() => import('./KnightIdleCanvas'));
+const HeroEquipmentPreviewCanvas = lazy(() =>
+  import('./HeroEquipmentPreviewCanvas')
+);
 
 interface TownHubViewProps {
   hero: HeroSaveState;
@@ -120,6 +126,7 @@ interface TownHubViewProps {
   onOpenTavern: () => void;
   onOpenRoleplayTavern?: () => void;
   onOpenRoleplayDuel?: () => void;
+  onOpenStoryChronicles?: () => void;
   onOpenDailyQuests: () => void;
   onOpenCloudSync: () => void;
   onOpenCompanion: () => void;
@@ -174,6 +181,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenTavern,
   onOpenRoleplayTavern,
   onOpenRoleplayDuel,
+  onOpenStoryChronicles,
   onOpenDailyQuests,
   onOpenCloudSync,
   onOpenCompanion,
@@ -388,6 +396,8 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const blacksmithDiscountActive = hasBlacksmithVoiceDiscount(hero);
   const activeNpcDef = TOWN_NPC_DIALOGUES[activeNpcId];
   const activeNpcDialogue = getTownNpcDialogue(activeNpcId, hero);
+  const storyProgress = normalizeStoryProgress(hero.storyProgress);
+  const hasNewStoryChapter = hasNewStoryChapterAvailable(storyProgress);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
@@ -401,6 +411,11 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             {hero.activeTitle && (
               <span className="font-pixel text-xs px-2.5 py-0.5 bg-emerald-950/75 border border-emerald-400 text-emerald-300">
                 ★ {hero.activeTitle}
+              </span>
+            )}
+            {storyProgress.equippedTitle && (
+              <span className="font-pixel text-xs px-2.5 py-0.5 bg-amber-950/75 border border-amber-400 text-amber-200">
+                ✦ {storyProgress.equippedTitle}
               </span>
             )}
             {equippedTitle && (
@@ -456,7 +471,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           <HeroAuraFrame aura={activeHeroAura} compact>
             <div
-              className={`w-16 h-16 bg-[#121624] flex items-center justify-center overflow-hidden shrink-0 ${
+              className={`bg-[#121624] flex items-center justify-center overflow-hidden shrink-0 ${
                 equippedAvatarFrameMeta
                   ? equippedAvatarFrameMeta.cssClass
                   : 'border-2'
@@ -474,12 +489,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             >
               <Suspense
                 fallback={
-                  <span aria-hidden="true" className="text-2xl">
+                  <div className="w-[120px] h-[120px] flex items-center justify-center text-3xl">
                     {activeHeroClass.icon}
-                  </span>
+                  </div>
                 }
               >
-                <KnightIdleCanvas hero={hero} width={64} height={64} />
+                <HeroEquipmentPreviewCanvas hero={hero} size={120} />
               </Suspense>
             </div>
           </HeroAuraFrame>
@@ -1013,6 +1028,51 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </button>
           </div>
         </section>
+      )}
+
+      {/* Đợt 26: Biên Niên Sử Visual Novel (Story Chronicles) */}
+      {onOpenStoryChronicles && (
+        <button
+          type="button"
+          onClick={onOpenStoryChronicles}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-purple-400/85 bg-gradient-to-r from-[#1a152e] via-[#221a3b] to-[#172133] hover:border-purple-300 shadow-[0_0_24px_rgba(168,85,247,0.16)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="relative w-12 h-12 bg-purple-950/80 border-2 border-purple-400 flex items-center justify-center text-purple-300 shrink-0">
+              <ScrollText className="w-6 h-6" aria-hidden="true" />
+              {hasNewStoryChapter && (
+                <span
+                  aria-label="Chương mới"
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-amber-400 border-2 border-[#121624] animate-pulse"
+                />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-purple-200 group-hover:text-amber-200 transition-colors">
+                  {t('town.storyChroniclesTitle')}
+                </h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-purple-400/60 text-purple-200">
+                  {t('town.storyChroniclesProgress', {
+                    chapters: storyProgress.completedChapters.length,
+                    endings: storyProgress.unlockedEndings.length,
+                  })}
+                </span>
+                {hasNewStoryChapter && (
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-[#121624]">
+                    {t('town.storyChroniclesNew')}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {t('town.storyChroniclesDesc')}
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-purple-500 group-hover:bg-purple-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {t('town.storyChroniclesCta')}
+          </span>
+        </button>
       )}
 
       {/* Đợt 25: Đấu Khẩu Nhập Vai AI 3–4 Lượt (Voice Roleplay Duel) */}

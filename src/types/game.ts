@@ -951,6 +951,42 @@ export interface HeroSaveState {
   learnedWords?: string[];
   // Đợt 25: AI Đấu Khẩu Nhập Vai & Bản Đồ Năng Lực Học Tập
   learningTelemetry?: LearningTelemetry;
+  // Đợt 26: Hệ Thống Cốt Truyện Tương Tác NPC Rẽ Nhánh Kiểu Visual Novel
+  storyProgress?: StoryProgressState;
+}
+
+export type StoryNpcId = 'aldric' | 'lyra' | 'vex';
+
+export type StoryExpression =
+  | 'neutral'
+  | 'happy'
+  | 'angry'
+  | 'shocked'
+  | 'mysterious';
+
+export type StoryChoiceTone =
+  | 'diplomacy'
+  | 'scholarly'
+  | 'bold'
+  | 'idiom_check';
+
+export type StoryEndingId =
+  | 'sovereign_of_dawn'
+  | 'keeper_of_lexicon'
+  | 'shadow_diplomat';
+
+export interface StoryAffinityState {
+  aldric: number;
+  lyra: number;
+  vex: number;
+}
+
+export interface StoryProgressState {
+  completedChapters: string[];
+  flags: Record<string, boolean | string>;
+  affinity: StoryAffinityState;
+  unlockedEndings: string[];
+  equippedTitle?: string;
 }
 
 export type LearningSkillKey = 'listening' | 'speaking' | 'reading' | 'writing';

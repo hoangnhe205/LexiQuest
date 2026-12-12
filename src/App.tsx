@@ -160,6 +160,11 @@ const SpriteStudioModal = lazy(() =>
     default: m.SpriteStudioModal,
   }))
 );
+const StoryVNModal = lazy(() =>
+  import('./components/StoryVNModal').then((m) => ({
+    default: m.StoryVNModal,
+  }))
+);
 const StudyGuildModal = lazy(() =>
   import('./components/StudyGuildModal').then((m) => ({ default: m.StudyGuildModal }))
 );
@@ -205,6 +210,7 @@ import {
   type LabyrinthNode,
   type LabyrinthRunState,
   type LegacyCompanionId,
+  type StoryProgressState,
   type TacticalHeroClassId,
 } from './types/game';
 import type { DocDungeonKeyTerm } from './utils/docDungeon';
@@ -311,6 +317,7 @@ import {
 import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
 import { triggerHaptic } from './utils/haptics';
 import { CEFR_EXAM_HISTORY_MAX } from './utils/cefrExam';
+import { normalizeStoryProgress } from './utils/storyEngine';
 import { normalizeAuraPreference } from './utils/visualAura';
 import { useI18n } from './contexts/I18nContext';
 import { apiUrl } from './utils/apiConfig';
@@ -820,6 +827,7 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
         )
       : undefined,
     learningTelemetry: normalizeLearningTelemetry(parsed?.learningTelemetry, parsed),
+    storyProgress: normalizeStoryProgress(parsed?.storyProgress),
   };
 }
 
@@ -941,6 +949,7 @@ export default function App() {
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
   const [roleplayDuelModalOpen, setRoleplayDuelModalOpen] = useState(false);
+  const [storyVNModalOpen, setStoryVNModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
   const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
@@ -1388,6 +1397,8 @@ export default function App() {
         setWorldBossModalOpen(false);
       } else if (roleplayDuelModalOpen) {
         setRoleplayDuelModalOpen(false);
+      } else if (storyVNModalOpen) {
+        setStoryVNModalOpen(false);
       } else if (roleplayTavernModalOpen) {
         setRoleplayTavernModalOpen(false);
       } else if (tavernModalOpen) {
@@ -1440,6 +1451,7 @@ export default function App() {
     globalRaidModalOpen,
     worldBossModalOpen,
     roleplayDuelModalOpen,
+    storyVNModalOpen,
     roleplayTavernModalOpen,
     tavernModalOpen,
     docDungeonModalOpen,
@@ -3117,6 +3129,10 @@ export default function App() {
                 playClick();
                 setRoleplayDuelModalOpen(true);
               }}
+              onOpenStoryChronicles={() => {
+                playClick();
+                setStoryVNModalOpen(true);
+              }}
               onOpenDailyQuests={() => {
                 sfx.click(hero.soundEnabled);
                 setDailyModalOpen(true);
@@ -3792,6 +3808,20 @@ export default function App() {
             hero={hero}
             onCompleteDuel={handleCompleteRoleplayDuel}
             onClose={() => setRoleplayDuelModalOpen(false)}
+          />
+        )}
+
+        {storyVNModalOpen && (
+          <StoryVNModal
+            hero={hero}
+            onUpdateStoryProgress={(nextProgress: StoryProgressState, bonusGold = 0) => {
+              setHero((prev) => ({
+                ...prev,
+                gold: prev.gold + Math.max(0, bonusGold),
+                storyProgress: nextProgress,
+              }));
+            }}
+            onClose={() => setStoryVNModalOpen(false)}
           />
         )}
 

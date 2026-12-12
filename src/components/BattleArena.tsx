@@ -3783,6 +3783,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 >
                   {heroClassSpec.icon} {heroClassSpec.nameVi}
                 </span>
+                {hero.storyProgress?.equippedTitle && (
+                  <span className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-amber-950/80 border border-amber-400/75 text-amber-200">
+                    ✦ {hero.storyProgress.equippedTitle}
+                  </span>
+                )}
               </span>
               <span className="font-mono-num text-slate-200 whitespace-nowrap">
                 HP {heroHp}/{effectiveMaxHp}

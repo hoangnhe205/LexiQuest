@@ -809,3 +809,18 @@ export function resolveCombatVfxSpec(
     projectile: normal.projectile,
   };
 }
+
+/**
+ * Trả về cặp màu vệt chém (`slashTrailColor`) và ánh sáng vũ khí (`weaponGlowColor`)
+ * đồng bộ 100% với bảng màu `resolveWeaponPalette` của `weaponVfxCatalog.ts`.
+ */
+export function getWeaponSlashAndGlowColors(item?: GearItem | null): {
+  slashTrailColor: string;
+  weaponGlowColor: string;
+} {
+  const palette = resolveWeaponPalette(item);
+  return {
+    slashTrailColor: palette[4],
+    weaponGlowColor: palette[4],
+  };
+}

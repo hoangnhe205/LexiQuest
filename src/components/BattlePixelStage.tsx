@@ -11,6 +11,12 @@ import {
   resolveKnightVisualLoadout,
 } from '../utils/knightPixelRenderer';
 import {
+  drawHeroLayeredSprite,
+  drawHeroSpritesheetOverlays,
+  mapKnightAnimToLayerAnim,
+} from '../utils/heroCanvasLayers';
+import { resolveHeroVisualLoadout } from '../utils/heroEquipmentVisuals';
+import {
   clampEvolutionStage,
   drawCompanionOnFrame,
   getCompanionPoseTransform,
@@ -484,6 +490,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     return () => ro.disconnect();
   }, []);
   const loadout = useMemo(() => resolveKnightVisualLoadout(hero), [hero]);
+  const visualLoadout = useMemo(() => resolveHeroVisualLoadout(hero), [hero]);
   const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
 
   const monsterProfile = useMemo(
@@ -571,6 +578,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     heroSlide: 0,
     pendingSpawns: [] as PendingSpawn[],
     loadout,
+    visualLoadout,
     fastBattleMode,
     enemyEnraged,
     enemyBroken,
@@ -601,6 +609,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   stateRef.current.monsterStunned = monsterStunned;
   stateRef.current.monsterDefeated = monsterDefeated;
   stateRef.current.loadout = loadout;
+  stateRef.current.visualLoadout = visualLoadout;
   stateRef.current.fastBattleMode = fastBattleMode;
   stateRef.current.enemyEnraged = enemyEnraged;
   stateRef.current.enemyBroken = enemyBroken;
@@ -1431,12 +1440,14 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           }
         }
 
-        // 5c. Hiệp Sĩ
+        // 5c. Hiệp Sĩ (vẽ 4 lớp ngoại trang thật từ 300 món Gacha hoặc giữ PNG spritesheet + phủ Hào Quang & Vệt Chém)
+        if (proceduralDirty) {
+          flushProceduralBuffer();
+          proceduralDirty = false;
+        }
+        const layerAnim = mapKnightAnimToLayerAnim(st.anim);
+
         if (heroSprite) {
-          if (proceduralDirty) {
-            flushProceduralBuffer();
-            proceduralDirty = false;
-          }
           const heroAnimCandidates =
             st.anim === 'slash' || st.anim === 'windup'
               ? ['slash', 'attack', 'idle']
@@ -1466,6 +1477,18 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           const heroHitFlash =
             st.anim === 'hurt' ? Math.max(0, 1 - animPhase * 2.2) : 0;
 
+          const overlayOptions = {
+            loadout: st.visualLoadout,
+            x: heroDrawX + heroLungeX,
+            groundY: GROUND_Y,
+            scale: 1,
+            anim: layerAnim,
+            timeSec: st.idleClock,
+            phase: animPhase,
+          };
+
+          drawHeroSpritesheetOverlays(ctx, overlayOptions, 'back');
+
           drawSpriteFrame(ctx, heroSprite.image, rect, {
             x: heroDrawX + heroLungeX,
             y: GROUND_Y,
@@ -1476,18 +1499,18 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
             flipX: false,
             hitFlash: heroHitFlash,
           });
+
+          drawHeroSpritesheetOverlays(ctx, overlayOptions, 'front');
         } else {
-          drawKnightOnFrame(frame, {
+          drawHeroLayeredSprite(ctx, {
+            loadout: st.visualLoadout,
             x: heroDrawX,
             groundY: GROUND_Y,
-            anim: st.anim,
-            phase: animPhase,
-            loadout: st.loadout,
             scale: 1,
-            rimColor: st.atmosphere.rimColor,
-            skipShadow: true,
+            anim: layerAnim,
+            timeSec: st.idleClock,
+            phase: animPhase,
           });
-          proceduralDirty = true;
         }
 
         // 5d. Linh Thú lao vọt lên trước Hiệp Sĩ khi thi triển Tuyệt Chiêu

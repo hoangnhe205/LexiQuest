@@ -54,6 +54,7 @@ import { GearPixelIcon, PixelImage } from './PixelSprites';
 import { AFFIX_META, GEM_META, type GemItem } from '../types/forge';
 import { ForgePanel } from './ForgePanel';
 import { getWeaponTypeElementLabelVi } from '../utils/weaponVfxCatalog';
+import { HeroEquipmentPreviewCanvas } from './HeroEquipmentPreviewCanvas';
 
 const WeaponVfxPreview = lazy(() => import('./WeaponVfxPreview'));
 
@@ -686,20 +687,18 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           {/* Left Column: Hero Loadout, Set Bonus & Active Learning Perks */}
           <aside className="lg:col-span-5 pixel-panel p-4 sm:p-5 space-y-5">
             {/* Hero Summary Header */}
-            <div className="flex items-center gap-3.5 sm:gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 border-2 border-amber-400/70 bg-[#121624] overflow-hidden shrink-0">
-                <PixelImage
-                  src={ARTWORK.heroPortrait}
-                  alt="Hiệp sĩ Học giả"
-                  className="w-full h-full object-cover"
-                  fallbackLabel="HERO"
-                />
-              </div>
+            <div className="flex items-start gap-3.5 sm:gap-4">
+              <HeroEquipmentPreviewCanvas hero={hero} size={120} showMeta />
               <div className="space-y-2 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="font-pixel text-sm sm:text-base text-white truncate">
                     Hiệp Sĩ · Cấp {hero.level}
                   </div>
+                  {hero.storyProgress?.equippedTitle && (
+                    <span className="px-2 py-0.5 text-[10px] font-pixel bg-amber-950/75 border border-amber-400/80 text-amber-200 whitespace-nowrap">
+                      ✦ {hero.storyProgress.equippedTitle}
+                    </span>
+                  )}
                   <span
                     className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border whitespace-nowrap"
                     style={{
