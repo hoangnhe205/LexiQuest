@@ -218,16 +218,17 @@ export function normalizeDiscoveredItemIds(
   inventory?: GearItem[]
 ): string[] {
   const result = new Set<string>();
+  const catalogIdSet = GACHA_CATALOG_300_ID_SET;
   if (Array.isArray(savedIds)) {
     for (const id of savedIds) {
-      if (typeof id === 'string' && GACHA_CATALOG_300_ID_SET.has(id)) {
+      if (typeof id === 'string' && catalogIdSet?.has(id)) {
         result.add(id);
       }
     }
   }
   if (Array.isArray(inventory)) {
     for (const item of inventory) {
-      if (item && GACHA_CATALOG_300_ID_SET.has(item.id)) {
+      if (item && catalogIdSet?.has(item.id)) {
         result.add(item.id);
       }
     }
@@ -243,7 +244,9 @@ export function computeEncyclopediaBonuses(
 ): EncyclopediaBonusSummary {
   const validIds = normalizeDiscoveredItemIds(discoveredItemIds);
   const discoveredCount = validIds.length;
-  const totalCount = GACHA_CATALOG_300.length;
+  const totalCount = Array.isArray(GACHA_CATALOG_300)
+    ? GACHA_CATALOG_300.length
+    : 0;
 
   const unlockedMilestones = ENCYCLOPEDIA_MILESTONES.filter(
     (m) => discoveredCount >= m.threshold
@@ -335,16 +338,26 @@ export function rollSingleRarity(
   return rarity;
 }
 
-const POOL_BY_RARITY: Record<GachaRarity, GachaCatalogItem[]> = {
-  basic: GACHA_CATALOG_300.filter((item) => item.rarity === 'basic'),
-  intermediate: GACHA_CATALOG_300.filter((item) => item.rarity === 'intermediate'),
-  advanced: GACHA_CATALOG_300.filter((item) => item.rarity === 'advanced'),
-  epic: GACHA_CATALOG_300.filter((item) => item.rarity === 'epic'),
-  legendary: GACHA_CATALOG_300.filter((item) => item.rarity === 'legendary'),
-};
+let cachedPoolByRarity: Record<GachaRarity, GachaCatalogItem[]> | null = null;
+
+function getPoolByRarityMap(): Record<GachaRarity, GachaCatalogItem[]> {
+  if (cachedPoolByRarity) return cachedPoolByRarity;
+  const catalog = Array.isArray(GACHA_CATALOG_300) ? GACHA_CATALOG_300 : [];
+  const pools: Record<GachaRarity, GachaCatalogItem[]> = {
+    basic: catalog.filter((item) => item.rarity === 'basic'),
+    intermediate: catalog.filter((item) => item.rarity === 'intermediate'),
+    advanced: catalog.filter((item) => item.rarity === 'advanced'),
+    epic: catalog.filter((item) => item.rarity === 'epic'),
+    legendary: catalog.filter((item) => item.rarity === 'legendary'),
+  };
+  if (catalog.length > 0) {
+    cachedPoolByRarity = pools;
+  }
+  return pools;
+}
 
 export function getGachaPoolByRarity(rarity: GachaRarity): GachaCatalogItem[] {
-  return POOL_BY_RARITY[rarity];
+  return getPoolByRarityMap()[rarity] ?? [];
 }
 
 /**
@@ -506,11 +519,13 @@ function getSurplusInventoryForRarity(
   sourceRarity: GachaRarity
 ): GearItem[] {
   const equippedIds = new Set(
-    Object.values(state.equipped).filter((id): id is string => Boolean(id))
+    Object.values(state.equipped ?? {}).filter((id): id is string => Boolean(id))
   );
-  return state.inventory
+  const safeInventory = Array.isArray(state.inventory) ? state.inventory : [];
+  return safeInventory
     .filter(
       (item) =>
+        item &&
         normalizeGearRarity(item.rarity) === sourceRarity &&
         !equippedIds.has(item.id)
     )
@@ -597,8 +612,9 @@ export function executeGachaFusion(
     .map((item) => item.id);
   const removeSet = new Set(consumedInventoryIds);
 
-  const nextInventory = state.inventory.filter(
-    (item) => !removeSet.has(item.id)
+  const safeInventory = Array.isArray(state.inventory) ? state.inventory : [];
+  const nextInventory = safeInventory.filter(
+    (item) => item && !removeSet.has(item.id)
   );
   const nextDuplicateCounts: Partial<Record<GachaRarity, number>> = {
     ...(state.gachaDuplicateCounts ?? {}),
@@ -606,11 +622,12 @@ export function executeGachaFusion(
   };
 
   const discoveredSet = new Set<string>(
-    normalizeDiscoveredItemIds(state.discoveredItemIds, state.inventory)
+    normalizeDiscoveredItemIds(state.discoveredItemIds, safeInventory)
   );
 
   // Ưu tiên món bậc kế tiếp chưa có trong Bách Khoa để phần thưởng Hợp Thành hấp dẫn hơn
-  const targetPool = getGachaPoolByRarity(targetRarity);
+  const rawTargetPool = getGachaPoolByRarity(targetRarity);
+  const targetPool = Array.isArray(rawTargetPool) ? rawTargetPool : [];
   const undiscoveredTargetPool = targetPool.filter(
     (item) => !discoveredSet.has(item.id)
   );

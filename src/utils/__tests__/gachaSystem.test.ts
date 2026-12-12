@@ -609,4 +609,30 @@ describe('useBattleRewards — Thưởng Cuộn Triệu Hồi (+1 summonTickets)
     expect(secondDailySameDay.summonTicketGained).toBe(0);
     expect(secondDailySameDay.nextHero.summonTickets).toBe(4);
   });
+
+  it('khởi tạo lười getGachaPoolByRarity đủ 300 món theo 5 bậc và an toàn khi inventory/equipped bị thiếu', () => {
+    const rarities: GachaRarity[] = [
+      'basic',
+      'intermediate',
+      'advanced',
+      'epic',
+      'legendary',
+    ];
+    const total = rarities.reduce(
+      (sum, r) => sum + getGachaPoolByRarity(r).length,
+      0
+    );
+    expect(total).toBe(300);
+
+    const malformedHero = {
+      ...createHeroFixture(),
+      inventory: undefined,
+      equipped: undefined,
+    } as unknown as HeroSaveState;
+
+    const summary = getFusionMaterialSummary(malformedHero, 'basic');
+    expect(summary.surplusInventoryCount).toBe(0);
+    expect(summary.totalAvailable).toBe(0);
+    expect(summary.canFuse).toBe(false);
+  });
 });

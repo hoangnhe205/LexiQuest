@@ -93,7 +93,7 @@ function countUniqueDiscoveredItems(hero: HeroSaveState): number {
     hero.inventory
   ).length;
   const rawUniqueCount = new Set(
-    (hero.discoveredItemIds ?? []).filter(
+    (Array.isArray(hero?.discoveredItemIds) ? hero.discoveredItemIds : []).filter(
       (id): id is string => typeof id === 'string' && id.trim().length > 0
     )
   ).size;
@@ -485,7 +485,7 @@ export function normalizeEquippedBadgeIds(
   const list = normalizeAchievementIdList(raw).filter((id) =>
     ACHIEVEMENT_MAP.has(id)
   );
-  const filtered = unlockedOrClaimedIds
+  const filtered = Array.isArray(unlockedOrClaimedIds)
     ? list.filter((id) => unlockedOrClaimedIds.includes(id))
     : list;
   return filtered.slice(0, MAX_EQUIPPED_BADGES);

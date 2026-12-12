@@ -389,17 +389,46 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
     },
     inventory: normalizedInventory,
     gems: Array.isArray(parsed?.gems) ? parsed.gems : INITIAL_HERO_STATE.gems,
+    clearedNodeIds: Array.isArray(parsed?.clearedNodeIds)
+      ? parsed.clearedNodeIds.filter((id): id is string => typeof id === 'string')
+      : INITIAL_HERO_STATE.clearedNodeIds,
+    cursedQueue: Array.isArray(parsed?.cursedQueue)
+      ? parsed.cursedQueue
+      : INITIAL_HERO_STATE.cursedQueue,
+    lexicon:
+      parsed?.lexicon &&
+      typeof parsed.lexicon === 'object' &&
+      !Array.isArray(parsed.lexicon)
+        ? parsed.lexicon
+        : {},
     telemetry: {
       ...INITIAL_HERO_STATE.telemetry,
       ...(parsed?.telemetry ?? {}),
+      listening: {
+        ...INITIAL_HERO_STATE.telemetry.listening,
+        ...(parsed?.telemetry?.listening ?? {}),
+      },
+      reading: {
+        ...INITIAL_HERO_STATE.telemetry.reading,
+        ...(parsed?.telemetry?.reading ?? {}),
+      },
+      writing: {
+        ...INITIAL_HERO_STATE.telemetry.writing,
+        ...(parsed?.telemetry?.writing ?? {}),
+      },
       speaking: {
         correct: parsed?.telemetry?.speaking?.correct ?? 0,
         total: parsed?.telemetry?.speaking?.total ?? 0,
       },
       syntaxBreaks: parsed?.telemetry?.syntaxBreaks ?? 0,
+      writingHistory: Array.isArray(parsed?.telemetry?.writingHistory)
+        ? parsed.telemetry.writingHistory
+        : [],
     },
     unlockedSkills: parsed?.unlockedSkills ?? {},
-    towerRunAugments: parsed?.towerRunAugments ?? [],
+    towerRunAugments: Array.isArray(parsed?.towerRunAugments)
+      ? parsed.towerRunAugments
+      : [],
     towerCurrentFloor: parsed?.towerCurrentFloor ?? 0,
     bgmEnabled: parsed?.bgmEnabled ?? true,
     bgmVolume: parsed?.bgmVolume ?? 0.35,

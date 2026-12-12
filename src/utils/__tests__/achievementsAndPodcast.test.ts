@@ -17,6 +17,10 @@ import {
   FALLBACK_CEFR_TRACKS,
   isFallbackPlaylist,
 } from '../podcastPlaylist';
+import {
+  ACHIEVEMENTS,
+  countGoldMasteryWords,
+} from '../companionsAndAchievements';
 
 function createHero(overrides: Partial<HeroSaveState> = {}): HeroSaveState {
   return {
@@ -470,6 +474,24 @@ describe('Trình Tạo Danh Sách Phát Nghe Rảnh Tay (src/utils/podcastPlayli
       expect(list).toHaveLength(10);
       expect(list).toHaveLength(FALLBACK_CEFR_TRACKS.length);
       expect(isFallbackPlaylist(list)).toBe(true);
+    }
+  });
+
+  it('14. countGoldMasteryWords và ACHIEVEMENTS không văng lỗi khi lexicon hoặc writingHistory bị undefined', () => {
+    const malformedHero = {
+      ...createHero(),
+      lexicon: undefined,
+      telemetry: {
+        ...INITIAL_HERO_STATE.telemetry,
+        writingHistory: undefined,
+      },
+    } as unknown as HeroSaveState;
+
+    expect(countGoldMasteryWords(malformedHero)).toBe(0);
+    for (const ach of ACHIEVEMENTS) {
+      const progress = ach.getProgress(malformedHero);
+      expect(typeof progress.current).toBe('number');
+      expect(Number.isFinite(progress.current)).toBe(true);
     }
   });
 });

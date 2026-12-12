@@ -634,12 +634,14 @@ export function resolveGardenHarvest(
 
   let nextCursedQueue = hero.cursedQueue;
   let purifiedCursed = false;
-  if (plot.isCursedSource && Array.isArray(hero.cursedQueue)) {
-    const filtered = hero.cursedQueue.filter((c) => {
+  if (plot.isCursedSource) {
+    const safeCursedQueue = Array.isArray(hero?.cursedQueue) ? hero.cursedQueue : [];
+    const filtered = safeCursedQueue.filter((c) => {
+      if (!c) return false;
       if (plot.cursedWordId && c.id === plot.cursedWordId) return false;
       return c.word.trim().toLowerCase() !== wordLower;
     });
-    if (filtered.length < hero.cursedQueue.length) {
+    if (filtered.length < safeCursedQueue.length) {
       nextCursedQueue = filtered;
       purifiedCursed = true;
     }

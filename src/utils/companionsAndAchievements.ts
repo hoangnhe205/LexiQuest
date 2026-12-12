@@ -70,8 +70,13 @@ export const COMPANION_LIST: LegacyCompanionDefinition[] = [
 ];
 
 export function countGoldMasteryWords(hero: HeroSaveState): number {
-  return Object.values(hero.lexicon).filter(
-    (entry) => entry.correctCount >= 3 && entry.correctCount > entry.wrongCount * 2
+  const lexicon =
+    hero?.lexicon && typeof hero.lexicon === 'object' ? hero.lexicon : {};
+  return Object.values(lexicon).filter(
+    (entry) =>
+      Boolean(entry) &&
+      entry.correctCount >= 3 &&
+      entry.correctCount > entry.wrongCount * 2
   ).length;
 }
 
@@ -253,7 +258,10 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     titleVi: 'Thánh Bút',
     titleColor: '#fbbf24',
     getProgress: (h) => ({
-      current: h.telemetry.writingHistory.filter((w) => w.verdict === 'CRITICAL').length,
+      current: (Array.isArray(h?.telemetry?.writingHistory)
+        ? h.telemetry.writingHistory
+        : []
+      ).filter((w) => w && w.verdict === 'CRITICAL').length,
       target: 1,
     }),
   },
@@ -266,7 +274,12 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     rewardShards: 3,
     titleVi: 'Học Giả Trẻ',
     titleColor: '#10b981',
-    getProgress: (h) => ({ current: Object.keys(h.lexicon).length, target: 25 }),
+    getProgress: (h) => ({
+      current: Object.keys(
+        h?.lexicon && typeof h.lexicon === 'object' ? h.lexicon : {}
+      ).length,
+      target: 25,
+    }),
   },
   {
     id: 'ach_gold_words_10',
@@ -332,7 +345,10 @@ export const ACHIEVEMENTS: AchievementDefinition[] = [
     rewardShards: 5,
     titleVi: 'Đại Tướng Rèn Đồ',
     titleColor: '#fbbf24',
-    getProgress: (h) => ({ current: h.inventory.length, target: 8 }),
+    getProgress: (h) => ({
+      current: Array.isArray(h?.inventory) ? h.inventory.length : 0,
+      target: 8,
+    }),
   },
 ];
 
