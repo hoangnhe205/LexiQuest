@@ -347,8 +347,8 @@ export const CloudSaveModal: React.FC<CloudSaveModalProps> = ({
                     </span>{' '}
                     (lưu lúc {formatSyncTime(pendingPull.updatedAt)}).
                   </p>
-                  <p className="text-amber-200/90">
-                    Tiến độ hiện tại trên trình duyệt này sẽ được thay thế hoàn toàn.
+                  <p className="text-emerald-200/90">
+                    Tiến độ hiện tại trên máy sẽ được gộp an toàn (giữ cấp độ, vàng, EXP cao hơn &amp; gộp đồ/từ vựng không trùng lặp).
                   </p>
                 </div>
               </div>
@@ -369,7 +369,7 @@ export const CloudSaveModal: React.FC<CloudSaveModalProps> = ({
                   className="pixel-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold cursor-pointer"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Xác nhận ghi đè &amp; Tải về</span>
+                  <span>Xác nhận gộp &amp; Đồng bộ Cloud</span>
                 </button>
               </div>
             </div>

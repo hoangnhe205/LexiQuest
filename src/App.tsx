@@ -301,6 +301,9 @@ import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
 import { triggerHaptic } from './utils/haptics';
 import { CEFR_EXAM_HISTORY_MAX } from './utils/cefrExam';
 import { normalizeAuraPreference } from './utils/visualAura';
+import { useI18n } from './contexts/I18nContext';
+import { apiUrl } from './utils/apiConfig';
+import { mergeGuestAndCloudHero } from './utils/guestSync';
 import { sfx } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
 import {
@@ -778,6 +781,33 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
         : 'spritesheet',
     parallaxEnabled:
       typeof parsed?.parallaxEnabled === 'boolean' ? parsed.parallaxEnabled : true,
+    uiLanguage:
+      parsed?.uiLanguage === 'vi' || parsed?.uiLanguage === 'en'
+        ? parsed.uiLanguage
+        : undefined,
+    studyMode:
+      parsed?.studyMode === 'bilingual_vi' || parsed?.studyMode === 'academic_en'
+        ? parsed.studyMode
+        : parsed?.uiLanguage === 'en'
+          ? 'academic_en'
+          : 'bilingual_vi',
+    highestStageUnlocked:
+      typeof parsed?.highestStageUnlocked === 'number' &&
+      Number.isFinite(parsed.highestStageUnlocked)
+        ? Math.max(0, Math.floor(parsed.highestStageUnlocked))
+        : undefined,
+    unlockedCompanions: Array.isArray(parsed?.unlockedCompanions)
+      ? Array.from(new Set(parsed.unlockedCompanions))
+      : undefined,
+    learnedWords: Array.isArray(parsed?.learnedWords)
+      ? Array.from(
+          new Set(
+            parsed.learnedWords.filter(
+              (w): w is string => typeof w === 'string' && w.trim().length > 0
+            )
+          )
+        )
+      : undefined,
   };
 }
 
@@ -806,6 +836,7 @@ function loadCustomCleared(): string[] {
 }
 
 export default function App() {
+  const { lang, setLang } = useI18n();
   const initial = loadHeroState();
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
   const [bgmEnabledState, setBgmEnabledState] = useState<boolean>(() =>
@@ -816,10 +847,28 @@ export default function App() {
   );
   const [hero, setHero] = useState<HeroSaveState>(() => ({
     ...initial.hero,
+    uiLanguage: initial.hero.uiLanguage ?? lang,
+    studyMode:
+      initial.hero.studyMode ??
+      ((initial.hero.uiLanguage ?? lang) === 'en' ? 'academic_en' : 'bilingual_vi'),
     soundEnabled: !isSfxMuted(),
     bgmEnabled: bgm8bit.isEnabled(),
     bgmVolume: bgm8bit.getVolume(),
   }));
+
+  const langInitSyncedRef = useRef(false);
+  useEffect(() => {
+    if (!langInitSyncedRef.current) {
+      langInitSyncedRef.current = true;
+      if (initial.hero.uiLanguage && initial.hero.uiLanguage !== lang) {
+        setLang(initial.hero.uiLanguage);
+      }
+      return;
+    }
+    setHero((prev) =>
+      prev.uiLanguage === lang ? prev : { ...prev, uiLanguage: lang }
+    );
+  }, [lang, setLang, initial.hero.uiLanguage]);
   const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
   const [lockedFeatureToast, setLockedFeatureToast] = useState<string | null>(null);
@@ -940,6 +989,9 @@ export default function App() {
     null
   );
   const [incomingGuildCode, setIncomingGuildCode] = useState<string | null>(null);
+  const [pendingSharedDungeonCode, setPendingSharedDungeonCode] = useState<
+    string | null
+  >(null);
   const [worldBossPlayerName, setWorldBossPlayerName] = useState(() =>
     getSavedPlayerName()
   );
@@ -988,8 +1040,23 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const chCode = params.get('challenge')?.trim().toUpperCase();
     const gCode = params.get('guild')?.trim().toUpperCase();
+    const dCode = params
+      .get('dungeon')
+      ?.trim()
+      .replace(/[\s-]+/g, '')
+      .toUpperCase();
 
-    if (chCode && chCode.length === 6) {
+    if (dCode && /^[A-HJ-NP-Z2-9]{6}$/.test(dCode)) {
+      setPendingSharedDungeonCode(dCode);
+      setView((prev) => (prev === 'TITLE' ? 'MAP' : prev));
+      setDocDungeonModalOpen(true);
+      params.delete('dungeon');
+      const remaining = params.toString();
+      const cleanUrl = remaining
+        ? `${window.location.pathname}?${remaining}`
+        : window.location.pathname;
+      window.history.replaceState({}, '', cleanUrl);
+    } else if (chCode && chCode.length === 6) {
       setIncomingChallengeCode(chCode);
       setView('TOWN');
       setGhostArenaModalOpen(true);
@@ -2410,6 +2477,31 @@ export default function App() {
 
   const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
     handleBattleComplete(payload);
+    if (payload.victory && payload.encounter.sharedDungeonCode) {
+      const totalTurns = Math.max(1, payload.turnResults.length);
+      const correctTurns = payload.turnResults.filter((t) => t.correct).length;
+      const accuracy = Math.round((correctTurns / totalTurns) * 100);
+      const score = Math.max(
+        100,
+        Math.round(correctTurns * 150 + accuracy * 5 + (payload.maxCombo ?? 0) * 40)
+      );
+      const playerName = getSavedPlayerName() || `Hero_Lv${hero.level}`;
+      void fetch(
+        apiUrl(
+          `/api/doc-dungeon/share/${encodeURIComponent(payload.encounter.sharedDungeonCode)}/score`
+        ),
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            playerName,
+            score,
+            accuracy,
+            clearedAt: new Date().toISOString(),
+          }),
+        }
+      ).catch(() => {});
+    }
     if (payload.victory) {
       if (payload.encounter.id === 'citadel-stage-36') {
         setEndingChoiceOpen(true);
@@ -2736,6 +2828,7 @@ export default function App() {
           playClick();
           setCloudModalOpen(true);
         }}
+        isGuestMode={!hero.cloudSyncCode}
         streakCount={hero.telemetry.currentStreak}
         claimableQuests={claimableDailyCount}
         townAlerts={
@@ -2941,6 +3034,18 @@ export default function App() {
               onOpenCefrExam={() => {
                 playClick();
                 setCefrExamModalOpen(true);
+              }}
+              onStartAcademicArena={(cat) => {
+                playClick();
+                void import('./utils/academicMode').then(
+                  ({ buildAcademicArenaEncounter }) => {
+                    startEncounter(buildAcademicArenaEncounter(cat, lang));
+                  }
+                );
+              }}
+              onChangeStudyMode={(mode) => {
+                playClick();
+                setHero((prev) => ({ ...prev, studyMode: mode }));
               }}
               onSelectPreferredAura={handleSelectPreferredAura}
               onSelectHeroClass={handleSelectClass}
@@ -3354,11 +3459,12 @@ export default function App() {
               });
             }}
             onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
-              const normalized = normalizeHeroState({
+              const merged = mergeGuestAndCloudHero(hero, {
                 ...rawHeroState,
                 cloudSyncCode: syncCode,
                 cloudLastSyncedAt: updatedAt,
               });
+              const normalized = normalizeHeroState(merged);
               try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
               } catch {
@@ -3444,6 +3550,8 @@ export default function App() {
 
         {docDungeonModalOpen && (
           <DocDungeonModal
+            initialShareCode={pendingSharedDungeonCode}
+            defaultAuthorName={getSavedPlayerName() || `Hero_Lv${hero.level}`}
             onStartEncounter={startEncounter}
             onSaveKeyTermsToLexicon={(
               terms: DocDungeonKeyTerm[],
@@ -3476,7 +3584,10 @@ export default function App() {
               });
               return validTerms.length;
             }}
-            onClose={() => setDocDungeonModalOpen(false)}
+            onClose={() => {
+              setDocDungeonModalOpen(false);
+              setPendingSharedDungeonCode(null);
+            }}
           />
         )}
 

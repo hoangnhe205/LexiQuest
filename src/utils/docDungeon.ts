@@ -3,6 +3,7 @@ import type {
   EncounterNode,
   ReadingChallenge,
   SpriteType,
+  UiLanguage,
   WritingChallenge,
 } from '../types/game';
 
@@ -95,42 +96,42 @@ export const DOC_DUNGEON_SAMPLES: readonly {
 
 const MINI_TERM_GLOSSARY: Record<
   string,
-  { ipa: string; meaningVi: string }
+  { ipa: string; meaningVi: string; meaningEn: string }
 > = {
-  idempotency: { ipa: '/ˌaɪ.dɛmˈpoʊ.tən.si/', meaningVi: 'tính lũy đẳng (gửi lặp không nhân đôi kết quả)' },
-  idempotent: { ipa: '/ˌaɪ.dɛmˈpoʊ.tənt/', meaningVi: 'có tính lũy đẳng, xử lý lặp an toàn' },
-  latency: { ipa: '/ˈleɪ.tən.si/', meaningVi: 'độ trễ mạng' },
-  scalability: { ipa: '/ˌskeɪ.ləˈbɪl.ə.ti/', meaningVi: 'khả năng mở rộng quy mô' },
-  caching: { ipa: '/ˈkæʃ.ɪŋ/', meaningVi: 'lưu đệm dữ liệu tạm thời' },
-  endpoint: { ipa: '/ˈɛnd.pɔɪnt/', meaningVi: 'điểm cuối API' },
-  distributed: { ipa: '/dɪˈstrɪb.juː.tɪd/', meaningVi: 'phân tán trên nhiều nút' },
-  transaction: { ipa: '/trænˈzæk.ʃən/', meaningVi: 'giao dịch' },
-  quarterly: { ipa: '/ˈkwɔːr.tər.li/', meaningVi: 'theo từng quý' },
-  proposal: { ipa: '/prəˈpoʊ.zəl/', meaningVi: 'bản đề xuất' },
-  proposals: { ipa: '/prəˈpoʊ.zəlz/', meaningVi: 'các bản đề xuất' },
-  schedule: { ipa: '/ˈskɛdʒ.uːl/', meaningVi: 'lịch trình làm việc' },
-  comply: { ipa: '/kəmˈplaɪ/', meaningVi: 'tuân thủ quy định' },
-  compliance: { ipa: '/kəmˈplaɪ.əns/', meaningVi: 'sự tuân thủ' },
-  receipts: { ipa: '/rɪˈsiːts/', meaningVi: 'hóa đơn, biên lai' },
-  audit: { ipa: '/ˈɔː.dɪt/', meaningVi: 'kiểm toán' },
-  hybrid: { ipa: '/ˈhaɪ.brɪd/', meaningVi: 'kết hợp (trực tiếp và từ xa)' },
-  department: { ipa: '/dɪˈpɑːrt.mənt/', meaningVi: 'phòng ban' },
-  multimodal: { ipa: '/ˌmʌl.tiˈmoʊ.dəl/', meaningVi: 'đa phương thức (chữ, ảnh, âm thanh)' },
-  inference: { ipa: '/ˈɪn.fər.əns/', meaningVi: 'suy luận mô hình AI' },
-  privacy: { ipa: '/ˈprɪv.ə.si/', meaningVi: 'quyền riêng tư' },
-  bandwidth: { ipa: '/ˈbænd.wɪdθ/', meaningVi: 'băng thông truyền tải' },
-  quantization: { ipa: '/ˌkwɒn.taɪˈzeɪ.ʃən/', meaningVi: 'lượng tử hóa nén mô hình' },
-  accuracy: { ipa: '/ˈæk.jər.ə.si/', meaningVi: 'độ chính xác' },
-  benchmark: { ipa: '/ˈbɛntʃ.mɑːrk/', meaningVi: 'đo chuẩn hiệu năng' },
-  reasoning: { ipa: '/ˈriː.zən.ɪŋ/', meaningVi: 'tư duy suy luận' },
-  automation: { ipa: '/ˌɔː.təˈmeɪ.ʃən/', meaningVi: 'tự động hóa' },
-  reliability: { ipa: '/rɪˌlaɪ.əˈbɪl.ə.ti/', meaningVi: 'độ tin cậy' },
-  performance: { ipa: '/pərˈfɔːr.məns/', meaningVi: 'hiệu suất' },
-  architecture: { ipa: '/ˈɑːr.kɪ.tɛk.tʃər/', meaningVi: 'kiến trúc hệ thống' },
-  deadline: { ipa: '/ˈdɛd.laɪn/', meaningVi: 'hạn chót hoàn thành' },
-  strategy: { ipa: '/ˈstræt.ə.dʒi/', meaningVi: 'chiến lược' },
-  security: { ipa: '/sɪˈkjʊr.ə.ti/', meaningVi: 'bảo mật an toàn' },
-  optimize: { ipa: '/ˈɒp.tɪ.maɪz/', meaningVi: 'tối ưu hóa' },
+  idempotency: { ipa: '/ˌaɪ.dɛmˈpoʊ.tən.si/', meaningVi: 'tính lũy đẳng (gửi lặp không nhân đôi kết quả)', meaningEn: 'property ensuring repeated requests produce the same outcome' },
+  idempotent: { ipa: '/ˌaɪ.dɛmˈpoʊ.tənt/', meaningVi: 'có tính lũy đẳng, xử lý lặp an toàn', meaningEn: 'safe to retry without duplicate side effects' },
+  latency: { ipa: '/ˈleɪ.tən.si/', meaningVi: 'độ trễ mạng', meaningEn: 'network delay before data transfer begins' },
+  scalability: { ipa: '/ˌskeɪ.ləˈbɪl.ə.ti/', meaningVi: 'khả năng mở rộng quy mô', meaningEn: 'ability of a system to handle growing load' },
+  caching: { ipa: '/ˈkæʃ.ɪŋ/', meaningVi: 'lưu đệm dữ liệu tạm thời', meaningEn: 'storing temporary data for faster access' },
+  endpoint: { ipa: '/ˈɛnd.pɔɪnt/', meaningVi: 'điểm cuối API', meaningEn: 'specific URL where an API receives requests' },
+  distributed: { ipa: '/dɪˈstrɪb.juː.tɪd/', meaningVi: 'phân tán trên nhiều nút', meaningEn: 'spread across multiple networked nodes' },
+  transaction: { ipa: '/trænˈzæk.ʃən/', meaningVi: 'giao dịch', meaningEn: 'a discrete unit of work or exchange' },
+  quarterly: { ipa: '/ˈkwɔːr.tər.li/', meaningVi: 'theo từng quý', meaningEn: 'occurring once every three months' },
+  proposal: { ipa: '/prəˈpoʊ.zəl/', meaningVi: 'bản đề xuất', meaningEn: 'a formal written plan or suggestion' },
+  proposals: { ipa: '/prəˈpoʊ.zəlz/', meaningVi: 'các bản đề xuất', meaningEn: 'formal written plans or suggestions' },
+  schedule: { ipa: '/ˈskɛdʒ.uːl/', meaningVi: 'lịch trình làm việc', meaningEn: 'a planned timetable of events or tasks' },
+  comply: { ipa: '/kəmˈplaɪ/', meaningVi: 'tuân thủ quy định', meaningEn: 'to act in accordance with rules or standards' },
+  compliance: { ipa: '/kəmˈplaɪ.əns/', meaningVi: 'sự tuân thủ', meaningEn: 'conformity in fulfilling official requirements' },
+  receipts: { ipa: '/rɪˈsiːts/', meaningVi: 'hóa đơn, biên lai', meaningEn: 'written acknowledgments of payment' },
+  audit: { ipa: '/ˈɔː.dɪt/', meaningVi: 'kiểm toán', meaningEn: 'an official inspection of financial or system records' },
+  hybrid: { ipa: '/ˈhaɪ.brɪd/', meaningVi: 'kết hợp (trực tiếp và từ xa)', meaningEn: 'combining two different modes, such as on-site and remote' },
+  department: { ipa: '/dɪˈpɑːrt.mənt/', meaningVi: 'phòng ban', meaningEn: 'a specialized division of an organization' },
+  multimodal: { ipa: '/ˌmʌl.tiˈmoʊ.dəl/', meaningVi: 'đa phương thức (chữ, ảnh, âm thanh)', meaningEn: 'combining multiple data types such as text, images, and audio' },
+  inference: { ipa: '/ˈɪn.fər.əns/', meaningVi: 'suy luận mô hình AI', meaningEn: 'generating predictions from a trained AI model' },
+  privacy: { ipa: '/ˈprɪv.ə.si/', meaningVi: 'quyền riêng tư', meaningEn: 'protection of personal information from unauthorized access' },
+  bandwidth: { ipa: '/ˈbænd.wɪdθ/', meaningVi: 'băng thông truyền tải', meaningEn: 'maximum data transfer capacity of a network' },
+  quantization: { ipa: '/ˌkwɒn.taɪˈzeɪ.ʃən/', meaningVi: 'lượng tử hóa nén mô hình', meaningEn: 'reducing numerical precision to compress AI models' },
+  accuracy: { ipa: '/ˈæk.jər.ə.si/', meaningVi: 'độ chính xác', meaningEn: 'degree to which a result matches the true value' },
+  benchmark: { ipa: '/ˈbɛntʃ.mɑːrk/', meaningVi: 'đo chuẩn hiệu năng', meaningEn: 'to measure performance against a standard reference' },
+  reasoning: { ipa: '/ˈriː.zən.ɪŋ/', meaningVi: 'tư duy suy luận', meaningEn: 'logical thinking used to draw conclusions' },
+  automation: { ipa: '/ˌɔː.təˈmeɪ.ʃən/', meaningVi: 'tự động hóa', meaningEn: 'use of technology to execute tasks with minimal human input' },
+  reliability: { ipa: '/rɪˌlaɪ.əˈbɪl.ə.ti/', meaningVi: 'độ tin cậy', meaningEn: 'consistency of a system performing without failure' },
+  performance: { ipa: '/pərˈfɔːr.məns/', meaningVi: 'hiệu suất', meaningEn: 'how fast and efficiently a system executes tasks' },
+  architecture: { ipa: '/ˈɑːr.kɪ.tɛk.tʃər/', meaningVi: 'kiến trúc hệ thống', meaningEn: 'overall structural design of a software system' },
+  deadline: { ipa: '/ˈdɛd.laɪn/', meaningVi: 'hạn chót hoàn thành', meaningEn: 'the latest time by which a task must be finished' },
+  strategy: { ipa: '/ˈstræt.ə.dʒi/', meaningVi: 'chiến lược', meaningEn: 'a long-term plan designed to achieve a major goal' },
+  security: { ipa: '/sɪˈkjʊr.ə.ti/', meaningVi: 'bảo mật an toàn', meaningEn: 'measures taken to protect systems and data from threats' },
+  optimize: { ipa: '/ˈɒp.tɪ.maɪz/', meaningVi: 'tối ưu hóa', meaningEn: 'to make as effective or efficient as possible' },
 };
 
 const ENGLISH_STOPWORDS = new Set([
@@ -215,7 +216,10 @@ function splitSentences(sourceText: string): string[] {
     .filter((s) => s.length >= 20);
 }
 
-function extractCandidateKeywords(sourceText: string): Array<{
+function extractCandidateKeywords(
+  sourceText: string,
+  uiLanguage: UiLanguage = 'vi'
+): Array<{
   word: string;
   ipa: string;
   meaningVi: string;
@@ -249,8 +253,9 @@ function extractCandidateKeywords(sourceText: string): Array<{
       word: clean,
       ipa: glossaryHit?.ipa ?? `/${lower}/`,
       meaningVi:
-        glossaryHit?.meaningVi ??
-        `thuật ngữ trọng tâm "${clean}" trong ngữ cảnh đoạn văn`,
+        uiLanguage === 'en'
+          ? (glossaryHit?.meaningEn ?? `key concept "${clean}" in the passage`)
+          : (glossaryHit?.meaningVi ?? `thuật ngữ trọng tâm "${clean}" trong ngữ cảnh đoạn văn`),
       contextEn,
       priority: glossaryHit ? 2 : clean.length >= 7 ? 1 : 0,
     });
@@ -278,6 +283,13 @@ const FALLBACK_VI_DISTRACTORS = [
   'Thay thế hoàn toàn con người trong mọi khâu hành chính',
 ];
 
+const FALLBACK_EN_DISTRACTORS = [
+  'Information not mentioned anywhere in the passage',
+  'Eliminating all security checks and halting operations immediately',
+  'Skipping verification steps solely to cut short-term paperwork',
+  'Completely replacing all human decision-making across every team',
+];
+
 /**
  * Bộ phân tích dự phòng cục bộ khi thiếu GEMINI_API_KEY hoặc Gemini quá tải/lỗi JSON.
  * Luôn sinh được từ 6 đến 8 câu hỏi đọc hiểu + điền từ ngữ cảnh hợp lệ.
@@ -285,11 +297,13 @@ const FALLBACK_VI_DISTRACTORS = [
 export function buildFallbackDocDungeon(
   sourceText: string,
   customTitle?: string,
-  difficulty: DocDungeonDifficulty = 'B1-B2'
+  difficulty: DocDungeonDifficulty = 'B1-B2',
+  uiLanguage: UiLanguage = 'vi'
 ): DocDungeonResult {
+  const isEn = uiLanguage === 'en';
   const cleanSource = sourceText.trim().replace(/\s+/g, ' ');
   const sentences = splitSentences(cleanSource);
-  const keyTerms = extractCandidateKeywords(cleanSource);
+  const keyTerms = extractCandidateKeywords(cleanSource, uiLanguage);
 
   const effectiveTerms: DocDungeonKeyTerm[] =
     keyTerms.length >= 4
@@ -300,25 +314,25 @@ export function buildFallbackDocDungeon(
             {
               word: 'context',
               ipa: '/ˈkɒn.tɛkst/',
-              meaningVi: 'ngữ cảnh',
+              meaningVi: isEn ? 'surrounding meaning or setting' : 'ngữ cảnh',
               contextEn: sentences[0] ?? cleanSource.slice(0, 140),
             },
             {
               word: 'process',
               ipa: '/ˈprɒs.ɛs/',
-              meaningVi: 'quy trình xử lý',
+              meaningVi: isEn ? 'a series of actions to achieve a result' : 'quy trình xử lý',
               contextEn: sentences[0] ?? cleanSource.slice(0, 140),
             },
             {
               word: 'benefit',
               ipa: '/ˈbɛn.ɪ.fɪt/',
-              meaningVi: 'lợi ích chính',
+              meaningVi: isEn ? 'key advantage or positive outcome' : 'lợi ích chính',
               contextEn: sentences[0] ?? cleanSource.slice(0, 140),
             },
             {
               word: 'requirement',
               ipa: '/rɪˈkwaɪər.mənt/',
-              meaningVi: 'yêu cầu bắt buộc',
+              meaningVi: isEn ? 'mandatory condition or specification' : 'yêu cầu bắt buộc',
               contextEn: sentences[0] ?? cleanSource.slice(0, 140),
             },
           ].slice(0, Math.max(0, 4 - keyTerms.length)),
@@ -329,16 +343,33 @@ export function buildFallbackDocDungeon(
   const dungeonTitleVi =
     cleanTitle && cleanTitle.length > 0
       ? cleanTitle.slice(0, 80)
-      : bossArchetype === 'clockwork'
-        ? 'Hầm Ngục Tài Liệu Hệ Thống'
-        : bossArchetype === 'dragon_boss'
-          ? 'Tháp Nghiên Cứu Công Nghệ'
-          : bossArchetype === 'undead_knight'
-            ? 'Lưu Trữ Hồ Sơ Công Sở'
-            : 'Mật Thất Tài Liệu Thực Chiến';
+      : isEn
+        ? bossArchetype === 'clockwork'
+          ? 'System Architecture Vault'
+          : bossArchetype === 'dragon_boss'
+            ? 'AI Research Spire'
+            : bossArchetype === 'undead_knight'
+              ? 'Executive Briefing Citadel'
+              : 'Real-Document Sanctum'
+        : bossArchetype === 'clockwork'
+          ? 'Hầm Ngục Tài Liệu Hệ Thống'
+          : bossArchetype === 'dragon_boss'
+            ? 'Tháp Nghiên Cứu Công Nghệ'
+            : bossArchetype === 'undead_knight'
+              ? 'Lưu Trữ Hồ Sơ Công Sở'
+              : 'Mật Thất Tài Liệu Thực Chiến';
 
-  const bossNameVi =
-    bossArchetype === 'clockwork'
+  const bossNameVi = isEn
+    ? bossArchetype === 'clockwork'
+      ? 'Clockwork Archivist'
+      : bossArchetype === 'dragon_boss'
+        ? 'Pyrebound Scholar Wyrm'
+        : bossArchetype === 'undead_knight'
+          ? 'Auditor Knight'
+          : bossArchetype === 'wraith'
+            ? 'Cipher Wraith'
+            : 'Manuscript Colossus'
+    : bossArchetype === 'clockwork'
       ? 'Thủ Lĩnh Cổ Máy Dữ Liệu'
       : bossArchetype === 'dragon_boss'
         ? 'Hỏa Long Tri Thức'
@@ -380,60 +411,90 @@ export function buildFallbackDocDungeon(
     opts.splice(correctIndex, 0, term.word);
 
     questions.push({
-      prompt: `Điền từ đúng trong ngữ cảnh tài liệu: "${blanked}"`,
+      prompt: isEn
+        ? `Fill in the blank from the document context: "${blanked}"`
+        : `Điền từ đúng trong ngữ cảnh tài liệu: "${blanked}"`,
       meaningVi: term.meaningVi,
       focusWord: term.word,
       options: [opts[0], opts[1], opts[2], opts[3]],
       correctIndex,
-      explanationVi: `Từ đúng là "${term.word}" (${term.meaningVi}). Câu gốc: "${sourceSentence}"`,
+      explanationVi: isEn
+        ? `The correct word is "${term.word}" (${term.meaningVi}). Original sentence: "${sourceSentence}"`
+        : `Từ đúng là "${term.word}" (${term.meaningVi}). Câu gốc: "${sourceSentence}"`,
     });
   }
 
   // 2. Tạo thêm câu đọc hiểu ý chính & nghĩa từ vựng để luôn đạt 6–8 câu
   const firstSentence = sentences[0] ?? cleanSource.slice(0, 160);
   const secondSentence = sentences[1] ?? firstSentence;
+  const distractorPool = isEn ? FALLBACK_EN_DISTRACTORS : FALLBACK_VI_DISTRACTORS;
 
   const extraComprehension: DocDungeonQuestion[] = [
     {
-      prompt: `Theo câu mở đầu ("${firstSentence.slice(0, 115)}${firstSentence.length > 115 ? '...' : ''}"), trọng tâm của tài liệu là gì?`,
-      meaningVi: 'Đọc hiểu ý chính của đoạn văn',
+      prompt: isEn
+        ? `Based on the opening sentence ("${firstSentence.slice(0, 115)}${firstSentence.length > 115 ? '...' : ''}"), what is the main focus of this document?`
+        : `Theo câu mở đầu ("${firstSentence.slice(0, 115)}${firstSentence.length > 115 ? '...' : ''}"), trọng tâm của tài liệu là gì?`,
+      meaningVi: isEn ? 'Main idea comprehension' : 'Đọc hiểu ý chính của đoạn văn',
       focusWord: effectiveTerms[0]?.word ?? 'document',
       options: [
-        `Trình bày cơ chế và yêu cầu xoay quanh ${effectiveTerms[0]?.word ?? 'chủ đề chính'}`,
-        FALLBACK_VI_DISTRACTORS[0],
-        FALLBACK_VI_DISTRACTORS[1],
-        FALLBACK_VI_DISTRACTORS[2],
+        isEn
+          ? `Explaining mechanisms and requirements centered around ${effectiveTerms[0]?.word ?? 'the main topic'}`
+          : `Trình bày cơ chế và yêu cầu xoay quanh ${effectiveTerms[0]?.word ?? 'chủ đề chính'}`,
+        distractorPool[0],
+        distractorPool[1],
+        distractorPool[2],
       ],
       correctIndex: 0,
-      explanationVi: `Câu mở đầu nêu trực tiếp chủ đề trọng tâm: "${firstSentence}".`,
+      explanationVi: isEn
+        ? `The opening sentence directly introduces the core subject: "${firstSentence}".`
+        : `Câu mở đầu nêu trực tiếp chủ đề trọng tâm: "${firstSentence}".`,
     },
     {
-      prompt: `Trong ngữ cảnh bài đọc ("${secondSentence.slice(0, 110)}${secondSentence.length > 110 ? '...' : ''}"), từ "${effectiveTerms[1]?.word ?? effectiveTerms[0]?.word ?? 'key'}" mang ý nghĩa nào phù hợp nhất?`,
-      meaningVi: effectiveTerms[1]?.meaningVi ?? effectiveTerms[0]?.meaningVi ?? 'ý nghĩa ngữ cảnh',
+      prompt: isEn
+        ? `In the passage context ("${secondSentence.slice(0, 110)}${secondSentence.length > 110 ? '...' : ''}"), what does "${effectiveTerms[1]?.word ?? effectiveTerms[0]?.word ?? 'key'}" best mean?`
+        : `Trong ngữ cảnh bài đọc ("${secondSentence.slice(0, 110)}${secondSentence.length > 110 ? '...' : ''}"), từ "${effectiveTerms[1]?.word ?? effectiveTerms[0]?.word ?? 'key'}" mang ý nghĩa nào phù hợp nhất?`,
+      meaningVi:
+        effectiveTerms[1]?.meaningVi ??
+        effectiveTerms[0]?.meaningVi ??
+        (isEn ? 'contextual meaning' : 'ý nghĩa ngữ cảnh'),
       focusWord: effectiveTerms[1]?.word ?? effectiveTerms[0]?.word ?? 'context',
       options: [
-        'Khái niệm phụ không liên quan tới nội dung',
+        isEn
+          ? 'An unrelated side detail outside the text'
+          : 'Khái niệm phụ không liên quan tới nội dung',
         effectiveTerms[1]?.meaningVi ??
           effectiveTerms[0]?.meaningVi ??
-          'khái niệm cốt lõi trong ngữ cảnh',
-        'Lỗi kỹ thuật buộc phải xóa bỏ hoàn toàn',
-        'Một ngày lễ cố định hằng năm',
+          (isEn ? 'core concept in context' : 'khái niệm cốt lõi trong ngữ cảnh'),
+        isEn
+          ? 'A critical bug requiring complete deletion'
+          : 'Lỗi kỹ thuật buộc phải xóa bỏ hoàn toàn',
+        isEn
+          ? 'A fixed annual public holiday'
+          : 'Một ngày lễ cố định hằng năm',
       ],
       correctIndex: 1,
-      explanationVi: `Dựa trên câu "${secondSentence}", đáp án phù hợp nhất là "${effectiveTerms[1]?.meaningVi ?? effectiveTerms[0]?.meaningVi ?? 'khái niệm cốt lõi'}".`,
+      explanationVi: isEn
+        ? `Based on "${secondSentence}", the best match is "${effectiveTerms[1]?.meaningVi ?? effectiveTerms[0]?.meaningVi ?? 'core concept'}".`
+        : `Dựa trên câu "${secondSentence}", đáp án phù hợp nhất là "${effectiveTerms[1]?.meaningVi ?? effectiveTerms[0]?.meaningVi ?? 'khái niệm cốt lõi'}".`,
     },
     {
-      prompt: `Chi tiết nào phản ánh đúng thông điệp được rút ra từ tài liệu vừa đọc?`,
-      meaningVi: 'Tổng hợp thông tin chi tiết từ văn bản',
+      prompt: isEn
+        ? `Which statement accurately reflects a key takeaway from the document?`
+        : `Chi tiết nào phản ánh đúng thông điệp được rút ra từ tài liệu vừa đọc?`,
+      meaningVi: isEn ? 'Synthesizing key details from the passage' : 'Tổng hợp thông tin chi tiết từ văn bản',
       focusWord: effectiveTerms[2]?.word ?? effectiveTerms[0]?.word ?? 'summary',
       options: [
-        FALLBACK_VI_DISTRACTORS[1],
-        FALLBACK_VI_DISTRACTORS[2],
-        `Tài liệu nhấn mạnh vai trò của ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}`,
-        FALLBACK_VI_DISTRACTORS[3],
+        distractorPool[1],
+        distractorPool[2],
+        isEn
+          ? `The text highlights the role of ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}`
+          : `Tài liệu nhấn mạnh vai trò của ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}`,
+        distractorPool[3],
       ],
       correctIndex: 2,
-      explanationVi: `Văn bản tập trung giải thích các yếu tố: ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}.`,
+      explanationVi: isEn
+        ? `The passage focuses on these core elements: ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}.`
+        : `Văn bản tập trung giải thích các yếu tố: ${effectiveTerms.slice(0, 3).map((t) => t.word).join(', ')}.`,
     },
   ];
 
@@ -451,7 +512,9 @@ export function buildFallbackDocDungeon(
     dungeonTitleVi,
     bossNameVi,
     bossArchetype,
-    summaryVi: `Bản phân tích nhanh tài liệu (${cleanSource.length} ký tự, cấp độ ${difficulty}). Các từ khóa trọng tâm gồm: ${termPreview}. (Chế độ phân tích cục bộ)`,
+    summaryVi: isEn
+      ? `Local quick analysis (${cleanSource.length} chars, CEFR ${difficulty}). Core terms extracted: ${termPreview}.`
+      : `Bản phân tích nhanh tài liệu (${cleanSource.length} ký tự, cấp độ ${difficulty}). Các từ khóa trọng tâm gồm: ${termPreview}. (Chế độ phân tích cục bộ)`,
     keyTerms: effectiveTerms.slice(0, 6),
     questions: questions.slice(0, 8),
     difficulty,
@@ -469,14 +532,16 @@ export function parseDocDungeonResponse(
     sourceText?: string;
     customTitle?: string;
     difficulty?: DocDungeonDifficulty;
+    uiLanguage?: UiLanguage;
   }
 ): DocDungeonResult | null {
   const difficulty = normalizeDifficulty(options?.difficulty);
+  const uiLanguage: UiLanguage = options?.uiLanguage === 'en' ? 'en' : 'vi';
   const cleaned = stripJsonFence(rawText);
 
   if (!cleaned) {
     return options?.sourceText
-      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty)
+      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty, uiLanguage)
       : null;
   }
 
@@ -485,13 +550,13 @@ export function parseDocDungeonResponse(
     parsed = JSON.parse(cleaned);
   } catch {
     return options?.sourceText
-      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty)
+      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty, uiLanguage)
       : null;
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return options?.sourceText
-      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty)
+      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty, uiLanguage)
       : null;
   }
 
@@ -534,11 +599,13 @@ export function parseDocDungeonResponse(
     const meaningVi =
       typeof q.meaningVi === 'string' && q.meaningVi.trim()
         ? q.meaningVi.trim()
-        : focusWord || 'Đọc hiểu tài liệu';
+        : focusWord || (uiLanguage === 'en' ? 'Reading comprehension' : 'Đọc hiểu tài liệu');
     const explanationVi =
       typeof q.explanationVi === 'string' && q.explanationVi.trim()
         ? q.explanationVi.trim()
-        : `Đáp án đúng gắn với từ khóa "${focusWord || 'trong bài'}".`;
+        : uiLanguage === 'en'
+          ? `The correct answer connects directly to "${focusWord || 'the passage'}".`
+          : `Đáp án đúng gắn với từ khóa "${focusWord || 'trong bài'}".`;
 
     if (!prompt || !Array.isArray(q.options)) continue;
 
@@ -573,24 +640,29 @@ export function parseDocDungeonResponse(
 
   if (questions.length === 0) {
     return options?.sourceText
-      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty)
+      ? buildFallbackDocDungeon(options.sourceText, options.customTitle, difficulty, uiLanguage)
       : null;
   }
 
   const dungeonTitleVi =
     typeof obj.dungeonTitleVi === 'string' && obj.dungeonTitleVi.trim()
       ? obj.dungeonTitleVi.trim().slice(0, 100)
-      : options?.customTitle?.trim() || 'Hầm Ngục Tài Liệu Thật';
+      : options?.customTitle?.trim() ||
+        (uiLanguage === 'en' ? 'Real-Document Dungeon' : 'Hầm Ngục Tài Liệu Thật');
 
   const bossNameVi =
     typeof obj.bossNameVi === 'string' && obj.bossNameVi.trim()
       ? obj.bossNameVi.trim().slice(0, 90)
-      : 'Vệ Thần Cổ Thư';
+      : uiLanguage === 'en'
+        ? 'Archive Guardian'
+        : 'Vệ Thần Cổ Thư';
 
   const summaryVi =
     typeof obj.summaryVi === 'string' && obj.summaryVi.trim()
       ? obj.summaryVi.trim()
-      : 'Hầm ngục được dựng trực tiếp từ tài liệu tiếng Anh của bạn.';
+      : uiLanguage === 'en'
+        ? 'A custom Boss dungeon forged directly from your English document.'
+        : 'Hầm ngục được dựng trực tiếp từ tài liệu tiếng Anh của bạn.';
 
   return {
     dungeonTitleVi,
@@ -627,11 +699,16 @@ function mapArchetypeToVisuals(archetype: DocBossArchetype): {
  */
 export function buildDocDungeonEncounter(
   dungeon: DocDungeonResult,
-  sourceText: string
+  sourceText: string,
+  options?: {
+    sharedDungeonCode?: string;
+    uiLanguage?: UiLanguage;
+  }
 ): EncounterNode {
   const visuals = mapArchetypeToVisuals(dungeon.bossArchetype);
   const excerpt = sourceText.trim().replace(/\s+/g, ' ').slice(0, 260);
   const ts = Date.now();
+  const isEn = options?.uiLanguage === 'en';
 
   const readingChallenges: ReadingChallenge[] = dungeon.questions.map(
     (q, idx) => {
@@ -674,9 +751,13 @@ export function buildDocDungeonEncounter(
     exampleEn:
       keywordSample[0]?.contextEn ??
       'This document explains the core requirements clearly.',
-    promptVi: `Viết 1 câu tiếng Anh tóm tắt ý trong tài liệu có dùng từ khóa: ${
-      keywordSample.map((t) => t.word).join(', ') || 'key idea'
-    }.`,
+    promptVi: isEn
+      ? `Write 1 English sentence summarizing a key idea from the document using: ${
+          keywordSample.map((t) => t.word).join(', ') || 'key idea'
+        }.`
+      : `Viết 1 câu tiếng Anh tóm tắt ý trong tài liệu có dùng từ khóa: ${
+          keywordSample.map((t) => t.word).join(', ') || 'key idea'
+        }.`,
     targetKeywords: keywordSample.map((t) => t.word),
     sampleAnswer:
       keywordSample[0]?.contextEn ??
@@ -720,6 +801,7 @@ export function buildDocDungeonEncounter(
     lootPoolIds: [],
     isRepeatable: true,
     isAiGenerated: true,
+    sharedDungeonCode: options?.sharedDungeonCode,
     parryTimeSec: dungeon.difficulty === 'B2-C1' ? 13 : 15,
     dodgeTimeSec: dungeon.difficulty === 'B2-C1' ? 10 : 12,
     normalPool,

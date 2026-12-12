@@ -1,3 +1,5 @@
+import type { UiLanguage } from '../types/game';
+
 export type BattleMistakeSkillType =
   | 'reading'
   | 'listening'
@@ -118,13 +120,30 @@ function getSkillLabelVi(skill: BattleMistakeSkillType): string {
   }
 }
 
+function getSkillLabelEn(skill: BattleMistakeSkillType): string {
+  switch (skill) {
+    case 'listening':
+      return 'Listening Comprehension';
+    case 'writing':
+      return 'Heavy Sentence Writing';
+    case 'parry':
+      return 'Timed Parry';
+    case 'dodge':
+      return 'Heavy Strike Dodge';
+    default:
+      return 'Reading & Vocabulary';
+  }
+}
+
 /**
- * Bộ chữa bài dự phòng cục bộ bằng tiếng Việt khi thiếu GEMINI_API_KEY hoặc mất kết nối.
+ * Bộ chữa bài dự phòng cục bộ (hỗ trợ VI & EN) khi thiếu GEMINI_API_KEY hoặc mất kết nối.
  */
 export function buildFallbackMistakeReview(
   mistakes: readonly BattleMistakeRecord[],
-  outcome: 'victory' | 'defeat' = 'defeat'
+  outcome: 'victory' | 'defeat' = 'defeat',
+  uiLanguage: UiLanguage = 'vi'
 ): PostBattleReviewResult {
+  const isEn = uiLanguage === 'en';
   const deduped = deduplicateBattleMistakes(mistakes, 5);
   const skillCounts = new Map<BattleMistakeSkillType, number>();
   for (const m of deduped) {
@@ -140,22 +159,34 @@ export function buildFallbackMistakeReview(
     }
   }
 
-  const diagnosisVi =
-    deduped.length === 0
+  const diagnosisVi = isEn
+    ? deduped.length === 0
+      ? 'Great job! You completed the battle cleanly with zero recorded mistakes.'
+      : outcome === 'victory'
+        ? `You won the battle, with ${deduped.length} minor slip(s) mainly in ${getSkillLabelEn(topSkill)}. Review the quick notes below to lock them in!`
+        : `You ran into ${deduped.length} notable mistake(s), mostly in ${getSkillLabelEn(topSkill)}. Review the breakdown below and queue these words for SRS practice.`
+    : deduped.length === 0
       ? 'Bạn đã hoàn thành trận đấu rất ổn định và chưa ghi nhận lỗi sai nào cần sửa.'
       : outcome === 'victory'
         ? `Dù đã giành chiến thắng, bạn vẫn vấp ${deduped.length} lỗi nhỏ (tập trung ở kỹ năng ${getSkillLabelVi(topSkill)}). Ôn nhanh ngay bên dưới để khóa chặt kiến thức!`
         : `Trận vừa rồi bạn mắc ${deduped.length} lỗi đáng chú ý, chủ yếu ở kỹ năng ${getSkillLabelVi(topSkill)}. Hãy xem kỹ đối chiếu đáp án và đưa các từ này vào Vườn SRS để phục thù.`;
 
   const mistakeBreakdowns: MistakeBreakdownItem[] = deduped.map((m) => {
-    const whyWrongVi =
-      m.skillType === 'writing'
+    const whyWrongVi = isEn
+      ? m.skillType === 'writing'
+        ? `Your sentence ("${m.userAnswer}") missed target accuracy or keywords compared to the sample ("${m.correctAnswer}").`
+        : `You answered "${m.userAnswer}", whereas the correct answer is "${m.correctAnswer}".`
+      : m.skillType === 'writing'
         ? `Câu viết của bạn ("${m.userAnswer}") chưa đạt độ chính xác/từ khóa như mẫu ("${m.correctAnswer}").`
         : `Bạn chọn "${m.userAnswer}" trong khi đáp án đúng là "${m.correctAnswer}".`;
 
-    const memoryTipVi = m.meaningVi
-      ? `Ghi nhớ "${m.focusWord}" = "${m.meaningVi}". Hãy đọc to 2 lần kèm câu ví dụ.`
-      : `Đối chiếu trực tiếp từ khóa "${m.focusWord}" với đáp án "${m.correctAnswer}" để tránh nhầm nghĩa.`;
+    const memoryTipVi = isEn
+      ? m.meaningVi
+        ? `Anchor "${m.focusWord}" -> "${m.meaningVi}". Read it aloud twice with the example sentence.`
+        : `Pair the keyword "${m.focusWord}" directly with "${m.correctAnswer}" in context.`
+      : m.meaningVi
+        ? `Ghi nhớ "${m.focusWord}" = "${m.meaningVi}". Hãy đọc to 2 lần kèm câu ví dụ.`
+        : `Đối chiếu trực tiếp từ khóa "${m.focusWord}" với đáp án "${m.correctAnswer}" để tránh nhầm nghĩa.`;
 
     const exampleEn =
       m.exampleEn && m.exampleEn.length > 0
@@ -170,8 +201,15 @@ export function buildFallbackMistakeReview(
     };
   });
 
-  const nextFocusVi =
-    topSkill === 'listening'
+  const nextFocusVi = isEn
+    ? topSkill === 'listening'
+      ? 'Next turn tip: Use 0.75x slow playback on Listening prompts and catch key nouns/verbs first.'
+      : topSkill === 'writing'
+        ? 'Next turn tip: Include a clear Subject + Verb + all required target keywords in Heavy Writing attacks.'
+        : topSkill === 'parry' || topSkill === 'dodge'
+          ? 'Next turn tip: Scan the highlighted clue word right away before the defensive timer expires.'
+          : 'Next turn tip: Queue these missed words into the SRS Garden and run a quick review before your rematch.'
+    : topSkill === 'listening'
       ? 'Mẹo lượt tới: Bấm nghe chậm 0.75x ở câu Listening và bắt từ khóa chính trước khi chọn.'
       : topSkill === 'writing'
         ? 'Mẹo lượt tới: Viết câu Trọng Kích có đủ Chủ ngữ + Động từ + toàn bộ từ khóa mục tiêu.'
@@ -193,12 +231,13 @@ export function buildFallbackMistakeReview(
 export function parsePostBattleReviewResponse(
   rawText: string,
   fallbackMistakes?: readonly BattleMistakeRecord[],
-  outcome: 'victory' | 'defeat' = 'defeat'
+  outcome: 'victory' | 'defeat' = 'defeat',
+  uiLanguage: UiLanguage = 'vi'
 ): PostBattleReviewResult | null {
   const cleaned = stripJsonFence(rawText);
   if (!cleaned) {
     return fallbackMistakes
-      ? buildFallbackMistakeReview(fallbackMistakes, outcome)
+      ? buildFallbackMistakeReview(fallbackMistakes, outcome, uiLanguage)
       : null;
   }
 
@@ -207,13 +246,13 @@ export function parsePostBattleReviewResponse(
     parsed = JSON.parse(cleaned);
   } catch {
     return fallbackMistakes
-      ? buildFallbackMistakeReview(fallbackMistakes, outcome)
+      ? buildFallbackMistakeReview(fallbackMistakes, outcome, uiLanguage)
       : null;
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return fallbackMistakes
-      ? buildFallbackMistakeReview(fallbackMistakes, outcome)
+      ? buildFallbackMistakeReview(fallbackMistakes, outcome, uiLanguage)
       : null;
   }
 
@@ -246,7 +285,10 @@ export function parsePostBattleReviewResponse(
       focusWord,
       whyWrongVi,
       memoryTipVi:
-        memoryTipVi || `Ghi nhớ cách dùng từ "${focusWord}" theo ngữ cảnh.`,
+        memoryTipVi ||
+        (uiLanguage === 'en'
+          ? `Remember how "${focusWord}" functions in context.`
+          : `Ghi nhớ cách dùng từ "${focusWord}" theo ngữ cảnh.`),
       exampleEn:
         exampleEn || `Practicing "${focusWord}" helps build lasting fluency.`,
     });
@@ -254,7 +296,7 @@ export function parsePostBattleReviewResponse(
 
   if (!diagnosisVi || mistakeBreakdowns.length === 0) {
     return fallbackMistakes
-      ? buildFallbackMistakeReview(fallbackMistakes, outcome)
+      ? buildFallbackMistakeReview(fallbackMistakes, outcome, uiLanguage)
       : null;
   }
 
@@ -263,7 +305,9 @@ export function parsePostBattleReviewResponse(
     mistakeBreakdowns: mistakeBreakdowns.slice(0, 5),
     nextFocusVi:
       nextFocusVi ||
-      'Hãy đưa các từ vừa sai vào Vườn SRS / Hàng Chờ Bị Nguyền để ôn lại.',
+      (uiLanguage === 'en'
+        ? 'Queue missed words into your SRS Garden for spaced repetition review.'
+        : 'Hãy đưa các từ vừa sai vào Vườn SRS / Hàng Chờ Bị Nguyền để ôn lại.'),
     fallback: false,
   };
 }

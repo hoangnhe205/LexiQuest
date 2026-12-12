@@ -2,6 +2,10 @@ import type { SrsState } from '../utils/srs';
 import type { DailyQuestState } from '../utils/dailyQuests';
 import type { EquipmentAffix, GemItem } from './forge';
 
+export type UiLanguage = 'vi' | 'en';
+
+export type StudyMode = 'bilingual_vi' | 'academic_en';
+
 export type SkillType = 'listening' | 'reading' | 'writing';
 
 export type EncounterKind = 'tutorial' | 'normal' | 'elite' | 'boss' | 'shadow_mimic';
@@ -325,6 +329,7 @@ interface BaseChallenge {
   focusWord: string;
   focusPhonetic?: string;
   focusMeaningVi: string;
+  focusDefinitionEn?: string;
   exampleEn: string;
 }
 
@@ -445,6 +450,7 @@ export interface EncounterNode {
   dailyModifier?: DailyDungeonModifierInfo;
   customDeckWords?: CustomDungeonWord[];
   customDeckDifficulty?: CustomDungeonDifficulty;
+  sharedDungeonCode?: string;
 }
 
 export interface ChapterDefinition {
@@ -937,6 +943,12 @@ export interface HeroSaveState {
   // Đợt 21: Hệ Thống Nạp Spritesheet PNG Thật & Nền Parallax 4 Lớp
   graphicsMode?: 'procedural' | 'spritesheet';
   parallaxEnabled?: boolean;
+  // Đợt 24: Quốc Tế Hóa Giao Diện, Chế Độ Học Thuật & Guest Sync
+  uiLanguage?: UiLanguage;
+  studyMode?: StudyMode;
+  highestStageUnlocked?: number;
+  unlockedCompanions?: CompanionId[];
+  learnedWords?: string[];
 }
 
 export interface BorrowedGuildItemState {

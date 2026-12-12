@@ -38,6 +38,7 @@ import {
   Wifi,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
+import { useI18n } from '../contexts/I18nContext';
 import type {
   FeatureId,
   FeatureUnlockMap,
@@ -87,6 +88,7 @@ interface TopBarProps {
   onOpenCommunityStories?: () => void;
   clearedCommunityStoriesCount?: number;
   onOpenCloudSync: () => void;
+  isGuestMode?: boolean;
   streakCount: number;
   claimableQuests: number;
   townAlerts?: number;
@@ -218,6 +220,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenCommunityStories,
   clearedCommunityStoriesCount = 0,
   onOpenCloudSync,
+  isGuestMode = false,
   streakCount,
   claimableQuests,
   townAlerts = 0,
@@ -236,6 +239,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   featureUnlocks,
   onLockedFeatureClick,
 }) => {
+  const { lang, setLang, t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
@@ -393,8 +397,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'map',
       featureId: 'map',
-      label: 'Bản đồ',
-      desc: 'Chiến dịch 3 chương (108 ải)',
+      label: t('menu.map'),
+      desc: t('menu.mapDesc'),
       icon: Compass,
       accentClass: 'text-amber-300',
       active: activeView === 'MAP',
@@ -405,8 +409,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'ai_dungeon',
             featureId: 'custom_dungeon' as FeatureId,
-            label: 'Hầm Ngục AI',
-            desc: 'Triệu hồi ải tự tạo bằng Gemini',
+            label: t('menu.aiDungeon'),
+            desc: t('menu.aiDungeonDesc'),
             icon: Sparkles,
             accentClass: 'text-emerald-300',
             onSelect: onOpenCustomDungeon,
@@ -418,8 +422,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'doc_dungeon',
             featureId: 'doc_dungeon' as FeatureId,
-            label: 'Hầm Ngục Tài Liệu',
-            desc: 'Dán bài báo/IT/TOEIC dựng Boss AI',
+            label: t('menu.docDungeon'),
+            desc: t('menu.docDungeonDesc'),
             icon: FileText,
             accentClass: 'text-amber-300',
             badge: 'DOC AI',
@@ -430,8 +434,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'daily_dungeon',
       featureId: 'daily_dungeon',
-      label: 'Daily Dungeon',
-      desc: 'Hầm ngục biến thể mỗi ngày',
+      label: t('menu.dailyDungeon'),
+      desc: t('menu.dailyDungeonDesc'),
       icon: CalendarClock,
       accentClass: 'text-cyan-300',
       active: activeView === 'DAILY_DUNGEON',
@@ -442,8 +446,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'endless_tower',
             featureId: 'tower' as FeatureId,
-            label: 'Tháp Vô Tận',
-            desc: 'Leo tầng vô hạn & Lõi nâng cấp',
+            label: t('menu.tower'),
+            desc: t('menu.towerDesc'),
             icon: TowerControl,
             accentClass: 'text-violet-300',
             onSelect: onOpenTower,
@@ -455,11 +459,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'labyrinth',
             featureId: 'labyrinth' as FeatureId,
-            label: 'Mê Cung Cổ Ngữ',
-            desc: 'Roguelike phân nhánh 3 tầng & Di Vật',
+            label: t('menu.labyrinth'),
+            desc: t('menu.labyrinthDesc'),
             icon: Compass,
             accentClass: 'text-emerald-300',
-            badge: hasActiveLabyrinthRun ? 'ĐANG CHƠI DỞ' : '3 TẦNG',
+            badge: hasActiveLabyrinthRun
+              ? t('menu.labyrinthActive')
+              : t('menu.labyrinthBadge'),
             alertDot: hasActiveLabyrinthRun,
             onSelect: onOpenLabyrinth,
           },
@@ -470,8 +476,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'boss_rush',
             featureId: 'boss_rush' as FeatureId,
-            label: 'Boss Rush',
-            desc: 'Liên chiến 3 Đại Boss tốc độ',
+            label: t('menu.bossRush'),
+            desc: t('menu.bossRushDesc'),
             icon: Skull,
             accentClass: 'text-rose-300',
             onSelect: onOpenBossRush,
@@ -483,8 +489,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'realtime_room',
             featureId: 'realtime_room' as FeatureId,
-            label: 'Phòng Đấu 1v1 / Co-op',
-            desc: 'Ghép mã 4 ký tự · 1v1 & Co-op Boss',
+            label: t('menu.realtimeRoom'),
+            desc: t('menu.realtimeRoomDesc'),
             icon: Wifi,
             accentClass: 'text-cyan-300',
             badge: 'LIVE',
@@ -497,8 +503,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'pvp_arena',
             featureId: 'pvp' as FeatureId,
-            label: 'Đấu Trường PvP',
-            desc: 'Đấu Bóng Ma 8 hiệp & Top 15 Elo',
+            label: t('menu.pvp'),
+            desc: t('menu.pvpDesc'),
             icon: Award,
             accentClass: 'text-sky-300',
             badge: `${pvpRating}`,
@@ -511,8 +517,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'global_raid',
             featureId: 'global_raid' as FeatureId,
-            label: 'World Boss Raid',
-            desc: 'Hợp sức toàn server & Rương Tuần',
+            label: t('menu.globalRaid'),
+            desc: t('menu.globalRaidDesc'),
             icon: Globe2,
             accentClass: 'text-rose-400',
             onSelect: onOpenGlobalRaid,
@@ -524,8 +530,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'audio_podcast',
             featureId: 'podcast' as FeatureId,
-            label: 'Nghe Rảnh Tay (Podcast)',
-            desc: 'Máy Cassette ôn từ vựng khi di chuyển',
+            label: t('menu.podcast'),
+            desc: t('menu.podcastDesc'),
             icon: Headphones,
             accentClass: 'text-cyan-300',
             badge: 'FM',
@@ -538,8 +544,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'shadowing_coach',
             featureId: 'shadowing_coach' as FeatureId,
-            label: 'Phòng Shadowing AI',
-            desc: 'Thu âm & soi phát âm tiếng Anh bằng AI',
+            label: t('menu.shadowing'),
+            desc: t('menu.shadowingDesc'),
             icon: Mic,
             accentClass: 'text-sky-300',
             badge: 'AI MIC',
@@ -552,8 +558,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'scroll_debugger',
             featureId: 'scroll_debugger' as FeatureId,
-            label: 'Thợ Săn Lỗi Ngữ Pháp',
-            desc: 'Thanh tẩy 15 Cuộn Sớ Nguyền ngữ pháp',
+            label: t('menu.scrollDebugger'),
+            desc: t('menu.scrollDebuggerDesc'),
             icon: Bug,
             accentClass: 'text-emerald-300',
             badge: `${clearedGrammarScrollsCount}/15`,
@@ -566,11 +572,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'lexi_pass',
             featureId: 'lexi_pass' as FeatureId,
-            label: 'Mùa Giải LexiPass',
-            desc: '30 bậc thưởng miễn phí & Khung Avatar Mùa',
+            label: t('menu.lexiPass'),
+            desc: t('menu.lexiPassDesc'),
             icon: Crown,
             accentClass: 'text-amber-300',
-            badge: `Bậc ${lexiPassTier}/30`,
+            badge: t('menu.lexiPassBadge', { tier: lexiPassTier }),
             alertDot: lexiPassAlerts > 0,
             onSelect: onOpenLexiPass,
           },
@@ -582,8 +588,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'town',
       featureId: 'town',
-      label: 'Thị Trấn',
-      desc: 'Quảng trường, Bang hội & Linh thú',
+      label: t('menu.town'),
+      desc: t('menu.townDesc'),
       icon: Castle,
       accentClass: 'text-orange-300',
       active: activeView === 'TOWN',
@@ -595,11 +601,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'scholar_estate',
             featureId: 'scholar_estate' as FeatureId,
-            label: 'Dinh Thự (Vườn SRS)',
-            desc: 'Gieo hạt từ vựng & Thám hiểm Linh thú',
+            label: t('menu.scholarEstate'),
+            desc: t('menu.scholarEstateDesc'),
             icon: Sprout,
             accentClass: 'text-emerald-300',
-            badge: 'VƯỜN SRS',
+            badge: t('menu.scholarEstateBadge'),
             alertDot: scholarEstateAlerts > 0,
             onSelect: onOpenScholarEstate,
           },
@@ -610,8 +616,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'cefr_exam',
             featureId: 'cefr_exam' as FeatureId,
-            label: 'Sát Hạch CEFR',
-            desc: 'Thi 5 kỹ năng (10p) & Xuất Chứng Chỉ PNG',
+            label: t('menu.cefrExam'),
+            desc: t('menu.cefrExamDesc'),
             icon: GraduationCap,
             accentClass: 'text-amber-300',
             badge: latestCefrLevel ?? 'CEFR',
@@ -624,8 +630,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'study_guild',
             featureId: 'guilds' as FeatureId,
-            label: 'Bang Hội Học Tập',
-            desc: 'Chuỗi Bang, Điểm Danh & Buff +10–15%',
+            label: t('menu.studyGuild'),
+            desc: t('menu.studyGuildDesc'),
             icon: Users,
             accentClass: 'text-indigo-300',
             badge: guildBuffPercent > 0 ? `+${guildBuffPercent}%` : 'GUILD',
@@ -638,8 +644,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'roleplay_tavern',
             featureId: 'roleplay' as FeatureId,
-            label: 'Quán Trọ AI',
-            desc: 'Nhập vai 3 kịch bản 5 lượt cùng NPC',
+            label: t('menu.roleplay'),
+            desc: t('menu.roleplayDesc'),
             icon: MessageSquare,
             accentClass: 'text-amber-300',
             badge: `${clearedRoleplayCount}/3`,
@@ -652,14 +658,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'community_stories',
             featureId: 'community_stories' as FeatureId,
-            label: 'Cốt Truyện Cộng Đồng',
-            desc: 'Chơi & sáng tác Cutscene song ngữ + Boss',
+            label: t('menu.communityStories'),
+            desc: t('menu.communityStoriesDesc'),
             icon: Film,
             accentClass: 'text-violet-300',
             badge:
               clearedCommunityStoriesCount > 0
-                ? `${clearedCommunityStoriesCount} vượt`
-                : 'MỚI',
+                ? `${clearedCommunityStoriesCount}`
+                : 'NEW',
             onSelect: onOpenCommunityStories,
           },
         ]
@@ -669,8 +675,8 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'encyclopedia_300',
             featureId: 'gacha' as FeatureId,
-            label: 'Bách Khoa 300 Món',
-            desc: 'Bộ sưu tập Gacha & Hợp Thành 5→1',
+            label: t('menu.encyclopedia'),
+            desc: t('menu.encyclopediaDesc'),
             icon: BookOpen,
             accentClass: 'text-amber-300',
             badge: `${discoveredItemsCount}/300`,
@@ -681,8 +687,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'forge',
       featureId: 'forge',
-      label: 'Trang bị & Lò Rèn',
-      desc: 'Cường hóa, Khảm ngọc & Kỹ năng',
+      label: t('menu.forge'),
+      desc: t('menu.forgeDesc'),
       icon: Anvil,
       accentClass: 'text-sky-300',
       active: activeView === 'FORGE',
@@ -691,8 +697,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'lexicon',
       featureId: 'inventory',
-      label: 'Sổ Từ Vựng',
-      desc: 'Ôn tập SRS & Flashcard Blitz',
+      label: t('menu.lexicon'),
+      desc: t('menu.lexiconDesc'),
       icon: BookMarked,
       accentClass: 'text-emerald-300',
       active: activeView === 'LEXICON',
@@ -703,11 +709,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'mastery_constellation',
             featureId: 'mastery_constellation' as FeatureId,
-            label: 'Bản Đồ Tinh Tú Tri Thức',
-            desc: '6 chòm sao kỹ năng & đề xuất bù lỗ hổng',
+            label: t('menu.mastery'),
+            desc: t('menu.masteryDesc'),
             icon: Star,
             accentClass: 'text-indigo-300',
-            badge: `${overallMasteryScore}đ`,
+            badge: `${overallMasteryScore}`,
             onSelect: onOpenMasteryConstellation,
           },
         ]
@@ -715,8 +721,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'learning_analytics',
       featureId: 'inventory',
-      label: 'Phân Tích',
-      desc: 'Heatmap học tập & Từ hay sai',
+      label: t('menu.analytics'),
+      desc: t('menu.analyticsDesc'),
       icon: BarChart3,
       accentClass: 'text-cyan-300',
       onSelect: () => {
@@ -730,8 +736,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'analytics_view',
       featureId: 'inventory',
-      label: 'Thống Kê',
-      desc: 'Hồ sơ kỹ năng & Lịch sử viết',
+      label: t('menu.stats'),
+      desc: t('menu.statsDesc'),
       icon: LineChart,
       accentClass: 'text-indigo-300',
       active: activeView === 'ANALYTICS',
@@ -742,8 +748,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           {
             id: 'achievements_25',
             featureId: 'achievements' as FeatureId,
-            label: `Thành Tựu (${unlockedAchievementsCount}/${totalAchievementsCount})`,
-            desc: '25 mốc vinh quang & Ghim 3 Huy Hiệu',
+            label: t('menu.achievements', {
+              count: unlockedAchievementsCount,
+              total: totalAchievementsCount,
+            }),
+            desc: t('menu.achievementsDesc'),
             icon: Trophy,
             accentClass: 'text-amber-300',
             badge: `${unlockedAchievementsCount}/${totalAchievementsCount}`,
@@ -756,8 +765,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       ? [
           {
             id: 'sprite_studio',
-            label: '🎨 Đồ Họa & Spritesheet',
-            desc: 'Nền Parallax 4 lớp & Xưởng thử PNG',
+            label: t('topbar.spriteStudio'),
+            desc: t('topbar.spriteStudioDesc'),
             icon: Palette,
             accentClass: 'text-amber-300',
             badge: 'PNG',
@@ -768,8 +777,8 @@ export const TopBar: React.FC<TopBarProps> = ({
     {
       id: 'cloud_save',
       featureId: 'cloud_save',
-      label: 'Cloud Save',
-      desc: 'Đồng bộ file lưu đa thiết bị',
+      label: t('menu.cloudSave'),
+      desc: t('menu.cloudSaveDesc'),
       icon: Cloud,
       accentClass: 'text-sky-400',
       onSelect: onOpenCloudSync,
@@ -819,7 +828,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-hidden="true"
               />
               <span className="max-w-[92px] sm:max-w-[140px] truncate">
-                {activeMeta.label}
+                {t(`view.${activeView}`)}
               </span>
               <ChevronDown
                 className={`w-3.5 h-3.5 text-slate-300 shrink-0 transition-transform duration-150 ${
@@ -839,7 +848,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             {menuOpen && (
               <div
                 role="menu"
-                aria-label="Menu điều hướng LexiQuest"
+                aria-label={t('topbar.menuAria')}
                 className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[590px] z-50"
               >
                 <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2 overflow-visible">
@@ -847,7 +856,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     {/* Column 1: Phiêu Lưu & Chiến Đấu */}
                     <div className="space-y-1">
                       <div className="px-2 py-0.5 text-[10px] font-pixel tracking-wider uppercase text-amber-300 border-b border-[#343e5c]">
-                        Phiêu Lưu &amp; Chiến Đấu
+                        {t('topbar.section.adventure')}
                       </div>
                       <div className="space-y-0.5">
                         {adventureItems.map((item) => {
@@ -919,7 +928,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     {/* Column 2: Kho Tàng & Hệ Thống */}
                     <div className="space-y-1">
                       <div className="px-2 py-0.5 text-[10px] font-pixel tracking-wider uppercase text-sky-300 border-b border-[#343e5c]">
-                        Kho Tàng &amp; Hệ Thống
+                        {t('topbar.section.system')}
                       </div>
                       <div className="space-y-0.5">
                         {systemItems.map((item) => {
@@ -995,19 +1004,50 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         {/* Right: Compact Single-Row Action Bar (No Scrollbar) */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {isGuestMode && (
+            <button
+              type="button"
+              onClick={onOpenCloudSync}
+              title={t('guest.tooltip')}
+              className="pixel-btn inline-flex items-center gap-1 px-2 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-200 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <Cloud className="w-3.5 h-3.5 text-sky-300 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">{t('guest.badgeShort')}</span>
+              <span className="hidden xl:inline text-[10px] text-amber-300">
+                · {t('guest.syncBtn')}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
+            title={t('topbar.langSwitchTitle')}
+            aria-label={t('topbar.langSwitchTitle')}
+            className="pixel-btn inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-amber-400/60 text-[10px] sm:text-[11px] font-pixel font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+          >
+            <span className={lang === 'vi' ? 'text-amber-300' : 'text-slate-500'}>
+              VI
+            </span>
+            <span className="text-slate-600">/</span>
+            <span className={lang === 'en' ? 'text-cyan-300' : 'text-slate-500'}>
+              EN
+            </span>
+          </button>
+
           {canInstallPwa && onInstallPwa && (
             <button
               type="button"
               onClick={onInstallPwa}
-              title="Cài ứng dụng LexiQuest PWA lên thiết bị"
+              title={t('topbar.installAppTitle')}
               className="pixel-btn font-pixel inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <Download
                 className="w-3.5 h-3.5 text-amber-400 shrink-0"
                 aria-hidden="true"
               />
-              <span className="hidden md:inline">Cài App</span>
+              <span className="hidden md:inline">{t('topbar.installApp')}</span>
             </button>
           )}
 
@@ -1038,14 +1078,14 @@ export const TopBar: React.FC<TopBarProps> = ({
               >
                 <Music className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline font-pixel text-[10px]">
-                  {bgmEnabled ? 'BGM' : 'TẮT'}
+                  {bgmEnabled ? t('topbar.bgm') : t('topbar.off')}
                 </span>
               </button>
 
               {hasQuickSettingsPopover && bgmPopoverOpen && (
                 <div
                   role="dialog"
-                  aria-label="Cài đặt nhanh âm thanh và rung"
+                  aria-label={t('topbar.bgmTitle')}
                   className="absolute right-0 top-full mt-1.5 z-50 w-56 pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2.5"
                 >
                   {onChangeBgmVolume && (
@@ -1053,7 +1093,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       <div className="flex items-center justify-between gap-2 text-[11px]">
                         <span className="font-pixel text-[10px] text-amber-300 flex items-center gap-1">
                           <Music className="w-3 h-3 shrink-0" aria-hidden="true" />
-                          <span>BGM</span>
+                          <span>{t('topbar.bgm')}</span>
                         </span>
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono-num text-slate-300">
@@ -1068,7 +1108,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                                 : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
                             }`}
                           >
-                            {bgmEnabled ? 'Đang bật' : 'Đang tắt'}
+                            {bgmEnabled ? t('topbar.bgmOn') : t('topbar.bgmOff')}
                           </button>
                         </div>
                       </div>
@@ -1077,7 +1117,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                         min={0}
                         max={1}
                         step={0.05}
-                        aria-label="Âm lượng nhạc nền"
+                        aria-label={t('topbar.bgmVolumeAria')}
                         value={bgmEnabled ? bgmVolume : 0}
                         onChange={(e) => onChangeBgmVolume(Number(e.target.value))}
                         className="w-full h-1.5 accent-amber-400 cursor-pointer"
@@ -1089,13 +1129,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                     <div className="pt-2 border-t border-[#2d3756] flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-pixel text-[10px] text-emerald-300 flex items-center gap-1">
                         <Vibrate className="w-3 h-3 shrink-0" aria-hidden="true" />
-                        <span>Rung</span>
+                        <span>{t('topbar.haptics')}</span>
                       </span>
                       <button
                         type="button"
                         role="switch"
                         aria-checked={hapticsEnabled}
-                        aria-label="Bật hoặc tắt rung phản hồi Haptics"
+                        aria-label={t('topbar.haptics')}
                         onClick={onToggleHaptics}
                         className={`px-2 py-0.5 border text-[10px] font-bold cursor-pointer transition-colors ${
                           hapticsEnabled
@@ -1103,7 +1143,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                             : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
                         }`}
                       >
-                        {hapticsEnabled ? 'Bật (Haptics)' : 'Tắt'}
+                        {hapticsEnabled ? t('topbar.hapticsOn') : t('topbar.hapticsOff')}
                       </button>
                     </div>
                   )}
@@ -1120,7 +1160,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                       >
                         <span className="flex items-center gap-1.5 truncate">
                           <Palette className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
-                          <span className="truncate">🎨 Đồ Họa &amp; Spritesheet</span>
+                          <span className="truncate">{t('topbar.spriteStudio')}</span>
                         </span>
                         <span className="text-[9px] font-mono-num text-sky-300 shrink-0">
                           PNG
@@ -1138,10 +1178,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={onToggleSfxMute}
               aria-pressed={!sfxMuted}
-              aria-label={sfxMuted ? 'Bật âm thanh 8-bit' : 'Tắt âm thanh 8-bit'}
-              title={
-                sfxMuted ? 'Bật âm thanh 8-bit (SFX)' : 'Tắt âm thanh 8-bit (SFX)'
-              }
+              aria-label={sfxMuted ? 'Enable 8-bit SFX' : 'Mute 8-bit SFX'}
+              title={sfxMuted ? t('topbar.sfxOff') : t('topbar.sfxOn')}
               className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 sfxMuted
                   ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
@@ -1150,7 +1188,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               <PixelSpeakerIcon muted={sfxMuted} />
               <span className="hidden lg:inline font-pixel text-[10px]">
-                {sfxMuted ? 'TẮT' : '8-BIT'}
+                {sfxMuted ? t('topbar.sfxOff') : t('topbar.sfxOn')}
               </span>
             </button>
           )}
@@ -1158,7 +1196,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onOpenDailyQuests}
-            title="Nhiệm vụ ngày & Chuỗi lửa"
+            title={t('topbar.dailyTitle')}
             className="pixel-btn relative inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400 shrink-0" />
@@ -1183,7 +1221,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               title={
                 gachaLockedStatus
                   ? gachaLockedStatus.guideMessageVi
-                  : 'Mở Đài Triệu Hồi 300 Cổ Vật (Gacha)'
+                  : t('topbar.summonTitle')
               }
               className={`pixel-btn relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 gachaLockedStatus
@@ -1202,7 +1240,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   aria-hidden="true"
                 />
               )}
-              <span className="hidden md:inline">Triệu Hồi</span>
+              <span className="hidden md:inline">{t('topbar.summon')}</span>
               <span className="font-mono-num px-1 py-0.5 text-[10px] bg-amber-500/20 border border-amber-400/60 text-amber-200 leading-none">
                 {gachaLockedStatus ? gachaLockedStatus.shortConditionVi : summonTickets}
               </span>
@@ -1214,7 +1252,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onQuickBattle}
             className="pixel-btn px-2.5 sm:px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
-            Vào trận
+            {t('topbar.quickBattle')}
           </button>
         </div>
       </div>

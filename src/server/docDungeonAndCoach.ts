@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type { Express, Request, Response } from 'express';
+import type { UiLanguage } from '../types/game';
 import {
   buildFallbackDocDungeon,
   DOC_DUNGEON_MAX_LENGTH,
@@ -51,6 +52,10 @@ function normalizeDifficulty(raw: unknown): DocDungeonDifficulty {
   return 'B1-B2';
 }
 
+function normalizeUiLanguage(raw: unknown): UiLanguage {
+  return raw === 'en' ? 'en' : 'vi';
+}
+
 async function generateJsonWithGeminiFallback(
   apiKey: string,
   prompt: string,
@@ -92,11 +97,20 @@ export async function handleGenerateDocDungeon(
   req: Request,
   res: Response
 ): Promise<Response> {
-  const { sourceText, difficulty: rawDifficulty, customTitle } = req.body ?? {};
+  const {
+    sourceText,
+    difficulty: rawDifficulty,
+    customTitle,
+    uiLanguage: rawLang,
+  } = req.body ?? {};
+  const uiLanguage = normalizeUiLanguage(rawLang);
+  const isEn = uiLanguage === 'en';
 
   if (typeof sourceText !== 'string') {
     return res.status(400).json({
-      error: 'Vui lòng dán nội dung văn bản tiếng Anh vào ô tài liệu.',
+      error: isEn
+        ? 'Please paste your English text into the document field.'
+        : 'Vui lòng dán nội dung văn bản tiếng Anh vào ô tài liệu.',
     });
   }
 
@@ -106,7 +120,9 @@ export async function handleGenerateDocDungeon(
     trimmed.length > DOC_DUNGEON_MAX_LENGTH
   ) {
     return res.status(400).json({
-      error: `Độ dài văn bản phải nằm trong khoảng ${DOC_DUNGEON_MIN_LENGTH} đến ${DOC_DUNGEON_MAX_LENGTH} ký tự (hiện tại: ${trimmed.length} ký tự).`,
+      error: isEn
+        ? `Document length must be between ${DOC_DUNGEON_MIN_LENGTH} and ${DOC_DUNGEON_MAX_LENGTH} characters (currently ${trimmed.length}).`
+        : `Độ dài văn bản phải nằm trong khoảng ${DOC_DUNGEON_MIN_LENGTH} đến ${DOC_DUNGEON_MAX_LENGTH} ký tự (hiện tại: ${trimmed.length} ký tự).`,
     });
   }
 
@@ -119,13 +135,15 @@ export async function handleGenerateDocDungeon(
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
     return res.json(
-      buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty)
+      buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty, uiLanguage)
     );
   }
 
   try {
     const prompt = [
-      `You are the Dungeon Architect for LexiQuest, a Vietnamese pixel-RPG English learning game.`,
+      isEn
+        ? `You are the Dungeon Architect for LexiQuest, a pixel-RPG English vocabulary & reading mastery game.`
+        : `You are the Dungeon Architect for LexiQuest, a Vietnamese pixel-RPG English learning game.`,
       `Analyze the real English document below (CEFR target: ${difficulty}) and transform it into a Boss Dungeon.`,
       safeCustomTitle ? `Player's Custom Dungeon Title hint: "${safeCustomTitle}"` : '',
       ``,
@@ -135,12 +153,22 @@ export async function handleGenerateDocDungeon(
       `"""`,
       ``,
       `Return strict JSON with:`,
-      `- dungeonTitleVi: engaging Vietnamese RPG dungeon title based on the document.`,
-      `- bossNameVi: creative Vietnamese RPG Boss name guarding this knowledge.`,
+      isEn
+        ? `- dungeonTitleVi: engaging English RPG dungeon title based on the document.`
+        : `- dungeonTitleVi: engaging Vietnamese RPG dungeon title based on the document.`,
+      isEn
+        ? `- bossNameVi: creative English RPG Boss name guarding this knowledge.`
+        : `- bossNameVi: creative Vietnamese RPG Boss name guarding this knowledge.`,
       `- bossArchetype: one of "clockwork" | "wraith" | "dragon_boss" | "undead_knight" | "dummy_golem".`,
-      `- summaryVi: 2-3 clear Vietnamese sentences summarizing the document's core meaning.`,
-      `- keyTerms: 5 to 8 high-value English terms extracted directly from the document, each with word, ipa, meaningVi (concise Vietnamese), contextEn (exact or adapted sentence from the text).`,
-      `- questions: 6 to 8 multiple-choice questions mixing reading comprehension (main idea / detail / inference) and vocabulary-in-context from the document. Each item has prompt (clear Vietnamese question, optionally quoting a short English excerpt), meaningVi (concise Vietnamese meaning of focusWord), focusWord (English keyword), options (EXACTLY 4 distinct options), correctIndex (0..3), explanationVi (clear Vietnamese explanation citing the text).`,
+      isEn
+        ? `- summaryVi: 2-3 clear English sentences summarizing the document's core meaning.`
+        : `- summaryVi: 2-3 clear Vietnamese sentences summarizing the document's core meaning.`,
+      isEn
+        ? `- keyTerms: 5 to 8 high-value English terms extracted directly from the document, each with word, ipa, meaningVi (concise English definition), contextEn (exact or adapted sentence from the text).`
+        : `- keyTerms: 5 to 8 high-value English terms extracted directly from the document, each with word, ipa, meaningVi (concise Vietnamese), contextEn (exact or adapted sentence from the text).`,
+      isEn
+        ? `- questions: 6 to 8 multiple-choice questions mixing reading comprehension (main idea / detail / inference) and vocabulary-in-context from the document. Each item has prompt (clear English question, optionally quoting a short excerpt), meaningVi (concise English definition of focusWord), focusWord (English keyword), options (EXACTLY 4 distinct options), correctIndex (0..3), explanationVi (clear English explanation citing the text).`
+        : `- questions: 6 to 8 multiple-choice questions mixing reading comprehension (main idea / detail / inference) and vocabulary-in-context from the document. Each item has prompt (clear Vietnamese question, optionally quoting a short English excerpt), meaningVi (concise Vietnamese meaning of focusWord), focusWord (English keyword), options (EXACTLY 4 distinct options), correctIndex (0..3), explanationVi (clear Vietnamese explanation citing the text).`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -206,11 +234,12 @@ export async function handleGenerateDocDungeon(
       sourceText: trimmed,
       customTitle: safeCustomTitle,
       difficulty,
+      uiLanguage,
     });
 
     if (!parsed) {
       return res.json(
-        buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty)
+        buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty, uiLanguage)
       );
     }
 
@@ -219,7 +248,7 @@ export async function handleGenerateDocDungeon(
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[POST /api/doc-dungeon/generate fallback]', msg);
     return res.json(
-      buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty)
+      buildFallbackDocDungeon(trimmed, safeCustomTitle, difficulty, uiLanguage)
     );
   }
 }
@@ -232,7 +261,14 @@ export async function handleReviewBattleMistakes(
   req: Request,
   res: Response
 ): Promise<Response> {
-  const { mistakes, stageName = 'Trận Đấu LexiQuest', outcome } = req.body ?? {};
+  const {
+    mistakes,
+    stageName = 'LexiQuest Battle',
+    outcome,
+    uiLanguage: rawLang,
+  } = req.body ?? {};
+  const uiLanguage = normalizeUiLanguage(rawLang);
+  const isEn = uiLanguage === 'en';
   const safeOutcome: 'victory' | 'defeat' =
     outcome === 'victory' ? 'victory' : 'defeat';
 
@@ -243,13 +279,17 @@ export async function handleReviewBattleMistakes(
 
   if (cleanedMistakes.length === 0) {
     return res.status(400).json({
-      error: 'Không có lỗi sai nào cần phân tích trong trận đấu này.',
+      error: isEn
+        ? 'No mistakes recorded to analyze in this battle.'
+        : 'Không có lỗi sai nào cần phân tích trong trận đấu này.',
     });
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return res.json(buildFallbackMistakeReview(cleanedMistakes, safeOutcome));
+    return res.json(
+      buildFallbackMistakeReview(cleanedMistakes, safeOutcome, uiLanguage)
+    );
   }
 
   try {
@@ -267,19 +307,31 @@ export async function handleReviewBattleMistakes(
       .join('\n');
 
     const prompt = [
-      `You are the Post-Battle English Coach for LexiQuest (Vietnamese RPG English learner).`,
+      isEn
+        ? `You are the Post-Battle English Coach for LexiQuest (an RPG vocabulary & reading game).`
+        : `You are the Post-Battle English Coach for LexiQuest (Vietnamese RPG English learner).`,
       `Stage: "${String(stageName).slice(0, 100)}" | Outcome: ${safeOutcome}`,
       `Player's mistakes (max 5):`,
       mistakeDump,
       ``,
-      `Return concise, encouraging Vietnamese coaching JSON with:`,
-      `- diagnosisVi: 1-2 short Vietnamese sentences diagnosing the main mistake pattern in this battle.`,
+      isEn
+        ? `Return concise, encouraging English coaching JSON with:`
+        : `Return concise, encouraging Vietnamese coaching JSON with:`,
+      isEn
+        ? `- diagnosisVi: 1-2 short English sentences diagnosing the main mistake pattern in this battle.`
+        : `- diagnosisVi: 1-2 short Vietnamese sentences diagnosing the main mistake pattern in this battle.`,
       `- mistakeBreakdowns: array matching each mistake above (up to 5 items), each with:`,
       `  * focusWord: English keyword`,
-      `  * whyWrongVi: 1 concise Vietnamese sentence explaining why the player's answer missed and why the correct answer fits`,
-      `  * memoryTipVi: 1 quick Vietnamese memory hook or collocation tip`,
+      isEn
+        ? `  * whyWrongVi: 1 concise English sentence explaining why the player's answer missed and why the correct answer fits`
+        : `  * whyWrongVi: 1 concise Vietnamese sentence explaining why the player's answer missed and why the correct answer fits`,
+      isEn
+        ? `  * memoryTipVi: 1 quick English memory hook or collocation tip`
+        : `  * memoryTipVi: 1 quick Vietnamese memory hook or collocation tip`,
       `  * exampleEn: 1 short natural English sentence using focusWord`,
-      `- nextFocusVi: 1 actionable Vietnamese recommendation for the next battle.`,
+      isEn
+        ? `- nextFocusVi: 1 actionable English recommendation for the next battle.`
+        : `- nextFocusVi: 1 actionable Vietnamese recommendation for the next battle.`,
     ].join('\n');
 
     const schema = {
@@ -308,18 +360,23 @@ export async function handleReviewBattleMistakes(
     const parsed = parsePostBattleReviewResponse(
       rawText,
       cleanedMistakes,
-      safeOutcome
+      safeOutcome,
+      uiLanguage
     );
 
     if (!parsed) {
-      return res.json(buildFallbackMistakeReview(cleanedMistakes, safeOutcome));
+      return res.json(
+        buildFallbackMistakeReview(cleanedMistakes, safeOutcome, uiLanguage)
+      );
     }
 
     return res.json(parsed);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[POST /api/battle/review-mistakes fallback]', msg);
-    return res.json(buildFallbackMistakeReview(cleanedMistakes, safeOutcome));
+    return res.json(
+      buildFallbackMistakeReview(cleanedMistakes, safeOutcome, uiLanguage)
+    );
   }
 }
 

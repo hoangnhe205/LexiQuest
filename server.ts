@@ -15,6 +15,7 @@ import { registerStudyGuildRoutes } from './src/server/studyGuilds';
 import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoach';
 import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStories';
 import { registerDocDungeonAndCoachRoutes } from './src/server/docDungeonAndCoach';
+import { registerSharedDungeonRoutes } from './src/server/sharedDungeons';
 import { createCorsMiddleware, isAllowedCorsOrigin } from './src/server/corsConfig';
 
 export { isAllowedCorsOrigin };
@@ -1430,6 +1431,9 @@ registerGuildVaultAndStoryRoutes(app);
 
 // 17. Real-Document Dungeon & Post-Battle Coach API (Đợt 22, đặt phía trên SPA fallback)
 registerDocDungeonAndCoachRoutes(app);
+
+// 18. Shared Real-Document Dungeons API (Đợt 24, đặt phía trên SPA fallback)
+registerSharedDungeonRoutes(app);
 
 async function startServer() {
   if (!isProd) {

@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles, X } from 'lucide-react';
+import { useI18n } from '../contexts/I18nContext';
 
 export const PwaUpdateBanner: React.FC = () => {
+  const { t } = useI18n();
   const [updateReady, setUpdateReady] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const waitingWorkerRef = useRef<ServiceWorker | null>(null);
@@ -120,10 +122,10 @@ export const PwaUpdateBanner: React.FC = () => {
 
         <div className="min-w-0 flex-1">
           <p className="text-xs font-bold tracking-wide text-amber-300">
-            Phiên bản LexiQuest mới đã sẵn sàng!
+            {t('pwa.updateTitle')}
           </p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-slate-300">
-            Tải lại nhanh để áp dụng bản vá mới nhất (giữ nguyên Save Game).
+            {t('pwa.updateDesc')}
           </p>
           <div className="mt-2.5 flex items-center gap-2">
             <button
@@ -131,14 +133,14 @@ export const PwaUpdateBanner: React.FC = () => {
               onClick={handleApplyUpdate}
               className="inline-flex items-center gap-1 rounded-lg border border-emerald-300/70 bg-emerald-500/20 px-2.5 py-1.5 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/35 active:scale-[0.98]"
             >
-              🔄 Cập nhật ngay
+              {t('pwa.updateNow')}
             </button>
             <button
               type="button"
               onClick={() => setDismissed(true)}
               className="rounded-lg border border-slate-600/70 bg-slate-800/70 px-2 py-1.5 text-[11px] font-medium text-slate-300 transition hover:bg-slate-700/80"
             >
-              Để sau
+              {t('pwa.later')}
             </button>
           </div>
         </div>
@@ -146,7 +148,7 @@ export const PwaUpdateBanner: React.FC = () => {
         <button
           type="button"
           onClick={() => setDismissed(true)}
-          aria-label="Đóng thông báo cập nhật"
+          aria-label={t('pwa.closeAria')}
           className="rounded p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />

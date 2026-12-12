@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useI18n } from '../contexts/I18nContext';
 import {
   Check,
   Copy,
@@ -64,6 +65,7 @@ export const SpriteStudioModal: React.FC<SpriteStudioModalProps> = ({
   onToggleParallax,
   onClose,
 }) => {
+  const { t } = useI18n();
   const [slot, setSlot] = useState<StudioSlot>('hero');
   const [previewTheme, setPreviewTheme] = useState<ParallaxThemeId>('meadow_night');
   const [previewAnim, setPreviewAnim] = useState<PreviewAnim>('idle');
@@ -422,17 +424,17 @@ export const SpriteStudioModal: React.FC<SpriteStudioModalProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="font-pixel text-sm sm:text-base text-amber-300 truncate">
-                🎨 ĐỒ HỌA &amp; XƯỞNG SPRITESHEET PNG
+                {t('spriteStudio.title')}
               </h2>
               <p className="text-[11px] text-slate-400 truncate">
-                Nền Parallax 4 lớp theo camera chiến đấu &amp; nạp PNG thật có tự động dự phòng
+                {t('spriteStudio.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng Xưởng Đồ Họa"
+            aria-label={t('spriteStudio.closeAria')}
             className="pixel-btn p-1.5 bg-[#121624] hover:bg-[#262e47] border-[#43507a] text-slate-300 cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -445,7 +447,7 @@ export const SpriteStudioModal: React.FC<SpriteStudioModalProps> = ({
             <div className="bg-[#1c2236] border border-[#343e5c] p-3 space-y-2">
               <div className="flex items-center gap-1.5 font-pixel text-xs text-sky-300">
                 <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>CHẾ ĐỘ ĐỒ HỌA NHÂN VẬT</span>
+                <span>{t('spriteStudio.graphicsMode')}</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -479,7 +481,7 @@ export const SpriteStudioModal: React.FC<SpriteStudioModalProps> = ({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-pixel text-xs text-emerald-300">
                   <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>NỀN PARALLAX &amp; CAMERA ĐỘNG</span>
+                  <span>{t('spriteStudio.parallaxToggle')}</span>
                 </div>
                 <button
                   type="button"

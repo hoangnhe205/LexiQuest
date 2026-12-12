@@ -38,8 +38,11 @@ import {
 import type {
   AuraPreference,
   HeroSaveState,
+  StudyMode,
   TacticalHeroClassId,
 } from '../types/game';
+import type { AcademicCategoryFilter } from '../data/globalAcademicDeck';
+import { useI18n } from '../contexts/I18nContext';
 import {
   AURA_META,
   normalizeAuraPreference,
@@ -134,6 +137,8 @@ interface TownHubViewProps {
   onOpenBossRush: () => void;
   onOpenLabyrinth?: () => void;
   onOpenCefrExam?: () => void;
+  onStartAcademicArena?: (category: AcademicCategoryFilter) => void;
+  onChangeStudyMode?: (mode: StudyMode) => void;
   onSelectPreferredAura?: (pref: AuraPreference) => void;
   onSelectHeroClass: (classId: TacticalHeroClassId) => void;
   onLockedFeatureClick?: (status: FeatureUnlockStatus) => void;
@@ -185,12 +190,19 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenBossRush,
   onOpenLabyrinth,
   onOpenCefrExam,
+  onStartAcademicArena,
+  onChangeStudyMode,
   onSelectPreferredAura,
   onSelectHeroClass,
   onLockedFeatureClick,
   onReplayUnlockCeremony,
 }) => {
+  const { lang, t } = useI18n();
   const [classTempleOpen, setClassTempleOpen] = useState(false);
+  const [selectedAcademicCat, setSelectedAcademicCat] =
+    useState<AcademicCategoryFilter>('all');
+  const activeStudyMode: StudyMode =
+    hero.studyMode ?? (lang === 'en' ? 'academic_en' : 'bilingual_vi');
   const featureUnlocks = getFeatureUnlockMap(hero);
   const milestoneFlags = getUnlockedMilestoneFlags(hero);
   const getLocked = (id: FeatureId): FeatureUnlockStatus | null => {
@@ -382,7 +394,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="font-pixel text-xl sm:text-2xl text-amber-400">
-              Đại Sảnh Thị Trấn LexiQuest
+              {t('town.title')}
             </h1>
             {hero.activeTitle && (
               <span className="font-pixel text-xs px-2.5 py-0.5 bg-emerald-950/75 border border-emerald-400 text-emerald-300">
@@ -402,34 +414,34 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             )}
           </div>
           <p className="text-sm text-slate-400">
-            Trung tâm hội tụ Bang Hội, Linh Thú, Thành Tựu, Hầm Ngục AI, Leo Tháp, Boss Thế Giới và Kèo PvP.
+            {t('town.subtitle')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-mono-num bg-[#181e30] border border-[#343e5c] px-4 py-2.5">
           <span className="flex items-center gap-1.5 text-amber-400 font-bold">
             <Coins className="w-4 h-4" />
-            {hero.gold} Vàng
+            {t('town.gold', { count: hero.gold })}
           </span>
           <span className="text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-sky-400 font-bold">
             <Sparkles className="w-4 h-4" />
-            {hero.runeShards} Mảnh
+            {t('town.shards', { count: hero.runeShards })}
           </span>
           <span className="text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-emerald-300 font-bold">
             <ScrollText className="w-4 h-4" />
-            {hero.hintScrolls} Cuộn
+            {t('town.scrolls', { count: hero.hintScrolls })}
           </span>
           <span className="text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-yellow-300 font-bold">
             <Ticket className="w-4 h-4" />
-            {summonTickets} Triệu Hồi
+            {t('town.summons', { count: summonTickets })}
           </span>
           <span className="text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-cyan-300 font-bold">
             <Droplets className="w-4 h-4" />
-            {scholarEstate.arcaneDew} Sương
+            {t('town.dew', { count: scholarEstate.arcaneDew })}
           </span>
         </div>
       </div>
@@ -472,7 +484,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           <div className="space-y-1.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-pixel text-xs sm:text-sm text-white">
-                Đền Chức Nghiệp
+                {t('town.classTemple')}
               </h2>
               <span
                 className="px-2 py-0.5 text-[11px] font-bold bg-[#121624] border"
@@ -635,7 +647,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           ) : (
             <>
               <Shield className="w-4 h-4" aria-hidden="true" />
-              <span>Mở Đền Chức Nghiệp →</span>
+              <span>{t('town.openClassTemple')}</span>
             </>
           )}
         </button>
@@ -905,6 +917,102 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </button>
       )}
 
+      {/* Đấu Trường Học Thuật Toàn Cầu (Global Academic Arena: SAT/GRE, IELTS, Tech/CS) */}
+      {onStartAcademicArena && (
+        <section className="pixel-panel p-5 border-2 border-cyan-400/80 bg-gradient-to-r from-[#111b2e] via-[#17243d] to-[#12192c] shadow-[0_0_24px_rgba(34,211,238,0.16)] space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
+                <GraduationCap className="w-6 h-6" aria-hidden="true" />
+              </div>
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="font-pixel text-sm sm:text-base text-cyan-300">
+                    {t('academic.title')}
+                  </h2>
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-cyan-400/60 text-cyan-200">
+                    {t('academic.badge')}
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
+                    {t('academic.bossRewardBadge')}
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  {t('academic.subtitle')}
+                </p>
+              </div>
+            </div>
+
+            {onChangeStudyMode && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0 bg-[#121624] border border-[#343e5c] px-3 py-2">
+                <span className="text-[11px] font-semibold text-slate-300">
+                  {t('academic.modeLabel')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChangeStudyMode('bilingual_vi')}
+                  className={`px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors ${
+                    activeStudyMode === 'bilingual_vi'
+                      ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                      : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {t('academic.modeBilingual')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeStudyMode('academic_en')}
+                  className={`px-2.5 py-1 text-[11px] font-bold border cursor-pointer transition-colors ${
+                    activeStudyMode === 'academic_en'
+                      ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                      : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {t('academic.modeAcademicEn')}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#2c3654]">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'all', labelKey: 'academic.catAll' },
+                  { id: 'sat_gre', labelKey: 'academic.catSatGre' },
+                  { id: 'ielts_academic', labelKey: 'academic.catIelts' },
+                  { id: 'tech_cs', labelKey: 'academic.catTech' },
+                ] as const
+              ).map((cat) => {
+                const active = selectedAcademicCat === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setSelectedAcademicCat(cat.id)}
+                    className={`pixel-btn px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-cyan-500/25 border-cyan-400 text-cyan-200'
+                        : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:border-cyan-400/60'
+                    }`}
+                  >
+                    {t(cat.labelKey)}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onStartAcademicArena(selectedAcademicCat)}
+              className="pixel-btn px-4 py-2.5 bg-cyan-500 hover:bg-cyan-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {t('academic.startCta')}
+            </button>
+          </div>
+        </section>
+      )}
+
       {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
       {renderDistrictGuardianStrip(1)}
 
@@ -930,7 +1038,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
-                  Hầm Ngục Tài Liệu Thật (Real-Doc Dungeon)
+                  {t('town.docDungeonTitle')}
                 </h2>
                 {renderLockBadge(docDungeonLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
@@ -938,7 +1046,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-300">
-                Dán email công việc, tài liệu API/Cloud, bài đọc TOEIC hoặc tin công nghệ để AI trích từ khóa &amp; dựng Boss 6–8 câu hỏi thực chiến!
+                {t('town.docDungeonDesc')}
               </p>
             </div>
           </div>
@@ -951,7 +1059,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           >
             {docDungeonLocked
               ? `🔒 ${docDungeonLocked.shortConditionVi}`
-              : 'Dán Tài Liệu & Đánh Boss →'}
+              : t('town.docDungeonCta')}
           </span>
         </button>
       )}

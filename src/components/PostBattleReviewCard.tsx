@@ -7,6 +7,7 @@ import {
   Sprout,
 } from 'lucide-react';
 import { apiUrl } from '../utils/apiConfig';
+import { useI18n } from '../contexts/I18nContext';
 import {
   buildFallbackMistakeReview,
   deduplicateBattleMistakes,
@@ -28,6 +29,7 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
   outcome,
   onAddMistakesToCursedQueue,
 }) => {
+  const { lang, t } = useI18n();
   const dedupedMistakes = useMemo(
     () => deduplicateBattleMistakes(mistakes, 5),
     [mistakes]
@@ -54,17 +56,18 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
           mistakes: dedupedMistakes,
           stageName,
           outcome,
+          uiLanguage: lang,
         }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.diagnosisVi) {
-        setReview(buildFallbackMistakeReview(dedupedMistakes, outcome));
+        setReview(buildFallbackMistakeReview(dedupedMistakes, outcome, lang));
       } else {
         setReview(data as PostBattleReviewResult);
       }
       playLevelUp();
     } catch {
-      setReview(buildFallbackMistakeReview(dedupedMistakes, outcome));
+      setReview(buildFallbackMistakeReview(dedupedMistakes, outcome, lang));
       playLevelUp();
     } finally {
       setLoading(false);
@@ -85,11 +88,13 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
           <Brain className="w-4 h-4 text-sky-300 shrink-0" aria-hidden="true" />
           <div className="min-w-0">
             <div className="font-pixel text-xs text-sky-300">
-              AI Chữa Bài Sau Trận (Post-Battle Coach)
+              {t('coach.title')}
             </div>
             <div className="text-[11px] text-slate-400 truncate">
-              Ghi nhận {dedupedMistakes.length} lỗi tiêu biểu:{" "}
-              {dedupedMistakes.map((m) => m.focusWord).join(', ')}
+              {t('coach.mistakesSummary', {
+                count: dedupedMistakes.length,
+                words: dedupedMistakes.map((m) => m.focusWord).join(', '),
+              })}
             </div>
           </div>
         </div>
@@ -104,12 +109,12 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
             {loading ? (
               <>
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Đang phân tích lỗi...</span>
+                <span>{t('coach.analyzing')}</span>
               </>
             ) : (
               <>
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>🧠 AI Chữa Nhanh {dedupedMistakes.length} Lỗi Vừa Mắc</span>
+                <span>{t('coach.analyzeBtn', { count: dedupedMistakes.length })}</span>
               </>
             )}
           </button>
@@ -120,10 +125,10 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
         <div className="space-y-3 pt-2 border-t border-[#2c3654]">
           <div className="p-2.5 bg-[#1c2236] border border-sky-400/40 text-xs sm:text-sm text-slate-200 leading-relaxed">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-              <strong className="text-sky-300">Chẩn đoán nhanh:</strong>
+              <strong className="text-sky-300">{t('coach.diagnosisLabel')}</strong>
               {review.fallback && (
                 <span className="px-1.5 py-0.5 text-[10px] font-bold bg-amber-950/70 border border-amber-400/50 text-amber-200">
-                  Phân tích cục bộ
+                  {t('coach.localBadge')}
                 </span>
               )}
             </div>
@@ -141,10 +146,10 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
                 </div>
                 <div className="text-slate-200">{item.whyWrongVi}</div>
                 <div className="text-emerald-300">
-                  <strong>Mẹo nhớ:</strong> {item.memoryTipVi}
+                  <strong>{t('coach.memoryTipLabel')}</strong> {item.memoryTipVi}
                 </div>
                 <div className="text-[11px] text-slate-400 italic">
-                  VD: &ldquo;{item.exampleEn}&rdquo;
+                  {t('coach.examplePrefix')} &ldquo;{item.exampleEn}&rdquo;
                 </div>
               </div>
             ))}
@@ -152,7 +157,7 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
             <p className="text-[11px] sm:text-xs text-amber-200">
-              <strong>Hướng ôn tiếp:</strong> {review.nextFocusVi}
+              <strong>{t('coach.nextFocusLabel')}</strong> {review.nextFocusVi}
             </p>
 
             {onAddMistakesToCursedQueue && (
@@ -171,14 +176,14 @@ export const PostBattleReviewCard: React.FC<PostBattleReviewCardProps> = ({
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>
                       {addedToSrsCount > 0
-                        ? `Đã thêm ${addedToSrsCount} từ vào Hàng Chờ SRS`
-                        : 'Các từ này đã có trong Hàng Chờ SRS'}
+                        ? t('coach.addedToSrs', { count: addedToSrsCount })
+                        : t('coach.alreadyInSrs')}
                     </span>
                   </>
                 ) : (
                   <>
                     <Sprout className="w-3.5 h-3.5" />
-                    <span>🌱 Đưa Từ Sai Vào Hàng Chờ Bị Nguyền / Vườn SRS</span>
+                    <span>{t('coach.addToSrsBtn')}</span>
                   </>
                 )}
               </button>

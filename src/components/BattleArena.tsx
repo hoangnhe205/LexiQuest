@@ -150,6 +150,8 @@ import type {
   FloatingTextStageEvent,
 } from '../utils/floatingCombatText';
 import type { CombatStageEvent, StageAction } from './BattlePixelStage';
+import { useI18n } from '../contexts/I18nContext';
+import { getQuestionDisplayHint } from '../utils/academicMode';
 
 const BattlePixelStage = lazy(() => import('./BattlePixelStage'));
 
@@ -294,6 +296,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   showHotkeyHints,
   onToggleFastBattleMode,
 }) => {
+  const { lang, t } = useI18n();
+  const activeStudyMode =
+    hero.studyMode ?? (lang === 'en' ? 'academic_en' : 'bilingual_vi');
   const isFastBattle = fastBattleMode ?? Boolean(hero.fastBattleMode);
   const hotkeyHintsEnabled = showHotkeyHints ?? (hero.showHotkeyHints ?? true);
   const hapticsEnabled = hero.hapticsEnabled ?? true;
@@ -4362,18 +4367,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-2.5 sm:pb-3">
               <div className="font-semibold text-white text-sm sm:text-base">
-                Chọn chiêu thức tấn công
+                {t('battle.selectAttack')}
               </div>
               <div className="text-[11px] sm:text-xs text-slate-400">
-                Địch sắp tung:{' '}
+                {t('battle.enemyIntent')}{' '}
                 <strong
                   className={
                     nextEnemyIntent === 'dodge' ? 'text-rose-400' : 'text-sky-400'
                   }
                 >
                   {nextEnemyIntent === 'dodge'
-                    ? `Trọng Kích (Né · ${dodgeLimit}s)`
-                    : `Đòn Thường (Parry · ${parryLimit}s)`}
+                    ? t('battle.intentHeavy', { sec: dodgeLimit })
+                    : t('battle.intentNormal', { sec: parryLimit })}
                 </strong>
               </div>
             </div>
@@ -4394,7 +4399,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               >
                 <span className="flex items-center gap-1.5 font-pixel text-xs text-emerald-400 leading-tight">
                   <Swords className="w-3.5 h-3.5 shrink-0" />
-                  <span>Đánh Thường</span>
+                  <span>{t('battle.normalStrikeShort')}</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-slate-300">
                   1.0x ATK · 15% Crit
@@ -4415,7 +4420,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               >
                 <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-400 leading-tight">
                   <Flame className="w-3.5 h-3.5 shrink-0" />
-                  <span>Trọng Kích</span>
+                  <span>{t('battle.heavyStrikeShort')}</span>
                 </span>
                 <span className="text-[11px] font-mono-num text-rose-300">
                   {(
@@ -4424,7 +4429,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       companionPerks.heavyAndVoiceBonus +
                       bossRushEffects.heavyAndVoiceDmgBonus)
                   ).toFixed(2)}
-                  x ATK · Crit cao
+                  x ATK · Crit
                 </span>
               </button>
 
@@ -4441,7 +4446,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 >
                   <span className="flex items-center gap-1.5 font-pixel text-xs text-cyan-300 leading-tight">
                     <Mic className="w-3.5 h-3.5 shrink-0" />
-                    <span>Hô Chú Ngữ</span>
+                    <span>{t('battle.voiceChantShort')}</span>
                   </span>
                   <span
                     className={`text-[11px] font-mono-num ${
@@ -4449,8 +4454,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     }`}
                   >
                     {voiceChantCooldown > 0
-                      ? `Hồi: ${voiceChantCooldown} lượt`
-                      : '1.35–1.65x · Nói'}
+                      ? t('battle.cooldownShort', { count: voiceChantCooldown })
+                      : '1.35–1.65x · Voice'}
                   </span>
                 </button>
               )}
@@ -4468,12 +4473,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 >
                   <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 leading-tight">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span>Tuyệt Chiêu</span>
+                    <span>{t('battle.ultimate')}</span>
                   </span>
                   <span className="text-[11px] font-mono-num text-amber-200">
                     {ultimateCharge >= 100
-                      ? 'ĐẦY NỘ! 2.6x ATK'
-                      : `Nộ: ${ultimateCharge}/100%`}
+                      ? t('battle.ultimateReady')
+                      : t('battle.ultimateCharge', { pct: ultimateCharge })}
                   </span>
                 </button>
               )}
@@ -4501,15 +4506,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-emerald-400">
                     <Swords className="w-4 h-4 shrink-0" />
-                    Đòn Đánh Thường
+                    {t('battle.normalStrike')}
                     {renderHotkeyBadge('Q', 'bg-[#181e30] border-emerald-400/70 text-emerald-300')}
                   </span>
                   <span className="text-xs font-mono-num text-slate-300">
-                    1.0x ATK · 15% Chí Mạng
+                    1.0x ATK · 15% Crit
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Đọc hiểu (bấm vào từ bất kỳ để tra nghĩa), Nghe hiểu, xen kẽ Xếp từ (+15% DMG) và Nghe điền từ (+20% DMG).
+                  {t('battle.normalStrikeDesc')}
                 </p>
               </button>
 
@@ -4529,7 +4534,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-amber-400">
                     <Flame className="w-4 h-4 shrink-0" />
-                    Đòn Trọng Kích
+                    {t('battle.heavyStrike')}
                     {renderHotkeyBadge('W', 'bg-[#181e30] border-amber-400/70 text-amber-300')}
                   </span>
                   <span className="text-xs font-mono-num text-rose-300">
@@ -4549,11 +4554,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           bossRushEffects.critRateBonus
                       ) * 100
                     )}
-                    % Chí Mạng
+                    % Crit
                   </span>
                 </div>
                 <p className="text-sm text-slate-300 leading-relaxed">
-                  Điều kiện câu hỏi khó hơn (Viết câu AI chấm hoặc Đọc/Nghe nâng cao). Gây sát thương vượt trội và tỉ lệ Chí Mạng cao.
+                  {t('battle.heavyStrikeDesc')}
                 </p>
               </button>
 
@@ -4572,7 +4577,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-cyan-300">
                       <Mic className="w-4 h-4 shrink-0" />
-                      Hô Chú Ngữ (Nói)
+                      {t('battle.voiceChant')}
                       {renderHotkeyBadge('E', 'bg-[#181e30] border-cyan-400/70 text-cyan-200')}
                     </span>
                     <span
@@ -4581,7 +4586,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       }`}
                     >
                       {voiceChantCooldown > 0
-                        ? `Hồi chiêu: ${voiceChantCooldown} lượt`
+                        ? t('battle.cooldownTurns', { count: voiceChantCooldown })
                         : `1.35x–1.65x · CD ${voiceChantBaseCooldown}${
                             heroClassSpec.passives.heavyWritingAndVoiceBonus > 0
                               ? ' (+25%)'
@@ -4590,7 +4595,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     </span>
                   </div>
                   <p className="text-sm text-slate-300 leading-relaxed">
-                    Đọc to câu tiếng Anh để kích hoạt Cộng Hưởng (≥75%: 1.35x, ≥90%: 1.65x Chí Mạng). Có chế độ Gõ Nhanh nếu không có Mic.
+                    {t('battle.voiceChantDesc')}
                   </p>
                 </button>
               )}
@@ -5021,29 +5026,29 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   ) : activeChallenge.skill === 'listening' ? (
                     <>
                       <Headphones className="w-4 h-4 text-sky-400" />
-                      <span className="text-sky-400">Nghe Hiểu</span>
+                      <span className="text-sky-400">{t('battle.skillListening')}</span>
                     </>
                   ) : (
                     <>
                       <PenTool className="w-4 h-4 text-rose-400" />
-                      <span className="text-rose-400">Viết Câu (AI Chấm)</span>
+                      <span className="text-rose-400">{t('battle.skillWriting')}</span>
                     </>
                   )}
                   <span className="text-slate-500">·</span>
                   <span className="text-slate-300">
                     {phase === 'ENEMY_DEFENSE'
                       ? activeDefense === 'dodge'
-                        ? 'Né Trọng Kích'
-                        : 'Parry Đòn Thường'
+                        ? t('battle.defenseDodge')
+                        : t('battle.defenseParry')
                       : activeStance === 'heavy'
-                        ? 'Điều kiện Trọng Kích'
-                        : 'Điều kiện Đánh Thường'}
+                        ? t('battle.condHeavy')
+                        : t('battle.condNormal')}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5 text-xs text-slate-400">
                   <span>
-                    Từ trọng tâm:{' '}
+                    {t('battle.focusWord')}{' '}
                     <span className="text-amber-300 font-semibold">
                       {activeChallenge.focusWord}
                     </span>
@@ -5063,10 +5068,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       <Sparkles className="w-3 h-3 shrink-0" />
                       <span>
                         {turnHintUsed
-                          ? 'Đã dùng Gợi Ý'
+                          ? t('battle.hintUsed')
                           : hasFreeFoxHint
-                            ? 'Gợi Ý · Miễn phí từ Hồ Ly'
-                            : `Dùng Gợi Ý (${hero.hintScrolls})`}
+                            ? t('battle.hintFreeFox')
+                            : t('battle.useHint', { count: hero.hintScrolls })}
                       </span>
                       {!turnHintUsed &&
                         renderHotkeyBadge('H', 'bg-[#121624] border-amber-400/70 text-amber-200')}
@@ -5078,10 +5083,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {turnHintUsed && (
                 <div className="p-3 bg-purple-950/45 border border-purple-400/60 text-xs text-purple-100 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <strong className="text-amber-300">Gợi Ý Cổ Ngữ:</strong>{' '}
-                    Từ khóa <strong>{activeChallenge.focusWord}</strong> nghĩa là{' '}
+                    <strong className="text-amber-300">{t('battle.hintTitle')}</strong>{' '}
+                    {t('battle.hintMeaningLabel', { word: activeChallenge.focusWord })}{' '}
                     <strong className="text-emerald-300">
-                      &ldquo;{activeChallenge.focusMeaningVi}&rdquo;
+                      &ldquo;
+                      {getQuestionDisplayHint(activeChallenge, activeStudyMode, lang)}
+                      &rdquo;
                     </strong>
                     {activeChallenge.skill === 'writing' && (
                       <span>
@@ -5906,14 +5913,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         ? `CHINH PHỤC HẦM NGỤC NGÀY · ${encounter.dailyRunDate ?? ''}`
                         : isTower
                           ? `VƯỢT QUA TẦNG ${encounter.stageNumber ?? 1} THÁP VÔ TẬN`
-                          : 'CHIẾN THẮNG TRẬN ĐẤU'
+                          : t('battle.victoryBanner')
                     : isBossRush && bossRushContext
                       ? `TỬ CHIẾN KẾT THÚC TẠI BOSS ${bossRushContext.bossNumber}/${bossRushContext.totalBosses}`
                       : isDailyDungeon
                         ? 'HẦM NGỤC NGÀY THẤT BẠI'
                         : isTower
                           ? 'LƯỢT LEO THÁP KẾT THÚC'
-                          : 'CẦN RÈN LUYỆN THÊM'}
+                          : t('battle.defeatBanner')}
               </div>
               <h2
                 id="battle-outcome-title"
@@ -5922,8 +5929,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {isTutorial
                   ? 'Bạn đã nắm vững 4 cơ chế chiến đấu!'
                   : outcome.victory
-                    ? `Đã hạ gục ${outcome.encounter.nameVi}!`
-                    : 'Hiệp sĩ tạm rút lui'}
+                    ? t('battle.victoryTitle', { name: outcome.encounter.nameVi })
+                    : t('battle.defeatTitle')}
               </h2>
               <p className="text-sm text-slate-300">
                 {isTutorial
@@ -5935,30 +5942,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         : `HP còn lại: ${finalRemainingHp}/${effectiveMaxHp} (không tự hồi đầy). Hãy chọn 1 trong 3 Bùa Chú Thức Tỉnh cho trận Boss kế tiếp!`
                       : isTower
                         ? 'Chọn 1 trong 3 Lõi Nâng Cấp bên dưới để mang lên tầng tiếp theo (hồi sẵn 25% HP tối đa).'
-                        : 'Kiến thức tiếng Anh đã chuyển hóa thành kinh nghiệm và chiến lợi phẩm.'
+                        : t('battle.victoryDesc')
                     : isBossRush
                       ? 'Trận Tử Chiến đã khép lại. Bấm bên dưới để nhận phần thưởng an ủi theo số Boss đã hạ!'
                       : isTower
                         ? 'Toàn bộ Lõi Nâng Cấp của lượt này đã được reset. Kỷ lục tầng cao nhất vẫn được giữ nguyên!'
-                        : 'Bạn vẫn giữ 45% EXP và các câu sai đã được ghi nhận vào hàng đợi Quái Bóng Tối SRS.'}
+                        : t('battle.defeatDesc')}
               </p>
             </div>
 
             <div className="grid grid-cols-3 gap-3 text-center bg-[#121624] border border-[#343e5c] p-3.5 font-mono-num">
               <div>
-                <div className="text-xs text-slate-400 font-sans">Kinh nghiệm</div>
+                <div className="text-xs text-slate-400 font-sans">{t('battle.expLabel')}</div>
                 <div className="text-base font-bold text-emerald-400">
                   +{outcome.xpGained} EXP
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-400 font-sans">Vàng</div>
+                <div className="text-xs text-slate-400 font-sans">{t('battle.goldLabel')}</div>
                 <div className="text-base font-bold text-amber-400 flex items-center justify-center gap-1">
                   <Coins className="w-4 h-4" />+{outcome.goldGained}
                 </div>
               </div>
               <div>
-                <div className="text-xs text-slate-400 font-sans">Mảnh Cổ Ngữ</div>
+                <div className="text-xs text-slate-400 font-sans">{t('battle.shardsLabel')}</div>
                 <div className="text-base font-bold text-sky-400 flex items-center justify-center gap-1">
                   <Sparkles className="w-4 h-4" />+{outcome.shardsGained}
                 </div>
@@ -6244,6 +6251,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </div>
             )}
 
+            {outcome.victory && encounter.sharedDungeonCode && (
+              <div className="p-3 bg-cyan-950/55 border border-cyan-400/70 text-cyan-200 text-xs sm:text-sm font-semibold">
+                🏆 {t('battle.sharedScoreSaved', { code: encounter.sharedDungeonCode })}
+              </div>
+            )}
+
             {battleMistakes.length > 0 && (
               <PostBattleReviewCard
                 mistakes={battleMistakes}
@@ -6372,7 +6385,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           ? 'Luyện lại Hướng dẫn'
                           : isDailyDungeon
                             ? 'Chơi lại phá kỷ lục'
-                            : 'Đánh lại để Farm'}
+                            : t('battle.replayBtn')}
                       </span>
                     </button>
                   )}
@@ -6381,7 +6394,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     onClick={onRetreat}
                     className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold cursor-pointer"
                   >
-                    {isDailyDungeon ? 'Về Hầm Ngục & BXH' : 'Về bản đồ'}
+                    {isDailyDungeon ? 'Về Hầm Ngục & BXH' : t('battle.returnMapBtn')}
                   </button>
                 </>
               )}
