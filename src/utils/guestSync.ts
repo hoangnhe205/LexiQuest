@@ -3,8 +3,13 @@ import type {
   CursedWord,
   GearItem,
   HeroSaveState,
+  LearningTelemetry,
   LexiconEntry,
 } from '../types/game';
+import {
+  createDefaultLearningTelemetry,
+  LEARNING_TELEMETRY_MAX_DAYS,
+} from './learningAnalytics';
 
 function maxNum(a: number | undefined, b: number | undefined, fallback = 0): number {
   const numA = typeof a === 'number' && Number.isFinite(a) ? a : fallback;
@@ -172,6 +177,58 @@ export function mergeGuestAndCloudHero(
       ? cloudHero.clearedNodeIds.length
       : 0);
 
+  const mergedDailyActivity: Record<string, number> = {
+    ...(guestHero.learningTelemetry?.dailyActivity ?? {}),
+  };
+  for (const [k, v] of Object.entries(
+    cloudHero.learningTelemetry?.dailyActivity ?? {}
+  )) {
+    if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+      mergedDailyActivity[k] = Math.max(mergedDailyActivity[k] ?? 0, Math.floor(v));
+    }
+  }
+  const trimmedDailyKeys = Object.keys(mergedDailyActivity)
+    .sort()
+    .slice(-LEARNING_TELEMETRY_MAX_DAYS);
+  const trimmedDailyActivity = Object.fromEntries(
+    trimmedDailyKeys.map((k) => [k, mergedDailyActivity[k]])
+  );
+  const guestLt = guestHero.learningTelemetry;
+  const cloudLt = cloudHero.learningTelemetry;
+  const fallbackLt = createDefaultLearningTelemetry(guestHero);
+  const mergedLearningTelemetry: LearningTelemetry = {
+    skills: {
+      listening: maxNum(
+        guestLt?.skills?.listening,
+        cloudLt?.skills?.listening,
+        fallbackLt.skills.listening
+      ),
+      speaking: maxNum(
+        guestLt?.skills?.speaking,
+        cloudLt?.skills?.speaking,
+        fallbackLt.skills.speaking
+      ),
+      reading: maxNum(
+        guestLt?.skills?.reading,
+        cloudLt?.skills?.reading,
+        fallbackLt.skills.reading
+      ),
+      writing: maxNum(
+        guestLt?.skills?.writing,
+        cloudLt?.skills?.writing,
+        fallbackLt.skills.writing
+      ),
+    },
+    dailyActivity: trimmedDailyActivity,
+    roleplaySessionsCompleted: maxNum(
+      guestLt?.roleplaySessionsCompleted,
+      cloudLt?.roleplaySessionsCompleted,
+      0
+    ),
+    lastUpdatedAt:
+      guestLt?.lastUpdatedAt ?? cloudLt?.lastUpdatedAt ?? undefined,
+  };
+
   return {
     ...cloudHero,
     ...guestHero,
@@ -281,5 +338,6 @@ export function mergeGuestAndCloudHero(
       cloudHero.cloudLastSyncedAt ?? guestHero.cloudLastSyncedAt ?? null,
     uiLanguage: guestHero.uiLanguage ?? cloudHero.uiLanguage,
     studyMode: guestHero.studyMode ?? cloudHero.studyMode,
+    learningTelemetry: mergedLearningTelemetry,
   };
 }

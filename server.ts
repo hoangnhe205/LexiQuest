@@ -11,6 +11,7 @@ import { registerVisionDungeonRoutes } from './src/server/visionDungeon';
 import { registerCloudSaveRoutes } from './src/server/cloudSave';
 import { registerCommunitySystemRoutes } from './src/server/communitySystems';
 import { registerRoleplayTavernRoutes } from './src/server/roleplayTavern';
+import { registerRoleplayDuelRoutes } from './src/server/roleplayDuel';
 import { registerStudyGuildRoutes } from './src/server/studyGuilds';
 import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoach';
 import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStories';
@@ -1417,7 +1418,8 @@ registerCloudSaveRoutes(app);
 // 12. Community Systems API: Async PvP, Community Dungeons & Global Raid (đặt phía trên SPA fallback)
 registerCommunitySystemRoutes(app);
 
-// 13. AI Roleplay Tavern API (đặt phía trên SPA fallback)
+// 13. AI Roleplay Duel & Tavern APIs (đặt phía trên SPA fallback)
+registerRoleplayDuelRoutes(app);
 registerRoleplayTavernRoutes(app);
 
 // 14. Study Guilds API (Bang Hội Học Tập, đặt phía trên SPA fallback)

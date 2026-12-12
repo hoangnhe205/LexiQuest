@@ -1,6 +1,8 @@
 import type {
   DailyLearningActivity,
   HeroSaveState,
+  LearningSkillKey,
+  LearningTelemetry,
   LexiconEntry,
 } from '../types/game';
 import { getLocalDateKey } from './dailyQuests';
@@ -383,4 +385,380 @@ export function getTopWeakWords(
       wrongRatePct,
       totalAttempts,
     }));
+}
+
+// =============================================================================
+// Đợt 25: Bản Đồ Năng Lực 4 Kỹ Năng (Radar), Heatmap 12 Tuần & Vá Lỗ Hổng
+// =============================================================================
+
+export const LEARNING_TELEMETRY_MAX_DAYS = 120;
+
+export interface RecordLearningActivityParams {
+  skill: LearningSkillKey;
+  score: number;
+  units?: number;
+  date?: Date;
+  incrementRoleplayCompleted?: boolean;
+}
+
+export interface ActivityHeatmapGridCell {
+  dateKey: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface StudyStreaksSummary {
+  currentStreak: number;
+  bestStreak: number;
+  activeDaysLast30: number;
+}
+
+export type WeaknessTargetAction =
+  | 'roleplay'
+  | 'academic_reading'
+  | 'battle_writing'
+  | 'battle_listening'
+  | 'cursed_review';
+
+export interface WeakestSkillAction {
+  weakestSkill: LearningSkillKey;
+  score: number;
+  reasonKey: string;
+  targetAction: WeaknessTargetAction;
+}
+
+function clampSkillScore(val: unknown, fallback = 35): number {
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
+
+export function formatDateKey(date: Date = new Date()): string {
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function trimDailyActivityMap(
+  raw: Record<string, number>,
+  maxDays = LEARNING_TELEMETRY_MAX_DAYS
+): Record<string, number> {
+  const validEntries = Object.entries(raw)
+    .filter(
+      ([k, v]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v > 0
+    )
+    .map(([k, v]) => [k, Math.floor(v)] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
+
+  const trimmed =
+    validEntries.length > maxDays
+      ? validEntries.slice(validEntries.length - maxDays)
+      : validEntries;
+
+  return Object.fromEntries(trimmed);
+}
+
+/**
+ * Khởi tạo LearningTelemetry hợp lý từ tiến độ hiện có nếu save cũ chưa có trường này.
+ */
+export function createDefaultLearningTelemetry(
+  heroLike?: Partial<HeroSaveState>
+): LearningTelemetry {
+  const t = heroLike?.telemetry;
+  const listenBase =
+    t && t.listening && t.listening.total > 0
+      ? Math.round((t.listening.correct / t.listening.total) * 100)
+      : 35;
+  const readBase =
+    t && t.reading && t.reading.total > 0
+      ? Math.round((t.reading.correct / t.reading.total) * 100)
+      : 40;
+  const writeBase =
+    t && t.writing && t.writing.total > 0
+      ? Math.round(t.writing.totalScore / t.writing.total)
+      : 32;
+
+  const pronStats = heroLike?.pronunciationStats;
+  const pronAvg =
+    pronStats && pronStats.sessionsCompleted > 0
+      ? Math.round(pronStats.totalScore / pronStats.sessionsCompleted)
+      : 0;
+  const speakTelemetryBase =
+    t?.speaking && t.speaking.total > 0
+      ? Math.round((t.speaking.correct / t.speaking.total) * 100)
+      : 0;
+  const roleplayBonus = Math.min(25, (heroLike?.roleplaySessionsCompleted ?? 0) * 6);
+  const speakBase = Math.max(25, pronAvg, speakTelemetryBase, 28 + roleplayBonus);
+
+  const seededActivity: Record<string, number> = {};
+  if (heroLike?.learningActivity && typeof heroLike.learningActivity === 'object') {
+    for (const [k, entry] of Object.entries(heroLike.learningActivity)) {
+      const units = Math.max(
+        0,
+        Number(entry?.wordsStudied) || Number(entry?.sessionsCount) || 0
+      );
+      if (units > 0 && /^\d{4}-\d{2}-\d{2}$/.test(k)) {
+        seededActivity[k] = Math.floor(units);
+      }
+    }
+  }
+
+  return {
+    skills: {
+      listening: clampSkillScore(listenBase, 35),
+      speaking: clampSkillScore(speakBase, 30),
+      reading: clampSkillScore(readBase, 40),
+      writing: clampSkillScore(writeBase, 32),
+    },
+    dailyActivity: trimDailyActivityMap(seededActivity),
+    roleplaySessionsCompleted: Math.max(
+      0,
+      Math.floor(heroLike?.roleplaySessionsCompleted ?? 0)
+    ),
+    lastUpdatedAt: undefined,
+  };
+}
+
+export function normalizeLearningTelemetry(
+  raw?: Partial<LearningTelemetry> | null,
+  fallbackHero?: Partial<HeroSaveState>
+): LearningTelemetry {
+  const defaults = createDefaultLearningTelemetry(fallbackHero);
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
+
+  const rawSkills = raw.skills && typeof raw.skills === 'object' ? raw.skills : undefined;
+  const rawDaily =
+    raw.dailyActivity && typeof raw.dailyActivity === 'object' && !Array.isArray(raw.dailyActivity)
+      ? raw.dailyActivity
+      : defaults.dailyActivity;
+
+  return {
+    skills: {
+      listening: clampSkillScore(rawSkills?.listening, defaults.skills.listening),
+      speaking: clampSkillScore(rawSkills?.speaking, defaults.skills.speaking),
+      reading: clampSkillScore(rawSkills?.reading, defaults.skills.reading),
+      writing: clampSkillScore(rawSkills?.writing, defaults.skills.writing),
+    },
+    dailyActivity: trimDailyActivityMap(rawDaily as Record<string, number>),
+    roleplaySessionsCompleted:
+      typeof raw.roleplaySessionsCompleted === 'number' &&
+      Number.isFinite(raw.roleplaySessionsCompleted)
+        ? Math.max(0, Math.floor(raw.roleplaySessionsCompleted))
+        : defaults.roleplaySessionsCompleted,
+    lastUpdatedAt:
+      typeof raw.lastUpdatedAt === 'string' && raw.lastUpdatedAt.trim().length > 0
+        ? raw.lastUpdatedAt
+        : defaults.lastUpdatedAt,
+  };
+}
+
+/**
+ * Cập nhật điểm kỹ năng theo trung bình trượt có trọng số (EMA),
+ * cộng dồn hoạt động theo ngày YYYY-MM-DD và cắt gọn giữ tối đa 120 ngày gần nhất.
+ */
+export function recordLearningActivity(
+  telemetry: LearningTelemetry | undefined,
+  params: RecordLearningActivityParams
+): LearningTelemetry {
+  const base = normalizeLearningTelemetry(telemetry);
+  const {
+    skill,
+    score,
+    units = 1,
+    date = new Date(),
+    incrementRoleplayCompleted = false,
+  } = params;
+
+  const clampedScore = clampSkillScore(score, base.skills[skill]);
+  const prevSkill = base.skills[skill];
+  const nextSkill = Math.max(
+    0,
+    Math.min(100, Math.round(prevSkill * 0.72 + clampedScore * 0.28))
+  );
+
+  const safeUnits =
+    typeof units === 'number' && Number.isFinite(units)
+      ? Math.max(0, Math.round(units))
+      : 1;
+  const dateKey = formatDateKey(date);
+
+  const nextDaily: Record<string, number> = { ...base.dailyActivity };
+  if (safeUnits > 0) {
+    nextDaily[dateKey] = (nextDaily[dateKey] ?? 0) + safeUnits;
+  }
+
+  return {
+    skills: {
+      ...base.skills,
+      [skill]: nextSkill,
+    },
+    dailyActivity: trimDailyActivityMap(nextDaily),
+    roleplaySessionsCompleted:
+      base.roleplaySessionsCompleted + (incrementRoleplayCompleted ? 1 : 0),
+    lastUpdatedAt: date.toISOString(),
+  };
+}
+
+export function getHeatmapCountLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+  if (!Number.isFinite(count) || count <= 0) return 0;
+  if (count <= 2) return 1;
+  if (count <= 5) return 2;
+  if (count <= 10) return 3;
+  return 4;
+}
+
+/**
+ * Sinh lưới `weeks * 7` ngày (mặc định 84 ngày = 12 tuần) kết thúc tại `endDate`.
+ */
+export function buildActivityHeatmapGrid(
+  dailyActivity: Record<string, number> | undefined,
+  weeks = 12,
+  endDate: Date = new Date()
+): ActivityHeatmapGridCell[] {
+  const safeWeeks = Math.max(1, Math.floor(weeks));
+  const totalDays = safeWeeks * 7;
+  const endDay = new Date(
+    endDate.getFullYear(),
+    endDate.getMonth(),
+    endDate.getDate()
+  );
+  const startDay = addDays(endDay, -(totalDays - 1));
+  const source = dailyActivity ?? {};
+
+  const cells: ActivityHeatmapGridCell[] = [];
+  for (let i = 0; i < totalDays; i += 1) {
+    const d = addDays(startDay, i);
+    const dateKey = formatDateKey(d);
+    const rawCount = Number(source[dateKey] ?? 0);
+    const count =
+      Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+    cells.push({
+      dateKey,
+      count,
+      level: getHeatmapCountLevel(count),
+    });
+  }
+  return cells;
+}
+
+/**
+ * Tính chính xác `currentStreak`, `bestStreak` và `activeDaysLast30` từ map `dailyActivity`.
+ */
+export function computeStudyStreaks(
+  dailyActivity: Record<string, number> | undefined,
+  today: Date = new Date()
+): StudyStreaksSummary {
+  const todayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+  );
+  const todayKey = formatDateKey(todayStart);
+  const yesterday = addDays(todayStart, -1);
+  const yesterdayKey = formatDateKey(yesterday);
+  const last30StartKey = formatDateKey(addDays(todayStart, -29));
+
+  const activeKeys = Object.entries(dailyActivity ?? {})
+    .filter(
+      ([k, v]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+        typeof v === 'number' &&
+        Number.isFinite(v) &&
+        v > 0
+    )
+    .map(([k]) => k)
+    .sort();
+
+  if (activeKeys.length === 0) {
+    return { currentStreak: 0, bestStreak: 0, activeDaysLast30: 0 };
+  }
+
+  const activeSet = new Set(activeKeys);
+
+  let currentStreak = 0;
+  let cursor: Date | null = null;
+  if (activeSet.has(todayKey)) {
+    cursor = todayStart;
+  } else if (activeSet.has(yesterdayKey)) {
+    cursor = yesterday;
+  }
+  while (cursor && activeSet.has(formatDateKey(cursor))) {
+    currentStreak += 1;
+    cursor = addDays(cursor, -1);
+  }
+
+  let bestStreak = 0;
+  let run = 0;
+  let prevDate: Date | null = null;
+  for (const key of activeKeys) {
+    const curDate = parseDateKeyLocal(key);
+    if (prevDate) {
+      const expectedNext = formatDateKey(addDays(prevDate, 1));
+      run = key === expectedNext ? run + 1 : 1;
+    } else {
+      run = 1;
+    }
+    if (run > bestStreak) {
+      bestStreak = run;
+    }
+    prevDate = curDate;
+  }
+
+  const activeDaysLast30 = activeKeys.filter(
+    (k) => k >= last30StartKey && k <= todayKey
+  ).length;
+
+  return { currentStreak, bestStreak, activeDaysLast30 };
+}
+
+/**
+ * Xác định kỹ năng thấp điểm nhất (hoặc ưu tiên nhắc ôn nếu cursedCount >= 5)
+ * và trả về hành động điều hướng 1 chạm tương ứng.
+ */
+export function detectWeakestSkillAndAction(
+  telemetry: LearningTelemetry | undefined,
+  cursedCount: number
+): WeakestSkillAction {
+  const normalized = normalizeLearningTelemetry(telemetry);
+  const order: LearningSkillKey[] = ['speaking', 'listening', 'reading', 'writing'];
+
+  let weakestSkill: LearningSkillKey = order[0];
+  let lowestScore = normalized.skills[weakestSkill];
+  for (const skill of order) {
+    const score = normalized.skills[skill];
+    if (score < lowestScore) {
+      lowestScore = score;
+      weakestSkill = skill;
+    }
+  }
+
+  if (cursedCount >= 5) {
+    return {
+      weakestSkill,
+      score: lowestScore,
+      reasonKey: 'analytics.patchReason.cursed',
+      targetAction: 'cursed_review',
+    };
+  }
+
+  const actionBySkill: Record<LearningSkillKey, WeaknessTargetAction> = {
+    speaking: 'roleplay',
+    reading: 'academic_reading',
+    writing: 'battle_writing',
+    listening: 'battle_listening',
+  };
+
+  return {
+    weakestSkill,
+    score: lowestScore,
+    reasonKey: `analytics.patchReason.${weakestSkill}`,
+    targetAction: actionBySkill[weakestSkill],
+  };
 }

@@ -949,6 +949,22 @@ export interface HeroSaveState {
   highestStageUnlocked?: number;
   unlockedCompanions?: CompanionId[];
   learnedWords?: string[];
+  // Đợt 25: AI Đấu Khẩu Nhập Vai & Bản Đồ Năng Lực Học Tập
+  learningTelemetry?: LearningTelemetry;
+}
+
+export type LearningSkillKey = 'listening' | 'speaking' | 'reading' | 'writing';
+
+export interface LearningTelemetry {
+  skills: {
+    listening: number;
+    speaking: number;
+    reading: number;
+    writing: number;
+  };
+  dailyActivity: Record<string, number>;
+  roleplaySessionsCompleted: number;
+  lastUpdatedAt?: string;
 }
 
 export interface BorrowedGuildItemState {

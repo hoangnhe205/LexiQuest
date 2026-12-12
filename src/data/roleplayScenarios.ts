@@ -147,3 +147,176 @@ export function evaluateRoleplaySessionReward(
     summonTickets: alreadyCleared ? 0 : ROLEPLAY_FIRST_CLEAR_TICKETS,
   };
 }
+
+// =============================================================================
+// Đợt 25: AI Đấu Khẩu Nhập Vai 3–4 Lượt Với Boss/NPC (6 Kịch Bản)
+// =============================================================================
+
+export type RoleplayDuelCefr = 'A2' | 'B1' | 'B2' | 'C1';
+
+export type RoleplayDuelScenarioId =
+  | 'tech_internship_interview'
+  | 'goblin_merchant_negotiation'
+  | 'clear_name_before_lord'
+  | 'production_incident_standup'
+  | 'midnight_tavern_parley'
+  | 'debate_ancient_archmage';
+
+export interface RoleplayDuelScenario {
+  id: RoleplayDuelScenarioId;
+  titleVi: string;
+  titleEn: string;
+  npcName: string;
+  npcRole: string;
+  bossArchetype: string;
+  cefr: RoleplayDuelCefr;
+  maxTurns: 3 | 4;
+  bossWillpower: number;
+  openingLineEn: string;
+  missionGoalVi: string;
+  missionGoalEn: string;
+  targetKeywords: string[];
+  suggestedOpenersEn: string[];
+}
+
+export const ROLEPLAY_DUEL_SCENARIOS: RoleplayDuelScenario[] = [
+  {
+    id: 'tech_internship_interview',
+    titleVi: 'Phỏng Vấn Thực Tập IT',
+    titleEn: 'Tech Internship Interview',
+    npcName: 'Elena Vance',
+    npcRole: 'Engineering Manager',
+    bossArchetype: 'clockwork',
+    cefr: 'B1',
+    maxTurns: 4,
+    bossWillpower: 160,
+    openingLineEn:
+      'Welcome to the engineering interview! Tell me about a software project you built recently, a tough bug you fixed, and how you collaborated with your team.',
+    missionGoalVi:
+      'Trả lời mạch lạc về dự án đã làm, cách tìm và sửa lỗi (debugging), và kỹ năng phối hợp nhóm.',
+    missionGoalEn:
+      'Explain your recent project, how you debugged a tricky issue, and how you collaborated with teammates.',
+    targetKeywords: ['project', 'debug', 'teamwork', 'feature', 'test', 'solution'],
+    suggestedOpenersEn: [
+      'I recently built a full-stack web app and debugged an API caching issue with my team.',
+      'In my last project, I wrote unit tests to isolate a tricky bug and shared the fix in code review.',
+    ],
+  },
+  {
+    id: 'goblin_merchant_negotiation',
+    titleVi: 'Mặc Cả Thương Nhân Goblin',
+    titleEn: 'Goblin Merchant Negotiation',
+    npcName: 'Grizzlefang',
+    npcRole: 'Goblin Relic Trader',
+    bossArchetype: 'goblin',
+    cefr: 'A2',
+    maxTurns: 3,
+    bossWillpower: 120,
+    openingLineEn:
+      'Hehe, shiny armor, traveler! This enchanted blade costs 250 gold coins. Why should Grizzlefang give you a discount today?',
+    missionGoalVi:
+      'Thương lượng giá trang bị một cách lịch sự, đưa ra lý do hoặc đề xuất mua kèm hợp lý.',
+    missionGoalEn:
+      'Negotiate a fairer price politely using clear reasons or a bundle deal.',
+    targetKeywords: ['discount', 'price', 'offer', 'fair', 'gold', 'deal'],
+    suggestedOpenersEn: [
+      'That price is a little high for me. Could you offer a fair discount if I pay in cash right now?',
+      'Would you accept 180 gold coins as a deal? I will also recommend your shop to my guild.',
+    ],
+  },
+  {
+    id: 'clear_name_before_lord',
+    titleVi: 'Giải Oan Trước Lãnh Chúa',
+    titleEn: 'Clear Your Name Before the Lord',
+    npcName: 'Lord Aldric',
+    npcRole: 'Sovereign of the Citadel',
+    bossArchetype: 'undead_knight',
+    cefr: 'B2',
+    maxTurns: 3,
+    bossWillpower: 140,
+    openingLineEn:
+      'My guards claim you entered the restricted archive after curfew. Present your evidence clearly before I pass judgment.',
+    missionGoalVi:
+      'Trình bày lý lẽ thuyết phục, nêu bằng chứng ngoại phạm và cam kết bảo vệ thành trì.',
+    missionGoalEn:
+      'Present logical arguments, clear evidence of innocence, and your commitment to protecting the citadel.',
+    targetKeywords: ['evidence', 'innocent', 'witness', 'reason', 'protect', 'truth'],
+    suggestedOpenersEn: [
+      'My Lord, I am innocent. I entered the archive only to stop a thief, and the night watchman can witness this.',
+      'Please examine the evidence carefully: the truth is that I was protecting the royal scrolls from harm.',
+    ],
+  },
+  {
+    id: 'production_incident_standup',
+    titleVi: 'Báo Cáo Sự Cố Production',
+    titleEn: 'Incident Standup Report',
+    npcName: 'Marcus Chen',
+    npcRole: 'Principal SRE Lead',
+    bossArchetype: 'clockwork',
+    cefr: 'B2',
+    maxTurns: 4,
+    bossWillpower: 170,
+    openingLineEn:
+      'Checkout latency spiked to 4 seconds in production ten minutes ago. Give me the root cause, current impact, and your mitigation plan.',
+    missionGoalVi:
+      'Giải thích rõ nguyên nhân gốc rễ (root cause), mức độ ảnh hưởng và kế hoạch rollback/khắc phục.',
+    missionGoalEn:
+      'Summarize the root cause, user impact, and immediate rollback or mitigation steps concisely.',
+    targetKeywords: ['latency', 'rollback', 'database', 'monitor', 'mitigate', 'cause'],
+    suggestedOpenersEn: [
+      'The root cause was an unindexed database query after the deploy; I recommend an immediate rollback.',
+      'Traffic latency is affecting 15% of users, so we will mitigate it by scaling workers and monitoring error logs.',
+    ],
+  },
+  {
+    id: 'midnight_tavern_parley',
+    titleVi: 'Đàm Phán Tại Quán Trọ Đêm',
+    titleEn: 'Midnight Tavern Parley',
+    npcName: 'Mira Hearth',
+    npcRole: 'Lantern Tavern Keeper',
+    bossArchetype: 'slime',
+    cefr: 'A2',
+    maxTurns: 3,
+    bossWillpower: 115,
+    openingLineEn:
+      'Welcome in from the rain, adventurer! We are nearly full tonight. Are you looking for a warm meal, a quiet room, or rumors from the road?',
+    missionGoalVi:
+      'Hỏi thăm thông tin đường đi, gọi món ăn nóng hoặc đặt phòng nghỉ qua đêm rõ ràng, lịch sự.',
+    missionGoalEn:
+      'Politely ask for travel directions, order warm food, or book a quiet room for the night.',
+    targetKeywords: ['room', 'order', 'quiet', 'directions', 'tonight', 'please'],
+    suggestedOpenersEn: [
+      'Good evening! Could I book a quiet room for tonight and order a warm soup, please?',
+      'Excuse me, I need a room for one night and some directions to the northern tower tomorrow.',
+    ],
+  },
+  {
+    id: 'debate_ancient_archmage',
+    titleVi: 'Tranh Biện Với Pháp Sư Cổ Đại',
+    titleEn: 'Debate the Ancient Archmage',
+    npcName: 'Archmage Solon',
+    npcRole: 'Keeper of Forbidden Lore',
+    bossArchetype: 'dragon_boss',
+    cefr: 'C1',
+    maxTurns: 4,
+    bossWillpower: 190,
+    openingLineEn:
+      'You argue that arcane knowledge—and modern AI—should be shared openly rather than guarded by a few elites. Defend your thesis against the risks of misuse.',
+    missionGoalVi:
+      'Bảo vệ quan điểm học thuật sắc bén: cân bằng giữa tính minh bạch, giáo dục cộng đồng và cơ chế kiểm soát rủi ro.',
+    missionGoalEn:
+      'Defend your academic stance with nuanced reasoning balancing open access, education, and responsible governance.',
+    targetKeywords: ['transparency', 'governance', 'equity', 'accountable', 'benefit', 'safeguard'],
+    suggestedOpenersEn: [
+      'Open access accelerates peer review and equity, provided we establish transparent governance and clear safeguards.',
+      'While misuse is a valid concern, concentrating knowledge undermines accountability; education and regulation mitigate risk far better.',
+    ],
+  },
+];
+
+export function getRoleplayDuelScenarioById(
+  scenarioId: string | undefined | null
+): RoleplayDuelScenario | undefined {
+  if (!scenarioId) return undefined;
+  return ROLEPLAY_DUEL_SCENARIOS.find((s) => s.id === scenarioId);
+}

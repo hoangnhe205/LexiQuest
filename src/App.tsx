@@ -18,6 +18,7 @@ import type { LabyrinthRunSummary } from './components/LabyrinthModal';
 import type { QuickBlitzRequest } from './components/LexiconView';
 import type { RealtimeMatchRewardPayload } from './components/RealtimeRoomModal';
 import type { RoleplayCompletionPayload } from './components/RoleplayTavernModal';
+import type { RoleplayDuelCompletionPayload } from './components/RoleplayDuelModal';
 import type { ScrollDebugCompletionPayload } from './components/ScrollDebuggerModal';
 import type { ShadowingCompletionPayload } from './components/ShadowingCoachModal';
 import type { StudyGuildSyncPayload } from './components/StudyGuildModal';
@@ -132,6 +133,11 @@ const RealtimeRoomModal = lazy(() =>
 const RoleplayTavernModal = lazy(() =>
   import('./components/RoleplayTavernModal').then((m) => ({
     default: m.RoleplayTavernModal,
+  }))
+);
+const RoleplayDuelModal = lazy(() =>
+  import('./components/RoleplayDuelModal').then((m) => ({
+    default: m.RoleplayDuelModal,
   }))
 );
 const ScholarEstateModal = lazy(() =>
@@ -263,7 +269,12 @@ import {
   shouldTriggerTowerEvent,
   type TowerMysteryEvent,
 } from './utils/endlessTower';
-import { recordDailyLearningActivity } from './utils/learningAnalytics';
+import {
+  normalizeLearningTelemetry,
+  recordDailyLearningActivity,
+  recordLearningActivity,
+  type WeaknessTargetAction,
+} from './utils/learningAnalytics';
 import {
   computeMasteryConstellation,
   type ConstellationRecommendedAction,
@@ -808,6 +819,7 @@ export function normalizeHeroState(parsed?: Partial<HeroSaveState>): HeroSaveSta
           )
         )
       : undefined,
+    learningTelemetry: normalizeLearningTelemetry(parsed?.learningTelemetry, parsed),
   };
 }
 
@@ -928,6 +940,7 @@ export default function App() {
   const [docDungeonModalOpen, setDocDungeonModalOpen] = useState(false);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
+  const [roleplayDuelModalOpen, setRoleplayDuelModalOpen] = useState(false);
   const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
   const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
@@ -1373,6 +1386,8 @@ export default function App() {
         setGlobalRaidModalOpen(false);
       } else if (worldBossModalOpen) {
         setWorldBossModalOpen(false);
+      } else if (roleplayDuelModalOpen) {
+        setRoleplayDuelModalOpen(false);
       } else if (roleplayTavernModalOpen) {
         setRoleplayTavernModalOpen(false);
       } else if (tavernModalOpen) {
@@ -1424,6 +1439,7 @@ export default function App() {
     pvpArenaModalOpen,
     globalRaidModalOpen,
     worldBossModalOpen,
+    roleplayDuelModalOpen,
     roleplayTavernModalOpen,
     tavernModalOpen,
     docDungeonModalOpen,
@@ -2064,6 +2080,12 @@ export default function App() {
         summonTickets: (prev.summonTickets ?? 0) + payload.ticketsGained,
         clearedRoleplayScenarioIds: nextCleared,
         roleplaySessionsCompleted: (prev.roleplaySessionsCompleted ?? 0) + 1,
+        learningTelemetry: recordLearningActivity(prev.learningTelemetry, {
+          skill: 'speaking',
+          score: payload.totalScore,
+          units: 5,
+          incrementRoleplayCompleted: true,
+        }),
       };
       return recordLexiPassProgress(updated, 'roleplay_clear', 1);
     });
@@ -2072,6 +2094,58 @@ export default function App() {
         `Vượt kịch bản Quán Trọ AI lần đầu: +${payload.goldGained}V, +${payload.shardsGained} Mảnh & +${payload.ticketsGained} Cuộn Triệu Hồi!`
       );
     }
+  };
+
+  const handleCompleteRoleplayDuel = (payload: RoleplayDuelCompletionPayload) => {
+    setHasSavedProgress(true);
+    setHero((prev) => {
+      let nextLevel = prev.level;
+      let nextXp = prev.xp + payload.xpGained;
+      let nextXpToNext = prev.xpToNext;
+      while (nextXp >= nextXpToNext) {
+        nextXp -= nextXpToNext;
+        nextLevel += 1;
+        nextXpToNext = Math.round(nextXpToNext * 1.35);
+      }
+
+      const prevCleared = prev.clearedRoleplayScenarioIds ?? [];
+      const nextCleared =
+        payload.averageScore >= 55 && !prevCleared.includes(payload.scenarioId)
+          ? [...prevCleared, payload.scenarioId]
+          : prevCleared;
+
+      const updated: HeroSaveState = {
+        ...prev,
+        level: nextLevel,
+        xp: nextXp,
+        xpToNext: nextXpToNext,
+        gold: prev.gold + payload.goldGained,
+        clearedRoleplayScenarioIds: nextCleared,
+        roleplaySessionsCompleted: (prev.roleplaySessionsCompleted ?? 0) + 1,
+        telemetry: {
+          ...prev.telemetry,
+          speaking: {
+            correct:
+              (prev.telemetry.speaking?.correct ?? 0) +
+              (payload.averageScore >= 60 ? payload.turnsPlayed : Math.floor(payload.turnsPlayed / 2)),
+            total: (prev.telemetry.speaking?.total ?? 0) + payload.turnsPlayed,
+          },
+        },
+        learningActivity: recordDailyLearningActivity(prev.learningActivity, {
+          wordsStudied: payload.turnsPlayed,
+          correctCount: payload.averageScore >= 60 ? payload.turnsPlayed : 1,
+          wrongCount: payload.averageScore >= 60 ? 0 : 1,
+          sessionsCount: 1,
+        }),
+        learningTelemetry: recordLearningActivity(prev.learningTelemetry, {
+          skill: 'speaking',
+          score: payload.averageScore,
+          units: payload.turnsPlayed,
+          incrementRoleplayCompleted: true,
+        }),
+      };
+      return recordLexiPassProgress(updated, 'roleplay_clear', 1);
+    });
   };
 
   const handleSelectCompanion = (companionId: LegacyCompanionId) => {
@@ -2575,6 +2649,85 @@ export default function App() {
     }
   };
 
+  const handlePatchWeaknessAction = (action: WeaknessTargetAction) => {
+    playClick();
+    if (action === 'roleplay') {
+      setRoleplayDuelModalOpen(true);
+      return;
+    }
+    if (action === 'academic_reading') {
+      setDocDungeonModalOpen(true);
+      return;
+    }
+    if (action === 'cursed_review') {
+      if (hero.cursedQueue.length > 0) {
+        handleHuntShadowMimic();
+      } else {
+        setView('LEXICON');
+      }
+      return;
+    }
+
+    const wantSkill = action === 'battle_listening' ? 'listening' : 'writing';
+    const matchingChallenges: EncounterNode['normalPool'] = [];
+    const fallbackDefense: EncounterNode['parryPool'] = [];
+    for (const enc of ENCOUNTERS) {
+      for (const ch of [...enc.normalPool, ...enc.heavyPool]) {
+        if (ch.skill === wantSkill) {
+          matchingChallenges.push(ch);
+        }
+      }
+      for (const ch of [...enc.parryPool, ...enc.dodgePool]) {
+        if (ch.skill !== 'writing') {
+          fallbackDefense.push(ch);
+        }
+      }
+    }
+
+    const pickedPool = matchingChallenges.slice(0, 6);
+    if (pickedPool.length === 0) {
+      setView('MAP');
+      return;
+    }
+
+    const defensePool =
+      wantSkill === 'listening'
+        ? pickedPool
+        : fallbackDefense.slice(0, 4);
+
+    const targetedEncounter: EncounterNode = {
+      id: `patch_weakness_${wantSkill}_${Date.now()}`,
+      chapterId: 'clockwork',
+      nameVi:
+        wantSkill === 'listening'
+          ? 'Luyện Phản Xạ Nghe (Vá Lỗ Hổng)'
+          : 'Luyện Trọng Kích Viết (Vá Lỗ Hổng)',
+      subtitleEn:
+        wantSkill === 'listening'
+          ? 'Targeted Listening Drill'
+          : 'Targeted AI Writing Drill',
+      kind: 'elite',
+      sprite: wantSkill === 'listening' ? 'clock_owl' : 'ink_knight',
+      cefrLevel: 'B1',
+      maxHp: 120,
+      atk: 14,
+      recommendedLevel: Math.max(1, hero.level),
+      rewardXp: 75,
+      rewardGold: 60,
+      rewardShards: 3,
+      lootPoolIds: [],
+      isRepeatable: true,
+      isAiGenerated: true,
+      normalPool: pickedPool,
+      heavyPool: pickedPool,
+      parryPool: defensePool.length > 0 ? defensePool : pickedPool,
+      dodgePool: defensePool.length > 0 ? defensePool : pickedPool,
+      parryTimeSec: 16,
+      dodgeTimeSec: 12,
+    };
+    startEncounter(targetedEncounter);
+  };
+
   const activeCutsceneDef = activeCutscene
     ? getCutsceneById(activeCutscene.id)
     : null;
@@ -2960,6 +3113,10 @@ export default function App() {
                 playClick();
                 setRoleplayTavernModalOpen(true);
               }}
+              onOpenRoleplayDuel={() => {
+                playClick();
+                setRoleplayDuelModalOpen(true);
+              }}
               onOpenDailyQuests={() => {
                 sfx.click(hero.soundEnabled);
                 setDailyModalOpen(true);
@@ -3324,6 +3481,7 @@ export default function App() {
               hero={hero}
               onHuntShadowMimic={handleHuntShadowMimic}
               onResetSave={handleResetSave}
+              onPatchWeaknessAction={handlePatchWeaknessAction}
             />
           </Suspense>
         )}
@@ -3626,6 +3784,14 @@ export default function App() {
             hero={hero}
             onCompleteSession={handleCompleteRoleplaySession}
             onClose={() => setRoleplayTavernModalOpen(false)}
+          />
+        )}
+
+        {roleplayDuelModalOpen && (
+          <RoleplayDuelModal
+            hero={hero}
+            onCompleteDuel={handleCompleteRoleplayDuel}
+            onClose={() => setRoleplayDuelModalOpen(false)}
           />
         )}
 

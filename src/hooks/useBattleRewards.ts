@@ -21,7 +21,11 @@ import {
 } from '../utils/dailyDungeonClient';
 import { ensureForgeFields, rollBattleGemDrop } from '../utils/forgeSystem';
 import { recordGoalTrackActivity } from '../utils/goalTrack';
-import { recordDailyLearningActivity } from '../utils/learningAnalytics';
+import {
+  normalizeLearningTelemetry,
+  recordDailyLearningActivity,
+  recordLearningActivity,
+} from '../utils/learningAnalytics';
 import { grantLexiPassXp, recordLexiPassProgress } from '../utils/lexiPass';
 import { grantBattleArcaneDew } from '../utils/scholarEstate';
 import { contributeGuildXp } from '../utils/social';
@@ -392,6 +396,56 @@ export function applyBattleRewardsToHero(
     reviewOrAiDungeonCount: payload.victory && isCustomAiDungeon ? 1 : 0,
   });
 
+  // Đợt 25: Cập nhật Bản Đồ Năng Lực 4 Kỹ Năng theo các câu đã trả lời trong trận
+  let nextLearningTelemetry = normalizeLearningTelemetry(
+    prev.learningTelemetry,
+    prev
+  );
+  const skillBuckets: Record<'reading' | 'listening' | 'writing', { totalScore: number; count: number }> = {
+    reading: { totalScore: 0, count: 0 },
+    listening: { totalScore: 0, count: 0 },
+    writing: { totalScore: 0, count: 0 },
+  };
+  for (const turn of payload.turnResults) {
+    if (turn.challenge.skill === 'reading') {
+      skillBuckets.reading.count += 1;
+      skillBuckets.reading.totalScore += turn.correct ? 92 : 35;
+    } else if (turn.challenge.skill === 'listening') {
+      skillBuckets.listening.count += 1;
+      skillBuckets.listening.totalScore += turn.correct ? 92 : 35;
+    } else if (turn.challenge.skill === 'writing') {
+      skillBuckets.writing.count += 1;
+      skillBuckets.writing.totalScore +=
+        turn.writingEval?.score ?? (turn.correct ? 88 : 40);
+    }
+  }
+  if (isDocDungeonBattle && skillBuckets.reading.count === 0) {
+    skillBuckets.reading.count = 1;
+    skillBuckets.reading.totalScore = payload.victory ? 88 : 50;
+  }
+  for (const sk of ['reading', 'listening', 'writing'] as const) {
+    const bucket = skillBuckets[sk];
+    if (bucket.count > 0) {
+      nextLearningTelemetry = recordLearningActivity(nextLearningTelemetry, {
+        skill: sk,
+        score: Math.round(bucket.totalScore / bucket.count),
+        units: bucket.count,
+      });
+    }
+  }
+  if ((payload.speakingDelta?.total ?? 0) > 0) {
+    const speakScore = Math.round(
+      ((payload.speakingDelta?.correct ?? 0) /
+        Math.max(1, payload.speakingDelta?.total ?? 1)) *
+        100
+    );
+    nextLearningTelemetry = recordLearningActivity(nextLearningTelemetry, {
+      skill: 'speaking',
+      score: speakScore,
+      units: payload.speakingDelta?.total ?? 1,
+    });
+  }
+
   const nextHero: HeroSaveState = {
     ...prev,
     level: nextLevel,
@@ -410,6 +464,7 @@ export function applyBattleRewardsToHero(
     telemetry: nextTelemetry,
     dailyDungeonState: nextDailyDungeonState,
     learningActivity: nextLearningActivity,
+    learningTelemetry: nextLearningTelemetry,
     goalTrack: nextGoalTrack,
     collectedDiaryIds: nextCollectedDiaryIds,
     seenCutscenes: nextSeenCutscenes,

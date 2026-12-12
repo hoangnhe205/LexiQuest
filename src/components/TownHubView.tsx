@@ -119,6 +119,7 @@ interface TownHubViewProps {
   onOpenDocDungeon?: () => void;
   onOpenTavern: () => void;
   onOpenRoleplayTavern?: () => void;
+  onOpenRoleplayDuel?: () => void;
   onOpenDailyQuests: () => void;
   onOpenCloudSync: () => void;
   onOpenCompanion: () => void;
@@ -172,6 +173,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenDocDungeon,
   onOpenTavern,
   onOpenRoleplayTavern,
+  onOpenRoleplayDuel,
   onOpenDailyQuests,
   onOpenCloudSync,
   onOpenCompanion,
@@ -1011,6 +1013,37 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             </button>
           </div>
         </section>
+      )}
+
+      {/* Đợt 25: Đấu Khẩu Nhập Vai AI 3–4 Lượt (Voice Roleplay Duel) */}
+      {onOpenRoleplayDuel && (
+        <button
+          type="button"
+          onClick={onOpenRoleplayDuel}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-amber-400/85 bg-gradient-to-r from-[#1d182b] via-[#261e34] to-[#172130] hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
+              <Mic className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                  {t('town.roleplayDuelTitle')}
+                </h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-200">
+                  {t('town.roleplayDuelBadge')}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {t('town.roleplayDuelDesc')}
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {t('town.roleplayDuelCta')}
+          </span>
+        </button>
       )}
 
       {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
