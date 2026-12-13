@@ -814,6 +814,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <button
               type="button"
+              data-testid="topbar-menu-toggle"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label={t('topbar.menuAria')}
@@ -869,6 +870,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                               key={item.id}
                               type="button"
                               role="menuitem"
+                              data-testid={`topbar-menu-${item.id}`}
                               title={locked ? lockStatus?.guideMessageVi : undefined}
                               onClick={() =>
                                 runAndClose(() => {
@@ -941,6 +943,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                               key={item.id}
                               type="button"
                               role="menuitem"
+                              data-testid={`topbar-menu-${item.id}`}
                               title={locked ? lockStatus?.guideMessageVi : undefined}
                               onClick={() =>
                                 runAndClose(() => {
@@ -1023,6 +1026,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
+            data-testid="topbar-lang-toggle"
             onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
             title={t('topbar.langSwitchTitle')}
             aria-label={t('topbar.langSwitchTitle')}
@@ -1269,6 +1273,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <button
             type="button"
+            data-testid="topbar-quick-battle"
             onClick={onQuickBattle}
             className="pixel-btn px-2 sm:px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >

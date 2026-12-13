@@ -51,6 +51,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
+            data-testid="landing-lang-toggle"
             onClick={() => setLang(lang === 'vi' ? 'en' : 'vi')}
             title={t('topbar.langSwitchTitle')}
             aria-label={t('topbar.langSwitchTitle')}
@@ -158,6 +159,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   </button>
                   <button
                     type="button"
+                    data-testid="landing-enter-map"
                     onClick={onStartMap}
                     className="pixel-btn px-4 sm:px-5 py-3 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-white text-sm font-semibold cursor-pointer"
                   >
@@ -168,6 +170,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <>
                   <button
                     type="button"
+                    data-testid="landing-enter-map"
                     onClick={onStartMap}
                     className="pixel-btn inline-flex items-center gap-2.5 px-5 sm:px-6 py-3 bg-amber-500 hover:bg-amber-400 text-[#121624] font-bold text-sm sm:text-base cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
                   >

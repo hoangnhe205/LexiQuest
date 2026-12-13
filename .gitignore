@@ -11,3 +11,7 @@ graphify-out/
 CLAUDE.md
 .agents/
 lexiquest-itch-html5.zip
+test-results/
+playwright-report/
+demo.mp4
+tmp-demo-recording/

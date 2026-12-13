@@ -438,6 +438,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
 
           <div className="flex items-center justify-center">
             <svg
+              data-testid="analytics-radar-svg"
               viewBox="0 0 280 260"
               className="w-full max-w-[300px] h-auto select-none"
               role="img"
@@ -605,6 +606,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           {/* 84-Day SVG Heatmap Grid */}
           <div className="p-3 bg-[#121624] border border-[#343e5c] overflow-x-auto">
             <svg
+              data-testid="analytics-heatmap-svg"
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               className="w-full min-w-[260px] max-w-[440px] h-auto mx-auto block"
               role="img"

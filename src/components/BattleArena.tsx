@@ -4392,6 +4392,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <div className="grid grid-cols-2 gap-2.5 md:hidden safe-bottom-pad">
               <button
                 type="button"
+                data-testid="battle-normal-attack-mobile"
                 disabled={normalLockedByTutorial}
                 onClick={() => handleSelectAttackStance('normal')}
                 className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -4498,6 +4499,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {/* Normal Attack Card */}
               <button
                 type="button"
+                data-testid="battle-normal-attack"
                 disabled={normalLockedByTutorial}
                 onClick={() => handleSelectAttackStance('normal')}
                 className={`battle-touch-btn text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -4946,7 +4948,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             phase === 'ENEMY_DEFENSE' ||
             phase === 'TURN_FEEDBACK') &&
           activeChallenge && (
-            <div className="space-y-4">
+            <div data-testid="battle-challenge-box" className="space-y-4">
               {/* Timed Countdown Bar for Parry & Dodge */}
               {phase === 'ENEMY_DEFENSE' && (
                 <div
@@ -5480,6 +5482,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <button
                             key={opt}
                             type="button"
+                            data-testid={`battle-option-${idx}`}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
@@ -5603,6 +5606,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           <button
                             key={opt}
                             type="button"
+                            data-testid={`battle-option-${idx}`}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}

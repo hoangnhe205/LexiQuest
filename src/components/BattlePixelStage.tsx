@@ -1616,6 +1616,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     >
       <canvas
         ref={canvasRef}
+        data-testid="battle-stage-canvas"
         width={layout.w}
         height={layout.h}
         aria-label={`Sân khấu chiến đấu pixel của Hiệp Sĩ đối đầu ${enemyNameVi ?? 'Quái vật'}`}

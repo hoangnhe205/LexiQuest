@@ -524,6 +524,7 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
 
                     <button
                       type="button"
+                      data-testid={`roleplay-start-${sc.id}`}
                       onClick={() => startScenario(sc)}
                       className="pixel-btn w-full py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold cursor-pointer"
                     >
@@ -927,6 +928,7 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
 
                   <input
                     type="text"
+                    data-testid="roleplay-duel-input"
                     value={inputText}
                     onChange={(e) => setInputText(e.target.value)}
                     disabled={sending}
@@ -936,6 +938,7 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
 
                   <button
                     type="submit"
+                    data-testid="roleplay-duel-send"
                     disabled={sending || !inputText.trim()}
                     className="pixel-btn px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                   >

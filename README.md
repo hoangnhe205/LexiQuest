@@ -1,14 +1,33 @@
 # ⚔️ LexiQuest — Game RPG Pixel Học Tiếng Anh 4 Kỹ Năng
 
+[![LexiQuest CI & itch.io Butler Deploy](https://github.com/hoangnhe205/LexiQuest/actions/workflows/ci-and-itch.yml/badge.svg)](https://github.com/hoangnhe205/LexiQuest/actions/workflows/ci-and-itch.yml)
 ![Status](https://img.shields.io/badge/Status-Live%20on%20Render-10b981?style=for-the-badge)
-![Tests](https://img.shields.io/badge/Vitest-Passed-38bdf8?style=for-the-badge)
+![Tests](https://img.shields.io/badge/Vitest%20%2B%20Playwright-E2E%20Verified-38bdf8?style=for-the-badge)
 ![TypeScript](https://img.shields.io/badge/TypeScript-0%20Errors-3178c6?style=for-the-badge&logo=typescript&logoColor=white)
 ![PWA](https://img.shields.io/badge/PWA-Ready-a78bfa?style=for-the-badge)
 
 **LexiQuest** là ứng dụng web trò chơi nhập vai phong cách **Pixel RPG** kết hợp **AI (Google Gemini)** và **Supabase (PostgreSQL + Realtime)**, biến việc học và rèn luyện tiếng Anh toàn diện 4 kỹ năng (**Nghe – Nói – Đọc – Viết**) theo chuẩn CEFR (A1–B2) thành một hệ sinh thái RPG có chiều sâu: chiến dịch cốt truyện đa kết cục, 300 vật phẩm Gacha, Mê Cung Roguelike, đấu phòng bạn bè 1v1/Co-op thời gian thực, Bang Hội và các công cụ học tập thực chiến.
 
-🌐 **Trải nghiệm trực tiếp:** [https://lexiquest-1.onrender.com](https://lexiquest-1.onrender.com)  
+🌐 **Trải nghiệm trực tiếp (Web/PWA):** [https://lexiquest-1.onrender.com](https://lexiquest-1.onrender.com)  
+🎮 **Chơi bản HTML5 trên itch.io:** [https://hoangnhe205.itch.io/lexiquest](https://hoangnhe205.itch.io/lexiquest)  
+📚 **Tài liệu API (Swagger UI):** [https://lexiquest-1.onrender.com/api-docs](https://lexiquest-1.onrender.com/api-docs)  
 🩺 **Health Check:** [https://lexiquest-1.onrender.com/health](https://lexiquest-1.onrender.com/health)
+
+---
+
+## 🖼️ Showcase Giao Diện & Gameplay v2.0
+
+> 🎬 **Gameplay Preview:** `docs/screenshots/demo-gameplay.gif`
+
+![LexiQuest Gameplay Demo](docs/screenshots/demo-gameplay.gif)
+
+| Ngoại Trang Gacha & Hiệp Sĩ Canvas | Bản Đồ Năng Lực Radar & Heatmap 12 Tuần |
+| :---: | :---: |
+| ![Ngoại Trang Gacha & Hiệp Sĩ trên Canvas](docs/screenshots/v2-equipment-preview.png) | ![Bản Đồ Năng Lực Radar & Heatmap 12 Tuần](docs/screenshots/v2-analytics-radar.png) |
+
+| Biên Niên Sử Visual Novel (Story Chronicles) | AI Đấu Khẩu Nhập Vai (Voice Roleplay Duel) |
+| :---: | :---: |
+| ![Biên Niên Sử Visual Novel](docs/screenshots/v2-story-vn.png) | ![AI Đấu Khẩu Nhập Vai](docs/screenshots/v2-roleplay-duel.png) |
 
 ---
 
@@ -93,7 +112,7 @@
 | **Frontend** | React, TypeScript, Tailwind CSS, Vite, `vite-plugin-pwa`, Web Audio API, Web Speech API, HTML5 Canvas, Media Session API |
 | **Backend** | Node.js, Express, TypeScript (`tsx`) |
 | **AI & Database** | Google Gemini API (Text, Multimodal Vision OCR, TTS), Supabase (PostgreSQL, Row Level Security, Realtime Broadcast/Presence) |
-| **Kiểm thử & CI/CD** | Vitest, Postman Collections, GitHub Actions |
+| **Kiểm thử & CI/CD** | Vitest, Playwright E2E (Chromium), Postman Collections, GitHub Actions + itch.io Butler |
 | **Triển khai & Giám sát** | Render (Web Service), UptimeRobot (`/health`) |
 
 ---
@@ -159,7 +178,7 @@ Truy cập ứng dụng tại `http://localhost:3000`.
 
 ## 🧪 Kiểm Thử & Chất Lượng Mã Nguồn
 
-Dự án tích hợp hệ thống kiểm thử đơn vị toàn diện bằng **Vitest** cùng **Postman Collections** trong `src/postman/`:
+Dự án tích hợp hệ thống kiểm thử đơn vị bằng **Vitest**, kiểm thử Smoke chống màn hình đen, bộ kiểm thử trình duyệt thực tế **Playwright E2E (Chromium)** cùng **Postman Collections** trong `src/postman/`:
 
 ```bash
 # Chạy toàn bộ unit test (chiến đấu, voice/syntax, gacha 300, lore, endgame, build, community, labyrinth, realtime/guilds, OCR/CEFR/BGM...)
@@ -170,6 +189,18 @@ npm run lint
 
 # Build bản production (kèm PWA manifest & Service Worker)
 npm run build
+
+# Chạy smoke test chống màn hình đen trên bản dist/
+npm run test:smoke
+
+# Chạy bộ kiểm thử Playwright E2E (Chromium headless trên vite preview)
+npm run test:e2e
+
+# Tự động chụp lại 4 ảnh Showcase v2.0 vào docs/screenshots/
+npm run screenshots:capture
+
+# Đóng gói bản HTML5 cho itch.io
+npm run build:itch
 ```
 
 ---

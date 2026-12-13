@@ -537,7 +537,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {renderDistrictGuardianStrip(2)}
 
       {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
-      <section className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section
+        data-testid="town-hero-equipment-preview"
+        className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
           <HeroAuraFrame aura={activeHeroAura} compact>
             <div
@@ -1104,6 +1107,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenStoryChronicles && (
         <button
           type="button"
+          data-testid="town-open-story-chronicles"
           onClick={onOpenStoryChronicles}
           className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-purple-400/85 bg-gradient-to-r from-[#1a152e] via-[#221a3b] to-[#172133] hover:border-purple-300 shadow-[0_0_24px_rgba(168,85,247,0.16)] transition-colors cursor-pointer group"
         >
@@ -1149,6 +1153,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenRoleplayDuel && (
         <button
           type="button"
+          data-testid="town-open-roleplay-duel"
           onClick={onOpenRoleplayDuel}
           className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-amber-400/85 bg-gradient-to-r from-[#1d182b] via-[#261e34] to-[#172130] hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)] transition-colors cursor-pointer group"
         >

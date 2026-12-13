@@ -474,6 +474,7 @@ export const StoryVNModal: React.FC<StoryVNModalProps> = ({
 
                         <button
                           type="button"
+                          data-testid={`story-chapter-start-${chapter.id}`}
                           disabled={!unlocked}
                           onClick={() => startChapter(chapter)}
                           className={`pixel-btn w-full py-2 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
@@ -669,6 +670,7 @@ export const StoryVNModal: React.FC<StoryVNModalProps> = ({
 
               {/* Dialogue Box */}
               <div
+                data-testid="story-vn-dialogue-box"
                 onClick={handleCompleteTyping}
                 className="bg-[#181e30] border-2 border-amber-400/75 p-4 space-y-3 cursor-pointer"
               >
@@ -735,6 +737,7 @@ export const StoryVNModal: React.FC<StoryVNModalProps> = ({
                   <button
                     key={choice.id}
                     type="button"
+                    data-testid="story-vn-choice"
                     onClick={() => handleSelectChoice(choice)}
                     className="w-full text-left p-3 bg-[#161c2e] hover:bg-[#212944] border-2 border-[#343e5c] hover:border-amber-400 transition-colors cursor-pointer space-y-1"
                   >
