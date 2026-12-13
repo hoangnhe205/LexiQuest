@@ -2,6 +2,11 @@ import { GoogleGenAI, Type } from '@google/genai';
 import type { Express, Request, Response } from 'express';
 import type { UiLanguage } from '../types/game';
 import {
+  battleReviewMistakesSchema,
+  docDungeonGenerateSchema,
+} from './apiSchemas';
+import { validateRequest } from './validation';
+import {
   buildFallbackDocDungeon,
   DOC_DUNGEON_MAX_LENGTH,
   DOC_DUNGEON_MIN_LENGTH,
@@ -381,6 +386,14 @@ export async function handleReviewBattleMistakes(
 }
 
 export function registerDocDungeonAndCoachRoutes(app: Express): void {
-  app.post('/api/doc-dungeon/generate', handleGenerateDocDungeon);
-  app.post('/api/battle/review-mistakes', handleReviewBattleMistakes);
+  app.post(
+    '/api/doc-dungeon/generate',
+    validateRequest({ body: docDungeonGenerateSchema }),
+    handleGenerateDocDungeon
+  );
+  app.post(
+    '/api/battle/review-mistakes',
+    validateRequest({ body: battleReviewMistakesSchema }),
+    handleReviewBattleMistakes
+  );
 }

@@ -2,8 +2,24 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import swaggerUi from 'swagger-ui-express';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI, Type } from '@google/genai';
+import {
+  aiCustomDungeonSchema,
+  defineWordSchema,
+  generateFarmSchema,
+  grammarDoctorSchema,
+  scanVocabImageSchema,
+  tavernChatSchema,
+  ttsRequestSchema,
+  writingEvaluateSchema,
+} from './src/server/apiSchemas';
+import {
+  buildOpenApiSpec,
+  SWAGGER_DARK_THEME_CSS,
+} from './src/server/openapiSpec';
+import { apiJsonErrorHandler, validateRequest } from './src/server/validation';
 import { healthCheckHandler } from './src/server/health';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
@@ -431,6 +447,29 @@ app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
 
+// Tài liệu API tương tác OpenAPI 3.0.3 & Swagger UI (không bị AI rate limiter chặn)
+app.get('/api/openapi.json', (req, res) => {
+  const host = req.get('host');
+  const baseUrl = host ? `${req.protocol}://${host}` : undefined;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json(buildOpenApiSpec(baseUrl));
+});
+
+app.use(
+  '/api-docs',
+  swaggerUi.serve,
+  swaggerUi.setup(buildOpenApiSpec(), {
+    customSiteTitle: 'LexiQuest API Docs',
+    customCss: SWAGGER_DARK_THEME_CSS,
+    swaggerOptions: {
+      displayRequestDuration: true,
+      docExpansion: 'list',
+      filter: true,
+    },
+  })
+);
+
 // 1. AI Spell-Forging & CEFR Writing Evaluator: Chấm câu Viết
 const handleEvaluateWriting: express.RequestHandler = async (req, res) => {
   const limit = checkRateLimit(req, 'writing', 40, 10 * 60 * 1000);
@@ -547,11 +586,22 @@ const handleEvaluateWriting: express.RequestHandler = async (req, res) => {
   }
 };
 
-app.post('/api/combat/evaluate-writing', handleEvaluateWriting);
-app.post('/api/writing/evaluate', handleEvaluateWriting);
+app.post(
+  '/api/combat/evaluate-writing',
+  validateRequest({ body: writingEvaluateSchema }),
+  handleEvaluateWriting
+);
+app.post(
+  '/api/writing/evaluate',
+  validateRequest({ body: writingEvaluateSchema }),
+  handleEvaluateWriting
+);
 
 // 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts (LRU Cache 120 mục / 24h)
-app.post('/api/audio/tts', async (req, res) => {
+app.post(
+  '/api/audio/tts',
+  validateRequest({ body: ttsRequestSchema }),
+  async (req, res) => {
   try {
     const { text, voiceName = 'Kore', format } = req.body ?? {};
 
@@ -645,7 +695,10 @@ app.post('/api/audio/tts', async (req, res) => {
 });
 
 // 3. Adaptive Farm Encounter Generator
-app.post('/api/quest/generate-farm', async (req, res) => {
+app.post(
+  '/api/quest/generate-farm',
+  validateRequest({ body: generateFarmSchema }),
+  async (req, res) => {
   try {
     const limit = checkRateLimit(req, 'farm', 15, 10 * 60 * 1000);
     if (!limit.allowed) {
@@ -784,7 +837,10 @@ app.post('/api/quest/generate-farm', async (req, res) => {
 });
 
 // 4. Custom AI Dungeon Generator (5 stages: 4 stages + 1 Boss)
-app.post('/api/ai/custom-dungeon', async (req, res) => {
+app.post(
+  '/api/ai/custom-dungeon',
+  validateRequest({ body: aiCustomDungeonSchema }),
+  async (req, res) => {
   try {
     const limit = checkRateLimit(req, 'custom_dungeon', 8, 10 * 60 * 1000);
     if (!limit.allowed) {
@@ -980,7 +1036,10 @@ app.post('/api/ai/custom-dungeon', async (req, res) => {
 });
 
 // 5. Grammar Doctor AI: Phân tích thói quen sai ngữ pháp & tạo 3 bài tập sửa lỗi nhanh
-app.post('/api/ai/grammar-doctor', async (req, res) => {
+app.post(
+  '/api/ai/grammar-doctor',
+  validateRequest({ body: grammarDoctorSchema }),
+  async (req, res) => {
   const limit = checkRateLimit(req, 'grammar_doctor', 10, 10 * 60 * 1000);
   if (!limit.allowed) {
     return res.status(429).json({
@@ -1101,7 +1160,10 @@ app.post('/api/ai/grammar-doctor', async (req, res) => {
 });
 
 // 6. Quán Rượu Giao Tiếp (AI Roleplay NPC: Thương nhân mặc cả & Thợ rèn nhiệm vụ ẩn)
-app.post('/api/ai/tavern-chat', async (req, res) => {
+app.post(
+  '/api/ai/tavern-chat',
+  validateRequest({ body: tavernChatSchema }),
+  async (req, res) => {
   try {
     const limit = checkRateLimit(req, 'tavern', 30, 10 * 60 * 1000);
     if (!limit.allowed) {
@@ -1227,7 +1289,10 @@ app.post('/api/ai/tavern-chat', async (req, res) => {
 });
 
 // 7. Snap-to-Dungeon: Quét ảnh vở ghi chép / slide tài liệu trích xuất từ vựng tiếng Anh
-app.post('/api/ai/scan-vocab-image', async (req, res) => {
+app.post(
+  '/api/ai/scan-vocab-image',
+  validateRequest({ body: scanVocabImageSchema }),
+  async (req, res) => {
   try {
     const limit = checkRateLimit(req, 'scan_image', 10, 10 * 60 * 1000);
     if (!limit.allowed) {
@@ -1315,7 +1380,10 @@ app.post('/api/ai/scan-vocab-image', async (req, res) => {
 });
 
 // 8. Click-to-Translate: Tra nghĩa & phiên âm từ tiếng Anh ngay trong trận
-app.post('/api/ai/define-word', async (req, res) => {
+app.post(
+  '/api/ai/define-word',
+  validateRequest({ body: defineWordSchema }),
+  async (req, res) => {
   try {
     const limit = checkRateLimit(req, 'define_word', 40, 10 * 60 * 1000);
     if (!limit.allowed) {
@@ -1437,6 +1505,9 @@ registerDocDungeonAndCoachRoutes(app);
 // 18. Shared Real-Document Dungeons API (Đợt 24, đặt phía trên SPA fallback)
 registerSharedDungeonRoutes(app);
 
+// Chuẩn hóa lỗi JSON sai cú pháp / payload quá lớn cho toàn bộ API
+app.use(apiJsonErrorHandler);
+
 async function startServer() {
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -1447,7 +1518,11 @@ async function startServer() {
     app.use(vite.middlewares);
   } else if (fs.existsSync(distPath)) {
     app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/') || req.path.startsWith('/assets/')) {
+      if (
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/api-docs') ||
+        req.path.startsWith('/assets/')
+      ) {
         return next();
       }
       res.setHeader('Cache-Control', 'no-cache');

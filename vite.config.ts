@@ -67,10 +67,14 @@ export default defineConfig(() => {
                 ],
                 maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
                 navigateFallback: '/index.html',
-                navigateFallbackDenylist: [/^\/api\//, /^\/health$/],
+                navigateFallbackDenylist: [/^\/api\//, /^\/api-docs/, /^\/health$/],
                 runtimeCaching: [
                   {
                     urlPattern: ({url}) => url.pathname.startsWith('/api/'),
+                    handler: 'NetworkOnly',
+                  },
+                  {
+                    urlPattern: ({url}) => url.pathname.startsWith('/api-docs'),
                     handler: 'NetworkOnly',
                   },
                   {

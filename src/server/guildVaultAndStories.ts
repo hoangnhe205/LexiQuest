@@ -1,6 +1,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Express, Request, Response } from 'express';
+import {
+  communityActionSchema,
+  communityStoriesQuerySchema,
+  communityStoryCreateSchema,
+  entityIdParamSchema,
+  guildIdParamSchema,
+  guildRaidAttackSchema,
+  guildVaultBorrowSchema,
+  guildVaultDonateSchema,
+  guildVaultReturnSchema,
+} from './apiSchemas';
 import { getUtcPlus7DateKey, getUtcPlus7WeekKey } from './dailyDungeon';
+import { validateRequest } from './validation';
 import {
   calculateNextGuildStreak,
   computeGuildBuffPercent,
@@ -1579,17 +1591,68 @@ export async function handleCommunityStoryAction(req: Request, res: Response) {
 
 export function registerGuildVaultAndStoryRoutes(app: Express): void {
   // Kho Đồ Bang Hội (Guild Vault)
-  app.get('/api/guilds/:guildId/vault', handleGetGuildVault);
-  app.post('/api/guilds/:guildId/vault/donate', handleDonateGuildVault);
-  app.post('/api/guilds/:guildId/vault/borrow', handleBorrowGuildVault);
-  app.post('/api/guilds/:guildId/vault/return', handleReturnGuildVault);
+  app.get(
+    '/api/guilds/:guildId/vault',
+    validateRequest({ params: guildIdParamSchema }),
+    handleGetGuildVault
+  );
+  app.post(
+    '/api/guilds/:guildId/vault/donate',
+    validateRequest({
+      params: guildIdParamSchema,
+      body: guildVaultDonateSchema,
+    }),
+    handleDonateGuildVault
+  );
+  app.post(
+    '/api/guilds/:guildId/vault/borrow',
+    validateRequest({
+      params: guildIdParamSchema,
+      body: guildVaultBorrowSchema,
+    }),
+    handleBorrowGuildVault
+  );
+  app.post(
+    '/api/guilds/:guildId/vault/return',
+    validateRequest({
+      params: guildIdParamSchema,
+      body: guildVaultReturnSchema,
+    }),
+    handleReturnGuildVault
+  );
 
   // Đột Kích Boss Bang Hội (Guild Raid Boss)
-  app.get('/api/guilds/:guildId/raid', handleGetGuildRaid);
-  app.post('/api/guilds/:guildId/raid/attack', handleAttackGuildRaid);
+  app.get(
+    '/api/guilds/:guildId/raid',
+    validateRequest({ params: guildIdParamSchema }),
+    handleGetGuildRaid
+  );
+  app.post(
+    '/api/guilds/:guildId/raid/attack',
+    validateRequest({
+      params: guildIdParamSchema,
+      body: guildRaidAttackSchema,
+    }),
+    handleAttackGuildRaid
+  );
 
   // Trình Tạo Cốt Truyện Cộng Đồng (Community Stories)
-  app.get('/api/community-stories', handleListCommunityStories);
-  app.post('/api/community-stories', handleCreateCommunityStory);
-  app.post('/api/community-stories/:id/action', handleCommunityStoryAction);
+  app.get(
+    '/api/community-stories',
+    validateRequest({ query: communityStoriesQuerySchema }),
+    handleListCommunityStories
+  );
+  app.post(
+    '/api/community-stories',
+    validateRequest({ body: communityStoryCreateSchema }),
+    handleCreateCommunityStory
+  );
+  app.post(
+    '/api/community-stories/:id/action',
+    validateRequest({
+      params: entityIdParamSchema,
+      body: communityActionSchema,
+    }),
+    handleCommunityStoryAction
+  );
 }

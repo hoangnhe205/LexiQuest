@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Express, Request, Response } from 'express';
+import { cloudSaveCodeParamSchema, cloudSavePushSchema } from './apiSchemas';
+import { validateRequest } from './validation';
 
 /**
  * Bảng chữ cái dễ đọc cho mã đồng bộ 6 ký tự (loại bỏ O, 0, I, 1 để tránh nhầm lẫn).
@@ -211,6 +213,14 @@ export async function handleCloudSavePull(req: Request, res: Response) {
 }
 
 export function registerCloudSaveRoutes(app: Express): void {
-  app.post('/api/cloud-save/push', handleCloudSavePush);
-  app.get('/api/cloud-save/:code', handleCloudSavePull);
+  app.post(
+    '/api/cloud-save/push',
+    validateRequest({ body: cloudSavePushSchema }),
+    handleCloudSavePush
+  );
+  app.get(
+    '/api/cloud-save/:code',
+    validateRequest({ params: cloudSaveCodeParamSchema }),
+    handleCloudSavePull
+  );
 }

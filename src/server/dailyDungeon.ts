@@ -1,5 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Express, Request, Response } from 'express';
+import {
+  dailyDungeonSubmitSchema,
+  towerLeaderboardSubmitSchema,
+} from './apiSchemas';
+import { validateRequest } from './validation';
 
 const UTC_PLUS_7_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -714,7 +719,15 @@ export async function handleSubmitTowerLeaderboard(req: Request, res: Response) 
 
 export function registerDailyDungeonRoutes(app: Express): void {
   app.get('/api/daily-dungeon', handleGetDailyDungeon);
-  app.post('/api/daily-dungeon/submit', handleSubmitDailyDungeon);
+  app.post(
+    '/api/daily-dungeon/submit',
+    validateRequest({ body: dailyDungeonSubmitSchema }),
+    handleSubmitDailyDungeon
+  );
   app.get('/api/leaderboard/tower', handleGetTowerLeaderboard);
-  app.post('/api/leaderboard/tower', handleSubmitTowerLeaderboard);
+  app.post(
+    '/api/leaderboard/tower',
+    validateRequest({ body: towerLeaderboardSubmitSchema }),
+    handleSubmitTowerLeaderboard
+  );
 }

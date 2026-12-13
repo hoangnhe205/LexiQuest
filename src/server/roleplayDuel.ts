@@ -7,6 +7,8 @@ import {
   type RoleplayDuelScenarioId,
 } from '../data/roleplayScenarios';
 import type { UiLanguage } from '../types/game';
+import { roleplayTurnSchema } from './apiSchemas';
+import { validateRequest } from './validation';
 
 export interface RoleplayRubric {
   fluency: number;
@@ -624,5 +626,9 @@ export async function handleRoleplayDuelTurn(
 }
 
 export function registerRoleplayDuelRoutes(app: Express): void {
-  app.post('/api/roleplay/turn', handleRoleplayDuelTurn);
+  app.post(
+    '/api/roleplay/turn',
+    validateRequest({ body: roleplayTurnSchema }),
+    handleRoleplayDuelTurn
+  );
 }

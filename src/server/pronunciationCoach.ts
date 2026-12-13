@@ -1,5 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import express, { type Express, type Request, type Response } from 'express';
+import { pronunciationAnalyzeSchema } from './apiSchemas';
+import { validateRequest } from './validation';
 
 export type ShadowingFocusCategory = 'ending_sounds' | 'word_stress' | 'intonation';
 
@@ -469,6 +471,7 @@ export function registerPronunciationCoachRoutes(app: Express): void {
   app.post(
     '/api/pronunciation/analyze',
     express.json({ limit: '4mb' }),
+    validateRequest({ body: pronunciationAnalyzeSchema }),
     handleAnalyzePronunciation
   );
 }

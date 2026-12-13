@@ -1,9 +1,11 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import express, { type Express, type Request, type Response } from 'express';
+import { dungeonFromImageSchema } from './apiSchemas';
 import {
   stripMarkdownJsonFence,
   type CustomDungeonDifficulty,
 } from './customDungeon';
+import { validateRequest } from './validation';
 
 export type VisionMimeType = 'image/jpeg' | 'image/png' | 'image/webp';
 
@@ -466,6 +468,7 @@ export function registerVisionDungeonRoutes(app: Express): void {
   app.post(
     '/api/dungeon/generate-from-image',
     express.json({ limit: '4mb' }),
+    validateRequest({ body: dungeonFromImageSchema }),
     handleGenerateDungeonFromImage
   );
 }

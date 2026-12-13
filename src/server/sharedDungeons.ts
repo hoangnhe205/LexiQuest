@@ -7,7 +7,13 @@ import {
   type DocDungeonDifficulty,
   type DocDungeonResult,
 } from '../utils/docDungeon';
+import {
+  shareCodeParamSchema,
+  shareDungeonSchema,
+  shareDungeonScoreSchema,
+} from './apiSchemas';
 import { createRateLimitMiddleware } from './ttsCache';
+import { validateRequest } from './validation';
 
 /**
  * Readable 6-character share code alphabet (excludes 0, O, 1, I to avoid visual ambiguity).
@@ -497,11 +503,25 @@ export function registerSharedDungeonRoutes(app: Express): void {
     message: 'Bạn gửi điểm quá nhanh.',
   });
 
-  app.post('/api/doc-dungeon/share', shareWriteLimiter, handleShareDocDungeon);
-  app.get('/api/doc-dungeon/share/:code', shareReadLimiter, handleGetSharedDocDungeon);
+  app.post(
+    '/api/doc-dungeon/share',
+    shareWriteLimiter,
+    validateRequest({ body: shareDungeonSchema }),
+    handleShareDocDungeon
+  );
+  app.get(
+    '/api/doc-dungeon/share/:code',
+    shareReadLimiter,
+    validateRequest({ params: shareCodeParamSchema }),
+    handleGetSharedDocDungeon
+  );
   app.post(
     '/api/doc-dungeon/share/:code/score',
     shareScoreLimiter,
+    validateRequest({
+      params: shareCodeParamSchema,
+      body: shareDungeonScoreSchema,
+    }),
     handleSubmitSharedDungeonScore
   );
 }

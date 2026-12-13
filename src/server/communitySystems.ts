@@ -1,6 +1,17 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Express, Request, Response } from 'express';
+import {
+  communityActionSchema,
+  communityDungeonCreateSchema,
+  communityDungeonsQuerySchema,
+  entityIdParamSchema,
+  globalRaidAttackSchema,
+  pvpOpponentsQuerySchema,
+  pvpRegisterSchema,
+  pvpResultSchema,
+} from './apiSchemas';
 import { getUtcPlus7WeekKey } from './dailyDungeon';
+import { validateRequest } from './validation';
 
 // ============================================================================
 // HẰNG SỐ & KIỂU DỮ LIỆU CHUNG
@@ -1597,16 +1608,47 @@ export async function handleGlobalRaidAttack(req: Request, res: Response) {
 
 export function registerCommunitySystemRoutes(app: Express): void {
   // Async PvP (public.pvp_ghosts)
-  app.post('/api/pvp/register', handlePvpRegister);
-  app.get('/api/pvp/opponents', handleGetPvpOpponents);
-  app.post('/api/pvp/result', handlePvpResult);
+  app.post(
+    '/api/pvp/register',
+    validateRequest({ body: pvpRegisterSchema }),
+    handlePvpRegister
+  );
+  app.get(
+    '/api/pvp/opponents',
+    validateRequest({ query: pvpOpponentsQuerySchema }),
+    handleGetPvpOpponents
+  );
+  app.post(
+    '/api/pvp/result',
+    validateRequest({ body: pvpResultSchema }),
+    handlePvpResult
+  );
 
   // Chợ Hầm Ngục Cộng Đồng (public.community_dungeons)
-  app.get('/api/community-dungeons', handleGetCommunityDungeons);
-  app.post('/api/community-dungeons', handleCreateCommunityDungeon);
-  app.post('/api/community-dungeons/:id/action', handleCommunityDungeonAction);
+  app.get(
+    '/api/community-dungeons',
+    validateRequest({ query: communityDungeonsQuerySchema }),
+    handleGetCommunityDungeons
+  );
+  app.post(
+    '/api/community-dungeons',
+    validateRequest({ body: communityDungeonCreateSchema }),
+    handleCreateCommunityDungeon
+  );
+  app.post(
+    '/api/community-dungeons/:id/action',
+    validateRequest({
+      params: entityIdParamSchema,
+      body: communityActionSchema,
+    }),
+    handleCommunityDungeonAction
+  );
 
   // Global Raid World Boss (public.global_raid_boss)
   app.get('/api/global-raid', handleGetGlobalRaid);
-  app.post('/api/global-raid/attack', handleGlobalRaidAttack);
+  app.post(
+    '/api/global-raid/attack',
+    validateRequest({ body: globalRaidAttackSchema }),
+    handleGlobalRaidAttack
+  );
 }

@@ -1,6 +1,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Express, Request, Response } from 'express';
+import {
+  guildContributeSchema,
+  guildCreateSchema,
+  guildJoinSchema,
+  guildLeaveSchema,
+  guildMeQuerySchema,
+  guildsListQuerySchema,
+} from './apiSchemas';
 import { getUtcPlus7DateKey, getUtcPlus7WeekKey } from './dailyDungeon';
+import { validateRequest } from './validation';
 import {
   normalizeHeroClassForServer,
   type NormalizedHeroClass,
@@ -1328,10 +1337,34 @@ export async function handleContributeGuild(req: Request, res: Response) {
 }
 
 export function registerStudyGuildRoutes(app: Express): void {
-  app.get('/api/guilds', handleListGuilds);
-  app.get('/api/guilds/me', handleGetMyGuild);
-  app.post('/api/guilds/create', handleCreateGuild);
-  app.post('/api/guilds/join', handleJoinGuild);
-  app.post('/api/guilds/leave', handleLeaveGuild);
-  app.post('/api/guilds/contribute', handleContributeGuild);
+  app.get(
+    '/api/guilds',
+    validateRequest({ query: guildsListQuerySchema }),
+    handleListGuilds
+  );
+  app.get(
+    '/api/guilds/me',
+    validateRequest({ query: guildMeQuerySchema }),
+    handleGetMyGuild
+  );
+  app.post(
+    '/api/guilds/create',
+    validateRequest({ body: guildCreateSchema }),
+    handleCreateGuild
+  );
+  app.post(
+    '/api/guilds/join',
+    validateRequest({ body: guildJoinSchema }),
+    handleJoinGuild
+  );
+  app.post(
+    '/api/guilds/leave',
+    validateRequest({ body: guildLeaveSchema }),
+    handleLeaveGuild
+  );
+  app.post(
+    '/api/guilds/contribute',
+    validateRequest({ body: guildContributeSchema }),
+    handleContributeGuild
+  );
 }

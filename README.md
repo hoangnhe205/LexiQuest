@@ -140,6 +140,8 @@ Truy cập ứng dụng tại `http://localhost:3000`.
 | Method | Endpoint | Mô tả |
 | :--- | :--- | :--- |
 | `GET` | `/health` | Kiểm tra trạng thái server (`status`, `uptime`, `timestamp`) dùng cho Render & UptimeRobot. |
+| `GET` | `/api/openapi.json` | Trả về đặc tả OpenAPI 3.0.3 dạng JSON cho toàn bộ API backend. |
+| `GET` | `/api-docs` | Giao diện tài liệu tương tác Swagger UI (Dark Theme) cho phép thử trực tiếp mọi endpoint. |
 | `POST` | `/api/writing/evaluate` | Chấm điểm câu Trọng Kích & phần Viết Sát Hạch CEFR bằng Gemini AI. |
 | `POST` | `/api/audio/tts` | Phát âm từ vựng (tích hợp LRU Cache trả header `X-TTS-Cache: HIT/MISS` và Rate Limit). |
 | `POST` | `/api/dungeon/generate` | Gọi Gemini AI sinh Hầm Ngục & bộ từ vựng từ chủ đề hoặc đoạn văn bản. |

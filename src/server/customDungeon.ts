@@ -1,5 +1,7 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import type { Express, Request, Response } from 'express';
+import { customDungeonGenerateSchema } from './apiSchemas';
+import { validateRequest } from './validation';
 
 export type CustomDungeonMode = 'topic' | 'text';
 export type CustomDungeonDifficulty = 'easy' | 'medium' | 'hard';
@@ -537,5 +539,9 @@ export async function handleGenerateCustomDungeon(
 }
 
 export function registerCustomDungeonRoutes(app: Express): void {
-  app.post('/api/dungeon/generate', handleGenerateCustomDungeon);
+  app.post(
+    '/api/dungeon/generate',
+    validateRequest({ body: customDungeonGenerateSchema }),
+    handleGenerateCustomDungeon
+  );
 }
