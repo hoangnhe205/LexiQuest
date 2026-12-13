@@ -104,6 +104,7 @@ import {
   hasNewStoryChapterAvailable,
   normalizeStoryProgress,
 } from '../utils/storyEngine';
+import { getNextRecommendedAction } from '../utils/onboardingFocus';
 
 const HeroEquipmentPreviewCanvas = lazy(() =>
   import('./HeroEquipmentPreviewCanvas')
@@ -151,6 +152,8 @@ interface TownHubViewProps {
   onSelectHeroClass: (classId: TacticalHeroClassId) => void;
   onLockedFeatureClick?: (status: FeatureUnlockStatus) => void;
   onReplayUnlockCeremony?: (milestoneId: UnlockMilestoneId) => void;
+  onContinueCampaign?: () => void;
+  onHuntShadowMimic?: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -206,9 +209,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onSelectHeroClass,
   onLockedFeatureClick,
   onReplayUnlockCeremony,
+  onContinueCampaign,
+  onHuntShadowMimic,
 }) => {
   const { lang, t } = useI18n();
   const [classTempleOpen, setClassTempleOpen] = useState(false);
+  const [dismissedNextStep, setDismissedNextStep] = useState(false);
   const [selectedAcademicCat, setSelectedAcademicCat] =
     useState<AcademicCategoryFilter>('all');
   const activeStudyMode: StudyMode =
@@ -398,14 +404,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const activeNpcDialogue = getTownNpcDialogue(activeNpcId, hero);
   const storyProgress = normalizeStoryProgress(hero.storyProgress);
   const hasNewStoryChapter = hasNewStoryChapterAvailable(storyProgress);
+  const recommendedAction = getNextRecommendedAction(hero);
+
+  const handleRunRecommendedAction = () => {
+    if (recommendedAction.id === 'purify_cursed') {
+      onHuntShadowMimic?.();
+      return;
+    }
+    if (recommendedAction.id === 'open_gacha') {
+      guardAction('gacha', onOpenGachaAltar)();
+      return;
+    }
+    onContinueCampaign?.();
+  };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-6 space-y-6 overflow-x-clip">
       {/* Header & Hero Resource Strip */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-1">
+        <div className="space-y-1 min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-pixel text-xl sm:text-2xl text-amber-400">
+            <h1 className="font-pixel text-lg sm:text-2xl text-amber-400">
               {t('town.title')}
             </h1>
             {hero.activeTitle && (
@@ -435,40 +454,91 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-mono-num bg-[#181e30] border border-[#343e5c] px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs sm:text-sm font-mono-num bg-[#181e30] border border-[#343e5c] px-3 sm:px-4 py-2 sm:py-2.5">
           <span className="flex items-center gap-1.5 text-amber-400 font-bold">
-            <Coins className="w-4 h-4" />
+            <Coins className="w-4 h-4 shrink-0" />
             {t('town.gold', { count: hero.gold })}
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="hidden sm:inline text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-sky-400 font-bold">
-            <Sparkles className="w-4 h-4" />
+            <Sparkles className="w-4 h-4 shrink-0" />
             {t('town.shards', { count: hero.runeShards })}
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="hidden sm:inline text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-emerald-300 font-bold">
-            <ScrollText className="w-4 h-4" />
+            <ScrollText className="w-4 h-4 shrink-0" />
             {t('town.scrolls', { count: hero.hintScrolls })}
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="hidden sm:inline text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-yellow-300 font-bold">
-            <Ticket className="w-4 h-4" />
+            <Ticket className="w-4 h-4 shrink-0" />
             {t('town.summons', { count: summonTickets })}
           </span>
-          <span className="text-slate-600">|</span>
+          <span className="hidden sm:inline text-slate-600">|</span>
           <span className="flex items-center gap-1.5 text-cyan-300 font-bold">
-            <Droplets className="w-4 h-4" />
+            <Droplets className="w-4 h-4 shrink-0" />
             {t('town.dew', { count: scholarEstate.arcaneDew })}
           </span>
         </div>
       </div>
+
+      {/* First-3-Minute Onboarding Focus Strip */}
+      {recommendedAction.showInTownBanner && !dismissedNextStep && (
+        <section
+          aria-label={t('town.nextStepLabel')}
+          className={`pixel-panel px-3.5 sm:px-4 py-3 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${recommendedAction.accentClass}`}
+        >
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 bg-[#121624] border border-amber-400/60 flex items-center justify-center text-lg shrink-0">
+              <span aria-hidden="true">{recommendedAction.icon}</span>
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-pixel text-[11px] text-amber-300">
+                  {t('town.nextStepLabel')}
+                </span>
+                <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-[#343e5c] text-sky-300">
+                  {lang === 'en' ? recommendedAction.badgeEn : recommendedAction.badgeVi}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm font-bold text-white">
+                {lang === 'en' ? recommendedAction.titleEn : recommendedAction.titleVi}
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed">
+                {lang === 'en'
+                  ? recommendedAction.descriptionEn
+                  : recommendedAction.descriptionVi}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <button
+              type="button"
+              onClick={handleRunRecommendedAction}
+              className="pixel-btn px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold whitespace-nowrap cursor-pointer"
+            >
+              {lang === 'en' ? recommendedAction.ctaEn : recommendedAction.ctaVi}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDismissedNextStep(true)}
+              title={t('town.nextStepDismissAria')}
+              aria-label={t('town.nextStepDismissAria')}
+              className="p-1.5 bg-[#121624] hover:bg-[#1c2236] border border-[#343e5c] text-slate-400 hover:text-white cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </section>
+      )}
 
       {/* Mốc 2: Quảng Trường Học Giả — NPC Thủ Hộ Đạo Sư Aldric */}
       {renderDistrictGuardianStrip(2)}
 
       {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
       <section className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start sm:items-center gap-4 min-w-0">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 min-w-0">
           <HeroAuraFrame aura={activeHeroAura} compact>
             <div
               className={`bg-[#121624] flex items-center justify-center overflow-hidden shrink-0 ${

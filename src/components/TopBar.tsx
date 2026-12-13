@@ -295,7 +295,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, [bgmPopoverOpen]);
 
   const hasQuickSettingsPopover = Boolean(
-    onChangeBgmVolume || onToggleHaptics || onOpenSpriteStudio
+    onChangeBgmVolume || onToggleHaptics || onOpenSpriteStudio || onToggleSfxMute
   );
 
   const handleBgmMouseEnter = () => {
@@ -795,13 +795,13 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-[#121624]/95 backdrop-blur border-b-2 border-[#343e5c]">
-      <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-2 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
         {/* Left: Logo + Hover/Click 2-Column RPG Menu */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <button
             type="button"
             onClick={() => onNavigate('MAP')}
-            className="font-pixel text-xs sm:text-lg tracking-wide text-amber-400 hover:text-amber-300 uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            className="font-pixel text-[11px] sm:text-lg tracking-wide text-amber-400 hover:text-amber-300 uppercase transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
           >
             LEXIQUEST
           </button>
@@ -816,8 +816,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
+              aria-label={t('topbar.menuAria')}
               onClick={handleToggleClick}
-              className={`pixel-btn relative inline-flex items-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`pixel-btn relative inline-flex items-center gap-1.5 px-1.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 menuOpen
                   ? 'bg-[#262e47] border-amber-400 text-amber-200'
                   : 'bg-[#1c2236] hover:bg-[#262e47] border-[#43507a] text-slate-100'
@@ -827,7 +828,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0"
                 aria-hidden="true"
               />
-              <span className="max-w-[92px] sm:max-w-[140px] truncate">
+              <span className="hidden sm:inline max-w-[140px] truncate">
                 {t(`view.${activeView}`)}
               </span>
               <ChevronDown
@@ -851,7 +852,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label={t('topbar.menuAria')}
                 className="fixed left-2.5 right-2.5 top-14 pt-1.5 sm:absolute sm:left-0 sm:right-auto sm:top-full sm:w-[590px] z-50"
               >
-                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2 overflow-visible">
+                <div className="bg-[#121624] border-2 border-amber-400/80 shadow-[0_12px_32px_rgba(0,0,0,0.75)] p-2 max-h-[calc(100vh-4.5rem)] overflow-y-auto">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {/* Column 1: Phiêu Lưu & Chiến Đấu */}
                     <div className="space-y-1">
@@ -1010,7 +1011,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={onOpenCloudSync}
               title={t('guest.tooltip')}
-              className="pixel-btn inline-flex items-center gap-1 px-2 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-200 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="pixel-btn hidden sm:inline-flex items-center gap-1 px-2 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-200 text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <Cloud className="w-3.5 h-3.5 text-sky-300 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">{t('guest.badgeShort')}</span>
@@ -1041,7 +1042,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={onInstallPwa}
               title={t('topbar.installAppTitle')}
-              className="pixel-btn font-pixel inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+              className="pixel-btn font-pixel inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-[11px] font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
             >
               <Download
                 className="w-3.5 h-3.5 text-amber-400 shrink-0"
@@ -1064,13 +1065,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-pressed={bgmEnabled}
                 aria-expanded={hasQuickSettingsPopover ? bgmPopoverOpen : undefined}
                 aria-haspopup={hasQuickSettingsPopover ? 'dialog' : undefined}
-                aria-label={bgmEnabled ? 'Cài đặt nhanh nhạc nền và rung' : 'Bật nhạc nền 8-bit và cài đặt rung'}
-                title={
-                  bgmEnabled
-                    ? 'Nhạc nền 8-bit & Rung (Di chuột/bấm để chỉnh nhanh)'
-                    : 'Bật nhạc nền 8-bit & Cài đặt Rung'
-                }
-                className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                aria-label={bgmEnabled ? t('topbar.bgmTitle') : t('topbar.bgmTitleOff')}
+                title={bgmEnabled ? t('topbar.bgmTitle') : t('topbar.bgmTitleOff')}
+                className={`pixel-btn inline-flex items-center justify-center gap-1 px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                   bgmEnabled
                     ? 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/60 text-amber-300'
                     : 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
@@ -1086,7 +1083,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <div
                   role="dialog"
                   aria-label={t('topbar.bgmTitle')}
-                  className="absolute right-0 top-full mt-1.5 z-50 w-56 pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2.5"
+                  className="absolute right-0 top-full mt-1.5 z-50 w-56 max-w-[calc(100vw-1.25rem)] pixel-panel bg-[#121624]/98 border-2 border-amber-400/75 p-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.85)] space-y-2.5"
                 >
                   {onChangeBgmVolume && (
                     <div className="space-y-1.5">
@@ -1122,6 +1119,29 @@ export const TopBar: React.FC<TopBarProps> = ({
                         onChange={(e) => onChangeBgmVolume(Number(e.target.value))}
                         className="w-full h-1.5 accent-amber-400 cursor-pointer"
                       />
+                    </div>
+                  )}
+
+                  {onToggleSfxMute && (
+                    <div className="pt-2 border-t border-[#2d3756] flex items-center justify-between gap-2 text-[11px]">
+                      <span className="font-pixel text-[10px] text-sky-300 flex items-center gap-1">
+                        <PixelSpeakerIcon muted={sfxMuted} />
+                        <span>{t('topbar.sfx')}</span>
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!sfxMuted}
+                        aria-label={t('topbar.sfx')}
+                        onClick={onToggleSfxMute}
+                        className={`px-2 py-0.5 border text-[10px] font-bold cursor-pointer transition-colors ${
+                          !sfxMuted
+                            ? 'bg-sky-500/20 border-sky-400/70 text-sky-200 hover:bg-sky-500/30'
+                            : 'bg-[#1c2236] border-[#343e5c] text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {sfxMuted ? t('topbar.sfxOff') : t('topbar.sfxOn')}
+                      </button>
                     </div>
                   )}
 
@@ -1180,7 +1200,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               aria-pressed={!sfxMuted}
               aria-label={sfxMuted ? 'Enable 8-bit SFX' : 'Mute 8-bit SFX'}
               title={sfxMuted ? t('topbar.sfxOff') : t('topbar.sfxOn')}
-              className={`pixel-btn inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`pixel-btn hidden md:inline-flex items-center justify-center gap-1 px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 sfxMuted
                   ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-500'
                   : 'bg-[#1c2236] hover:bg-[#27304d] border-sky-400/60 text-sky-300'
@@ -1197,7 +1217,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenDailyQuests}
             title={t('topbar.dailyTitle')}
-            className="pixel-btn relative inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
+            className="pixel-btn relative inline-flex items-center gap-1 px-1.5 sm:px-2.5 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] text-orange-300 text-xs font-bold whitespace-nowrap cursor-pointer"
           >
             <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-400 shrink-0" />
             <span className="font-mono-num">{streakCount}</span>
@@ -1223,7 +1243,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   ? gachaLockedStatus.guideMessageVi
                   : t('topbar.summonTitle')
               }
-              className={`pixel-btn relative inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+              className={`pixel-btn relative hidden sm:inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
                 gachaLockedStatus
                   ? 'bg-[#151a2b] border-[#343e5c] text-slate-400 hover:border-amber-400/50'
                   : 'bg-[#1c2236] hover:bg-[#27304d] border-amber-400/75 text-amber-300'
@@ -1250,7 +1270,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={onQuickBattle}
-            className="pixel-btn px-2.5 sm:px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-btn px-2 sm:px-4 py-1.5 sm:py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             {t('topbar.quickBattle')}
           </button>

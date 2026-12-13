@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Download, Lock, Sparkles } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
@@ -2747,26 +2747,17 @@ export default function App() {
   if (view === 'TITLE') {
     return (
       <>
-        {canInstallPwa && (
-          <div className="fixed top-4 right-4 z-40">
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                void handleInstallPwa();
-              }}
-              className="pixel-btn font-pixel inline-flex items-center gap-1.5 px-3 py-2 bg-[#1c2236] hover:bg-[#262e47] border-amber-400/70 text-amber-300 text-xs font-bold shadow-lg cursor-pointer"
-            >
-              <Download className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-              <span>Cài App</span>
-            </button>
-          </div>
-        )}
         <TitleScreen
           hasProgress={hasSavedProgress}
           tutorialCompleted={hero.tutorialCompleted}
           heroLevel={hero.level}
-          clearedCount={hero.clearedNodeIds.length}
+          clearedCount={new Set(hero.clearedNodeIds).size}
+          totalStages={ENCOUNTERS.length}
+          canInstallPwa={canInstallPwa}
+          onInstallPwa={() => {
+            playClick();
+            void handleInstallPwa();
+          }}
           onStartTutorial={() => {
             playClick();
             triggerCutsceneOnce('opening', () =>
@@ -3226,6 +3217,29 @@ export default function App() {
               onReplayUnlockCeremony={(milestoneId) => {
                 playClick();
                 setReplayUnlockMilestoneId(milestoneId);
+              }}
+              onContinueCampaign={() => {
+                playClick();
+                if (!hero.tutorialCompleted) {
+                  startEncounter(TUTORIAL_ENCOUNTER);
+                  return;
+                }
+                const nextNode = ENCOUNTERS.find((node) => {
+                  const unlocked =
+                    !node.unlockRequirementId ||
+                    hero.clearedNodeIds.includes(node.unlockRequirementId);
+                  return unlocked && !hero.clearedNodeIds.includes(node.id);
+                });
+                if (nextNode) {
+                  setSelectedChapter(nextNode.chapterId);
+                  startEncounter(nextNode);
+                  return;
+                }
+                setView('MAP');
+              }}
+              onHuntShadowMimic={() => {
+                playClick();
+                handleHuntShadowMimic();
               }}
             />
           </Suspense>
