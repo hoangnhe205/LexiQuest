@@ -197,6 +197,11 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
         description:
           'Async PvP Bóng Ma, Chợ Hầm Ngục Cộng Đồng, Cốt Truyện Cộng Đồng, Global Raid và Bang Hội Học Tập (Vault & Raid)',
       },
+      {
+        name: 'Classroom Arena',
+        description:
+          'Chế Độ Đấu Trường Lớp Học thời gian thực (Kahoot RPG): tạo phòng mã 6 chữ số, điều phối câu hỏi, nộp đáp án idempotent diệt Boss chung và xuất báo cáo học tập',
+      },
     ],
     paths: {
       '/health': {
@@ -1545,6 +1550,200 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
           },
         },
       },
+
+      // === Classroom Arena (Batch 31) ===
+      '/api/classroom/sessions': {
+        post: {
+          tags: ['Classroom Arena'],
+          summary:
+            'Tạo phòng Đấu Trường Lớp Học mới (từ kho đề CEFR/IT, dán văn bản word | meaning, danh sách câu hỏi, mã Hầm Ngục Chia Sẻ hoặc Từ Bắt Trên Web)',
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/ClassroomCreateSessionRequest' },
+              {
+                source: 'preset',
+                presetId: 'it_english',
+                expectedStudents: 20,
+                timeLimitSec: 20,
+                bossArchetype: 'obsidian_dragon',
+                uiLanguage: 'vi',
+              }
+            ),
+          },
+          responses: {
+            '201': {
+              description: 'Tạo phòng thành công, trả về roomCode 6 chữ số và hostToken',
+              content: jsonContent({
+                type: 'object',
+                required: ['roomCode', 'hostToken', 'session'],
+                properties: {
+                  roomCode: { type: 'string', example: '482915' },
+                  hostToken: {
+                    type: 'string',
+                    example: '9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c',
+                  },
+                  session: {
+                    $ref: '#/components/schemas/ClassroomSessionPublic',
+                  },
+                },
+              }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
+          },
+        },
+      },
+      '/api/classroom/sessions/{roomCode}': {
+        get: {
+          tags: ['Classroom Arena'],
+          summary:
+            'Lấy trạng thái công khai của phòng học (ẩn hostToken và ẩn correctIndex khi câu hỏi đang mở)',
+          parameters: [
+            {
+              name: 'roomCode',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^[1-9]\\d{5}$',
+                example: '482915',
+              },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Trạng thái phòng học công khai',
+              content: jsonContent({
+                $ref: '#/components/schemas/ClassroomSessionPublic',
+              }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
+          },
+        },
+      },
+      '/api/classroom/sessions/{roomCode}/state': {
+        post: {
+          tags: ['Classroom Arena'],
+          summary:
+            'Chủ phòng (Host) điều khiển trạng thái trận đấu (start, reveal, next, finish — yêu cầu khớp hostToken)',
+          parameters: [
+            {
+              name: 'roomCode',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^[1-9]\\d{5}$',
+                example: '482915',
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/ClassroomUpdateStateRequest' },
+              {
+                hostToken: '9f8e7d6c5b4a3f2e1d0c9b8a7f6e5d4c',
+                action: 'start',
+              }
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'Đã chuyển trạng thái phòng thành công',
+              content: jsonContent({
+                type: 'object',
+                required: ['ok', 'session'],
+                properties: {
+                  ok: { type: 'boolean', example: true },
+                  session: {
+                    $ref: '#/components/schemas/ClassroomSessionPublic',
+                  },
+                },
+              }),
+            },
+            '403': {
+              description: 'Sai hostToken',
+              content: jsonContent({ $ref: '#/components/schemas/ErrorResponse' }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
+          },
+        },
+      },
+      '/api/classroom/sessions/{roomCode}/answer': {
+        post: {
+          tags: ['Classroom Arena'],
+          summary:
+            'Học viên nộp đáp án (chấm điểm, tính sát thương theo tốc độ/combo/chức nghiệp và chống cộng dồn idempotent)',
+          parameters: [
+            {
+              name: 'roomCode',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^[1-9]\\d{5}$',
+                example: '482915',
+              },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/ClassroomSubmitAnswerRequest' },
+              {
+                studentId: 'stu_lan_anh_01',
+                studentName: 'Lan Anh',
+                knightClass: 'duelist',
+                questionIndex: 0,
+                chosenIndex: 0,
+                responseMs: 3200,
+              }
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'Kết quả chấm câu hỏi và sát thương gây lên Boss',
+              content: jsonContent({
+                $ref: '#/components/schemas/ClassroomSubmitAnswerResponse',
+              }),
+            },
+            '409': {
+              description: 'Phòng chưa bắt đầu, đã kết thúc hoặc câu hỏi đã đóng',
+              content: jsonContent({ $ref: '#/components/schemas/ErrorResponse' }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
+          },
+        },
+      },
+      '/api/classroom/sessions/{roomCode}/report': {
+        get: {
+          tags: ['Classroom Arena'],
+          summary:
+            'Lấy báo cáo tổng kết Đấu Trường Lớp Học (BXH MVP, tỷ lệ đúng cả lớp, Top câu sai nhiều nhất)',
+          parameters: [
+            {
+              name: 'roomCode',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^[1-9]\\d{5}$',
+                example: '482915',
+              },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Báo cáo tổng kết lớp học đầy đủ',
+              content: jsonContent({
+                $ref: '#/components/schemas/ClassroomReportResponse',
+              }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
+          },
+        },
+      },
     },
     components: {
       schemas: {
@@ -1945,6 +2144,155 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             syncCode: { type: 'string' },
             points: { type: 'integer', minimum: 1, maximum: 100 },
             isCheckin: { type: 'boolean' },
+          },
+        },
+        ClassroomCreateSessionRequest: {
+          type: 'object',
+          properties: {
+            source: {
+              type: 'string',
+              enum: [
+                'preset',
+                'custom_text',
+                'questions',
+                'shared_dungeon',
+                'captured_words',
+              ],
+            },
+            presetId: {
+              type: 'string',
+              enum: ['cefr_a1_a2', 'cefr_a2_b1', 'cefr_b1_b2', 'it_english'],
+            },
+            title: { type: 'string', maxLength: 120 },
+            bossName: { type: 'string', maxLength: 100 },
+            bossArchetype: { type: 'string', example: 'obsidian_dragon' },
+            customText: { type: 'string', maxLength: 12000 },
+            questions: { type: 'array', items: { type: 'object' } },
+            sharedDungeonCode: { type: 'string', example: 'K7M9P2' },
+            capturedSyncCode: { type: 'string', example: 'K7M9P2' },
+            expectedStudents: { type: 'integer', minimum: 1, maximum: 500, default: 20 },
+            timeLimitSec: { type: 'integer', minimum: 5, maximum: 120, default: 20 },
+            uiLanguage: { type: 'string', enum: ['vi', 'en'], default: 'vi' },
+          },
+        },
+        ClassroomSessionPublic: {
+          type: 'object',
+          required: [
+            'roomCode',
+            'title',
+            'bossName',
+            'bossArchetype',
+            'bossMaxHp',
+            'bossCurrentHp',
+            'status',
+            'currentQuestionIndex',
+            'totalQuestions',
+            'answerRevealed',
+            'answeredCount',
+            'participantCount',
+          ],
+          properties: {
+            roomCode: { type: 'string', example: '482915' },
+            title: { type: 'string' },
+            bossName: { type: 'string' },
+            bossArchetype: { type: 'string' },
+            bossMaxHp: { type: 'integer' },
+            bossCurrentHp: { type: 'integer' },
+            status: { type: 'string', enum: ['lobby', 'active', 'finished'] },
+            currentQuestionIndex: { type: 'integer' },
+            totalQuestions: { type: 'integer' },
+            questionStartedAt: { type: 'string', nullable: true, format: 'date-time' },
+            answerRevealed: { type: 'boolean' },
+            currentQuestion: { type: 'object', nullable: true },
+            settings: { type: 'object' },
+            answeredCount: { type: 'integer' },
+            participantCount: { type: 'integer' },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+        ClassroomUpdateStateRequest: {
+          type: 'object',
+          required: ['hostToken', 'action'],
+          properties: {
+            hostToken: { type: 'string' },
+            action: {
+              type: 'string',
+              enum: ['start', 'reveal', 'next', 'finish'],
+            },
+          },
+        },
+        ClassroomSubmitAnswerRequest: {
+          type: 'object',
+          required: ['studentId', 'studentName', 'questionIndex', 'chosenIndex'],
+          properties: {
+            studentId: { type: 'string', minLength: 2, maxLength: 80 },
+            studentName: { type: 'string', minLength: 1, maxLength: 40 },
+            knightClass: {
+              type: 'string',
+              enum: ['duelist', 'arcanist', 'scholar'],
+              default: 'duelist',
+            },
+            questionIndex: { type: 'integer', minimum: 0 },
+            chosenIndex: { type: 'integer', minimum: 0, maximum: 3 },
+            responseMs: { type: 'integer', minimum: 0, maximum: 300000 },
+          },
+        },
+        ClassroomSubmitAnswerResponse: {
+          type: 'object',
+          required: [
+            'accepted',
+            'isCorrect',
+            'correctIndex',
+            'explanation',
+            'damageDealt',
+            'isCrit',
+            'bossCurrentHp',
+            'bossMaxHp',
+            'streak',
+          ],
+          properties: {
+            accepted: { type: 'boolean' },
+            isCorrect: { type: 'boolean' },
+            correctIndex: { type: 'integer', minimum: 0, maximum: 3 },
+            explanation: { type: 'string' },
+            damageDealt: { type: 'integer' },
+            isCrit: { type: 'boolean' },
+            bossCurrentHp: { type: 'integer' },
+            bossMaxHp: { type: 'integer' },
+            streak: { type: 'integer' },
+          },
+        },
+        ClassroomReportResponse: {
+          type: 'object',
+          required: [
+            'roomCode',
+            'title',
+            'bossName',
+            'bossMaxHp',
+            'bossCurrentHp',
+            'bossDefeated',
+            'totalDamage',
+            'classAccuracy',
+            'participantCount',
+            'leaderboard',
+            'topMissedQuestions',
+          ],
+          properties: {
+            roomCode: { type: 'string' },
+            title: { type: 'string' },
+            bossName: { type: 'string' },
+            bossArchetype: { type: 'string' },
+            bossMaxHp: { type: 'integer' },
+            bossCurrentHp: { type: 'integer' },
+            bossDefeated: { type: 'boolean' },
+            totalDamage: { type: 'integer' },
+            totalQuestions: { type: 'integer' },
+            totalSubmissions: { type: 'integer' },
+            classAccuracy: { type: 'number' },
+            participantCount: { type: 'integer' },
+            leaderboard: { type: 'array', items: { type: 'object' } },
+            topMissedQuestions: { type: 'array', items: { type: 'object' } },
+            generatedAt: { type: 'string', format: 'date-time' },
           },
         },
       },

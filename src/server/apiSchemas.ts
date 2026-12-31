@@ -828,3 +828,152 @@ export const communityStoryCreateSchema = z
       .max(8),
   })
   .passthrough();
+
+// ============================================================================
+// 4. ĐẤU TRƯỜNG LỚP HỌC (CLASSROOM ARENA - ĐỢT 31)
+// ============================================================================
+
+export const CLASSROOM_ROOM_CODE_PATTERN = /^[1-9]\d{5}$/;
+
+export const classroomRoomCodeParamSchema = z.object({
+  roomCode: z
+    .string()
+    .transform((val) => val.trim().replace(/[\s-]+/g, ''))
+    .refine((val) => CLASSROOM_ROOM_CODE_PATTERN.test(val), {
+      message:
+        'Mã phòng lớp học (roomCode) phải gồm đúng 6 chữ số (100000–999999).',
+    }),
+});
+
+export const classroomKnightClassSchema = z.enum([
+  'duelist',
+  'arcanist',
+  'scholar',
+]);
+
+export const classroomQuestionSchema = z
+  .object({
+    id: z.string().trim().max(80).optional(),
+    prompt: z
+      .string()
+      .trim()
+      .min(1, 'Nội dung câu hỏi (prompt) không được để trống.')
+      .max(600, 'Nội dung câu hỏi (prompt) tối đa 600 ký tự.'),
+    options: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1, 'Phương án trả lời không được để trống.')
+          .max(300, 'Phương án trả lời tối đa 300 ký tự.')
+      )
+      .length(4, 'Mỗi câu hỏi phải có đúng 4 phương án A/B/C/D.'),
+    correctIndex: z.coerce.number().int().min(0).max(3),
+    explanation: z.string().trim().max(500).optional(),
+    skillTag: z.string().trim().max(40).optional(),
+    focusWord: z.string().trim().max(100).optional(),
+  })
+  .passthrough();
+
+export const classroomCreateSessionSchema = z
+  .object({
+    source: z
+      .enum([
+        'preset',
+        'custom_text',
+        'questions',
+        'shared_dungeon',
+        'captured_words',
+      ])
+      .optional(),
+    presetId: z
+      .enum(['cefr_a1_a2', 'cefr_a2_b1', 'cefr_b1_b2', 'it_english'])
+      .optional()
+      .default('cefr_a2_b1'),
+    title: z.string().trim().min(1).max(120).optional(),
+    bossName: z.string().trim().min(1).max(100).optional(),
+    bossArchetype: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .optional()
+      .default('obsidian_dragon'),
+    customText: z.string().trim().max(12_000).optional(),
+    questions: z.array(classroomQuestionSchema).min(1).max(50).optional(),
+    sharedDungeonCode: z.string().trim().max(16).optional(),
+    capturedSyncCode: z.string().trim().max(16).optional(),
+    expectedStudents: z.coerce.number().int().min(1).max(500).optional().default(20),
+    timeLimitSec: z.coerce.number().int().min(5).max(120).optional().default(20),
+    uiLanguage: uiLanguageSchema.optional().default('vi'),
+  })
+  .passthrough()
+  .superRefine((data, ctx) => {
+    if (data.source === 'custom_text' && !data.customText?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['customText'],
+        message: 'Vui lòng dán danh sách câu hỏi hoặc từ vựng (customText).',
+      });
+    }
+    if (
+      data.source === 'questions' &&
+      (!data.questions || data.questions.length === 0)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['questions'],
+        message: 'Danh sách câu hỏi (questions) phải có ít nhất 1 câu.',
+      });
+    }
+    if (data.source === 'shared_dungeon' && !data.sharedDungeonCode?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sharedDungeonCode'],
+        message: 'Vui lòng nhập mã Hầm Ngục Chia Sẻ 6 ký tự.',
+      });
+    }
+    if (data.source === 'captured_words' && !data.capturedSyncCode?.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['capturedSyncCode'],
+        message: 'Vui lòng nhập mã đồng bộ Từ Bắt Trên Web 6 ký tự.',
+      });
+    }
+  });
+
+export const classroomUpdateStateSchema = z
+  .object({
+    hostToken: z
+      .string()
+      .trim()
+      .min(1, 'Thiếu mã xác thực chủ phòng (hostToken).')
+      .max(128, 'Mã chủ phòng (hostToken) không hợp lệ.'),
+    action: z.enum(['start', 'reveal', 'next', 'finish']),
+  })
+  .passthrough();
+
+export const classroomSubmitAnswerSchema = z
+  .object({
+    studentId: z
+      .string()
+      .trim()
+      .min(2, 'Mã định danh học viên (studentId) phải có ít nhất 2 ký tự.')
+      .max(80, 'Mã định danh học viên (studentId) tối đa 80 ký tự.'),
+    studentName: z
+      .string()
+      .trim()
+      .min(1, 'Tên hiển thị học viên (studentName) không được để trống.')
+      .max(40, 'Tên hiển thị học viên (studentName) tối đa 40 ký tự.'),
+    knightClass: classroomKnightClassSchema.optional().default('duelist'),
+    questionIndex: z.coerce.number().int().min(0).max(99),
+    chosenIndex: z.coerce.number().int().min(0).max(3),
+    responseMs: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(300_000)
+      .optional()
+      .default(5000),
+  })
+  .passthrough();

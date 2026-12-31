@@ -220,6 +220,40 @@ CREATE TABLE IF NOT EXISTS public.captured_words (
 CREATE INDEX IF NOT EXISTS idx_captured_words_sync_status
   ON public.captured_words (sync_code, status, created_at DESC);
 
+-- 15. Bảng Phiên Đấu Trường Lớp Học & Bài Nộp Học Viên (Classroom Arena - Đợt 31)
+CREATE TABLE IF NOT EXISTS public.classroom_sessions (
+  room_code TEXT PRIMARY KEY,
+  host_token TEXT NOT NULL,
+  title TEXT NOT NULL,
+  boss_name TEXT NOT NULL,
+  boss_archetype TEXT NOT NULL,
+  boss_max_hp INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'lobby' CHECK (status IN ('lobby', 'active', 'finished')),
+  current_question_index INTEGER NOT NULL DEFAULT 0,
+  question_started_at TIMESTAMPTZ,
+  questions JSONB NOT NULL,
+  settings JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.classroom_submissions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_code TEXT NOT NULL REFERENCES public.classroom_sessions(room_code) ON DELETE CASCADE,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  knight_class TEXT NOT NULL DEFAULT 'duelist',
+  question_index INTEGER NOT NULL,
+  chosen_index INTEGER NOT NULL,
+  is_correct BOOLEAN NOT NULL,
+  damage_dealt INTEGER NOT NULL DEFAULT 0,
+  response_ms INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_classroom_submissions_room_student_question UNIQUE (room_code, student_id, question_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_classroom_submissions_room_question
+  ON public.classroom_submissions (room_code, question_index);
+
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================================================
@@ -233,6 +267,8 @@ ALTER TABLE public.pvp_ghosts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_dungeons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.global_raid_boss ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.captured_words ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.classroom_submissions ENABLE ROW LEVEL SECURITY;
 
 -- Policy cho phép đọc bảng xếp hạng công khai và cập nhật bản ghi hợp lệ
 CREATE POLICY "Public read leaderboard" ON public.hero_saves FOR SELECT USING (true);
@@ -249,6 +285,8 @@ DROP POLICY IF EXISTS "Insert valid captured words" ON public.captured_words;
 CREATE POLICY "Insert valid captured words" ON public.captured_words FOR INSERT WITH CHECK (char_length(sync_code) = 6 AND char_length(trim(word)) BETWEEN 1 AND 80);
 DROP POLICY IF EXISTS "Update own captured words" ON public.captured_words;
 CREATE POLICY "Update own captured words" ON public.captured_words FOR UPDATE USING (char_length(sync_code) = 6) WITH CHECK (status IN ('pending', 'mastered'));
+DROP POLICY IF EXISTS "Public read classroom submissions" ON public.classroom_submissions;
+CREATE POLICY "Public read classroom submissions" ON public.classroom_submissions FOR SELECT USING (true);
 
 -- ============================================================================
 -- STORED FUNCTION (RPC): Cộng điểm XP tuần cho Bang hội an toàn (Atomic Update)

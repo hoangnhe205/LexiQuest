@@ -69,6 +69,12 @@
 * **Nghe Rảnh Tay (*Audio Podcast Mode*):** Tự động đọc nối tiếp từ vựng → dừng nhẩm nghĩa → đọc câu ví dụ (tận dụng TTS LRU Cache + fallback `speechSynthesis` offline), hỗ trợ **Media Session API** trên màn hình khóa điện thoại và hẹn giờ tắt.
 * **Lộ Trình Mục Tiêu 30 Ngày, Phân Tích Học Tập & 25 Thành Tựu:** Chọn mục tiêu (*TOEIC 650+*, *IELTS 7.0*, *Phỏng vấn IT*), theo dõi biểu đồ nhiệt 12 tuần, Top 5 từ hay sai và mở khóa **25 Thành Tựu** (ghim tối đa 3 Huy Hiệu).
 
+### 🏫 6b. Đấu Trường Lớp Học (Classroom Arena)
+* **Kahoot phiên bản RPG thời gian thực:** Giáo viên tạo phòng mã **6 chữ số** (chọn bộ đề CEFR A1–B2 / IT English, dán nhanh `word | meaning` hoặc `question | A | B | C | D | correctIndex`, hoặc nạp từ mã Hầm Ngục Chia Sẻ / Từ Bắt Trên Web), chiếu lên màn hình; học viên vào bằng điện thoại (hoặc link `?classroom=123456`) và hợp sức hạ World Boss (HP tự cân bằng theo sĩ số).
+* **Đồng bộ lai:** Supabase Realtime (Presence + Broadcast) kèm fallback `BroadcastChannel` để test nhiều tab cục bộ.
+* **Báo cáo:** Top 3 MVP, tỷ lệ đúng cả lớp, Top 5 câu sai nhiều nhất và xuất CSV (UTF-8 BOM, chống CSV injection).
+* API: `POST /api/classroom/sessions`, `GET /api/classroom/sessions/:roomCode`, `POST /api/classroom/sessions/:roomCode/state` (cần `hostToken`), `POST /api/classroom/sessions/:roomCode/answer` (idempotent), `GET /api/classroom/sessions/:roomCode/report`. Migration: `supabase/migrations/20270101_classroom_sessions.sql`.
+
 ### 🔊 7. Âm Thanh 8-Bit Động, PWA & Cloud Save
 * **Nhạc Nền 8-Bit Động (*Dynamic Procedural BGM*) & SFX Chiptune:** Tổng hợp trực tiếp bằng Web Audio API với 5 bản phối riêng theo vùng đất/Boss, tự đẩy nhịp độ `1.18x` khi máu dưới 30% và tự giảm âm lượng (ducking) khi phát TTS/Voice Chant.
 * **Giao Diện TopBar Hover Menu & PWA:** Thanh điều hướng gọn gàng dạng Hover Dropdown 2 cột không thanh cuộn; đóng gói PWA (`vite-plugin-pwa` / Workbox) cài đặt toàn màn hình trên PC & điện thoại.

@@ -22,6 +22,7 @@ interface TitleScreenProps {
   onStartTutorial: () => void;
   onStartMap: () => void;
   onResetAndStart: () => void;
+  onOpenClassroom?: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -35,6 +36,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onStartTutorial,
   onStartMap,
   onResetAndStart,
+  onOpenClassroom,
 }) => {
   const { lang, setLang, t } = useI18n();
   const effectiveTotalStages = totalStages ?? ENCOUNTERS.length;
@@ -200,6 +202,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 </>
               )}
             </div>
+
+            {onOpenClassroom && (
+              <div>
+                <button
+                  type="button"
+                  data-testid="landing-open-classroom"
+                  onClick={onOpenClassroom}
+                  className="pixel-btn px-4 py-2.5 bg-[#1c2236] hover:bg-[#262e47] border-cyan-400/70 text-cyan-200 text-sm font-bold cursor-pointer"
+                >
+                  {t('landing.classroomBtn')}
+                </button>
+              </div>
+            )}
 
             {hasProgress && (
               <p className="text-xs text-slate-400 font-mono-num">

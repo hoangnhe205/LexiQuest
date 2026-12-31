@@ -249,7 +249,7 @@ function validateDungeonPayload(raw: unknown): DocDungeonResult | null {
   };
 }
 
-async function loadSharedDungeon(
+export async function loadSharedDungeon(
   code: string
 ): Promise<{ record: StoredSharedDungeon; storage: 'supabase' | 'memory' } | null> {
   const supabase = getServiceRoleSupabase();

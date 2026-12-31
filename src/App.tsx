@@ -63,6 +63,11 @@ const CapturedWordsModal = lazy(() =>
 const ClassSelectModal = lazy(() =>
   import('./components/ClassSelectModal').then((m) => ({ default: m.ClassSelectModal }))
 );
+const ClassroomArenaModal = lazy(() =>
+  import('./components/ClassroomArenaModal').then((m) => ({
+    default: m.ClassroomArenaModal,
+  }))
+);
 const CloudSaveModal = lazy(() =>
   import('./components/CloudSaveModal').then((m) => ({ default: m.CloudSaveModal }))
 );
@@ -967,6 +972,10 @@ export default function App() {
   const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
   const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
   const [realtimeRoomModalOpen, setRealtimeRoomModalOpen] = useState(false);
+  const [classroomModalOpen, setClassroomModalOpen] = useState(false);
+  const [incomingClassroomCode, setIncomingClassroomCode] = useState<
+    string | null
+  >(null);
   const [studyGuildModalOpen, setStudyGuildModalOpen] = useState(false);
   const [companionModalOpen, setCompanionModalOpen] = useState(false);
   const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
@@ -1113,13 +1122,27 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const chCode = params.get('challenge')?.trim().toUpperCase();
     const gCode = params.get('guild')?.trim().toUpperCase();
+    const classroomCode = params.get('classroom')?.replace(/[\s-]+/g, '');
     const dCode = params
       .get('dungeon')
       ?.trim()
       .replace(/[\s-]+/g, '')
       .toUpperCase();
 
-    if (dCode && /^[A-HJ-NP-Z2-9]{6}$/.test(dCode)) {
+    if (classroomCode && /^[1-9]\d{5}$/.test(classroomCode)) {
+      setIncomingClassroomCode(classroomCode);
+      setView((prev) => (prev === 'TITLE' ? 'TOWN' : prev));
+      setClassroomModalOpen(true);
+      params.delete('classroom');
+      const remainingCls = params.toString();
+      window.history.replaceState(
+        {},
+        '',
+        remainingCls
+          ? `${window.location.pathname}?${remainingCls}`
+          : window.location.pathname
+      );
+    } else if (dCode && /^[A-HJ-NP-Z2-9]{6}$/.test(dCode)) {
       setPendingSharedDungeonCode(dCode);
       setView((prev) => (prev === 'TITLE' ? 'MAP' : prev));
       setDocDungeonModalOpen(true);
@@ -1438,6 +1461,8 @@ export default function App() {
         setGhostArenaModalOpen(false);
       } else if (studyGuildModalOpen) {
         setStudyGuildModalOpen(false);
+      } else if (classroomModalOpen) {
+        setClassroomModalOpen(false);
       } else if (realtimeRoomModalOpen) {
         setRealtimeRoomModalOpen(false);
       } else if (pvpArenaModalOpen) {
@@ -1500,6 +1525,7 @@ export default function App() {
     ghostArenaModalOpen,
     studyGuildModalOpen,
     realtimeRoomModalOpen,
+    classroomModalOpen,
     pvpArenaModalOpen,
     globalRaidModalOpen,
     worldBossModalOpen,
@@ -2824,7 +2850,25 @@ export default function App() {
             triggerCutsceneOnce('opening');
           }}
           onResetAndStart={handleResetSave}
+          onOpenClassroom={() => {
+            playClick();
+            setClassroomModalOpen(true);
+          }}
         />
+        {classroomModalOpen && (
+          <Suspense fallback={<PixelModalLoader />}>
+            <ClassroomArenaModal
+              initialRoomCode={incomingClassroomCode}
+              defaultPlayerName={getSavedPlayerName() || ''}
+              defaultKnightClass={normalizeHeroClassId(hero.heroClass)}
+              defaultSyncCode={hero.cloudSyncCode ?? null}
+              onClose={() => {
+                setClassroomModalOpen(false);
+                setIncomingClassroomCode(null);
+              }}
+            />
+          </Suspense>
+        )}
         {activeCutsceneDef && (
           <CutsceneOverlay
             key={activeCutsceneDef.id}
@@ -3223,6 +3267,10 @@ export default function App() {
               onOpenRealtimeRoom={() => {
                 playClick();
                 setRealtimeRoomModalOpen(true);
+              }}
+              onOpenClassroom={() => {
+                playClick();
+                setClassroomModalOpen(true);
               }}
               onOpenDailyDungeon={() => {
                 sfx.click(hero.soundEnabled);
@@ -4122,6 +4170,19 @@ export default function App() {
               });
             }}
             onClose={() => setPvpArenaModalOpen(false)}
+          />
+        )}
+
+        {classroomModalOpen && (
+          <ClassroomArenaModal
+            initialRoomCode={incomingClassroomCode}
+            defaultPlayerName={getSavedPlayerName() || ''}
+            defaultKnightClass={normalizeHeroClassId(hero.heroClass)}
+            defaultSyncCode={hero.cloudSyncCode ?? null}
+            onClose={() => {
+              setClassroomModalOpen(false);
+              setIncomingClassroomCode(null);
+            }}
           />
         )}
 

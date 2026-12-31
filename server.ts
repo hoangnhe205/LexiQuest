@@ -36,6 +36,7 @@ import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStor
 import { registerDocDungeonAndCoachRoutes } from './src/server/docDungeonAndCoach';
 import { registerSharedDungeonRoutes } from './src/server/sharedDungeons';
 import { registerCapturedWordsRoutes } from './src/server/capturedWords';
+import { registerClassroomArenaRoutes } from './src/server/classroomArena';
 import {
   createCorsMiddleware,
   isAllowedCorsOrigin,
@@ -1527,6 +1528,9 @@ registerSharedDungeonRoutes(app);
 
 // 19. Web Captured Words API cho Chrome Extension Manifest V3 (Đợt 30, hỗ trợ CORS chrome-extension://*)
 registerCapturedWordsRoutes(app);
+
+// 20. Classroom Arena API (Đợt 31: Đấu Trường Lớp Học Thời Gian Thực, đặt phía trên SPA fallback)
+registerClassroomArenaRoutes(app);
 
 // Chuẩn hóa lỗi JSON sai cú pháp / payload quá lớn cho toàn bộ API
 app.use(apiJsonErrorHandler);

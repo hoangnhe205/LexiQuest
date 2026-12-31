@@ -142,6 +142,7 @@ interface TownHubViewProps {
   onOpenMasteryConstellation?: () => void;
   onOpenGuild: () => void;
   onOpenRealtimeRoom?: () => void;
+  onOpenClassroom?: () => void;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
   onOpenCommunityStories?: () => void;
@@ -202,6 +203,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenMasteryConstellation,
   onOpenGuild,
   onOpenRealtimeRoom,
+  onOpenClassroom,
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
   onOpenCommunityStories,
@@ -1758,6 +1760,38 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             {realtimeLocked
               ? `🔒 ${realtimeLocked.shortConditionVi}`
               : 'Mở Phòng Đấu Realtime →'}
+          </span>
+        </button>
+      )}
+
+      {/* Đợt 31: Đấu Trường Lớp Học (Classroom Arena) */}
+      {onOpenClassroom && (
+        <button
+          type="button"
+          data-testid="town-open-classroom"
+          onClick={onOpenClassroom}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-cyan-400/85 bg-gradient-to-r from-[#111b2e] via-[#17243d] to-[#12192c] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
+              <GraduationCap className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-cyan-300">
+                  {t('town.classroomTitle')}
+                </h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-cyan-400/60 text-cyan-200">
+                  {t('town.classroomBadge')}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {t('town.classroomDesc')}
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-cyan-500 group-hover:bg-cyan-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {t('town.classroomCta')}
           </span>
         </button>
       )}

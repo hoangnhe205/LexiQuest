@@ -428,6 +428,7 @@ describe('buildOpenApiSpec OpenAPI 3.0.3 contract', () => {
       'Cloud Save',
       'Endgame & Leaderboard',
       'Community & Multiplayer',
+      'Classroom Arena',
     ]);
   });
 
