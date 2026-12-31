@@ -215,7 +215,25 @@ npm run screenshots:capture
 
 # Đóng gói bản HTML5 cho itch.io
 npm run build:itch
+
+# Build frontend tương đối (./) cho Desktop Tauri v2
+npm run build:desktop
+
+# Chạy / build ứng dụng Desktop Windows (Tauri v2, yêu cầu Rust cục bộ)
+npm run desktop:dev
+npm run desktop:build
 ```
+
+---
+
+## 🖥️ Desktop App (Tauri v2 — Windows `.exe` / `.msi`)
+
+LexiQuest hỗ trợ đóng gói thành ứng dụng **Desktop Windows** siêu nhẹ bằng **Tauri v2** (WebView2, tối ưu `lto = true`, `opt-level = "s"`, `strip = true`) với:
+
+* **Tự động điều hướng API & CORS:** Lớp `src/utils/desktopRuntime.ts` (thuần TypeScript, không làm nặng bundle web) tự nhận diện môi trường Tauri (`__TAURI_INTERNALS__` / `__TAURI__`) để gọi thẳng backend Render (`https://lexiquest-1.onrender.com`). Backend `server.ts` cho phép đầy đủ origin Tauri v2 (`http://tauri.localhost`, `https://tauri.localhost`, `tauri://localhost`).
+* **Toàn màn hình (`F11`) & Sao lưu Save `.json`:** Phím tắt `F11` / nút **Toàn MH** trên TopBar và mục **Sao Lưu & Khôi Phục Save Cục Bộ** (xuất/nhập `lexiquest-save-YYYYMMDD.json` có kiểm duyệt an toàn) trong bảng **Âm Thanh & Điều Khiển**.
+* **Pipeline GitHub Actions tự động:** Workflow `.github/workflows/release-desktop.yml` build cả bộ cài NSIS (`.exe`) và WiX (`.msi`) trên `windows-latest` khi đẩy tag `v*` hoặc chạy thủ công `workflow_dispatch`.
+* Xem hướng dẫn chi tiết, cách đẩy lên itch.io (`:win`) và checklist **Steam Free Demo** tại [`docs/DESKTOP_RELEASE.md`](docs/DESKTOP_RELEASE.md).
 
 ---
 

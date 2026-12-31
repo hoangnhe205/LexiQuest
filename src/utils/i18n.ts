@@ -703,6 +703,23 @@ export const TRANSLATIONS: Record<UiLanguage, Record<string, string>> = {
     'offline.badge': 'Offline',
     'offline.requiresInternetShort': 'Cần kết nối Internet để mở tính năng này',
     'offline.requiresInternetNotice': 'Bạn đang ở chế độ Offline. Hãy kết nối Internet để dùng PvP Online, Đấu Trường Lớp Học, Hầm Ngục Chia Sẻ hoặc Đồng Bộ Đám Mây.',
+
+    // Đợt 34: Desktop (Tauri v2), Toàn màn hình F11 & Sao lưu/Khôi phục Save cục bộ
+    'topbar.fullscreen': 'Toàn MH',
+    'topbar.exitFullscreen': 'Thu nhỏ',
+    'topbar.fullscreenTitle': 'Bật chế độ toàn màn hình (F11)',
+    'topbar.exitFullscreenTitle': 'Thoát chế độ toàn màn hình (F11)',
+    'controls.actionFullscreen': 'Bật / tắt toàn màn hình',
+    'desktop.fullscreenBtn': 'Toàn màn hình (F11)',
+    'desktop.exitFullscreenBtn': 'Thoát toàn màn hình (F11)',
+    'desktop.saveBackupTitle': 'Sao Lưu & Khôi Phục Save Cục Bộ',
+    'desktop.saveBackupDesc': 'Xuất toàn bộ tiến độ chiến dịch, gói ngôn ngữ tùy chỉnh và cấu hình âm thanh ra tệp JSON để mang sang bản Desktop hoặc sao lưu an toàn.',
+    'desktop.exportSaveBtn': 'Xuất file Save (.json)',
+    'desktop.importSaveBtn': 'Nhập file Save (.json)',
+    'desktop.saveExportSuccess': 'Đã xuất thành công {filename} ({count} mục dữ liệu).',
+    'desktop.saveImportSuccess': 'Đã khôi phục thành công {count} mục dữ liệu! Trạng thái game đã được nạp lại.',
+    'desktop.saveImportError': 'Không thể nhập file Save: {reason}',
+    'desktop.saveReadError': 'Không thể đọc nội dung tệp đã chọn.',
   },
   en: {
     // Views
@@ -1381,6 +1398,23 @@ export const TRANSLATIONS: Record<UiLanguage, Record<string, string>> = {
     'offline.badge': 'Offline',
     'offline.requiresInternetShort': 'Requires Internet connection',
     'offline.requiresInternetNotice': 'You are offline. Reconnect to the Internet to use Online PvP, Classroom Arena, Shared Dungeons, or Cloud Sync.',
+
+    // Batch 34: Desktop (Tauri v2), F11 Fullscreen & Local Save Backup/Restore
+    'topbar.fullscreen': 'Full',
+    'topbar.exitFullscreen': 'Exit',
+    'topbar.fullscreenTitle': 'Enter fullscreen mode (F11)',
+    'topbar.exitFullscreenTitle': 'Exit fullscreen mode (F11)',
+    'controls.actionFullscreen': 'Toggle fullscreen mode',
+    'desktop.fullscreenBtn': 'Fullscreen (F11)',
+    'desktop.exitFullscreenBtn': 'Exit Fullscreen (F11)',
+    'desktop.saveBackupTitle': 'Local Save Backup & Restore',
+    'desktop.saveBackupDesc': 'Export campaign progress, custom language packs, and audio mixer settings to a portable JSON file for Desktop or safe backups.',
+    'desktop.exportSaveBtn': 'Export Save (.json)',
+    'desktop.importSaveBtn': 'Import Save (.json)',
+    'desktop.saveExportSuccess': 'Exported {filename} ({count} entries).',
+    'desktop.saveImportSuccess': 'Restored {count} entries successfully! Game state has been reloaded.',
+    'desktop.saveImportError': 'Could not import save file: {reason}',
+    'desktop.saveReadError': 'Could not read the selected file.',
   },
 };
 

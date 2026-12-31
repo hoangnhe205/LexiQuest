@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Download,
   Gamepad2,
   Headphones,
   Keyboard,
+  Maximize2,
+  Minimize2,
   Music,
   RotateCcw,
+  Save,
+  Upload,
   Volume2,
   VolumeX,
   X,
@@ -20,6 +25,13 @@ import {
   type AudioMixerSettings,
 } from '../utils/audioMixer';
 import { bgm8bit } from '../utils/bgm8bit';
+import {
+  applyHeroSaveBundle,
+  buildDesktopSaveFilename,
+  exportHeroSaveBundle,
+  parseAndValidateHeroSaveBundle,
+} from '../utils/desktopRuntime';
+import { triggerJsonDownload } from '../utils/saveRescue';
 import { playClick, playForgeSuccess } from '../utils/sfx8bit';
 import { speakWithBrowserTts } from '../utils/speechTts';
 
@@ -27,17 +39,28 @@ export interface AudioControlsModalProps {
   onClose: () => void;
   isGamepadConnected?: boolean;
   gamepadName?: string | null;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
+  onSaveRestored?: (restoredCount: number) => void;
 }
 
 export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
   onClose,
   isGamepadConnected = false,
   gamepadName = null,
+  isFullscreen = false,
+  onToggleFullscreen,
+  onSaveRestored,
 }) => {
   const { t } = useI18n();
   const [settings, setSettings] = useState<AudioMixerSettings>(() =>
     loadAudioMixerSettings()
   );
+  const [saveNotice, setSaveNotice] = useState<{
+    kind: 'success' | 'error';
+    message: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     return subscribeAudioMixer((next) => setSettings(next));
@@ -87,6 +110,53 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
     });
   };
 
+  const handleExportSave = () => {
+    const bundle = exportHeroSaveBundle();
+    const filename = buildDesktopSaveFilename();
+    const count = Object.keys(bundle.payload).length;
+    const jsonContent = JSON.stringify(bundle, null, 2);
+    triggerJsonDownload(filename, jsonContent);
+    playForgeSuccess();
+    setSaveNotice({
+      kind: 'success',
+      message: t('desktop.saveExportSuccess', { filename, count }),
+    });
+  };
+
+  const handleImportFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      const rawText = await file.text();
+      const parsed = parseAndValidateHeroSaveBundle(rawText);
+      if (!parsed.ok) {
+        setSaveNotice({
+          kind: 'error',
+          message: t('desktop.saveImportError', { reason: parsed.error }),
+        });
+        return;
+      }
+
+      const appliedCount = applyHeroSaveBundle(parsed.bundle);
+      setSettings(loadAudioMixerSettings());
+      playForgeSuccess();
+      onSaveRestored?.(appliedCount);
+      setSaveNotice({
+        kind: 'success',
+        message: t('desktop.saveImportSuccess', { count: appliedCount }),
+      });
+    } catch {
+      setSaveNotice({
+        kind: 'error',
+        message: t('desktop.saveReadError'),
+      });
+    }
+  };
+
   const bgmPct = Math.round(getEffectiveChannelVolume(settings, 'bgm') * 100);
   const sfxPct = Math.round(getEffectiveChannelVolume(settings, 'sfx') * 100);
   const voicePct = Math.round(getEffectiveChannelVolume(settings, 'voice') * 100);
@@ -131,6 +201,11 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
       gamepad: 'Start / Options',
       keyboard: 'Esc / H',
       action: t('controls.actionCancelHint'),
+    },
+    {
+      gamepad: '—',
+      keyboard: 'F11',
+      action: t('controls.actionFullscreen'),
     },
   ];
 
@@ -196,6 +271,31 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
               <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>{t('audio.resetBtn')}</span>
             </button>
+
+            {onToggleFullscreen && (
+              <button
+                type="button"
+                data-testid="audio-modal-fullscreen-btn"
+                onClick={onToggleFullscreen}
+                aria-pressed={isFullscreen}
+                className={`pixel-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                  isFullscreen
+                    ? 'bg-cyan-950/70 border-cyan-400/75 text-cyan-200'
+                    : 'bg-[#1c2236] hover:bg-[#262e47] border-[#43507a] text-slate-200'
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isFullscreen
+                    ? t('desktop.exitFullscreenBtn')
+                    : t('desktop.fullscreenBtn')}
+                </span>
+              </button>
+            )}
           </div>
 
           <div
@@ -340,6 +440,67 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
             />
           </div>
         </div>
+
+        {/* Local Save Backup & Restore */}
+        <section
+          data-testid="local-save-backup-section"
+          className="bg-[#181e30] border border-[#343e5c] p-3.5 space-y-2.5"
+        >
+          <div className="space-y-1">
+            <h3 className="font-pixel text-xs text-amber-300 flex items-center gap-2">
+              <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('desktop.saveBackupTitle')}</span>
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              {t('desktop.saveBackupDesc')}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="save-export-btn"
+              onClick={handleExportSave}
+              className="pixel-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 border-amber-400/75 text-amber-200 text-xs font-bold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('desktop.exportSaveBtn')}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="save-import-btn"
+              onClick={() => fileInputRef.current?.click()}
+              className="pixel-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-500/20 hover:bg-sky-500/30 border-sky-400/75 text-sky-200 text-xs font-bold cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('desktop.importSaveBtn')}</span>
+            </button>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".json,application/json"
+              data-testid="save-import-input"
+              onChange={(e) => void handleImportFileChange(e)}
+              className="hidden"
+            />
+          </div>
+
+          {saveNotice && (
+            <div
+              role={saveNotice.kind === 'error' ? 'alert' : 'status'}
+              data-testid="save-backup-notice"
+              className={`px-3 py-2 text-xs border ${
+                saveNotice.kind === 'success'
+                  ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200'
+                  : 'bg-rose-950/70 border-rose-400/70 text-rose-200'
+              }`}
+            >
+              {saveNotice.message}
+            </div>
+          )}
+        </section>
 
         {/* Keyboard & Gamepad Quick Reference */}
         <section className="space-y-2.5 pt-1 border-t border-[#343e5c]">

@@ -85,6 +85,15 @@ export function isAllowedCorsOrigin(
   if (protocolLower === 'ionic:' && hostnameLower === 'localhost') {
     return true;
   }
+  if (protocolLower === 'tauri:' && hostnameLower === 'localhost') {
+    return true;
+  }
+  if (
+    (protocolLower === 'http:' || protocolLower === 'https:') &&
+    hostnameLower === 'tauri.localhost'
+  ) {
+    return true;
+  }
   if (
     (protocolLower === 'http:' || protocolLower === 'https:') &&
     (hostnameLower === 'localhost' || hostnameLower === '127.0.0.1')

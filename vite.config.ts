@@ -7,7 +7,11 @@ import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
   const buildTarget = (process.env.BUILD_TARGET || 'web').toLowerCase();
-  const isPackagedTarget = buildTarget === 'itch';
+  const hasRelativeBaseFlag = process.argv.some(
+    (arg) => arg === '--base=./' || arg === '--base=.'
+  );
+  const isPackagedTarget =
+    buildTarget === 'itch' || buildTarget === 'desktop' || hasRelativeBaseFlag;
 
   return {
     base: isPackagedTarget ? './' : '/',

@@ -22,8 +22,10 @@ import {
   Headphones,
   LineChart,
   Lock,
+  Maximize2,
   MessageSquare,
   Mic,
+  Minimize2,
   Music,
   Palette,
   Skull,
@@ -110,6 +112,8 @@ interface TopBarProps {
   isGamepadConnected?: boolean;
   gamepadName?: string | null;
   audioMuted?: boolean;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   featureUnlocks?: FeatureUnlockMap;
@@ -248,6 +252,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   isGamepadConnected = false,
   gamepadName = null,
   audioMuted = false,
+  isFullscreen = false,
+  onToggleFullscreen,
   canInstallPwa = false,
   onInstallPwa,
   featureUnlocks,
@@ -1289,6 +1295,39 @@ export const TopBar: React.FC<TopBarProps> = ({
               <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden xl:inline font-pixel text-[10px]">
                 {t('topbar.audioControls')}
+              </span>
+            </button>
+          )}
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              data-testid="topbar-fullscreen-btn"
+              onClick={onToggleFullscreen}
+              aria-pressed={isFullscreen}
+              title={
+                isFullscreen
+                  ? t('topbar.exitFullscreenTitle')
+                  : t('topbar.fullscreenTitle')
+              }
+              aria-label={
+                isFullscreen
+                  ? t('topbar.exitFullscreenTitle')
+                  : t('topbar.fullscreenTitle')
+              }
+              className={`pixel-btn hidden sm:inline-flex items-center justify-center gap-1 px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                isFullscreen
+                  ? 'bg-[#262e47] hover:bg-[#313b5a] border-cyan-400/75 text-cyan-200'
+                  : 'bg-[#1c2236] hover:bg-[#27304d] border-[#43507a] text-slate-200'
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              )}
+              <span className="hidden xl:inline font-pixel text-[10px]">
+                {isFullscreen ? t('topbar.exitFullscreen') : t('topbar.fullscreen')}
               </span>
             </button>
           )}

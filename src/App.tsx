@@ -2,7 +2,7 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Gamepad2, Lock, Sparkles, WifiOff, X } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
@@ -353,6 +353,12 @@ import { normalizeStoryProgress } from './utils/storyEngine';
 import { normalizeAuraPreference } from './utils/visualAura';
 import { useI18n } from './contexts/I18nContext';
 import { apiUrl } from './utils/apiConfig';
+import {
+  isFullscreenActive,
+  resolveApiUrl,
+  toggleFullscreen,
+} from './utils/desktopRuntime';
+import { LANG_STORAGE_KEY } from './utils/i18n';
 import { mergeGuestAndCloudHero } from './utils/guestSync';
 import { sfx } from './utils/sound';
 import { calculateNextSrs, type SrsRating } from './utils/srs';
@@ -892,6 +898,9 @@ export default function App() {
   const isOnline = useOnlineStatus();
   const [offlineBannerDismissed, setOfflineBannerDismissed] = useState(false);
   const [audioControlsOpen, setAudioControlsOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
+    isFullscreenActive()
+  );
   const [audioMuted, setAudioMuted] = useState<boolean>(
     () => loadAudioMixerSettings().muted
   );
@@ -1091,7 +1100,7 @@ export default function App() {
   // Tự động đọc link chia sẻ ?challenge=XXXXXX hoặc ?guild=XXXXXX
   useEffect(() => {
     const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
-    fetch(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`)
+    fetch(resolveApiUrl(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`))
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data || data.supabaseConfigured === false) return;
@@ -1440,6 +1449,66 @@ export default function App() {
       setAudioMuted(next.muted);
     });
   }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    void toggleFullscreen().then((next) => {
+      setIsFullscreen(next);
+    });
+  }, []);
+
+  const handleSaveRestored = useCallback(() => {
+    const reloaded = loadHeroState();
+    setHero(reloaded.hero);
+    setHasSavedProgress(
+      reloaded.hasSaved &&
+        (reloaded.hero.clearedNodeIds.length > 0 ||
+          reloaded.hero.xp > 0 ||
+          reloaded.hero.tutorialCompleted)
+    );
+    setCustomClearedIds(loadCustomCleared());
+    setActiveLanguagePackId(getActiveLanguagePackId());
+
+    const mixer = loadAudioMixerSettings();
+    setAudioMuted(mixer.muted);
+    setSfxMutedState(isSfxMuted());
+    setBgmEnabledState(bgm8bit.isEnabled());
+    setBgmVolumeState(bgm8bit.getVolume());
+
+    try {
+      const savedLang = localStorage.getItem(LANG_STORAGE_KEY);
+      if (savedLang === 'vi' || savedLang === 'en') {
+        setLang(savedLang);
+      }
+    } catch {
+      // Ignore storage access issues cleanly
+    }
+  }, [setLang]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined' || typeof window === 'undefined') {
+      return;
+    }
+    const handleFullscreenChange = () => {
+      setIsFullscreen(isFullscreenActive());
+    };
+    const handleGlobalKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'F11') {
+        event.preventDefault();
+        handleToggleFullscreen();
+      }
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      document.removeEventListener(
+        'webkitfullscreenchange',
+        handleFullscreenChange
+      );
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, [handleToggleFullscreen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -3242,6 +3311,8 @@ export default function App() {
         isGamepadConnected={gamepadConnected}
         gamepadName={gamepadName}
         audioMuted={audioMuted}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={handleToggleFullscreen}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();
@@ -4680,6 +4751,9 @@ export default function App() {
           <AudioControlsModal
             isGamepadConnected={gamepadConnected}
             gamepadName={gamepadName}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
+            onSaveRestored={handleSaveRestored}
             onClose={() => setAudioControlsOpen(false)}
           />
         )}

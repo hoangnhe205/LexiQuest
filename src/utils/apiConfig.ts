@@ -1,3 +1,5 @@
+import { resolveApiUrl } from './desktopRuntime';
+
 const DEFAULT_API_BASE_URL = '';
 
 /**
@@ -19,18 +21,9 @@ export function getApiBaseUrl(overrideBase?: string): string {
 }
 
 /**
- * Ghép `getApiBaseUrl()` với `path` để hỗ trợ cả Render (same-origin),
- * Android Capacitor và HTML5 itch.io (cross-origin).
+ * Ghép base URL với `path` để hỗ trợ cả Render (same-origin),
+ * Android Capacitor, HTML5 itch.io và Desktop Tauri v2 (cross-origin).
  */
 export function apiUrl(path: string, overrideBase?: string): string {
-  const trimmedPath = String(path || '').trim();
-  if (/^https?:\/\//i.test(trimmedPath)) {
-    return trimmedPath;
-  }
-
-  const normalizedPath = trimmedPath.startsWith('/')
-    ? trimmedPath
-    : `/${trimmedPath}`;
-  const base = getApiBaseUrl(overrideBase);
-  return base ? `${base}${normalizedPath}` : normalizedPath;
+  return resolveApiUrl(path, overrideBase);
 }

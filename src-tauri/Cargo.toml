@@ -1,0 +1,25 @@
+[package]
+name = "lexiquest"
+version = "3.0.0"
+description = "LexiQuest — Language Learning Pixel RPG (Desktop Edition)"
+authors = ["Nguyen Viet Hoang <hoangnhe205@users.noreply.github.com>"]
+edition = "2021"
+
+[lib]
+name = "lexiquest_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+panic = "abort"
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
