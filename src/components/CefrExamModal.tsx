@@ -40,6 +40,7 @@ import {
 } from '../utils/cefrExam';
 import { renderCefrCertificateDataUrl } from '../utils/certificateCanvas';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import { getSavedPlayerName, savePlayerName } from '../utils/community';
 import { getEquippedTitle } from '../utils/companionsAndAchievements';
 import { playClick, playLevelUp, playVictory } from '../utils/sfx8bit';
@@ -241,10 +242,18 @@ export const CefrExamModal: React.FC<CefrExamModalProps> = ({
         return;
       }
       try {
+        const voiceVolume = getEffectiveVoiceVolume();
+        if (voiceVolume <= 0) {
+          setTtsLoading(false);
+          setTtsPlaying(false);
+          bgm.duck(false);
+          return;
+        }
         window.speechSynthesis.cancel();
         const utt = new SpeechSynthesisUtterance(text);
         utt.lang = 'en-US';
         utt.rate = 0.96;
+        utt.volume = voiceVolume;
         utt.onstart = () => {
           setTtsLoading(false);
           setTtsPlaying(true);
@@ -282,8 +291,16 @@ export const CefrExamModal: React.FC<CefrExamModalProps> = ({
         playBrowserFallback();
         return;
       }
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setTtsLoading(false);
+        setTtsPlaying(false);
+        bgm.duck(false);
+        return;
+      }
       const mime = typeof data.mimeType === 'string' ? data.mimeType : 'audio/wav';
       const audio = new Audio(`data:${mime};base64,${data.audioBase64}`);
+      audio.volume = voiceVolume;
       audioRef.current = audio;
       audio.onplay = () => {
         setTtsLoading(false);

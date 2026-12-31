@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import {
   buildPodcastPlaylist,
   isFallbackPlaylist,
@@ -267,10 +268,16 @@ export const AudioPodcastModal: React.FC<AudioPodcastModalProps> = ({
           return;
         }
         try {
+          const voiceVolume = getEffectiveVoiceVolume();
+          if (voiceVolume <= 0) {
+            resolve(runTokenRef.current === token);
+            return;
+          }
           window.speechSynthesis.cancel();
           const utterance = new SpeechSynthesisUtterance(text);
           utterance.lang = 'en-US';
           utterance.rate = playbackRateRef.current;
+          utterance.volume = voiceVolume;
 
           let settled = false;
           const finish = () => {
@@ -355,8 +362,14 @@ export const AudioPodcastModal: React.FC<AudioPodcastModalProps> = ({
               resolve(false);
               return;
             }
+            const voiceVolume = getEffectiveVoiceVolume();
+            if (voiceVolume <= 0) {
+              resolve(runTokenRef.current === token);
+              return;
+            }
             const audio = new Audio(`data:audio/wav;base64,${base64}`);
             audio.playbackRate = playbackRateRef.current;
+            audio.volume = voiceVolume;
             activeAudioRef.current = audio;
 
             let settled = false;

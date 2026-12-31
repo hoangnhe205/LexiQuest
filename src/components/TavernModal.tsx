@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 
 interface TavernModalProps {
   hero: HeroSaveState;
@@ -118,10 +119,13 @@ export const TavernModal: React.FC<TavernModalProps> = ({
 
   const speakNpcText = (text: string) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const voiceVolume = getEffectiveVoiceVolume();
+    if (voiceVolume <= 0) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-US';
     u.rate = 0.96;
+    u.volume = voiceVolume;
     window.speechSynthesis.speak(u);
   };
 

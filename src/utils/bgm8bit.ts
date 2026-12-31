@@ -1,5 +1,11 @@
 // Dynamic 8-bit Chiptune Web Audio API BGM Synthesizer for LexiQuest RPG
 // Zero external audio assets — pure square, triangle & pulse oscillators with GainNode ducking.
+import {
+  DEFAULT_AUDIO_MIXER_SETTINGS,
+  getEffectiveChannelVolume,
+  loadAudioMixerSettings,
+  subscribeAudioMixer,
+} from './audioMixer';
 
 export type Bgm8BitTheme = 'town' | 'meadow' | 'clockwork' | 'citadel' | 'boss';
 
@@ -313,10 +319,18 @@ export function createBgmEngine(): Bgm8BitEngine {
     return Math.max(60, Math.round((60000 / bpm) / 2));
   };
 
+  const getMixerBgmScale = (): number => {
+    const effective = getEffectiveChannelVolume(loadAudioMixerSettings(), 'bgm');
+    return effective / DEFAULT_AUDIO_MIXER_SETTINGS.bgmVolume;
+  };
+
   const computeMasterGainValue = (): number => {
-    if (!enabled || !wantPlaying || volume <= 0.005) return 0.0001;
+    const mixerScale = getMixerBgmScale();
+    if (!enabled || !wantPlaying || volume <= 0.005 || mixerScale <= 0.005) {
+      return 0.0001;
+    }
     // Giữ mức âm lượng êm tai (~0.24 ở volume 1.0) để không bao giờ át SFX & TTS
-    const baseGain = volume * 0.24;
+    const baseGain = volume * 0.24 * mixerScale;
     return Math.max(0.0001, ducked ? baseGain * BGM_DUCK_GAIN_FACTOR : baseGain);
   };
 
@@ -408,14 +422,14 @@ export function createBgmEngine(): Bgm8BitEngine {
 
   const restartSequencer = () => {
     clearTimer();
-    if (!enabled || !wantPlaying || volume <= 0.005) return;
+    if (!enabled || !wantPlaying || volume <= 0.005 || getMixerBgmScale() <= 0.005) return;
     if (typeof setInterval !== 'function') return;
 
     const stepMs = getStepDurationMs();
     const stepSec = stepMs / 1000;
 
     timerId = setInterval(() => {
-      if (!enabled || !wantPlaying || volume <= 0.005) return;
+      if (!enabled || !wantPlaying || volume <= 0.005 || getMixerBgmScale() <= 0.005) return;
       if (!audioCtx || audioCtx.state !== 'running') return;
 
       const cfg = BGM_THEMES[currentTheme] ?? BGM_THEMES.town;
@@ -664,6 +678,18 @@ export function createBgmEngine(): Bgm8BitEngine {
       listeners.delete(listener);
     };
   };
+
+  subscribeAudioMixer(() => {
+    const mixerScale = getMixerBgmScale();
+    if (mixerScale <= 0.005) {
+      clearTimer();
+    } else if (enabled && wantPlaying && volume > 0.005 && timerId === null) {
+      ensureAudioContext();
+      restartSequencer();
+    }
+    syncMasterGain();
+    notify();
+  });
 
   return {
     playTheme,

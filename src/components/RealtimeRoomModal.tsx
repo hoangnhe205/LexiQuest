@@ -61,6 +61,7 @@ import {
   playHit,
   playLevelUp,
 } from '../utils/sfx8bit';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import { MonsterSprite } from './PixelSprites';
 
 export interface RealtimeMatchRewardPayload {
@@ -125,10 +126,13 @@ function createLocalTabPlayerId(): string {
 function speakListeningPrompt(text: string): void {
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const voiceVolume = getEffectiveVoiceVolume();
+    if (voiceVolume <= 0) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'en-US';
     utter.rate = 0.95;
+    utter.volume = voiceVolume;
     window.speechSynthesis.speak(utter);
   } catch {
     // ignore speech synthesis error

@@ -32,6 +32,7 @@ import {
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import type { HeroSaveState } from '../types/game';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import {
   playClick,
   playDefeat,
@@ -192,10 +193,17 @@ export const RoleplayTavernModal: React.FC<RoleplayTavernModalProps> = ({
         bgm.duck(false);
         return;
       }
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setPlayingMessageId(null);
+        bgm.duck(false);
+        return;
+      }
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = 'en-US';
       utterance.rate = 0.95;
+      utterance.volume = voiceVolume;
       const voices = window.speechSynthesis.getVoices();
       const enVoice =
         voices.find((v) => v.lang.startsWith('en-US')) ??
@@ -234,7 +242,14 @@ export const RoleplayTavernModal: React.FC<RoleplayTavernModalProps> = ({
         roleplayTtsCache.set(cacheKey, base64);
       }
 
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setPlayingMessageId(null);
+        bgm.duck(false);
+        return;
+      }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
+      audio.volume = voiceVolume;
       audioRef.current = audio;
       audio.onplay = () => {
         setPlayingMessageId(msgId);

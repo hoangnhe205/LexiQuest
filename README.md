@@ -81,8 +81,10 @@
 * **TTS & AI Giải Thích đa ngôn ngữ:** Hỗ trợ `lang: 'en-US' | 'ja-JP' | 'zh-CN'` ở `/api/audio/tts` + trình duyệt fallback khớp giọng bản xứ; `targetLanguage: 'en' | 'ja' | 'zh'` ở `/api/battle/explain-mistake` tách khóa LRU Cache và giải thích đúng sắc thái trợ từ/Kanji (JA) hoặc Hán tự/Pinyin (ZH).
 * **Đấu Trường Lớp Học đa ngôn ngữ:** Bổ sung 2 preset sẵn dùng `ja-jlpt` và `zh-hsk` ngay trong `ClassroomHostView`.
 
-### 🔊 7. Âm Thanh 8-Bit Động, PWA & Cloud Save
-* **Nhạc Nền 8-Bit Động (*Dynamic Procedural BGM*) & SFX Chiptune:** Tổng hợp trực tiếp bằng Web Audio API với 5 bản phối riêng theo vùng đất/Boss, tự đẩy nhịp độ `1.18x` khi máu dưới 30% và tự giảm âm lượng (ducking) khi phát TTS/Voice Chant.
+### 🔊 7. Âm Thanh 8-Bit Động, Tay Cầm, Offline Mode, PWA & Cloud Save
+* **Nhạc Nền 8-Bit Động (*Dynamic Procedural BGM*) & Bộ Trộn 3 Kênh Âm Thanh (BGM / SFX / Voice):** Tổng hợp trực tiếp bằng Web Audio API với 5 bản phối riêng theo vùng đất/Boss, tự đẩy nhịp độ `1.18x` khi máu dưới 30% và tự giảm âm lượng (ducking) khi phát TTS/Voice Chant. Bảng **Âm Thanh & Điều Khiển** cho phép chỉnh độc lập 3 kênh **BGM / SFX / Voice** (lưu `lexiquest_audio_mixer_v1`), tắt tiếng tổng và nghe thử nhanh.
+* **Hỗ Trợ Tay Cầm (*Gamepad API* — Xbox / PlayStation):** Hỗ trợ chuẩn Standard Gamepad (`A/✕, B/○, X/□, Y/△` chọn đáp án/chiêu, `LB/L1` phát lại giọng đọc, `RB/R1` bật/tắt phiên âm Furigana/Pinyin, `D-Pad / Left Stick` điều hướng có lọc deadzone `0.45`, `Start` quay lại). Chỉ chạy vòng lặp `requestAnimationFrame` khi thực sự có tay cầm kết nối (`0%` CPU khi chơi bằng chuột/phím) và chỉ hiển thị huy hiệu `[A] [B] [X] [Y]` lúc cắm tay cầm.
+* **Chế Độ Offline Thông Minh & Chống Pause Supabase Free:** Tự phát hiện trạng thái mạng qua `useOnlineStatus` để hiển thị banner **Offline Mode** có thể đóng và khóa mềm các mục cần Internet (`PvP Online`, `Đấu Trường Lớp Học`, `Hầm Ngục Chia Sẻ`, `Cloud Save`) trong khi Chiến dịch 108 ải, Gói ngôn ngữ và Lưu cục bộ vẫn chạy mượt. Backend hỗ trợ `GET /health?db=1` & `GET /api/health/keepalive` (cooldown 10 phút) kết hợp workflow `.github/workflows/supabase-keepalive.yml` (cron 3 ngày/lần lúc `06:00 UTC`) giữ Supabase Free không pause.
 * **Giao Diện TopBar Hover Menu & PWA:** Thanh điều hướng gọn gàng dạng Hover Dropdown 2 cột không thanh cuộn; đóng gói PWA (`vite-plugin-pwa` / Workbox) cài đặt toàn màn hình trên PC & điện thoại.
 * **Cloud Save Đa Thiết Bị:** Đồng bộ trọn bộ tiến trình giữa các thiết bị qua Supabase bằng **Mã Đồng Bộ 6 ký tự**.
 

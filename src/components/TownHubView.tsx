@@ -34,6 +34,7 @@ import {
   Trophy,
   Users,
   Wifi,
+  WifiOff,
   X,
 } from 'lucide-react';
 import type {
@@ -161,6 +162,7 @@ interface TownHubViewProps {
   onReplayUnlockCeremony?: (milestoneId: UnlockMilestoneId) => void;
   onContinueCampaign?: () => void;
   onHuntShadowMimic?: () => void;
+  isOnline?: boolean;
 }
 
 function getLocalArenaRating(): number {
@@ -224,10 +226,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onReplayUnlockCeremony,
   onContinueCampaign,
   onHuntShadowMimic,
+  isOnline = true,
 }) => {
   const { lang, t } = useI18n();
   const [classTempleOpen, setClassTempleOpen] = useState(false);
   const [dismissedNextStep, setDismissedNextStep] = useState(false);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const [selectedAcademicCat, setSelectedAcademicCat] =
     useState<AcademicCategoryFilter>('all');
   const activeStudyMode: StudyMode =
@@ -246,6 +250,21 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
     }
     action?.();
   };
+  const guardOnlineAction = (action?: () => void) => () => {
+    if (!isOnline) {
+      setOfflineNotice(t('offline.requiresInternetNotice'));
+      return;
+    }
+    setOfflineNotice(null);
+    action?.();
+  };
+  const renderOfflineBadge = () =>
+    !isOnline ? (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono-num font-bold bg-amber-950/80 border border-amber-400/70 text-amber-200 shrink-0">
+        <WifiOff className="w-3 h-3" aria-hidden="true" />
+        <span>{t('offline.badge')}</span>
+      </span>
+    ) : null;
   const renderLockBadge = (locked: FeatureUnlockStatus | null) =>
     locked ? (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-300 shrink-0">
@@ -547,6 +566,27 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       )}
 
       {/* Mốc 2: Quảng Trường Học Giả — NPC Thủ Hộ Đạo Sư Aldric */}
+      {!isOnline && offlineNotice && (
+        <div
+          role="alert"
+          data-testid="town-offline-notice"
+          className="pixel-panel px-4 py-2.5 bg-amber-950/75 border border-amber-400/80 text-amber-100 text-xs sm:text-sm flex items-center justify-between gap-3"
+        >
+          <span className="flex items-center gap-2">
+            <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <span>{offlineNotice}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setOfflineNotice(null)}
+            aria-label={t('offline.dismissAria')}
+            className="text-amber-300 hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
       {renderDistrictGuardianStrip(2)}
 
       {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
@@ -1259,11 +1299,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenDocDungeon && (
         <button
           type="button"
-          onClick={guardAction('doc_dungeon', onOpenDocDungeon)}
-          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
-            docDungeonLocked
-              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
-              : 'border-amber-400/85 bg-gradient-to-r from-[#1d192e] via-[#262038] to-[#172133] hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)]'
+          aria-disabled={!isOnline}
+          title={!isOnline ? t('offline.requiresInternetShort') : undefined}
+          onClick={guardOnlineAction(guardAction('doc_dungeon', onOpenDocDungeon))}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors group ${
+            !isOnline
+              ? 'border-amber-500/40 bg-[#151a2b] opacity-70 cursor-not-allowed'
+              : docDungeonLocked
+                ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50 cursor-pointer'
+                : 'border-amber-400/85 bg-gradient-to-r from-[#1d192e] via-[#262038] to-[#172133] hover:border-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.16)] cursor-pointer'
           }`}
         >
           <div className="flex items-start sm:items-center gap-4">
@@ -1279,13 +1323,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
                   {t('town.docDungeonTitle')}
                 </h2>
+                {renderOfflineBadge()}
                 {renderLockBadge(docDungeonLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
                   +85V · +3 Mảnh · +35 Pass XP
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-300">
-                {t('town.docDungeonDesc')}
+                {!isOnline ? t('offline.requiresInternetShort') : t('town.docDungeonDesc')}
               </p>
             </div>
           </div>
@@ -1723,11 +1768,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {onOpenRealtimeRoom && (
         <button
           type="button"
-          onClick={guardAction('realtime_room', onOpenRealtimeRoom)}
-          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors cursor-pointer group ${
-            realtimeLocked
-              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
-              : 'border-cyan-400/85 bg-gradient-to-r from-[#121d30] via-[#1c2236] to-[#122634] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)]'
+          aria-disabled={!isOnline}
+          title={!isOnline ? t('offline.requiresInternetShort') : undefined}
+          onClick={guardOnlineAction(guardAction('realtime_room', onOpenRealtimeRoom))}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors group ${
+            !isOnline
+              ? 'border-amber-500/40 bg-[#151a2b] opacity-70 cursor-not-allowed'
+              : realtimeLocked
+                ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50 cursor-pointer'
+                : 'border-cyan-400/85 bg-gradient-to-r from-[#121d30] via-[#1c2236] to-[#122634] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)] cursor-pointer'
           }`}
         >
           <div className="flex items-start sm:items-center gap-4">
@@ -1743,6 +1792,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <h2 className="font-pixel text-sm sm:text-base text-cyan-300 group-hover:text-cyan-200 transition-colors">
                   Phòng Đấu Bạn Bè 1v1 &amp; Co-op Boss
                 </h2>
+                {renderOfflineBadge()}
                 {renderLockBadge(realtimeLocked)}
                 <span className="px-2 py-0.5 text-[11px] font-pixel font-bold bg-cyan-500 text-[#121624] border border-cyan-200">
                   REALTIME
@@ -1811,8 +1861,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <button
           type="button"
           data-testid="town-open-classroom"
-          onClick={onOpenClassroom}
-          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-cyan-400/85 bg-gradient-to-r from-[#111b2e] via-[#17243d] to-[#12192c] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)] transition-colors cursor-pointer group"
+          aria-disabled={!isOnline}
+          title={!isOnline ? t('offline.requiresInternetShort') : undefined}
+          onClick={guardOnlineAction(onOpenClassroom)}
+          className={`pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 transition-colors group ${
+            !isOnline
+              ? 'border-amber-500/40 bg-[#151a2b] opacity-70 cursor-not-allowed'
+              : 'border-cyan-400/85 bg-gradient-to-r from-[#111b2e] via-[#17243d] to-[#12192c] hover:border-cyan-300 shadow-[0_0_24px_rgba(34,211,238,0.16)] cursor-pointer'
+          }`}
         >
           <div className="flex items-start sm:items-center gap-4">
             <div className="w-12 h-12 bg-cyan-950/80 border-2 border-cyan-400 flex items-center justify-center text-cyan-300 shrink-0">
@@ -1823,12 +1879,13 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 <h2 className="font-pixel text-sm sm:text-base text-cyan-300">
                   {t('town.classroomTitle')}
                 </h2>
+                {renderOfflineBadge()}
                 <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-cyan-400/60 text-cyan-200">
                   {t('town.classroomBadge')}
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                {t('town.classroomDesc')}
+                {!isOnline ? t('offline.requiresInternetShort') : t('town.classroomDesc')}
               </p>
             </div>
           </div>
@@ -1890,11 +1947,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         {/* 2. Đấu Trường Bóng Ma PvP & Kèo Link */}
         <button
           type="button"
-          onClick={guardAction('pvp', onOpenGhostArena)}
-          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors cursor-pointer group ${
-            pvpLocked
-              ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50'
-              : 'border-sky-500/60 hover:border-sky-400'
+          aria-disabled={!isOnline}
+          title={!isOnline ? t('offline.requiresInternetShort') : undefined}
+          onClick={guardOnlineAction(guardAction('pvp', onOpenGhostArena))}
+          className={`pixel-panel p-5 text-left flex flex-col justify-between gap-4 transition-colors group ${
+            !isOnline
+              ? 'border-amber-500/40 bg-[#151a2b] opacity-70 cursor-not-allowed'
+              : pvpLocked
+                ? 'border-[#343e5c] bg-[#151a2b] opacity-80 hover:border-amber-400/50 cursor-pointer'
+                : 'border-sky-500/60 hover:border-sky-400 cursor-pointer'
           }`}
         >
           <div className="space-y-3">
@@ -1902,7 +1963,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               <div className="w-11 h-11 bg-sky-950/70 border border-sky-400/60 flex items-center justify-center text-sky-300">
                 {pvpLocked ? <Lock className="w-5 h-5 text-slate-300" /> : <Award className="w-6 h-6" />}
               </div>
-              {pvpLocked ? (
+              {!isOnline ? (
+                renderOfflineBadge()
+              ) : pvpLocked ? (
                 renderLockBadge(pvpLocked)
               ) : (
                 <span
@@ -2412,6 +2475,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <div>
               <div className="font-semibold text-sm text-white flex flex-wrap items-center gap-2">
                 <span>Cloud Save Đa Thiết Bị (Supabase)</span>
+                {renderOfflineBadge()}
                 {hero.cloudSyncCode && (
                   <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-sky-400/60 text-amber-300">
                     Mã: {hero.cloudSyncCode}
@@ -2419,15 +2483,23 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 )}
               </div>
               <div className="text-xs text-slate-400">
-                Đẩy bản lưu lên đám mây nhận mã 6 ký tự và tải về trên mọi thiết bị khác.
+                {!isOnline
+                  ? t('offline.requiresInternetShort')
+                  : 'Đẩy bản lưu lên đám mây nhận mã 6 ký tự và tải về trên mọi thiết bị khác.'}
               </div>
             </div>
           </div>
 
           <button
             type="button"
-            onClick={onOpenCloudSync}
-            className="pixel-btn px-4 py-2.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+            aria-disabled={!isOnline}
+            title={!isOnline ? t('offline.requiresInternetShort') : undefined}
+            onClick={guardOnlineAction(onOpenCloudSync)}
+            className={`pixel-btn px-4 py-2.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 ${
+              !isOnline
+                ? 'bg-[#181e30] border-amber-500/40 text-slate-400 cursor-not-allowed'
+                : 'bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 cursor-pointer'
+            }`}
           >
             Cloud Save
           </button>

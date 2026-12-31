@@ -1,4 +1,9 @@
 // 8-bit Web Audio API synthesizer & Chiptune BGM sequencer for LexiQuest
+import {
+  DEFAULT_AUDIO_MIXER_SETTINGS,
+  getEffectiveChannelVolume,
+  loadAudioMixerSettings,
+} from './audioMixer';
 import { bgm8bit } from './bgm8bit';
 import { getVolume as getSfxVolume, isMuted as isSfxMuted } from './sfx8bit';
 
@@ -66,7 +71,10 @@ function playSfxTone(
   endFreq?: number
 ) {
   if (!enabled || isSfxMuted()) return;
-  const volScale = getSfxVolume() / 0.35;
+  const mixerSfx = getEffectiveChannelVolume(loadAudioMixerSettings(), 'sfx');
+  if (mixerSfx <= 0) return;
+  const volScale =
+    (getSfxVolume() / 0.35) * (mixerSfx / DEFAULT_AUDIO_MIXER_SETTINGS.sfxVolume);
   if (volScale <= 0) return;
   playTone(freq, duration, type, volume * volScale, delay, endFreq);
 }
@@ -157,6 +165,10 @@ function scheduleBgmLoop() {
     if (!ctx || ctx.state !== 'running') return;
 
     const idx = bgmStep % pattern.lead.length;
+    const mixerBgmScale =
+      getEffectiveChannelVolume(loadAudioMixerSettings(), 'bgm') /
+      DEFAULT_AUDIO_MIXER_SETTINGS.bgmVolume;
+    if (mixerBgmScale <= 0.005) return;
     const duckMult = bgmDucked ? 0.15 : 1;
     const leadFreq = pattern.lead[idx];
     const bassFreq = pattern.bass[idx];
@@ -166,7 +178,7 @@ function scheduleBgmLoop() {
         leadFreq,
         (pattern.stepMs / 1000) * 0.85,
         pattern.leadType,
-        0.024 * bgmVolume * duckMult
+        0.024 * bgmVolume * mixerBgmScale * duckMult
       );
     }
     if (bassFreq > 0) {
@@ -174,7 +186,7 @@ function scheduleBgmLoop() {
         bassFreq,
         (pattern.stepMs / 1000) * 0.9,
         'triangle',
-        0.03 * bgmVolume * duckMult
+        0.03 * bgmVolume * mixerBgmScale * duckMult
       );
     }
     bgmStep += 1;

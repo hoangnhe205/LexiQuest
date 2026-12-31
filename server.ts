@@ -23,6 +23,7 @@ import {
 } from './src/server/openapiSpec';
 import { apiJsonErrorHandler, validateRequest } from './src/server/validation';
 import { healthCheckHandler } from './src/server/health';
+import { runSupabaseKeepAlive } from './src/server/supabaseKeepAlive';
 import { registerDailyDungeonRoutes } from './src/server/dailyDungeon';
 import { registerCustomDungeonRoutes } from './src/server/customDungeon';
 import { registerVisionDungeonRoutes } from './src/server/visionDungeon';
@@ -455,7 +456,33 @@ app.use(
   aiRateLimitMiddleware
 );
 
-app.get('/health', healthCheckHandler);
+app.get('/health', async (req, res) => {
+  if (req.query?.db === '1' || req.query?.db === 'true') {
+    const database = await runSupabaseKeepAlive({
+      force: req.query?.force === '1' || req.query?.force === 'true',
+    });
+    res.status(200).json({
+      status: 'ok',
+      uptime: Math.floor(process.uptime()),
+      timestamp: Date.now(),
+      database,
+    });
+    return;
+  }
+  healthCheckHandler(req, res);
+});
+
+app.get('/api/health/keepalive', async (req, res) => {
+  const database = await runSupabaseKeepAlive({
+    force: req.query?.force === '1' || req.query?.force === 'true',
+  });
+  res.status(200).json({
+    status: 'ok',
+    uptime: Math.floor(process.uptime()),
+    timestamp: Date.now(),
+    database,
+  });
+});
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok' });

@@ -1,5 +1,10 @@
 // 8-bit Chiptune Web Audio API Synthesizer for LexiQuest RPG
 // Zero external audio assets — pure procedural oscillator & noise synthesis.
+import {
+  DEFAULT_AUDIO_MIXER_SETTINGS,
+  getEffectiveChannelVolume,
+  loadAudioMixerSettings,
+} from './audioMixer';
 
 export const SFX_MUTED_STORAGE_KEY = 'lexiquest_sfx_muted_v1';
 export const SFX_VOLUME_STORAGE_KEY = 'lexiquest_sfx_volume_v1';
@@ -193,7 +198,14 @@ function attachAutoplayUnlock(): void {
 
 function getPlayableContext(): { ctx: AudioContext; masterVolume: number } | null {
   if (isMuted()) return null;
-  const masterVolume = getVolume();
+  const mixerSfx = getEffectiveChannelVolume(loadAudioMixerSettings(), 'sfx');
+  if (mixerSfx <= 0) return null;
+  const rawVolume = getVolume();
+  if (rawVolume <= 0) return null;
+  const masterVolume = Math.min(
+    1,
+    rawVolume * (mixerSfx / DEFAULT_AUDIO_MIXER_SETTINGS.sfxVolume)
+  );
   if (masterVolume <= 0) return null;
 
   try {

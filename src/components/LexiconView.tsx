@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { CHAPTERS } from '../data/gameData';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import type {
   BlitzCompletionPayload,
   BlitzRewardOutcome,
@@ -338,7 +339,13 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
           }
         }
 
+        const voiceVolume = getEffectiveVoiceVolume();
+        if (voiceVolume <= 0) {
+          setPlayingWord(null);
+          return;
+        }
         const audio = new Audio(`data:audio/wav;base64,${base64}`);
+        audio.volume = voiceVolume;
         activeAudioRef.current = audio;
         audio.onended = () => {
           if (activeAudioRef.current === audio) activeAudioRef.current = null;
@@ -352,9 +359,15 @@ export const LexiconView: React.FC<LexiconViewProps> = ({
       } catch {
         // Fallback sang giọng đọc trình duyệt nếu API TTS bận hoặc lỗi
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          const voiceVolume = getEffectiveVoiceVolume();
+          if (voiceVolume <= 0) {
+            setPlayingWord(null);
+            return;
+          }
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(spokenText);
           u.lang = 'en-US';
+          u.volume = voiceVolume;
           u.onend = () => setPlayingWord(null);
           u.onerror = () => setPlayingWord(null);
           window.speechSynthesis.speak(u);

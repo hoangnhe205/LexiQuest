@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Lock, Sparkles } from 'lucide-react';
+import { Gamepad2, Lock, Sparkles, WifiOff, X } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
@@ -30,6 +30,7 @@ import {
   type BattleDiaryDropResult,
 } from './hooks/useBattleRewards';
 import { useForgeActions } from './hooks/useForgeActions';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePwaInstall } from './hooks/usePwaInstall';
 
 const AchievementsModal = lazy(() =>
@@ -195,6 +196,11 @@ const TownHubView = lazy(() =>
 const WorldBossModal = lazy(() =>
   import('./components/WorldBossModal').then((m) => ({ default: m.WorldBossModal }))
 );
+const AudioControlsModal = lazy(() =>
+  import('./components/AudioControlsModal').then((m) => ({
+    default: m.AudioControlsModal,
+  }))
+);
 import {
   getChapterEnterCutsceneId,
   getCutsceneById,
@@ -336,6 +342,11 @@ import {
   subscribeSfxState,
 } from './utils/sfx8bit';
 import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
+import {
+  loadAudioMixerSettings,
+  subscribeAudioMixer,
+  updateAudioMixerSettings,
+} from './utils/audioMixer';
 import { triggerHaptic } from './utils/haptics';
 import { CEFR_EXAM_HISTORY_MAX } from './utils/cefrExam';
 import { normalizeStoryProgress } from './utils/storyEngine';
@@ -877,7 +888,16 @@ function loadCustomCleared(): string[] {
 }
 
 export default function App() {
-  const { lang, setLang } = useI18n();
+  const { lang, setLang, t } = useI18n();
+  const isOnline = useOnlineStatus();
+  const [offlineBannerDismissed, setOfflineBannerDismissed] = useState(false);
+  const [audioControlsOpen, setAudioControlsOpen] = useState(false);
+  const [audioMuted, setAudioMuted] = useState<boolean>(
+    () => loadAudioMixerSettings().muted
+  );
+  const [gamepadConnected, setGamepadConnected] = useState(false);
+  const [gamepadName, setGamepadName] = useState<string | null>(null);
+  const [gamepadToast, setGamepadToast] = useState<string | null>(null);
   const initial = loadHeroState();
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
   const [bgmEnabledState, setBgmEnabledState] = useState<boolean>(() =>
@@ -1254,6 +1274,7 @@ export default function App() {
     bgm8bit.setEnabled(shouldEnable);
     setBgmVolumeState(clamped);
     setBgmEnabledState(shouldEnable);
+    updateAudioMixerSettings({ bgmVolume: clamped, muted: false });
     setHero((prev) => ({
       ...prev,
       bgmEnabled: shouldEnable,
@@ -1385,6 +1406,7 @@ export default function App() {
     const nextMuted = !sfxMuted;
     setSfxMuted(nextMuted);
     setSfxMutedState(nextMuted);
+    updateAudioMixerSettings({ sfxVolume: nextMuted ? 0 : 0.8 });
     setHero((prev) => ({ ...prev, soundEnabled: !nextMuted }));
     if (!nextMuted) {
       playClick();
@@ -1406,6 +1428,68 @@ export default function App() {
       // Ignore storage quota issues cleanly
     }
   }, [customClearedIds]);
+
+  useEffect(() => {
+    if (isOnline) {
+      setOfflineBannerDismissed(false);
+    }
+  }, [isOnline]);
+
+  useEffect(() => {
+    return subscribeAudioMixer((next) => {
+      setAudioMuted(next.muted);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const syncExistingPads = () => {
+      if (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') {
+        const pads = Array.from(navigator.getGamepads() ?? []).filter(
+          (p): p is Gamepad => Boolean(p && p.connected)
+        );
+        if (pads.length > 0) {
+          setGamepadConnected(true);
+          setGamepadName(pads[0].id || 'Gamepad');
+        }
+      }
+    };
+    const handleConnected = (event: GamepadEvent) => {
+      const name = event.gamepad?.id || 'Gamepad';
+      setGamepadConnected(true);
+      setGamepadName(name);
+      setGamepadToast(t('gamepad.toastConnected', { name }));
+    };
+    const handleDisconnected = () => {
+      const remaining =
+        typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+          ? Array.from(navigator.getGamepads() ?? []).filter(
+              (p): p is Gamepad => Boolean(p && p.connected)
+            )
+          : [];
+      if (remaining.length > 0) {
+        setGamepadConnected(true);
+        setGamepadName(remaining[0].id || 'Gamepad');
+      } else {
+        setGamepadConnected(false);
+        setGamepadName(null);
+        setGamepadToast(t('gamepad.toastDisconnected'));
+      }
+    };
+    syncExistingPads();
+    window.addEventListener('gamepadconnected', handleConnected);
+    window.addEventListener('gamepaddisconnected', handleDisconnected);
+    return () => {
+      window.removeEventListener('gamepadconnected', handleConnected);
+      window.removeEventListener('gamepaddisconnected', handleDisconnected);
+    };
+  }, [t]);
+
+  useEffect(() => {
+    if (!gamepadToast) return;
+    const timer = window.setTimeout(() => setGamepadToast(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [gamepadToast]);
 
   useEffect(() => {
     if (!gemDropToast) return;
@@ -3151,6 +3235,13 @@ export default function App() {
           playClick();
           setSpriteStudioOpen(true);
         }}
+        onOpenAudioControls={() => {
+          playClick();
+          setAudioControlsOpen(true);
+        }}
+        isGamepadConnected={gamepadConnected}
+        gamepadName={gamepadName}
+        audioMuted={audioMuted}
         canInstallPwa={canInstallPwa}
         onInstallPwa={() => {
           playClick();
@@ -3159,6 +3250,35 @@ export default function App() {
         featureUnlocks={featureUnlocks}
         onLockedFeatureClick={handleLockedFeatureClick}
       />
+
+      {!isOnline && !offlineBannerDismissed && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="offline-mode-banner"
+          className="bg-amber-950/90 border-b border-amber-400/75 text-amber-100 px-3 sm:px-6 py-2"
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+              <div className="truncate sm:whitespace-normal">
+                <strong className="font-pixel text-[11px] text-amber-300 mr-2">
+                  {t('offline.bannerTitle')}
+                </strong>
+                <span className="text-amber-100/90">{t('offline.bannerDesc')}</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOfflineBannerDismissed(true)}
+              aria-label={t('offline.dismissAria')}
+              className="p-1 text-amber-300 hover:text-white cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1 pb-16">
         {view === 'MAP' && (
@@ -3217,6 +3337,7 @@ export default function App() {
           <Suspense fallback={<PixelModalLoader overlay={false} label="Đang vào Thị Trấn..." />}>
             <TownHubView
               hero={hero}
+              isOnline={isOnline}
               claimableQuests={claimableDailyCount}
               claimableAchievements={claimableAchCount}
               claimableGoalTrackRewards={claimableGoalTrackCount}
@@ -3407,6 +3528,7 @@ export default function App() {
             key={battleSessionKey}
             hero={hero}
             encounter={activeEncounter}
+            isGamepadConnected={gamepadConnected}
             activeTowerAugments={hero.towerRunAugments ?? []}
             bossRushContext={
               bossRushRun && activeEncounter.id.startsWith('boss_rush_')
@@ -3720,6 +3842,21 @@ export default function App() {
         >
           <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
           <span>{gemDropToast}</span>
+        </div>
+      )}
+
+      {/* Floating Gamepad Connected / Disconnected Toast */}
+      {gamepadToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="gamepad-toast"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[64] pointer-events-none max-w-sm w-[calc(100%-2rem)]"
+        >
+          <div className="pixel-panel bg-[#121624]/95 border-2 border-emerald-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-emerald-100">
+            <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span className="truncate">{gamepadToast}</span>
+          </div>
         </div>
       )}
 
@@ -4536,6 +4673,14 @@ export default function App() {
               setHero((prev) => ({ ...prev, parallaxEnabled: enabled }));
             }}
             onClose={() => setSpriteStudioOpen(false)}
+          />
+        )}
+
+        {audioControlsOpen && (
+          <AudioControlsModal
+            isGamepadConnected={gamepadConnected}
+            gamepadName={gamepadName}
+            onClose={() => setAudioControlsOpen(false)}
           />
         )}
 

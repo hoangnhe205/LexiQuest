@@ -207,10 +207,49 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
       '/health': {
         get: {
           tags: ['System'],
-          summary: 'Health check cho Render & UptimeRobot',
+          summary: 'Health check cho Render, UptimeRobot & Supabase Keep-Alive (?db=1)',
+          parameters: [
+            {
+              name: 'db',
+              in: 'query',
+              required: false,
+              description: 'Truyền db=1 để chạy ping nhẹ giữ Supabase Free không pause (cooldown 10 phút).',
+              schema: { type: 'string', enum: ['1', 'true'] },
+            },
+            {
+              name: 'force',
+              in: 'query',
+              required: false,
+              description: 'Truyền force=1 cùng db=1 để bỏ qua cooldown 10 phút.',
+              schema: { type: 'string', enum: ['1', 'true'] },
+            },
+          ],
           responses: {
             '200': {
-              description: 'Máy chủ đang hoạt động bình thường',
+              description: 'Máy chủ đang hoạt động bình thường (kèm trạng thái database nếu có ?db=1)',
+              content: jsonContent({
+                $ref: '#/components/schemas/HealthResponse',
+              }),
+            },
+          },
+        },
+      },
+      '/api/health/keepalive': {
+        get: {
+          tags: ['System'],
+          summary: 'Ping nhẹ Supabase Free chống pause (head: true, count: exact, cooldown 10 phút)',
+          parameters: [
+            {
+              name: 'force',
+              in: 'query',
+              required: false,
+              description: 'Truyền force=1 để bỏ qua cooldown 10 phút.',
+              schema: { type: 'string', enum: ['1', 'true'] },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Trả về trạng thái máy chủ và kết quả kiểm tra kết nối Supabase',
               content: jsonContent({
                 $ref: '#/components/schemas/HealthResponse',
               }),
@@ -1749,6 +1788,21 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
     },
     components: {
       schemas: {
+        SupabaseKeepAliveStatus: {
+          type: 'object',
+          required: ['configured', 'ok', 'cached', 'latencyMs', 'checkedAt'],
+          properties: {
+            configured: { type: 'boolean', example: true },
+            ok: { type: 'boolean', example: true },
+            skipped: { type: 'boolean', example: false },
+            cached: { type: 'boolean', example: false },
+            latencyMs: { type: 'integer', example: 42 },
+            checkedAt: { type: 'string', format: 'date-time' },
+            table: { type: 'string', example: 'shared_dungeons' },
+            rowCount: { type: 'integer', nullable: true, example: 12 },
+            error: { type: 'string' },
+          },
+        },
         HealthResponse: {
           type: 'object',
           required: ['status', 'uptime', 'timestamp'],
@@ -1756,6 +1810,7 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             status: { type: 'string', example: 'ok' },
             uptime: { type: 'integer', example: 120 },
             timestamp: { type: 'integer', example: 1765600000000 },
+            database: { $ref: '#/components/schemas/SupabaseKeepAliveStatus' },
           },
         },
         ValidationIssueDetail: {

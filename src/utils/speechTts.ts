@@ -1,4 +1,5 @@
 import type { SpeechLocale } from '../types/languagePack';
+import { getEffectiveVoiceVolume } from './audioMixer';
 
 /**
  * Selects the best matching SpeechSynthesisVoice for a target locale.
@@ -48,12 +49,18 @@ export function speakWithBrowserTts(
   }
 
   const locale: SpeechLocale = options.locale ?? 'en-US';
+  const voiceVolume = getEffectiveVoiceVolume();
+  if (voiceVolume <= 0) {
+    options.onEnd?.();
+    return false;
+  }
 
   try {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(clean);
     utterance.lang = locale;
     utterance.rate = typeof options.rate === 'number' ? options.rate : 1.0;
+    utterance.volume = voiceVolume;
 
     const voices = window.speechSynthesis.getVoices();
     const matchedVoice = pickVoiceForLocale(voices, locale);

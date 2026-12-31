@@ -41,6 +41,7 @@ import {
   type AffinityChangeEntry,
 } from '../utils/storyEngine';
 import { playClick } from '../utils/sfx8bit';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import { NpcPortraitCanvas } from './NpcPortraitCanvas';
 
 interface StoryVNModalProps {
@@ -111,10 +112,13 @@ const LOCATION_BACKDROP: Record<
 function speakEnglishDialogue(text: string): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   try {
+    const voiceVolume = getEffectiveVoiceVolume();
+    if (voiceVolume <= 0) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'en-US';
     utter.rate = 0.96;
+    utter.volume = voiceVolume;
     window.speechSynthesis.speak(utter);
   } catch {
     // Ignore environments without speechSynthesis audio output

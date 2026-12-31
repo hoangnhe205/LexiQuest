@@ -32,6 +32,7 @@ import type {
 } from '../server/roleplayDuel';
 import type { HeroSaveState } from '../types/game';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import {
   playClick,
   playCrit,
@@ -108,10 +109,13 @@ function speakEnglishSample(text: string): void {
     ) {
       return;
     }
+    const voiceVolume = getEffectiveVoiceVolume();
+    if (voiceVolume <= 0) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'en-US';
     utter.rate = 0.96;
+    utter.volume = voiceVolume;
     window.speechSynthesis.speak(utter);
   } catch {
     // Bỏ qua an toàn nếu iframe/trình duyệt chặn speechSynthesis

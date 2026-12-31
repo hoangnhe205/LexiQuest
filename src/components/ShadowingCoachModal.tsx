@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { HeroSaveState } from '../types/game';
 import { apiUrl } from '../utils/apiConfig';
+import { getEffectiveVoiceVolume } from '../utils/audioMixer';
 import {
   getDrillsByCategory,
   SHADOWING_CATEGORY_META,
@@ -198,10 +199,16 @@ export const ShadowingCoachModal: React.FC<ShadowingCoachModalProps> = ({
       return;
     }
     try {
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setTtsPlaying(false);
+        return;
+      }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       utter.lang = 'en-US';
       utter.rate = rate;
+      utter.volume = voiceVolume;
       utter.onstart = () => setTtsPlaying(true);
       utter.onend = () => setTtsPlaying(false);
       utter.onerror = () => setTtsPlaying(false);
@@ -223,8 +230,14 @@ export const ShadowingCoachModal: React.FC<ShadowingCoachModalProps> = ({
     const cachedBase64 = clientTtsCache.get(cacheKey);
 
     const playAudioBase64 = (b64: string, mime = 'audio/wav') => {
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setTtsPlaying(false);
+        return;
+      }
       const audio = new Audio(`data:${mime};base64,${b64}`);
       audio.playbackRate = rate;
+      audio.volume = voiceVolume;
       audioElemRef.current = audio;
       setTtsPlaying(true);
       audio.onended = () => {

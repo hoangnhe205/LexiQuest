@@ -1,0 +1,35 @@
+name: Supabase Keep-Alive Ping
+
+on:
+  schedule:
+    - cron: '0 6 */3 * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Bypass 10-minute keep-alive cooldown (?force=1)'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Render health endpoint with DB keep-alive
+        env:
+          RENDER_APP_URL: ${{ vars.RENDER_APP_URL }}
+          FORCE_PING: ${{ github.event.inputs.force }}
+        run: |
+          BASE_URL="${RENDER_APP_URL:-https://lexiquest-1.onrender.com}"
+          BASE_URL="${BASE_URL%/}"
+          TARGET_URL="${BASE_URL}/health?db=1"
+          if [ "${FORCE_PING}" = "true" ]; then
+            TARGET_URL="${TARGET_URL}&force=1"
+          fi
+          echo "Pinging ${TARGET_URL} ..."
+          RESPONSE=$(curl --fail-with-body -sS --retry 3 --retry-delay 15 --retry-all-errors --max-time 45 "${TARGET_URL}")
+          echo "Response JSON:"
+          echo "${RESPONSE}"

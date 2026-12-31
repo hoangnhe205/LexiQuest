@@ -16,6 +16,7 @@ import {
   FileText,
   Film,
   Flame,
+  Gamepad2,
   Globe2,
   GraduationCap,
   Headphones,
@@ -35,6 +36,7 @@ import {
   Trophy,
   Users,
   Vibrate,
+  Volume2,
   Wifi,
 } from 'lucide-react';
 import type { GameView } from '../types/game';
@@ -104,6 +106,10 @@ interface TopBarProps {
   hapticsEnabled?: boolean;
   onToggleHaptics?: () => void;
   onOpenSpriteStudio?: () => void;
+  onOpenAudioControls?: () => void;
+  isGamepadConnected?: boolean;
+  gamepadName?: string | null;
+  audioMuted?: boolean;
   canInstallPwa?: boolean;
   onInstallPwa?: () => void;
   featureUnlocks?: FeatureUnlockMap;
@@ -238,6 +244,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   hapticsEnabled = true,
   onToggleHaptics,
   onOpenSpriteStudio,
+  onOpenAudioControls,
+  isGamepadConnected = false,
+  gamepadName = null,
+  audioMuted = false,
   canInstallPwa = false,
   onInstallPwa,
   featureUnlocks,
@@ -1157,7 +1167,42 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </div>
                   )}
 
-                  {onToggleSfxMute && (
+                  {onOpenAudioControls && (
+            <button
+              type="button"
+              data-testid="topbar-audio-controls-btn"
+              onClick={onOpenAudioControls}
+              title={t('topbar.audioControlsTitle')}
+              aria-label={t('topbar.audioControlsTitle')}
+              className={`pixel-btn inline-flex items-center justify-center gap-1 px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                audioMuted
+                  ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-400'
+                  : 'bg-[#1c2236] hover:bg-[#27304d] border-emerald-400/60 text-emerald-300'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline font-pixel text-[10px]">
+                {t('topbar.audioControls')}
+              </span>
+            </button>
+          )}
+
+          {isGamepadConnected && (
+            <span
+              data-testid="topbar-gamepad-indicator"
+              title={t('topbar.gamepadConnectedTitle', {
+                name: gamepadName || 'Gamepad',
+              })}
+              aria-label={t('topbar.gamepadConnectedTitle', {
+                name: gamepadName || 'Gamepad',
+              })}
+              className="hidden sm:inline-flex items-center justify-center gap-1 px-1.5 py-1.5 bg-emerald-950/80 border border-emerald-400/70 text-emerald-300 text-[10px] font-mono-num font-bold shrink-0"
+            >
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </span>
+          )}
+
+          {onToggleSfxMute && (
                     <div className="pt-2 border-t border-[#2d3756] flex items-center justify-between gap-2 text-[11px]">
                       <span className="font-pixel text-[10px] text-sky-300 flex items-center gap-1">
                         <PixelSpeakerIcon muted={sfxMuted} />
@@ -1226,6 +1271,41 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </div>
               )}
             </div>
+          )}
+
+          {onOpenAudioControls && (
+            <button
+              type="button"
+              data-testid="topbar-audio-controls-btn"
+              onClick={onOpenAudioControls}
+              title={t('topbar.audioControlsTitle')}
+              aria-label={t('topbar.audioControlsTitle')}
+              className={`pixel-btn inline-flex items-center justify-center gap-1 px-1.5 sm:px-2 py-1.5 sm:py-2 text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400 ${
+                audioMuted
+                  ? 'bg-[#121624] hover:bg-[#1c2236] border-[#343e5c] text-slate-400'
+                  : 'bg-[#1c2236] hover:bg-[#27304d] border-emerald-400/60 text-emerald-300'
+              }`}
+            >
+              <Volume2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline font-pixel text-[10px]">
+                {t('topbar.audioControls')}
+              </span>
+            </button>
+          )}
+
+          {isGamepadConnected && (
+            <span
+              data-testid="topbar-gamepad-indicator"
+              title={t('topbar.gamepadConnectedTitle', {
+                name: gamepadName || 'Gamepad',
+              })}
+              aria-label={t('topbar.gamepadConnectedTitle', {
+                name: gamepadName || 'Gamepad',
+              })}
+              className="hidden sm:inline-flex items-center justify-center gap-1 px-1.5 py-1.5 bg-emerald-950/80 border border-emerald-400/70 text-emerald-300 text-[10px] font-mono-num font-bold shrink-0"
+            >
+              <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </span>
           )}
 
           {onToggleSfxMute && (

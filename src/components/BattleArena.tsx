@@ -141,6 +141,15 @@ import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import { useBattleHotkeys } from '../hooks/useBattleHotkeys';
 import { getBattleTransitionDelay } from '../utils/battleHotkeys';
 import {
+  getEffectiveVoiceVolume,
+  subscribeAudioMixer,
+} from '../utils/audioMixer';
+import {
+  GAMEPAD_FACE_BADGES,
+  startGamepadPolling,
+  type GamepadAction,
+} from '../utils/gamepadController';
+import {
   buildSyntaxPuzzle,
   pickSyntaxSourceForEncounter,
   pickVoiceChantPhraseForEncounter,
@@ -254,6 +263,7 @@ interface BattleArenaProps {
   fastBattleMode?: boolean;
   showHotkeyHints?: boolean;
   onToggleFastBattleMode?: () => void;
+  isGamepadConnected?: boolean;
 }
 
 interface FloatingBanner {
@@ -303,6 +313,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   fastBattleMode,
   showHotkeyHints,
   onToggleFastBattleMode,
+  isGamepadConnected: isGamepadConnectedProp = false,
 }) => {
   const { lang, t } = useI18n();
   const activeStudyMode =
@@ -324,6 +335,25 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       >
         [{label}]
       </kbd>
+    ) : null;
+
+  const [gamepadConnectedLocal, setGamepadConnectedLocal] = useState(
+    isGamepadConnectedProp
+  );
+  const gamepadConnected = isGamepadConnectedProp || gamepadConnectedLocal;
+
+  const renderGamepadBadge = (
+    label: string,
+    toneClass = 'bg-emerald-950/85 border-emerald-400/80 text-emerald-200'
+  ) =>
+    gamepadConnected ? (
+      <span
+        aria-hidden="true"
+        data-testid={`gamepad-badge-${label}`}
+        className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-num font-bold leading-none border shrink-0 ${toneClass}`}
+      >
+        [{label}]
+      </span>
     ) : null;
   const isTower = encounter.id.startsWith('tower_floor_');
   const isBossRush = Boolean(bossRushContext);
@@ -1327,7 +1357,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (audioRef.current) {
         audioRef.current.pause();
       }
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setVoiceChantTtsPlaying(false);
+        bgm.duck(false);
+        return;
+      }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
+      audio.volume = voiceVolume;
       audioRef.current = audio;
       audio.onplay = () => {
         setVoiceChantTtsPlaying(true);
@@ -3167,8 +3204,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (audioRef.current) {
         audioRef.current.pause();
       }
+      const voiceVolume = getEffectiveVoiceVolume();
+      if (voiceVolume <= 0) {
+        setIsPlayingAudio(false);
+        setAudioPlayedOnce(true);
+        bgm.duck(false);
+        return;
+      }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
       audio.playbackRate = speedRate;
+      audio.volume = voiceVolume;
       audioRef.current = audio;
 
       audio.onplay = () => {
@@ -3682,6 +3727,121 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     },
   });
+
+  // Đồng bộ live âm lượng giọng đọc (Voice channel) khi người chơi kéo thanh trượt
+  useEffect(() => {
+    return subscribeAudioMixer(() => {
+      if (audioRef.current) {
+        audioRef.current.volume = getEffectiveVoiceVolume();
+      }
+    });
+  }, []);
+
+  // Hỗ trợ tay cầm Gamepad API (Xbox / PlayStation) — 0% CPU khi chưa kết nối
+  const gamepadHandlerRef = useRef<(action: GamepadAction) => void>(() => {});
+  gamepadHandlerRef.current = (action: GamepadAction) => {
+    const disabled =
+      Boolean(outcome) ||
+      !bossIntroDone ||
+      phase === 'SYNTAX_WEAVER' ||
+      phase === 'SPEAKING_ULTIMATE';
+    if (disabled) return;
+
+    if (phase === 'TURN_FEEDBACK') {
+      if (action === 'OPTION_1' || action === 'CONFIRM') {
+        handleContinueAfterFeedback();
+      }
+      return;
+    }
+
+    if (action === 'TOGGLE_READING') {
+      if (activeChallenge?.readingHint) {
+        playClick();
+        setShowReadingHint((v) => !v);
+      }
+      return;
+    }
+
+    if (action === 'AUDIO_REPLAY') {
+      if (phase === 'VOICE_CHANT' && voiceChantTarget && !voiceChantTtsLoading) {
+        void handlePlayVoiceChantSample();
+        return;
+      }
+      if (
+        (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
+        activeChallenge
+      ) {
+        if (activeChallenge.skill === 'listening' && !audioLoading) {
+          void handlePlayListeningAudio(false);
+          return;
+        }
+        if (activeChallenge.skill === 'reading') {
+          if (isLanguagePackBattle) {
+            void handlePlayPackAudio(
+              activeChallenge.audioText ||
+                activeChallenge.nativeText ||
+                activeChallenge.passage,
+              false
+            );
+          } else {
+            speakSingleWord(activeChallenge.focusWord);
+          }
+        }
+      }
+      return;
+    }
+
+    if (action === 'CANCEL' && phase === 'VOICE_CHANT') {
+      voiceRec.stopListening();
+      bgm.duck(false);
+      playClick();
+      setPhase('PLAYER_SELECT');
+      return;
+    }
+
+    if (phase === 'PLAYER_SELECT') {
+      if (action === 'OPTION_1' && !normalLockedByTutorial) {
+        handleSelectAttackStance('normal');
+      } else if (action === 'OPTION_2' && !heavyLockedByTutorial) {
+        handleSelectAttackStance('heavy');
+      } else if (action === 'OPTION_3' && !isTutorial && voiceChantCooldown === 0) {
+        handleStartVoiceChant();
+      } else if (action === 'OPTION_4') {
+        if (canActivateCompanionUltimate) {
+          handleActivateCompanionUltimate();
+        } else if (!isTutorial && ultimateCharge >= 100) {
+          handleStartSpeakingUltimate();
+        }
+      }
+      return;
+    }
+
+    if (hasMultipleChoiceActive && activeChallenge && activeChallenge.skill !== 'writing') {
+      const optionMap: Partial<Record<GamepadAction, number>> = {
+        OPTION_1: 0,
+        OPTION_2: 1,
+        OPTION_3: 2,
+        OPTION_4: 3,
+      };
+      const idx = optionMap[action];
+      if (
+        idx !== undefined &&
+        idx < activeChallenge.options.length &&
+        !eliminatedOptions.includes(idx)
+      ) {
+        handleSelectChoice(idx);
+      }
+    }
+  };
+
+  useEffect(() => {
+    return startGamepadPolling({
+      onAction: (action) => gamepadHandlerRef.current(action),
+      onConnectionChange: (info) => {
+        setGamepadConnectedLocal(info.connected);
+      },
+    });
+  }, []);
 
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
@@ -4588,6 +4748,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <span className="flex items-center gap-1.5 font-pixel text-xs text-emerald-400 leading-tight">
                   <Swords className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('battle.normalStrikeShort')}</span>
+                  {renderGamepadBadge('A')}
                 </span>
                 <span className="text-[11px] font-mono-num text-slate-300">
                   1.0x ATK · 15% Crit
@@ -4609,6 +4770,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-400 leading-tight">
                   <Flame className="w-3.5 h-3.5 shrink-0" />
                   <span>{t('battle.heavyStrikeShort')}</span>
+                  {renderGamepadBadge('B')}
                 </span>
                 <span className="text-[11px] font-mono-num text-rose-300">
                   {(
@@ -4635,6 +4797,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <span className="flex items-center gap-1.5 font-pixel text-xs text-cyan-300 leading-tight">
                     <Mic className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('battle.voiceChantShort')}</span>
+                    {renderGamepadBadge('X')}
                   </span>
                   <span
                     className={`text-[11px] font-mono-num ${
@@ -4662,6 +4825,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 leading-tight">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />
                     <span>{t('battle.ultimate')}</span>
+                    {renderGamepadBadge('Y')}
                   </span>
                   <span className="text-[11px] font-mono-num text-amber-200">
                     {ultimateCharge >= 100
@@ -4697,6 +4861,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     <Swords className="w-4 h-4 shrink-0" />
                     {t('battle.normalStrike')}
                     {renderHotkeyBadge('Q', 'bg-[#181e30] border-emerald-400/70 text-emerald-300')}
+                    {renderGamepadBadge('A')}
                   </span>
                   <span className="text-xs font-mono-num text-slate-300">
                     1.0x ATK · 15% Crit
@@ -4725,6 +4890,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     <Flame className="w-4 h-4 shrink-0" />
                     {t('battle.heavyStrike')}
                     {renderHotkeyBadge('W', 'bg-[#181e30] border-amber-400/70 text-amber-300')}
+                    {renderGamepadBadge('B')}
                   </span>
                   <span className="text-xs font-mono-num text-rose-300">
                     {(
@@ -4768,6 +4934,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       <Mic className="w-4 h-4 shrink-0" />
                       {t('battle.voiceChant')}
                       {renderHotkeyBadge('E', 'bg-[#181e30] border-cyan-400/70 text-cyan-200')}
+                      {renderGamepadBadge('X')}
                     </span>
                     <span
                       className={`text-xs font-mono-num font-semibold ${
@@ -5445,6 +5612,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               : 'Nghe 1.0x'}
                           </span>
                           {renderHotkeyBadge('Space', 'bg-[#121624] border-sky-200 text-sky-200')}
+                          {renderGamepadBadge('LB', 'bg-[#121624] border-sky-200 text-sky-200')}
                         </button>
 
                         {stats.perks.slowAudioFree && (
@@ -5520,7 +5688,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               >
                                 {showReadingHint
                                   ? t('battle.pack.readingToggleOn')
-                                  : t('battle.pack.readingToggleOff')}
+                                  : t('battle.pack.readingToggleOff')}{' '}
+                                {renderGamepadBadge('RB', 'bg-[#121624] border-emerald-400/70 text-emerald-200')}
                               </button>
                             )}
                             <button
@@ -5543,6 +5712,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                                 <Volume2 className="w-3.5 h-3.5" />
                               )}
                               <span>{t('battle.pack.listenBtn')}</span>
+                              {renderGamepadBadge('LB', 'bg-[#121624] border-sky-200 text-sky-200')}
                             </button>
                           </div>
                         </div>
@@ -5755,7 +5925,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               </span>
                               {opt}
                             </span>
-                            {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-amber-400/50 text-amber-300 mt-0.5')}
+                            <span className="flex items-center gap-1 shrink-0 mt-0.5">
+                              {renderGamepadBadge(GAMEPAD_FACE_BADGES[idx] ?? String(idx + 1))}
+                              {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-amber-400/50 text-amber-300')}
+                            </span>
                           </button>
                         );
                       })}
@@ -5844,6 +6017,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               : 'Phát âm thanh 1.0x'}
                           </span>
                           {renderHotkeyBadge('Space', 'bg-[#121624] border-sky-200 text-sky-200')}
+                          {renderGamepadBadge('LB', 'bg-[#121624] border-sky-200 text-sky-200')}
                         </button>
 
                         {stats.perks.slowAudioFree && (
@@ -5924,7 +6098,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               </span>
                               {opt}
                             </span>
-                            {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-sky-400/50 text-sky-300 mt-0.5')}
+                            <span className="flex items-center gap-1 shrink-0 mt-0.5">
+                              {renderGamepadBadge(GAMEPAD_FACE_BADGES[idx] ?? String(idx + 1))}
+                              {renderHotkeyBadge(String(idx + 1), 'bg-[#121624] border-sky-400/50 text-sky-300')}
+                            </span>
                           </button>
                         );
                       })}
