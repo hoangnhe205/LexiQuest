@@ -14,6 +14,7 @@ import {
   FileText,
   Film,
   Flame,
+  Globe,
   GraduationCap,
   Hammer,
   Headphones,
@@ -124,6 +125,9 @@ interface TownHubViewProps {
   onOpenTower: () => void;
   onOpenCustomDungeon: () => void;
   onOpenDocDungeon?: () => void;
+  onOpenCapturedWords?: () => void;
+  capturedWordsCount?: number;
+  capturedWordsMasteredCount?: number;
   onOpenTavern: () => void;
   onOpenRoleplayTavern?: () => void;
   onOpenRoleplayDuel?: () => void;
@@ -181,6 +185,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenTower,
   onOpenCustomDungeon,
   onOpenDocDungeon,
+  onOpenCapturedWords,
+  capturedWordsCount = 0,
+  capturedWordsMasteredCount = 0,
   onOpenTavern,
   onOpenRoleplayTavern,
   onOpenRoleplayDuel,
@@ -1183,6 +1190,64 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
       {/* Mốc 1: Khu Công Xưởng & Đài Cổ Ngữ — NPC Thủ Hộ Huyền Sư Lyra */}
       {renderDistrictGuardianStrip(1)}
+
+      {/* Đợt 30: Kho Từ Bắt Trên Web (Chrome Extension Companion — Web Loot) */}
+      {onOpenCapturedWords && (
+        <button
+          type="button"
+          data-testid="town-open-captured-words"
+          onClick={onOpenCapturedWords}
+          className="pixel-panel relative w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-amber-400/85 bg-gradient-to-r from-[#0f172a] via-[#1b243b] to-[#172033] hover:border-amber-300 shadow-[0_0_24px_rgba(245,158,11,0.16)] transition-colors cursor-pointer group"
+        >
+          {capturedWordsCount > 0 && (
+            <span
+              data-testid="town-captured-words-badge"
+              className="absolute -top-2.5 -right-2.5 px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-xs font-mono-num font-bold shadow-lg animate-bounce"
+            >
+              {capturedWordsCount}
+            </span>
+          )}
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="relative w-12 h-12 bg-amber-950/80 border-2 border-amber-400 flex items-center justify-center text-amber-300 shrink-0">
+              <Globe className="w-6 h-6" aria-hidden="true" />
+              {capturedWordsCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full bg-rose-500 border-2 border-[#121624] animate-pulse"
+                />
+              )}
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-amber-300 group-hover:text-yellow-200 transition-colors">
+                  {t('town.webLootTitle')}
+                </h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-200">
+                  {t('town.webLootBadge')}
+                </span>
+                {capturedWordsCount > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-rose-500/20 border border-rose-400/70 text-rose-200">
+                    {t('town.webLootPendingBadge', { count: capturedWordsCount })}
+                  </span>
+                )}
+                {capturedWordsMasteredCount > 0 && (
+                  <span className="px-2 py-0.5 text-[11px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-300">
+                    {t('town.webLootMasteredBadge', {
+                      count: capturedWordsMasteredCount,
+                    })}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {t('town.webLootDesc')}
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-amber-500 group-hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {t('town.webLootCta')}
+          </span>
+        </button>
+      )}
 
       {/* Featured Banner (Mốc 1): Hầm Ngục Tài Liệu Thật — Real-Document Dungeon */}
       {onOpenDocDungeon && (

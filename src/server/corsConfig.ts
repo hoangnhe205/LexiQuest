@@ -114,7 +114,55 @@ export function isAllowedCorsOrigin(
 }
 
 /**
- * Express middleware xử lý CORS & OPTIONS preflight cho web, itch.io và Capacitor Android.
+ * Kiểm tra origin đến từ tiện ích trình duyệt Chrome / Chromium (`chrome-extension://<id>`).
+ */
+export function isChromeExtensionOrigin(origin?: string | null): boolean {
+  if (!origin || !origin.trim()) return false;
+  try {
+    const parsed = new URL(normalizeOriginEntry(origin));
+    return (
+      parsed.protocol.toLowerCase() === 'chrome-extension:' &&
+      /^[a-z0-9]{16,64}$/i.test(parsed.hostname)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Kiểm tra đường dẫn request có thuộc nhóm `/api/captured-words*` hay không.
+ */
+export function isCapturedWordsRoutePath(reqPath?: string | null): boolean {
+  if (!reqPath) return false;
+  const cleanPath = reqPath.split('?')[0].trim();
+  return (
+    cleanPath === '/api/captured-words' ||
+    cleanPath.startsWith('/api/captured-words/')
+  );
+}
+
+/**
+ * Kiểm tra CORS theo cả origin và đường dẫn request:
+ * - Giữ nguyên chính sách `isAllowedCorsOrigin` cho toàn bộ API hiện có.
+ * - Mở thêm `chrome-extension://*` riêng cho nhóm `/api/captured-words*`.
+ */
+export function isAllowedCorsOriginForPath(
+  origin?: string | null,
+  reqPath?: string | null,
+  extraEnv?: string
+): boolean {
+  if (isAllowedCorsOrigin(origin, extraEnv)) {
+    return true;
+  }
+  if (isCapturedWordsRoutePath(reqPath) && isChromeExtensionOrigin(origin)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Express middleware xử lý CORS & OPTIONS preflight cho web, itch.io, Capacitor Android
+ * và `chrome-extension://*` trên nhóm route `/api/captured-words*`.
  */
 export function createCorsMiddleware(): RequestHandler {
   return (req, res, next) => {
@@ -123,7 +171,8 @@ export function createCorsMiddleware(): RequestHandler {
       ? originHeader[0]
       : originHeader;
 
-    const allowed = isAllowedCorsOrigin(origin);
+    const reqPath = req.originalUrl || req.url || req.path || '';
+    const allowed = isAllowedCorsOriginForPath(origin, reqPath);
 
     if (origin && allowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);

@@ -181,6 +181,42 @@ export const battleReviewMistakesSchema = z
   })
   .passthrough();
 
+export const explainMistakeSkillSchema = z.enum([
+  'reading',
+  'listening',
+  'writing',
+  'speaking',
+  'grammar',
+  'vocab',
+]);
+
+export const explainMistakeSchema = z
+  .object({
+    questionPrompt: z
+      .string()
+      .trim()
+      .min(1, 'Nội dung câu hỏi (questionPrompt) không được để trống.')
+      .max(600, 'Nội dung câu hỏi (questionPrompt) tối đa 600 ký tự.'),
+    chosenAnswer: z
+      .string()
+      .trim()
+      .min(1, 'Đáp án đã chọn (chosenAnswer) không được để trống.')
+      .max(300, 'Đáp án đã chọn (chosenAnswer) tối đa 300 ký tự.'),
+    correctAnswer: z
+      .string()
+      .trim()
+      .min(1, 'Đáp án đúng (correctAnswer) không được để trống.')
+      .max(300, 'Đáp án đúng (correctAnswer) tối đa 300 ký tự.'),
+    skillType: explainMistakeSkillSchema.optional(),
+    contextSentence: z
+      .string()
+      .trim()
+      .max(500, 'Câu ngữ cảnh (contextSentence) tối đa 500 ký tự.')
+      .optional(),
+    uiLanguage: uiLanguageSchema.optional().default('vi'),
+  })
+  .passthrough();
+
 export const roleplayHistoryEntrySchema = z
   .object({
     role: z.enum(['npc', 'user', 'player']),
@@ -470,6 +506,68 @@ export const cloudSaveCodeParamSchema = z.object({
         'Mã đồng bộ phải gồm đúng 6 ký tự in hoa dễ đọc (chữ cái và số, bỏ O/0/I/1).',
     }),
 });
+
+export const CAPTURED_WORD_SYNC_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
+export const capturedWordSyncCodeValueSchema = z
+  .string()
+  .trim()
+  .transform((val) => val.toUpperCase())
+  .refine((val) => CAPTURED_WORD_SYNC_CODE_PATTERN.test(val), {
+    message: 'Mã đồng bộ (syncCode) phải gồm đúng 6 ký tự chữ in hoa hoặc số.',
+  });
+
+export const capturedWordCreateSchema = z
+  .object({
+    syncCode: capturedWordSyncCodeValueSchema,
+    word: z
+      .string()
+      .trim()
+      .min(1, 'Từ vựng cần bắt (word) không được để trống.')
+      .max(80, 'Từ vựng cần bắt (word) tối đa 80 ký tự.')
+      .refine((val) => /[\p{L}\p{N}]/u.test(val), {
+        message: 'Từ vựng cần bắt (word) phải chứa ít nhất 1 chữ cái hoặc chữ số.',
+      }),
+    contextSentence: z
+      .string()
+      .trim()
+      .max(500, 'Câu ngữ cảnh (contextSentence) tối đa 500 ký tự.')
+      .optional(),
+    sourceUrl: z
+      .string()
+      .trim()
+      .max(1000, 'Đường dẫn nguồn (sourceUrl) tối đa 1000 ký tự.')
+      .optional(),
+    sourceTitle: z
+      .string()
+      .trim()
+      .max(300, 'Tiêu đề trang nguồn (sourceTitle) tối đa 300 ký tự.')
+      .optional(),
+    meaningHint: z
+      .string()
+      .trim()
+      .max(300, 'Gợi ý nghĩa (meaningHint) tối đa 300 ký tự.')
+      .optional(),
+  })
+  .passthrough();
+
+export const capturedWordSyncCodeParamSchema = z.object({
+  syncCode: capturedWordSyncCodeValueSchema,
+});
+
+export const capturedWordIdParamSchema = z.object({
+  id: z
+    .string()
+    .trim()
+    .min(1, 'Mã từ vựng (id) không hợp lệ.')
+    .max(80, 'Mã từ vựng (id) tối đa 80 ký tự.'),
+});
+
+export const capturedWordMasterSchema = z
+  .object({
+    syncCode: capturedWordSyncCodeValueSchema,
+  })
+  .passthrough();
 
 // ============================================================================
 // 3. ENDGAME, BẢNG XẾP HẠNG, PVP, BANG HỘI & RAID

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LexiQuest Web Catcher</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="container">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="LexiQuest" class="brand-icon" />
+          <div>
+            <h1 class="brand-title">LEXIQUEST CATCHER</h1>
+            <p class="brand-sub">Săn từ vựng trên Web · Pixel RPG</p>
+          </div>
+        </div>
+        <button id="open-game-btn" type="button" class="btn btn-outline">
+          Mở Game ↗
+        </button>
+      </header>
+
+      <!-- Cấu hình Sync Code & Server -->
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-label">🔑 MÃ ĐỒNG BỘ 6 KÝ TỰ (SYNC CODE)</span>
+          <span id="sync-badge" class="badge badge-warn">CHƯA LƯU</span>
+        </div>
+
+        <form id="settings-form" class="row-group">
+          <div class="input-row">
+            <input
+              id="sync-code-input"
+              type="text"
+              maxlength="6"
+              placeholder="VD: K7M9P2"
+              autocomplete="off"
+              class="input input-code"
+            />
+            <button type="submit" class="btn btn-primary">Lưu Mã</button>
+          </div>
+
+          <div class="server-row">
+            <label for="server-select" class="field-label">Máy chủ:</label>
+            <select id="server-select" class="select">
+              <option value="https://lexiquest-1.onrender.com">
+                Production Render (lexiquest-1.onrender.com)
+              </option>
+              <option value="http://localhost:3000">
+                Localhost 3000 (Dev cục bộ)
+              </option>
+            </select>
+          </div>
+        </form>
+      </section>
+
+      <!-- Bắt nhanh thủ công ngay trong Popup -->
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-label">⚔️ BẮT NHANH THỦ CÔNG</span>
+        </div>
+        <form id="manual-capture-form" class="stack-form">
+          <input
+            id="manual-word-input"
+            type="text"
+            maxlength="80"
+            placeholder="Nhập từ tiếng Anh (VD: resilient)..."
+            required
+            class="input"
+          />
+          <textarea
+            id="manual-context-input"
+            rows="2"
+            maxlength="240"
+            placeholder="Câu ngữ cảnh (tùy chọn, tối đa 240 ký tự)..."
+            class="textarea"
+          ></textarea>
+          <button id="manual-submit-btn" type="submit" class="btn btn-primary btn-full">
+            ⚡ Bắt Vào Kho LexiQuest
+          </button>
+        </form>
+      </section>
+
+      <div id="status-box" class="status-box hidden" role="status"></div>
+
+      <!-- Lịch sử 10 từ vừa bắt gần nhất -->
+      <section class="panel">
+        <div class="panel-header">
+          <span class="panel-label">📜 10 TỪ VỪA BẮT GẦN NHẤT</span>
+          <span id="history-count" class="history-count">0/10</span>
+        </div>
+        <ul id="history-list" class="history-list">
+          <li class="empty-note">
+            Bôi đen từ tiếng Anh trên trang web và bấm chuột phải chọn
+            <strong>"⚔️ Bắt từ vào LexiQuest"</strong>!
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

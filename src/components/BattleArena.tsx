@@ -129,6 +129,11 @@ import {
 } from './SyntaxWeaverMiniGame';
 import { PostBattleReviewCard } from './PostBattleReviewCard';
 import type { BattleMistakeRecord } from '../utils/postBattleCoach';
+import {
+  buildLocalMistakeExplanation,
+  type MistakeExplainInput,
+  type MistakeExplainResult,
+} from '../utils/mistakeExplainerFallback';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import { useBattleHotkeys } from '../hooks/useBattleHotkeys';
 import { getBattleTransitionDelay } from '../utils/battleHotkeys';
@@ -731,6 +736,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const [turnResults, setTurnResults] = useState<BattleTurnRecord[]>([]);
   const [battleMistakes, setBattleMistakes] = useState<BattleMistakeRecord[]>([]);
+  const [lastWrongExplainInput, setLastWrongExplainInput] =
+    useState<MistakeExplainInput | null>(null);
+  const [mistakeExplainLoading, setMistakeExplainLoading] = useState(false);
+  const [mistakeExplainResult, setMistakeExplainResult] =
+    useState<MistakeExplainResult | null>(null);
+  const [mistakeExplainOpen, setMistakeExplainOpen] = useState(false);
   const [outcome, setOutcome] = useState<BattleCompletionPayload | null>(null);
   const [equippedDropped, setEquippedDropped] = useState(false);
 
@@ -1682,6 +1693,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setTurnHintUsed(false);
     setLookupResult(null);
     setLookupError(null);
+    setLastWrongExplainInput(null);
+    setMistakeExplainLoading(false);
+    setMistakeExplainResult(null);
+    setMistakeExplainOpen(false);
   };
 
   const finalizeBattle = (
@@ -2620,12 +2635,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       );
 
     if (!isCorrect && activeChallenge) {
+      const chosenJoined =
+        chosenWords.join(' ') || (lang === 'en' ? '(Empty)' : '(Trống)');
+      setLastWrongExplainInput({
+        questionPrompt: `Xếp từ thành câu: ${scrambleData.originalSentence}`,
+        chosenAnswer: chosenJoined,
+        correctAnswer: scrambleData.originalSentence,
+        skillType: 'grammar',
+        contextSentence: scrambleData.originalSentence,
+      });
       setBattleMistakes((prev) => [
         ...prev,
         {
           prompt: `Xếp từ thành câu: ${scrambleData.originalSentence}`,
           focusWord: activeChallenge.focusWord,
-          userAnswer: chosenWords.join(' ') || '(Trống)',
+          userAnswer: chosenJoined,
           correctAnswer: scrambleData.originalSentence,
           skillType: 'reading',
           meaningVi: activeChallenge.focusMeaningVi,
@@ -2664,6 +2688,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       typed.toLowerCase() === dictationData.missingWord.toLowerCase();
 
     if (!isCorrect && activeChallenge) {
+      setLastWrongExplainInput({
+        questionPrompt: `Nghe điền từ còn thiếu: "${dictationData.audioText}"`,
+        chosenAnswer: typed,
+        correctAnswer: dictationData.missingWord,
+        skillType: 'listening',
+        contextSentence: dictationData.audioText,
+      });
       setBattleMistakes((prev) => [
         ...prev,
         {
@@ -2943,6 +2974,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (activeChallenge.skill === 'writing') return;
 
     const rightAnswer = activeChallenge.options[activeChallenge.correctIndex];
+    setLastWrongExplainInput({
+      questionPrompt: activeChallenge.question,
+      chosenAnswer: lang === 'en' ? '(Timed out)' : '(Hết giờ)',
+      correctAnswer: rightAnswer,
+      skillType: activeChallenge.skill === 'listening' ? 'listening' : 'reading',
+      contextSentence:
+        activeChallenge.skill === 'reading'
+          ? activeChallenge.passage
+          : activeChallenge.audioText,
+    });
     setBattleMistakes((prev) => [
       ...prev,
       {
@@ -2983,6 +3024,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       activeChallenge.skill === 'listening' ? activeChallenge.audioText : undefined;
 
     if (!isCorrect) {
+      const chosenOpt = activeChallenge.options[idx] ?? '(?)';
+      setLastWrongExplainInput({
+        questionPrompt: activeChallenge.question,
+        chosenAnswer: chosenOpt,
+        correctAnswer: rightAnswer,
+        skillType: activeChallenge.skill === 'listening' ? 'listening' : 'reading',
+        contextSentence:
+          activeChallenge.skill === 'reading'
+            ? activeChallenge.passage
+            : activeChallenge.audioText,
+      });
       setBattleMistakes((prev) => [
         ...prev,
         {
@@ -3223,13 +3275,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           writtenSentence: trimmed,
         });
       } else if (evalRes.verdict === 'GRAZE') {
+        const expectedSentence =
+          evalRes.correctedSentence || activeChallenge.sampleAnswer;
+        setLastWrongExplainInput({
+          questionPrompt: activeChallenge.promptVi,
+          chosenAnswer: trimmed,
+          correctAnswer: expectedSentence,
+          skillType: 'writing',
+          contextSentence: activeChallenge.exampleEn,
+        });
         setBattleMistakes((prev) => [
           ...prev,
           {
             prompt: activeChallenge.promptVi,
             focusWord: activeChallenge.focusWord,
             userAnswer: trimmed,
-            correctAnswer: evalRes.correctedSentence || activeChallenge.sampleAnswer,
+            correctAnswer: expectedSentence,
             skillType: 'writing',
             meaningVi: activeChallenge.focusMeaningVi,
             exampleEn: activeChallenge.exampleEn,
@@ -3247,13 +3308,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           writtenSentence: trimmed,
         });
       } else {
+        const expectedSentence =
+          evalRes.correctedSentence || activeChallenge.sampleAnswer;
+        setLastWrongExplainInput({
+          questionPrompt: activeChallenge.promptVi,
+          chosenAnswer: trimmed,
+          correctAnswer: expectedSentence,
+          skillType: 'writing',
+          contextSentence: activeChallenge.exampleEn,
+        });
         setBattleMistakes((prev) => [
           ...prev,
           {
             prompt: activeChallenge.promptVi,
             focusWord: activeChallenge.focusWord,
             userAnswer: trimmed,
-            correctAnswer: evalRes.correctedSentence || activeChallenge.sampleAnswer,
+            correctAnswer: expectedSentence,
             skillType: 'writing',
             meaningVi: activeChallenge.focusMeaningVi,
             exampleEn: activeChallenge.exampleEn,
@@ -3276,6 +3346,100 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       );
     } finally {
       setEvaluatingWriting(false);
+    }
+  };
+
+  // Gọi AI Giải Thích Tại Sao? theo yêu cầu người chơi (không tự gọi, có dự phòng client cho bản tĩnh/itch.io)
+  const resolveEffectiveExplainInput = (): MistakeExplainInput | null => {
+    if (lastWrongExplainInput) return lastWrongExplainInput;
+    if (!activeChallenge) return null;
+    if (activeChallenge.skill === 'writing') {
+      return {
+        questionPrompt: activeChallenge.promptVi,
+        chosenAnswer:
+          writtenText.trim() || (lang === 'en' ? '(Incomplete)' : '(Chưa hoàn chỉnh)'),
+        correctAnswer:
+          turnFeedback?.correctedSentence || activeChallenge.sampleAnswer,
+        skillType: 'writing',
+        contextSentence: activeChallenge.exampleEn,
+      };
+    }
+    const chosenText =
+      selectedOption !== null && activeChallenge.options[selectedOption]
+        ? activeChallenge.options[selectedOption]
+        : lang === 'en'
+          ? '(No answer)'
+          : '(Chưa chọn)';
+    return {
+      questionPrompt: activeChallenge.question,
+      chosenAnswer: chosenText,
+      correctAnswer:
+        activeChallenge.options[activeChallenge.correctIndex] ||
+        activeChallenge.focusWord,
+      skillType: activeChallenge.skill === 'listening' ? 'listening' : 'reading',
+      contextSentence:
+        activeChallenge.skill === 'reading'
+          ? activeChallenge.passage
+          : activeChallenge.audioText,
+    };
+  };
+
+  const handleExplainWhyMistake = async () => {
+    if (mistakeExplainLoading) return;
+    playClick();
+
+    if (mistakeExplainResult) {
+      setMistakeExplainOpen((prev) => !prev);
+      return;
+    }
+
+    const baseInput = resolveEffectiveExplainInput();
+    if (!baseInput) return;
+
+    const payload: MistakeExplainInput = {
+      questionPrompt: baseInput.questionPrompt.trim().slice(0, 600),
+      chosenAnswer: baseInput.chosenAnswer.trim().slice(0, 300),
+      correctAnswer: baseInput.correctAnswer.trim().slice(0, 300),
+      skillType: baseInput.skillType,
+      contextSentence: baseInput.contextSentence?.trim().slice(0, 500),
+      uiLanguage: lang,
+    };
+
+    setMistakeExplainLoading(true);
+    setMistakeExplainOpen(true);
+
+    try {
+      const res = await fetch(apiUrl('/api/battle/explain-mistake'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        throw new Error('offline_or_static_host');
+      }
+      const data = (await res.json()) as Partial<MistakeExplainResult>;
+      if (
+        typeof data?.whyWrong === 'string' &&
+        data.whyWrong.trim().length > 0 &&
+        typeof data?.grammarRule === 'string' &&
+        typeof data?.contrastTip === 'string'
+      ) {
+        setMistakeExplainResult({
+          whyWrong: data.whyWrong,
+          grammarRule: data.grammarRule,
+          contrastTip: data.contrastTip,
+          examples: Array.isArray(data.examples) ? data.examples : [],
+          source: data.source === 'gemini' ? 'gemini' : 'fallback',
+        });
+      } else {
+        setMistakeExplainResult(buildLocalMistakeExplanation(payload));
+      }
+    } catch {
+      // Bản tĩnh (itch.io) hoặc mất kết nối backend -> phân tích dự phòng mượt ngay phía client
+      setMistakeExplainResult(buildLocalMistakeExplanation(payload));
+    } finally {
+      setMistakeExplainLoading(false);
     }
   };
 
@@ -5775,18 +5939,121 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={handleContinueAfterFeedback}
-                      className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      {nextPhaseAfterFeedback === 'ENEMY'
-                        ? nextEnemyIntent === 'dodge'
-                          ? 'Đỡ Trọng Kích địch!'
-                          : 'Kẻ địch phản công!'
-                        : 'Tới lượt bạn'}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {!turnFeedback.correct && (
+                        <button
+                          type="button"
+                          data-testid="battle-explain-why-btn"
+                          disabled={mistakeExplainLoading}
+                          onClick={() => void handleExplainWhyMistake()}
+                          className="pixel-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-[#182036] hover:bg-[#222d4a] border-sky-400/75 text-sky-200 text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer disabled:opacity-60"
+                        >
+                          {mistakeExplainLoading ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-sky-300" />
+                              <span>{t('battle.explain.loading')}</span>
+                            </>
+                          ) : (
+                            <span>
+                              {mistakeExplainResult && mistakeExplainOpen
+                                ? t('battle.explain.hide')
+                                : t('battle.explain.btn')}
+                            </span>
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={handleContinueAfterFeedback}
+                        className="pixel-btn px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-sm font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {nextPhaseAfterFeedback === 'ENEMY'
+                          ? nextEnemyIntent === 'dodge'
+                            ? 'Đỡ Trọng Kích địch!'
+                            : 'Kẻ địch phản công!'
+                          : 'Tới lượt bạn'}
+                      </button>
+                    </div>
                   </div>
+
+                  {!turnFeedback.correct &&
+                    mistakeExplainOpen &&
+                    mistakeExplainResult && (
+                      <div
+                        data-testid="battle-explain-panel"
+                        className="mt-2 p-3.5 bg-[#0e1322] border-2 border-amber-400/75 space-y-2.5 text-xs sm:text-sm"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#283250] pb-2">
+                          <span className="font-pixel text-xs text-amber-300">
+                            {t('battle.explain.title')}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-mono-num font-bold border ${
+                              mistakeExplainResult.source === 'gemini'
+                                ? 'bg-emerald-950/75 border-emerald-400/70 text-emerald-300'
+                                : 'bg-sky-950/75 border-sky-400/70 text-sky-300'
+                            }`}
+                          >
+                            {mistakeExplainResult.source === 'gemini'
+                              ? t('battle.explain.badgeGemini')
+                              : t('battle.explain.badgeFallback')}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                          <div className="p-2.5 bg-[#151c30] border border-rose-400/45 space-y-1">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-rose-300">
+                              ✗ {t('battle.explain.whyWrong')}
+                            </div>
+                            <p className="text-slate-200 leading-relaxed text-xs">
+                              {mistakeExplainResult.whyWrong}
+                            </p>
+                          </div>
+
+                          <div className="p-2.5 bg-[#151c30] border border-sky-400/45 space-y-1">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-sky-300">
+                              📜 {t('battle.explain.grammarRule')}
+                            </div>
+                            <p className="text-slate-200 leading-relaxed text-xs">
+                              {mistakeExplainResult.grammarRule}
+                            </p>
+                          </div>
+
+                          <div className="p-2.5 bg-[#151c30] border border-amber-400/45 space-y-1">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
+                              ⚡ {t('battle.explain.contrastTip')}
+                            </div>
+                            <p className="text-slate-200 leading-relaxed text-xs">
+                              {mistakeExplainResult.contrastTip}
+                            </p>
+                          </div>
+                        </div>
+
+                        {mistakeExplainResult.examples.length > 0 && (
+                          <div className="p-2.5 bg-[#141a2b] border border-emerald-400/40 space-y-1.5">
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
+                              💡 {t('battle.explain.examples')}
+                            </div>
+                            <ul className="space-y-1.5">
+                              {mistakeExplainResult.examples.map((ex, idx) => (
+                                <li
+                                  key={`${ex.en}_${idx}`}
+                                  className="text-xs leading-relaxed flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2"
+                                >
+                                  <span className="font-semibold text-white">
+                                    • {ex.en}
+                                  </span>
+                                  <span className="text-slate-400 italic">
+                                    — {ex.vi}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                      </div>
+                    )}
                 </div>
               )}
             </div>

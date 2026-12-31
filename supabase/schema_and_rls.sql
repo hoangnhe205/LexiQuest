@@ -204,6 +204,22 @@ CREATE INDEX IF NOT EXISTS idx_community_stories_likes ON public.community_stori
 CREATE INDEX IF NOT EXISTS idx_community_stories_recent ON public.community_stories (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_community_stories_cefr ON public.community_stories (cefr_level, likes_count DESC);
 
+-- 14. Bảng Từ Vựng Bắt Từ Web qua Chrome Extension (Captured Words - Đợt 30)
+CREATE TABLE IF NOT EXISTS public.captured_words (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  sync_code TEXT NOT NULL,
+  word TEXT NOT NULL,
+  context_sentence TEXT,
+  source_url TEXT,
+  source_title TEXT,
+  meaning_hint TEXT,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'mastered')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_captured_words_sync_status
+  ON public.captured_words (sync_code, status, created_at DESC);
+
 -- ============================================================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================================================
@@ -216,6 +232,7 @@ ALTER TABLE public.tower_leaderboard ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pvp_ghosts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.community_dungeons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.global_raid_boss ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.captured_words ENABLE ROW LEVEL SECURITY;
 
 -- Policy cho phép đọc bảng xếp hạng công khai và cập nhật bản ghi hợp lệ
 CREATE POLICY "Public read leaderboard" ON public.hero_saves FOR SELECT USING (true);
@@ -226,6 +243,12 @@ CREATE POLICY "Public read tower leaderboard" ON public.tower_leaderboard FOR SE
 CREATE POLICY "Public read pvp ghosts" ON public.pvp_ghosts FOR SELECT USING (true);
 CREATE POLICY "Public read community dungeons" ON public.community_dungeons FOR SELECT USING (true);
 CREATE POLICY "Public read global raid boss" ON public.global_raid_boss FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public read captured words" ON public.captured_words;
+CREATE POLICY "Public read captured words" ON public.captured_words FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Insert valid captured words" ON public.captured_words;
+CREATE POLICY "Insert valid captured words" ON public.captured_words FOR INSERT WITH CHECK (char_length(sync_code) = 6 AND char_length(trim(word)) BETWEEN 1 AND 80);
+DROP POLICY IF EXISTS "Update own captured words" ON public.captured_words;
+CREATE POLICY "Update own captured words" ON public.captured_words FOR UPDATE USING (char_length(sync_code) = 6) WITH CHECK (status IN ('pending', 'mastered'));
 
 -- ============================================================================
 -- STORED FUNCTION (RPC): Cộng điểm XP tuần cho Bang hội an toàn (Atomic Update)

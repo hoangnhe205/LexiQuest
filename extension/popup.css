@@ -1,0 +1,275 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  width: 360px;
+  min-height: 440px;
+  background-color: #0b0f19;
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.container {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #232d4b;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  border: 2px solid #f59e0b;
+  background: #131a2c;
+}
+
+.brand-title {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f59e0b;
+}
+
+.brand-sub {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.panel {
+  background: #121829;
+  border: 2px solid #283457;
+  box-shadow: 3px 3px 0 #05070c;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.panel-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fbbf24;
+}
+
+.badge {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+}
+
+.badge-ok {
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+}
+
+.badge-warn {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fbbf24;
+}
+
+.row-group,
+.stack-form {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.server-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 11px;
+  color: #94a3b8;
+  white-space: nowrap;
+}
+
+.input,
+.textarea,
+.select {
+  width: 100%;
+  background: #0b0f19;
+  color: #f8fafc;
+  border: 2px solid #33426b;
+  padding: 6px 8px;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.input:focus,
+.textarea:focus,
+.select:focus {
+  border-color: #f59e0b;
+}
+
+.input-code {
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #fbbf24;
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 46px;
+}
+
+.select {
+  font-size: 11px;
+  padding: 5px 6px;
+}
+
+.btn {
+  border: 2px solid #f59e0b;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 10px;
+  cursor: pointer;
+  box-shadow: 2px 2px 0 #05070c;
+  white-space: nowrap;
+  transition: filter 100ms ease;
+}
+
+.btn:hover {
+  filter: brightness(1.1);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: #f59e0b;
+  color: #0b0f19;
+}
+
+.btn-outline {
+  background: #172038;
+  border-color: #38bdf8;
+  color: #bae6fd;
+}
+
+.btn-full {
+  width: 100%;
+  text-align: center;
+}
+
+.status-box {
+  padding: 7px 9px;
+  border: 2px solid #33426b;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.status-ok {
+  background: rgba(6, 78, 59, 0.55);
+  border-color: #10b981;
+  color: #a7f3d0;
+}
+
+.status-err {
+  background: rgba(127, 29, 29, 0.55);
+  border-color: #f43f5e;
+  color: #fecdd3;
+}
+
+.hidden {
+  display: none;
+}
+
+.history-count {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.history-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 175px;
+  overflow-y: auto;
+}
+
+.history-item {
+  background: #0b0f19;
+  border: 1px solid #263354;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.history-word {
+  font-weight: 800;
+  color: #fbbf24;
+  font-size: 12px;
+}
+
+.history-meta {
+  font-size: 10px;
+  color: #64748b;
+}
+
+.history-context {
+  font-size: 11px;
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.empty-note {
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+  padding: 10px 4px;
+}

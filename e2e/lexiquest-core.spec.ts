@@ -16,7 +16,7 @@ const test = base.extend<LexiFixtures>({
 
   setupApiAndLang: async ({ page }, use) => {
     const setup = async (seedHero?: Record<string, unknown>) => {
-      await page.route('**/api/**', async (route) => {
+      await page.context().route('**/api/**', async (route) => {
         const url = route.request().url();
         if (url.includes('/api/roleplay/turn')) {
           await route.fulfill({
@@ -63,6 +63,33 @@ const test = base.extend<LexiFixtures>({
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({ ok: true, leaderboard: [] }),
+          });
+          return;
+        }
+        if (url.includes('/api/captured-words/K7M9P2')) {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              syncCode: 'K7M9P2',
+              words: [
+                {
+                  id: 'cw-1',
+                  syncCode: 'K7M9P2',
+                  word: 'resilient',
+                  contextSentence:
+                    'A resilient distributed system recovers gracefully from spikes.',
+                  sourceUrl: 'https://developer.mozilla.org',
+                  sourceTitle: 'MDN Architecture Notes',
+                  meaningHint: 'bền bỉ, chịu lỗi tốt',
+                  status: 'pending',
+                  createdAt: '2026-12-31T08:00:00.000Z',
+                },
+              ],
+              pendingCount: 1,
+              masteredCount: 4,
+              storage: 'memory',
+            }),
           });
           return;
         }
@@ -307,6 +334,77 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     expect(overflowCheck.scrollWidth).toBeLessThanOrEqual(
       overflowCheck.innerWidth + 8
     );
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('5. Đợt 30: Nút "AI Giải thích Tại sao?" khi chọn sai trong trận & Kho Từ Bắt Trên Web ở Thị Trấn', async ({
+    page,
+    pageErrors,
+    setupApiAndLang,
+  }) => {
+    await setupApiAndLang({
+      tutorialCompleted: true,
+      cloudSyncCode: 'K7M9P2',
+      seenCutscenes: ['enter_meadow'],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: ['meadow-stage-1'],
+    });
+    await page.goto('/');
+
+    await page.getByTestId('landing-enter-map').click();
+    await dismissOverlays(page);
+
+    // 1) Mở Thị Trấn -> kiểm tra badge số lượng Từ Bắt Trên Web & mở CapturedWordsModal
+    await openTopBarMenuItem(page, 'town');
+    const webLootBtn = page.getByTestId('town-open-captured-words');
+    await expect(webLootBtn).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('town-captured-words-badge')).toContainText(
+      '1'
+    );
+    await webLootBtn.click();
+
+    const webLootDialog = page.getByRole('dialog');
+    await expect(webLootDialog).toBeVisible();
+    await expect(
+      webLootDialog.getByTestId('captured-word-card-resilient')
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 2) Vào trận -> trả lời sai để xuất hiện nút "🤖 Giải thích Tại sao?"
+    await page.getByTestId('topbar-quick-battle').click();
+    await dismissOverlays(page);
+
+    await page.getByTestId('battle-normal-attack').click();
+    const challengeBox = page.getByTestId('battle-challenge-box');
+    await expect(challengeBox).toBeVisible();
+
+    // Thử chọn đáp án sai: kiểm tra 4 phương án, nếu lỡ chọn trúng câu đúng ở lượt 1 thì sang lượt kế chọn phương án khác
+    let explainBtn = page.getByTestId('battle-explain-why-btn');
+    await page.getByTestId('battle-option-3').click();
+    if (!(await explainBtn.isVisible().catch(() => false))) {
+      // Nếu option-3 tình cờ là đáp án đúng, bấm tiếp sang pha phòng thủ và chọn option-2 / option-1
+      const continueBtn = challengeBox
+        .locator('button')
+        .filter({ hasText: /Đỡ Trọng Kích|Kẻ địch phản công|Tới lượt bạn/i })
+        .first();
+      await continueBtn.click();
+      await page.getByTestId('battle-option-2').click();
+      if (!(await explainBtn.isVisible().catch(() => false))) {
+        await continueBtn.click();
+        await page.getByTestId('battle-normal-attack').click();
+        await page.getByTestId('battle-option-1').click();
+      }
+    }
+
+    await expect(explainBtn).toBeVisible();
+    await explainBtn.click();
+
+    const explainPanel = page.getByTestId('battle-explain-panel');
+    await expect(explainPanel).toBeVisible();
+    await expect(explainPanel).toContainText('Tại sao sai');
+    await expect(explainPanel).toContainText('Quy tắc cốt lõi');
+    await expect(explainPanel).toContainText('Phân biệt nhanh');
 
     expect(pageErrors).toEqual([]);
   });

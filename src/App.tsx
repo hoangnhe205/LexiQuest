@@ -55,6 +55,11 @@ const CampForgeView = lazy(() =>
 const CefrExamModal = lazy(() =>
   import('./components/CefrExamModal').then((m) => ({ default: m.CefrExamModal }))
 );
+const CapturedWordsModal = lazy(() =>
+  import('./components/CapturedWordsModal').then((m) => ({
+    default: m.CapturedWordsModal,
+  }))
+);
 const ClassSelectModal = lazy(() =>
   import('./components/ClassSelectModal').then((m) => ({ default: m.ClassSelectModal }))
 );
@@ -214,6 +219,7 @@ import {
   type TacticalHeroClassId,
 } from './types/game';
 import type { DocDungeonKeyTerm } from './utils/docDungeon';
+import type { CapturedWebWordItem } from './components/CapturedWordsModal';
 import type { BattleMistakeRecord } from './utils/postBattleCoach';
 import {
   buildLabyrinthEncounter,
@@ -946,6 +952,12 @@ export default function App() {
   } | null>(null);
   const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
   const [docDungeonModalOpen, setDocDungeonModalOpen] = useState(false);
+  const [capturedWordsModalOpen, setCapturedWordsModalOpen] = useState(false);
+  const [capturedWordsList, setCapturedWordsList] = useState<
+    CapturedWebWordItem[]
+  >([]);
+  const [capturedWordsPendingCount, setCapturedWordsPendingCount] = useState(0);
+  const [capturedWordsMasteredCount, setCapturedWordsMasteredCount] = useState(0);
   const [tavernModalOpen, setTavernModalOpen] = useState(false);
   const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
   const [roleplayDuelModalOpen, setRoleplayDuelModalOpen] = useState(false);
@@ -1057,6 +1069,45 @@ export default function App() {
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hero.cloudSyncCode]);
+
+  // Đồng bộ số lượng Từ Bắt Trên Web (Web Loot) đang chờ diệt cho chấm thông báo ở Thị Trấn
+  useEffect(() => {
+    const rawCode =
+      hero.cloudSyncCode ||
+      (() => {
+        try {
+          return localStorage.getItem('lexiquest_web_catcher_code_v1');
+        } catch {
+          return null;
+        }
+      })();
+    const cleanCode = rawCode ? rawCode.trim().toUpperCase() : '';
+    if (!/^[A-Z0-9]{6}$/.test(cleanCode)) return;
+
+    let cancelled = false;
+    fetch(apiUrl(`/api/captured-words/${encodeURIComponent(cleanCode)}`))
+      .then((res) => {
+        const ct = res.headers.get('content-type') || '';
+        return res.ok && ct.includes('application/json') ? res.json() : null;
+      })
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.words)) return;
+        setCapturedWordsList(data.words as CapturedWebWordItem[]);
+        setCapturedWordsPendingCount(
+          typeof data.pendingCount === 'number'
+            ? data.pendingCount
+            : data.words.length
+        );
+        if (typeof data.masteredCount === 'number') {
+          setCapturedWordsMasteredCount(data.masteredCount);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hero.cloudSyncCode, view]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -1405,6 +1456,8 @@ export default function App() {
         setTavernModalOpen(false);
       } else if (docDungeonModalOpen) {
         setDocDungeonModalOpen(false);
+      } else if (capturedWordsModalOpen) {
+        setCapturedWordsModalOpen(false);
       } else if (customDungeonModalOpen) {
         setCustomDungeonModalOpen(false);
       } else if (towerModalOpen) {
@@ -1455,6 +1508,7 @@ export default function App() {
     roleplayTavernModalOpen,
     tavernModalOpen,
     docDungeonModalOpen,
+    capturedWordsModalOpen,
     customDungeonModalOpen,
     towerModalOpen,
     dailyModalOpen,
@@ -3108,6 +3162,12 @@ export default function App() {
                 playClick();
                 setDocDungeonModalOpen(true);
               }}
+              onOpenCapturedWords={() => {
+                playClick();
+                setCapturedWordsModalOpen(true);
+              }}
+              capturedWordsCount={capturedWordsPendingCount}
+              capturedWordsMasteredCount={capturedWordsMasteredCount}
               onOpenTavern={() => {
                 sfx.click(hero.soundEnabled);
                 setTavernModalOpen(true);
@@ -3776,6 +3836,166 @@ export default function App() {
               setDocDungeonModalOpen(false);
               setPendingSharedDungeonCode(null);
             }}
+          />
+        )}
+
+        {capturedWordsModalOpen && (
+          <CapturedWordsModal
+            hero={hero}
+            initialWords={capturedWordsList}
+            initialMasteredCount={capturedWordsMasteredCount}
+            onSyncCodeChanged={(nextCode) => {
+              setHero((prev) =>
+                prev.cloudSyncCode === nextCode
+                  ? prev
+                  : { ...prev, cloudSyncCode: nextCode }
+              );
+            }}
+            onQueueWordToSrs={(item: CapturedWebWordItem) => {
+              const cleanWord = item.word.trim();
+              if (!cleanWord) return false;
+              const wordKey = cleanWord.toLowerCase();
+              const alreadyQueued = hero.cursedQueue.some(
+                (c) => c.word.trim().toLowerCase() === wordKey
+              );
+              const now = Date.now();
+              const meaningVi =
+                item.meaningHint.trim() || 'Từ vựng bắt từ Web';
+              const contextEn =
+                item.contextSentence.trim() ||
+                `Review "${cleanWord}" from your web reading.`;
+
+              setHero((prev) => {
+                const existingKeys = new Set(
+                  prev.cursedQueue.map((c) => c.word.trim().toLowerCase())
+                );
+                const nextLexicon = {
+                  ...prev.lexicon,
+                  [wordKey]: {
+                    word: cleanWord,
+                    phonetic: prev.lexicon[wordKey]?.phonetic ?? '',
+                    meaningVi,
+                    exampleEn: contextEn,
+                    chapterId: prev.lexicon[wordKey]?.chapterId ?? 'clockwork',
+                    monsterSourceVi:
+                      item.sourceTitle.trim() || 'Web Catcher Extension',
+                    correctCount: prev.lexicon[wordKey]?.correctCount ?? 0,
+                    wrongCount: prev.lexicon[wordKey]?.wrongCount ?? 0,
+                    lastSeenAt: now,
+                    srs: prev.lexicon[wordKey]?.srs,
+                  },
+                };
+
+                if (existingKeys.has(wordKey)) {
+                  return { ...prev, lexicon: nextLexicon };
+                }
+
+                const cursedItem: CursedWord = {
+                  id: `cursed-web-${wordKey}-${now}`,
+                  word: cleanWord,
+                  meaningVi,
+                  chapterId: 'clockwork',
+                  addedAt: now,
+                  challenge: {
+                    id: `web-ch-${now}`,
+                    skill: 'reading',
+                    focusWord: cleanWord,
+                    focusMeaningVi: meaningVi,
+                    exampleEn: contextEn,
+                    passage: contextEn,
+                    clueSubstring: cleanWord,
+                    question: `Từ khóa "${cleanWord}" trong câu ngữ cảnh bắt từ web tương ứng với đáp án nào?`,
+                    options: [
+                      cleanWord,
+                      'resilient',
+                      'ephemeral',
+                      'pragmatic',
+                    ].map((opt, idx) =>
+                      idx > 0 && opt.toLowerCase() === wordKey
+                        ? 'coherent'
+                        : opt
+                    ),
+                    correctIndex: 0,
+                    explanationVi: `Từ mục tiêu trong ngữ cảnh gốc là "${cleanWord}".`,
+                  },
+                };
+
+                return {
+                  ...prev,
+                  lexicon: nextLexicon,
+                  cursedQueue: [...prev.cursedQueue, cursedItem].slice(-18),
+                };
+              });
+
+              return !alreadyQueued;
+            }}
+            onMasterWordReward={(item, reward) => {
+              const cleanWord = item.word.trim();
+              const wordKey = cleanWord.toLowerCase();
+              const now = Date.now();
+
+              setHero((prev) => {
+                let nextLevel = prev.level;
+                let nextXp = prev.xp + reward.xp;
+                let nextXpToNext = prev.xpToNext;
+                while (nextXp >= nextXpToNext) {
+                  nextXp -= nextXpToNext;
+                  nextLevel += 1;
+                  nextXpToNext = Math.round(nextXpToNext * 1.35);
+                }
+
+                const existingLex = prev.lexicon[wordKey];
+                const updated: HeroSaveState = {
+                  ...prev,
+                  level: nextLevel,
+                  xp: nextXp,
+                  xpToNext: nextXpToNext,
+                  gold: prev.gold + reward.gold,
+                  learningActivity: recordDailyLearningActivity(
+                    prev.learningActivity,
+                    {
+                      wordsStudied: 1,
+                      correctCount: 1,
+                      wrongCount: 0,
+                      sessionsCount: 1,
+                    }
+                  ),
+                  lexicon: {
+                    ...prev.lexicon,
+                    [wordKey]: {
+                      word: cleanWord,
+                      phonetic: existingLex?.phonetic ?? '',
+                      meaningVi:
+                        item.meaningHint.trim() ||
+                        existingLex?.meaningVi ||
+                        'Từ vựng bắt từ Web (Đã thuần hóa)',
+                      exampleEn:
+                        item.contextSentence.trim() ||
+                        existingLex?.exampleEn ||
+                        cleanWord,
+                      chapterId: existingLex?.chapterId ?? 'clockwork',
+                      monsterSourceVi:
+                        item.sourceTitle.trim() ||
+                        existingLex?.monsterSourceVi ||
+                        'Web Catcher Extension',
+                      correctCount: (existingLex?.correctCount ?? 0) + 1,
+                      wrongCount: existingLex?.wrongCount ?? 0,
+                      lastSeenAt: now,
+                      srs: existingLex?.srs,
+                    },
+                  },
+                };
+                return recordLexiPassProgress(updated, 'skill_practice', 1);
+              });
+            }}
+            onCountsUpdated={(pending, mastered, updatedWords) => {
+              setCapturedWordsPendingCount(pending);
+              setCapturedWordsMasteredCount(mastered);
+              if (updatedWords) {
+                setCapturedWordsList(updatedWords);
+              }
+            }}
+            onClose={() => setCapturedWordsModalOpen(false)}
           />
         )}
 

@@ -8,6 +8,7 @@ import { GoogleGenAI, Type } from '@google/genai';
 import {
   aiCustomDungeonSchema,
   defineWordSchema,
+  explainMistakeSchema,
   generateFarmSchema,
   grammarDoctorSchema,
   scanVocabImageSchema,
@@ -15,6 +16,7 @@ import {
   ttsRequestSchema,
   writingEvaluateSchema,
 } from './src/server/apiSchemas';
+import { handleExplainMistake } from './src/server/mistakeExplainer';
 import {
   buildOpenApiSpec,
   SWAGGER_DARK_THEME_CSS,
@@ -33,9 +35,19 @@ import { registerPronunciationCoachRoutes } from './src/server/pronunciationCoac
 import { registerGuildVaultAndStoryRoutes } from './src/server/guildVaultAndStories';
 import { registerDocDungeonAndCoachRoutes } from './src/server/docDungeonAndCoach';
 import { registerSharedDungeonRoutes } from './src/server/sharedDungeons';
-import { createCorsMiddleware, isAllowedCorsOrigin } from './src/server/corsConfig';
+import { registerCapturedWordsRoutes } from './src/server/capturedWords';
+import {
+  createCorsMiddleware,
+  isAllowedCorsOrigin,
+  isAllowedCorsOriginForPath,
+  isChromeExtensionOrigin,
+} from './src/server/corsConfig';
 
-export { isAllowedCorsOrigin };
+export {
+  isAllowedCorsOrigin,
+  isAllowedCorsOriginForPath,
+  isChromeExtensionOrigin,
+};
 import {
   AI_RATE_LIMIT_MAX_REQUESTS,
   AI_RATE_LIMIT_WINDOW_MS,
@@ -435,6 +447,7 @@ app.use(
     '/api/dungeon/generate-from-image',
     '/api/doc-dungeon',
     '/api/battle/review-mistakes',
+    '/api/battle/explain-mistake',
     '/api/roleplay',
     '/api/pronunciation',
   ],
@@ -1502,8 +1515,18 @@ registerGuildVaultAndStoryRoutes(app);
 // 17. Real-Document Dungeon & Post-Battle Coach API (Đợt 22, đặt phía trên SPA fallback)
 registerDocDungeonAndCoachRoutes(app);
 
+// 17b. In-Battle "AI Giải Thích Tại Sao?" API (Đợt 30, LRU Cache 200 mục + Local Fallback)
+app.post(
+  '/api/battle/explain-mistake',
+  validateRequest({ body: explainMistakeSchema }),
+  handleExplainMistake
+);
+
 // 18. Shared Real-Document Dungeons API (Đợt 24, đặt phía trên SPA fallback)
 registerSharedDungeonRoutes(app);
+
+// 19. Web Captured Words API cho Chrome Extension Manifest V3 (Đợt 30, hỗ trợ CORS chrome-extension://*)
+registerCapturedWordsRoutes(app);
 
 // Chuẩn hóa lỗi JSON sai cú pháp / payload quá lớn cho toàn bộ API
 app.use(apiJsonErrorHandler);

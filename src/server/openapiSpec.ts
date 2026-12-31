@@ -601,6 +601,45 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
           },
         },
       },
+      '/api/battle/explain-mistake': {
+        post: {
+          tags: ['AI & Learning'],
+          summary:
+            'AI Giải Thích Tại Sao? ngay trong trận (LRU Cache 200 mục + Local Fallback an toàn)',
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/ExplainMistakeRequest' },
+              {
+                questionPrompt:
+                  'Choose the best word to complete: "The distributed cache remained ___ during the traffic spike."',
+                chosenAnswer: 'resilience',
+                correctAnswer: 'resilient',
+                skillType: 'grammar',
+                contextSentence:
+                  'The distributed cache remained resilient during the traffic spike.',
+                uiLanguage: 'vi',
+              }
+            ),
+          },
+          responses: {
+            '200': {
+              description:
+                'Phân tích chi tiết vì sao sai, quy tắc cốt lõi, mẹo phân biệt và 2 ví dụ thực tế',
+              headers: {
+                'X-Explain-Cache': {
+                  description: 'Trạng thái bộ nhớ đệm LRU (HIT hoặc MISS)',
+                  schema: { type: 'string', enum: ['HIT', 'MISS'] },
+                },
+              },
+              content: jsonContent({
+                $ref: '#/components/schemas/ExplainMistakeResponse',
+              }),
+            },
+            ...errorResponses({ rateLimit: true }),
+          },
+        },
+      },
       '/api/roleplay/turn': {
         post: {
           tags: ['AI & Learning'],
@@ -812,6 +851,130 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
           responses: {
             '200': { description: 'Trạng thái nhân vật từ Cloud', content: jsonContent({ type: 'object' }) },
             ...errorResponses({ notFound: true }),
+          },
+        },
+      },
+      '/api/captured-words': {
+        post: {
+          tags: ['Cloud Save'],
+          summary:
+            'Bắt từ vựng + câu ngữ cảnh từ Chrome Extension (tự loại bỏ trùng lặp pending theo syncCode)',
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/CapturedWordCreateRequest' },
+              {
+                syncCode: 'K7M9P2',
+                word: 'idempotent',
+                contextSentence:
+                  'An idempotent API endpoint safely handles duplicate retry requests.',
+                sourceUrl: 'https://developer.mozilla.org/en-US/docs/Glossary/Idempotent',
+                sourceTitle: 'Idempotent - MDN Web Docs',
+                meaningHint: 'bất biến khi lặp lại',
+              }
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'Đã lưu từ vựng bắt trên web (hoặc gộp trùng pending)',
+              content: jsonContent({
+                type: 'object',
+                required: ['ok', 'item', 'deduplicated', 'storage'],
+                properties: {
+                  ok: { type: 'boolean', example: true },
+                  item: { $ref: '#/components/schemas/CapturedWordRecord' },
+                  deduplicated: { type: 'boolean', example: false },
+                  storage: { type: 'string', enum: ['supabase', 'memory'] },
+                },
+              }),
+            },
+            ...errorResponses({ rateLimit: true }),
+          },
+        },
+      },
+      '/api/captured-words/{syncCode}': {
+        get: {
+          tags: ['Cloud Save'],
+          summary:
+            'Lấy tối đa 50 từ mới nhất đang chờ diệt (pending) và tổng số từ đã thuần hóa theo syncCode',
+          parameters: [
+            {
+              name: 'syncCode',
+              in: 'path',
+              required: true,
+              schema: {
+                type: 'string',
+                pattern: '^[A-Z0-9]{6}$',
+                example: 'K7M9P2',
+              },
+            },
+          ],
+          responses: {
+            '200': {
+              description: 'Danh sách từ bắt từ web của người chơi',
+              content: jsonContent({
+                type: 'object',
+                required: [
+                  'syncCode',
+                  'words',
+                  'pendingCount',
+                  'masteredCount',
+                  'storage',
+                ],
+                properties: {
+                  syncCode: { type: 'string', example: 'K7M9P2' },
+                  words: {
+                    type: 'array',
+                    items: { $ref: '#/components/schemas/CapturedWordRecord' },
+                  },
+                  pendingCount: { type: 'integer', example: 3 },
+                  masteredCount: { type: 'integer', example: 12 },
+                  storage: { type: 'string', enum: ['supabase', 'memory'] },
+                },
+              }),
+            },
+            ...errorResponses({ rateLimit: true }),
+          },
+        },
+      },
+      '/api/captured-words/{id}/master': {
+        post: {
+          tags: ['Cloud Save'],
+          summary:
+            'Đánh dấu từ vựng bắt từ web đã thuần hóa (mastered, kiểm tra khớp syncCode)',
+          parameters: [
+            {
+              name: 'id',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: {
+            required: true,
+            content: jsonContent(
+              { $ref: '#/components/schemas/CapturedWordMasterRequest' },
+              { syncCode: 'K7M9P2' }
+            ),
+          },
+          responses: {
+            '200': {
+              description: 'Chuyển trạng thái sang mastered thành công',
+              content: jsonContent({
+                type: 'object',
+                required: ['ok', 'item', 'storage'],
+                properties: {
+                  ok: { type: 'boolean', example: true },
+                  item: { $ref: '#/components/schemas/CapturedWordRecord' },
+                  storage: { type: 'string', enum: ['supabase', 'memory'] },
+                },
+              }),
+            },
+            '403': {
+              description: 'syncCode không khớp với chủ sở hữu từ vựng',
+              content: jsonContent({ $ref: '#/components/schemas/ErrorResponse' }),
+            },
+            ...errorResponses({ notFound: true, rateLimit: true }),
           },
         },
       },
@@ -1535,6 +1698,59 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             uiLanguage: { type: 'string', enum: ['vi', 'en'] },
           },
         },
+        ExplainMistakeRequest: {
+          type: 'object',
+          required: ['questionPrompt', 'chosenAnswer', 'correctAnswer'],
+          properties: {
+            questionPrompt: { type: 'string', minLength: 1, maxLength: 600 },
+            chosenAnswer: { type: 'string', minLength: 1, maxLength: 300 },
+            correctAnswer: { type: 'string', minLength: 1, maxLength: 300 },
+            skillType: {
+              type: 'string',
+              enum: [
+                'reading',
+                'listening',
+                'writing',
+                'speaking',
+                'grammar',
+                'vocab',
+              ],
+            },
+            contextSentence: { type: 'string', maxLength: 500 },
+            uiLanguage: {
+              type: 'string',
+              enum: ['vi', 'en'],
+              default: 'vi',
+            },
+          },
+        },
+        ExplainMistakeResponse: {
+          type: 'object',
+          required: [
+            'whyWrong',
+            'grammarRule',
+            'contrastTip',
+            'examples',
+            'source',
+          ],
+          properties: {
+            whyWrong: { type: 'string' },
+            grammarRule: { type: 'string' },
+            contrastTip: { type: 'string' },
+            examples: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['en', 'vi'],
+                properties: {
+                  en: { type: 'string' },
+                  vi: { type: 'string' },
+                },
+              },
+            },
+            source: { type: 'string', enum: ['gemini', 'fallback'] },
+          },
+        },
         RoleplayTurnRequest: {
           type: 'object',
           required: ['scenarioId'],
@@ -1584,6 +1800,52 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             syncCode: { type: 'string', example: 'K7M9P2' },
             playerName: { type: 'string', example: 'HiepSiLexi' },
             heroState: { type: 'object', additionalProperties: true },
+          },
+        },
+        CapturedWordCreateRequest: {
+          type: 'object',
+          required: ['syncCode', 'word'],
+          properties: {
+            syncCode: {
+              type: 'string',
+              minLength: 6,
+              maxLength: 6,
+              pattern: '^[A-Z0-9]{6}$',
+              example: 'K7M9P2',
+            },
+            word: { type: 'string', minLength: 1, maxLength: 80, example: 'idempotent' },
+            contextSentence: { type: 'string', maxLength: 500 },
+            sourceUrl: { type: 'string', maxLength: 1000 },
+            sourceTitle: { type: 'string', maxLength: 300 },
+            meaningHint: { type: 'string', maxLength: 300 },
+          },
+        },
+        CapturedWordMasterRequest: {
+          type: 'object',
+          required: ['syncCode'],
+          properties: {
+            syncCode: {
+              type: 'string',
+              minLength: 6,
+              maxLength: 6,
+              pattern: '^[A-Z0-9]{6}$',
+              example: 'K7M9P2',
+            },
+          },
+        },
+        CapturedWordRecord: {
+          type: 'object',
+          required: ['id', 'syncCode', 'word', 'status', 'createdAt'],
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            syncCode: { type: 'string', example: 'K7M9P2' },
+            word: { type: 'string', example: 'idempotent' },
+            contextSentence: { type: 'string' },
+            sourceUrl: { type: 'string' },
+            sourceTitle: { type: 'string' },
+            meaningHint: { type: 'string' },
+            status: { type: 'string', enum: ['pending', 'mastered'] },
+            createdAt: { type: 'string', format: 'date-time' },
           },
         },
         DailyDungeonSubmitRequest: {
