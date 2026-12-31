@@ -1,6 +1,7 @@
 import type { SrsState } from '../utils/srs';
 import type { DailyQuestState } from '../utils/dailyQuests';
 import type { EquipmentAffix, GemItem } from './forge';
+import type { LanguagePackEncounterMeta } from './languagePack';
 
 export type UiLanguage = 'vi' | 'en';
 
@@ -331,6 +332,15 @@ interface BaseChallenge {
   focusMeaningVi: string;
   focusDefinitionEn?: string;
   exampleEn: string;
+  nativeText?: string;
+  readingHint?: string;
+  audioText?: string;
+  speechLocale?: 'en-US' | 'ja-JP' | 'zh-CN';
+  packItemId?: string;
+  levelTag?: string;
+  packSkillType?: 'vocab' | 'grammar' | 'reading' | 'listening';
+  exampleReading?: string;
+  exampleTranslation?: string;
 }
 
 export interface ReadingChallenge extends BaseChallenge {
@@ -451,6 +461,7 @@ export interface EncounterNode {
   customDeckWords?: CustomDungeonWord[];
   customDeckDifficulty?: CustomDungeonDifficulty;
   sharedDungeonCode?: string;
+  languagePackMeta?: LanguagePackEncounterMeta;
 }
 
 export interface ChapterDefinition {

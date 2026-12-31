@@ -8,6 +8,8 @@ export type MistakeSkillType =
   | 'grammar'
   | 'vocab';
 
+export type ExplainTargetLanguage = 'en' | 'ja' | 'zh';
+
 export interface MistakeExplainInput {
   questionPrompt: string;
   chosenAnswer: string;
@@ -15,6 +17,7 @@ export interface MistakeExplainInput {
   skillType?: MistakeSkillType;
   contextSentence?: string;
   uiLanguage?: UiLanguage;
+  targetLanguage?: ExplainTargetLanguage;
 }
 
 export interface MistakeExplainExample {
@@ -119,11 +122,102 @@ export function buildLocalMistakeExplanation(
   input: MistakeExplainInput
 ): MistakeExplainResult {
   const lang: UiLanguage = input.uiLanguage === 'en' ? 'en' : 'vi';
+  const targetLang: ExplainTargetLanguage =
+    input.targetLanguage === 'ja' || input.targetLanguage === 'zh'
+      ? input.targetLanguage
+      : 'en';
   const prompt = String(input.questionPrompt || '').trim().slice(0, 600);
   const chosen = String(input.chosenAnswer || '').trim().slice(0, 300);
   const correct = String(input.correctAnswer || '').trim().slice(0, 300);
   const context = String(input.contextSentence || '').trim().slice(0, 500);
   const skill: MistakeSkillType = input.skillType ?? 'vocab';
+
+  if (targetLang === 'ja') {
+    const isParticle = ['は', 'が', 'に', 'で', 'を', 'へ', 'と', 'も', 'の'].includes(
+      correct
+    );
+    const hasPolite = /です|ます|ました|ません|でした/.test(context || prompt);
+    const whyWrong =
+      lang === 'en'
+        ? `You selected "${chosen}", which does not fit the Japanese context "${context || prompt.slice(0, 140)}". The accurate Japanese choice is "${correct}".`
+        : `Bạn đã chọn "${chosen}", nhưng phương án này chưa khớp ngữ cảnh tiếng Nhật "${context || prompt.slice(0, 140)}". Đáp án chuẩn xác là "${correct}".`;
+    const grammarRule = isParticle
+      ? lang === 'en'
+        ? `Japanese particle "${correct}" marks its exact grammatical role (は topic, が subject, を direct object, に time/destination, で place of action/means, へ direction).`
+        : `Trợ từ tiếng Nhật "${correct}" xác định chức năng ngữ pháp cố định (は chủ đề, が chủ ngữ, を tân ngữ, に thời gian/đích đến, で nơi hành động/phương tiện, へ phương hướng).`
+      : lang === 'en'
+        ? `Verify Kanji reading (Furigana/Romaji), particle pairing, and ${hasPolite ? 'polite です/ます nuance' : 'plain vs polite register'} around "${correct}".`
+        : `Kiểm tra kỹ cách đọc Kanji (Furigana/Romaji), trợ từ đi kèm và ${hasPolite ? 'sắc thái lịch sự thể です/ます' : 'sắc thái lịch sự hay thông thường'} quanh "${correct}".`;
+    const contrastTip =
+      lang === 'en'
+        ? `Associate "${correct}" directly with its Hiragana reading and core role so you do not confuse it with "${chosen}".`
+        : `Mẹo nhớ nhanh: gắn "${correct}" với cách đọc Kana/Romaji và vai trò trợ từ trong câu để không nhầm với "${chosen}".`;
+    return {
+      whyWrong,
+      grammarRule,
+      contrastTip,
+      examples: [
+        {
+          en: context || `${correct}`,
+          vi:
+            lang === 'en'
+              ? `Contextual Japanese sentence featuring "${correct}".`
+              : `Câu ngữ cảnh tiếng Nhật sử dụng đáp án đúng "${correct}".`,
+        },
+        {
+          en: `Practice reading "${correct}" aloud with kana & particle rhythm.`,
+          vi:
+            lang === 'en'
+              ? `Compare "${correct}" vs "${chosen}" by checking Kanji reading and particle role.`
+              : `Luyện đọc to "${correct}" theo nhịp Kana/trợ từ để phân biệt rõ với "${chosen}".`,
+        },
+      ],
+      source: 'fallback',
+    };
+  }
+
+  if (targetLang === 'zh') {
+    const isGrammarMarker = ['把', '被', '了', '过', '的', '得', '地', '在', '比', '吗'].includes(
+      correct
+    );
+    const whyWrong =
+      lang === 'en'
+        ? `You selected "${chosen}", which does not match the Mandarin Chinese context "${context || prompt.slice(0, 140)}". The accurate answer is "${correct}".`
+        : `Bạn đã chọn "${chosen}", nhưng phương án này chưa khớp ngữ cảnh tiếng Trung "${context || prompt.slice(0, 140)}". Đáp án chuẩn xác là "${correct}".`;
+    const grammarRule = isGrammarMarker
+      ? lang === 'en'
+        ? `Chinese grammar marker "${correct}" has a strict sentence slot (把 before affected object, 被 for passive, 了/过 aspect, 的/得/地 modifying noun/complement/adverb).`
+        : `Trợ từ/cấu trúc tiếng Trung "${correct}" có vị trí ngữ pháp cố định (把 tác động tân ngữ, 被 bị động, 了/过 hoàn thành/trải nghiệm, 的 danh từ / 得 bổ ngữ / 地 trạng ngữ).`
+      : lang === 'en'
+        ? `Check the Hanzi character, toned Pinyin, and Chinese SVO / particle order surrounding "${correct}".`
+        : `Đối chiếu kỹ mặt chữ Hán tự, thanh điệu Pinyin và trật tự câu xung quanh "${correct}".`;
+    const contrastTip =
+      lang === 'en'
+        ? `Say "${correct}" aloud with exact Pinyin tones and tie it to the Hanzi clue rather than "${chosen}".`
+        : `Mẹo nhớ nhanh: đọc to "${correct}" đúng dấu thanh điệu Pinyin và gắn liền với Hán tự trong câu để tránh nhầm với "${chosen}".`;
+    return {
+      whyWrong,
+      grammarRule,
+      contrastTip,
+      examples: [
+        {
+          en: context || `${correct}`,
+          vi:
+            lang === 'en'
+              ? `Contextual Mandarin sentence featuring "${correct}".`
+              : `Câu ngữ cảnh tiếng Trung sử dụng đáp án đúng "${correct}".`,
+        },
+        {
+          en: `Review Hanzi + Pinyin tone marks for "${correct}" to avoid "${chosen}".`,
+          vi:
+            lang === 'en'
+              ? `Contrast the structure and meaning of "${correct}" against "${chosen}".`
+              : `Ôn lại Hán tự và thanh điệu Pinyin của "${correct}" để không nhầm với "${chosen}".`,
+        },
+      ],
+      source: 'fallback',
+    };
+  }
 
   const correctFormHint = detectWordFormHint(correct, lang);
   const chosenFormHint = detectWordFormHint(chosen, lang);

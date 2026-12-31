@@ -70,10 +70,16 @@
 * **Lộ Trình Mục Tiêu 30 Ngày, Phân Tích Học Tập & 25 Thành Tựu:** Chọn mục tiêu (*TOEIC 650+*, *IELTS 7.0*, *Phỏng vấn IT*), theo dõi biểu đồ nhiệt 12 tuần, Top 5 từ hay sai và mở khóa **25 Thành Tựu** (ghim tối đa 3 Huy Hiệu).
 
 ### 🏫 6b. Đấu Trường Lớp Học (Classroom Arena)
-* **Kahoot phiên bản RPG thời gian thực:** Giáo viên tạo phòng mã **6 chữ số** (chọn bộ đề CEFR A1–B2 / IT English, dán nhanh `word | meaning` hoặc `question | A | B | C | D | correctIndex`, hoặc nạp từ mã Hầm Ngục Chia Sẻ / Từ Bắt Trên Web), chiếu lên màn hình; học viên vào bằng điện thoại (hoặc link `?classroom=123456`) và hợp sức hạ World Boss (HP tự cân bằng theo sĩ số).
+* **Kahoot phiên bản RPG thời gian thực:** Giáo viên tạo phòng mã **6 chữ số** (chọn bộ đề CEFR A1–B2 / IT English / JLPT N5–N3 / HSK 1–3, dán nhanh `word | meaning` hoặc `question | A | B | C | D | correctIndex`, hoặc nạp từ mã Hầm Ngục Chia Sẻ / Từ Bắt Trên Web), chiếu lên màn hình; học viên vào bằng điện thoại (hoặc link `?classroom=123456`) và hợp sức hạ World Boss (HP tự cân bằng theo sĩ số).
 * **Đồng bộ lai:** Supabase Realtime (Presence + Broadcast) kèm fallback `BroadcastChannel` để test nhiều tab cục bộ.
 * **Báo cáo:** Top 3 MVP, tỷ lệ đúng cả lớp, Top 5 câu sai nhiều nhất và xuất CSV (UTF-8 BOM, chống CSV injection).
 * API: `POST /api/classroom/sessions`, `GET /api/classroom/sessions/:roomCode`, `POST /api/classroom/sessions/:roomCode/state` (cần `hostToken`), `POST /api/classroom/sessions/:roomCode/answer` (idempotent), `GET /api/classroom/sessions/:roomCode/report`. Migration: `supabase/migrations/20270101_classroom_sessions.sql`.
+
+### 🌐 6c. Engine Đa Ngôn Ngữ (English CEFR · Japanese JLPT · Chinese HSK · Custom JSON Packs)
+* **Kiến trúc tách chunk (Lazy-load):** Dữ liệu Tiếng Nhật **JLPT N5–N3** (`jaJlptPack.ts`, 60 câu kèm Kana/Romaji & trợ từ) và Tiếng Trung **HSK 1–3** (`zhHskPack.ts`, 60 câu kèm Hán tự giản thể & Pinyin chuẩn thanh điệu) được tải động qua `import()`, tự tách thành chunk riêng khi build mà không làm nặng bundle chính.
+* **Gói JSON tự tạo:** Hỗ trợ tải file mẫu `.json`, kiểm duyệt chặt định dạng (`validateCustomLanguagePack`: 4–300 câu, đủ 4 đáp án, giới hạn 512 KB) và lưu tiến độ thành thạo riêng theo từng gói (`lexiquest_pack_progress_v1`, tương thích ngược 100% với Save 108 ải tiếng Anh `lexiquest_save_v2`).
+* **TTS & AI Giải Thích đa ngôn ngữ:** Hỗ trợ `lang: 'en-US' | 'ja-JP' | 'zh-CN'` ở `/api/audio/tts` + trình duyệt fallback khớp giọng bản xứ; `targetLanguage: 'en' | 'ja' | 'zh'` ở `/api/battle/explain-mistake` tách khóa LRU Cache và giải thích đúng sắc thái trợ từ/Kanji (JA) hoặc Hán tự/Pinyin (ZH).
+* **Đấu Trường Lớp Học đa ngôn ngữ:** Bổ sung 2 preset sẵn dùng `ja-jlpt` và `zh-hsk` ngay trong `ClassroomHostView`.
 
 ### 🔊 7. Âm Thanh 8-Bit Động, PWA & Cloud Save
 * **Nhạc Nền 8-Bit Động (*Dynamic Procedural BGM*) & SFX Chiptune:** Tổng hợp trực tiếp bằng Web Audio API với 5 bản phối riêng theo vùng đất/Boss, tự đẩy nhịp độ `1.18x` khi máu dưới 30% và tự giảm âm lượng (ducking) khi phát TTS/Voice Chant.

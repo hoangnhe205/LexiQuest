@@ -143,6 +143,8 @@ interface TownHubViewProps {
   onOpenGuild: () => void;
   onOpenRealtimeRoom?: () => void;
   onOpenClassroom?: () => void;
+  onOpenLanguagePacks?: () => void;
+  activeLanguageBadge?: string;
   onOpenDailyDungeon: () => void;
   onOpenMemoryLibrary: () => void;
   onOpenCommunityStories?: () => void;
@@ -204,6 +206,8 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onOpenGuild,
   onOpenRealtimeRoom,
   onOpenClassroom,
+  onOpenLanguagePacks,
+  activeLanguageBadge = 'EN',
   onOpenDailyDungeon,
   onOpenMemoryLibrary,
   onOpenCommunityStories,
@@ -1760,6 +1764,44 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             {realtimeLocked
               ? `🔒 ${realtimeLocked.shortConditionVi}`
               : 'Mở Phòng Đấu Realtime →'}
+          </span>
+        </button>
+      )}
+
+      {/* Đợt 32: Engine Đa Ngôn Ngữ (Language Packs) */}
+      {onOpenLanguagePacks && (
+        <button
+          type="button"
+          data-testid="town-open-language-packs"
+          onClick={onOpenLanguagePacks}
+          className="pixel-panel w-full p-5 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-2 border-emerald-400/85 bg-gradient-to-r from-[#102026] via-[#142a30] to-[#12192c] hover:border-emerald-300 shadow-[0_0_24px_rgba(16,185,129,0.16)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-start sm:items-center gap-4">
+            <div className="w-12 h-12 bg-emerald-950/80 border-2 border-emerald-400 flex items-center justify-center text-emerald-300 shrink-0">
+              <Globe className="w-6 h-6" aria-hidden="true" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-pixel text-sm sm:text-base text-emerald-300">
+                  {t('town.langPacksTitle')}
+                </h2>
+                <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                  {t('town.langPacksBadge')}
+                </span>
+                <span
+                  data-testid="town-active-language-badge"
+                  className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-amber-500/20 border border-amber-400/70 text-amber-200"
+                >
+                  {t('town.langPacksActive', { badge: activeLanguageBadge })}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {t('town.langPacksDesc')}
+              </p>
+            </div>
+          </div>
+          <span className="pixel-btn px-4 py-2.5 bg-emerald-500 group-hover:bg-emerald-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 text-center">
+            {t('town.langPacksCta')}
           </span>
         </button>
       )}

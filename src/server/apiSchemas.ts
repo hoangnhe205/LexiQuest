@@ -6,6 +6,10 @@ import { z } from 'zod';
 
 export const uiLanguageSchema = z.enum(['vi', 'en']);
 
+export const ttsLangSchema = z.enum(['en-US', 'ja-JP', 'zh-CN']);
+
+export const targetLanguageSchema = z.enum(['en', 'ja', 'zh']);
+
 export const SHARE_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
 
 export function normalizeCodeValue(raw: string): string {
@@ -60,6 +64,7 @@ export const ttsRequestSchema = z
       .default('Kore'),
     format: z.enum(['json', 'binary']).optional(),
     language: uiLanguageSchema.optional(),
+    lang: ttsLangSchema.optional().default('en-US'),
     style: z.string().trim().max(240).optional(),
   })
   .passthrough();
@@ -214,6 +219,7 @@ export const explainMistakeSchema = z
       .max(500, 'Câu ngữ cảnh (contextSentence) tối đa 500 ký tự.')
       .optional(),
     uiLanguage: uiLanguageSchema.optional().default('vi'),
+    targetLanguage: targetLanguageSchema.optional().default('en'),
   })
   .passthrough();
 
@@ -887,7 +893,14 @@ export const classroomCreateSessionSchema = z
       ])
       .optional(),
     presetId: z
-      .enum(['cefr_a1_a2', 'cefr_a2_b1', 'cefr_b1_b2', 'it_english'])
+      .enum([
+        'cefr_a1_a2',
+        'cefr_a2_b1',
+        'cefr_b1_b2',
+        'it_english',
+        'ja-jlpt',
+        'zh-hsk',
+      ])
       .optional()
       .default('cefr_a2_b1'),
     title: z.string().trim().min(1).max(120).optional(),

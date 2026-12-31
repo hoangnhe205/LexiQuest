@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import type { UiLanguage } from '../types/game';
 import {
   buildLocalMistakeExplanation,
+  type ExplainTargetLanguage,
   type MistakeExplainExample,
   type MistakeExplainInput,
   type MistakeExplainResult,
@@ -12,6 +13,7 @@ import { LruTtlCache } from './ttsCache';
 
 export {
   buildLocalMistakeExplanation,
+  type ExplainTargetLanguage,
   type MistakeExplainExample,
   type MistakeExplainInput,
   type MistakeExplainResult,
@@ -40,16 +42,22 @@ function normalizeKeyPart(raw: string): string {
 }
 
 /**
- * Chuẩn hóa khóa LRU Cache theo (questionPrompt + chosenAnswer + correctAnswer + uiLanguage).
+ * Chuẩn hóa khóa LRU Cache theo (targetLanguage + uiLanguage + questionPrompt + chosenAnswer + correctAnswer).
  */
 export function normalizeExplainCacheKey(params: {
   questionPrompt: string;
   chosenAnswer: string;
   correctAnswer: string;
   uiLanguage?: UiLanguage;
+  targetLanguage?: ExplainTargetLanguage;
 }): string {
   const lang: UiLanguage = params.uiLanguage === 'en' ? 'en' : 'vi';
+  const targetLang: ExplainTargetLanguage =
+    params.targetLanguage === 'ja' || params.targetLanguage === 'zh'
+      ? params.targetLanguage
+      : 'en';
   return [
+    targetLang,
     lang,
     normalizeKeyPart(params.questionPrompt),
     normalizeKeyPart(params.chosenAnswer),
@@ -123,7 +131,11 @@ export type ExplainAiGenerator = (
   input: Required<
     Pick<
       MistakeExplainInput,
-      'questionPrompt' | 'chosenAnswer' | 'correctAnswer' | 'uiLanguage'
+      | 'questionPrompt'
+      | 'chosenAnswer'
+      | 'correctAnswer'
+      | 'uiLanguage'
+      | 'targetLanguage'
     >
   > &
     Pick<MistakeExplainInput, 'skillType' | 'contextSentence'>,
@@ -136,11 +148,24 @@ const defaultGeminiExplainGenerator: ExplainAiGenerator = async (
 ) => {
   const ai = new GoogleGenAI({ apiKey });
   const isEn = input.uiLanguage === 'en';
+  const targetLang = input.targetLanguage;
+
+  const tutorPersona =
+    targetLang === 'ja'
+      ? isEn
+        ? 'You are a concise, encouraging Japanese (JLPT) combat tutor inside LexiQuest. Clearly explain Japanese particle usage (は/が/に/で/を/へ), Kanji readings (Furigana + Romaji), and polite vs plain nuance (です/ます).'
+        : 'Bạn là Gia Sư Tiếng Nhật (JLPT) ngắn gọn, dễ hiểu trong game Pixel RPG LexiQuest. Hãy giải thích rõ cách dùng trợ từ (は/が/に/で/を/へ), cách đọc Kanji (Furigana + Romaji) và sắc thái lịch sự (です/ます hay thể thường).'
+      : targetLang === 'zh'
+        ? isEn
+          ? 'You are a concise, encouraging Mandarin Chinese (HSK) combat tutor inside LexiQuest. Clearly explain Simplified Hanzi characters, toned Pinyin, and key Chinese sentence structures (把/被/了/过/的-得-地).'
+          : 'Bạn là Gia Sư Tiếng Trung (HSK) ngắn gọn, dễ hiểu trong game Pixel RPG LexiQuest. Hãy giải thích rõ Hán tự giản thể, Pinyin chuẩn dấu thanh điệu và cấu trúc câu tiếng Trung (把/被/了/过/的-得-地).'
+        : isEn
+          ? 'You are a concise, encouraging English combat tutor inside LexiQuest (a 16-bit Pixel RPG).'
+          : 'Bạn là Gia Sư Tiếng Anh Chiến Thuật ngắn gọn, dễ hiểu trong game Pixel RPG LexiQuest.';
 
   const prompt = [
-    isEn
-      ? 'You are a concise, encouraging English combat tutor inside LexiQuest (a 16-bit Pixel RPG).'
-      : 'Bạn là Gia Sư Tiếng Anh Chiến Thuật ngắn gọn, dễ hiểu trong game Pixel RPG LexiQuest.',
+    tutorPersona,
+    `Target Language: ${targetLang}`,
     `Skill Type: ${input.skillType ?? 'vocab'}`,
     `Question Prompt: "${input.questionPrompt}"`,
     input.contextSentence ? `Context Sentence: "${input.contextSentence}"` : '',
@@ -225,6 +250,10 @@ export async function explainMistakeWithCache(
   options: ExplainMistakeOptions = {}
 ): Promise<{ result: MistakeExplainResult; cacheHit: boolean }> {
   const uiLanguage: UiLanguage = rawInput.uiLanguage === 'en' ? 'en' : 'vi';
+  const targetLanguage: ExplainTargetLanguage =
+    rawInput.targetLanguage === 'ja' || rawInput.targetLanguage === 'zh'
+      ? rawInput.targetLanguage
+      : 'en';
   const normalizedInput = {
     questionPrompt: String(rawInput.questionPrompt ?? '').trim().slice(0, 600),
     chosenAnswer: String(rawInput.chosenAnswer ?? '').trim().slice(0, 300),
@@ -236,6 +265,7 @@ export async function explainMistakeWithCache(
         ? rawInput.contextSentence.trim().slice(0, 500)
         : undefined,
     uiLanguage,
+    targetLanguage,
   };
 
   const cache = options.cache ?? mistakeExplainCache;
@@ -292,6 +322,10 @@ export async function handleExplainMistake(
     contextSentence:
       typeof body.contextSentence === 'string' ? body.contextSentence : undefined,
     uiLanguage: body.uiLanguage === 'en' ? 'en' : 'vi',
+    targetLanguage:
+      body.targetLanguage === 'ja' || body.targetLanguage === 'zh'
+        ? body.targetLanguage
+        : 'en',
   });
 
   res.setHeader('X-Explain-Cache', cacheHit ? 'HIT' : 'MISS');

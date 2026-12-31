@@ -115,6 +115,11 @@ const GuildModal = lazy(() =>
 const LabyrinthModal = lazy(() =>
   import('./components/LabyrinthModal').then((m) => ({ default: m.LabyrinthModal }))
 );
+const LanguagePackModal = lazy(() =>
+  import('./components/LanguagePackModal').then((m) => ({
+    default: m.LanguagePackModal,
+  }))
+);
 const LearningAnalyticsModal = lazy(() =>
   import('./components/LearningAnalyticsModal').then((m) => ({
     default: m.LearningAnalyticsModal,
@@ -226,6 +231,11 @@ import {
 import type { DocDungeonKeyTerm } from './utils/docDungeon';
 import type { CapturedWebWordItem } from './components/CapturedWordsModal';
 import type { BattleMistakeRecord } from './utils/postBattleCoach';
+import {
+  getActiveLanguagePackId,
+  listAllLanguagePackManifests,
+  savePackProgress,
+} from './utils/languagePacks';
 import {
   buildLabyrinthEncounter,
   calculateLabyrinthMetaRewards,
@@ -973,6 +983,16 @@ export default function App() {
   const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
   const [realtimeRoomModalOpen, setRealtimeRoomModalOpen] = useState(false);
   const [classroomModalOpen, setClassroomModalOpen] = useState(false);
+  const [languagePackModalOpen, setLanguagePackModalOpen] = useState(false);
+  const [activeLanguagePackId, setActiveLanguagePackId] = useState<string>(() =>
+    getActiveLanguagePackId()
+  );
+  const activeLanguageBadge = (() => {
+    const manifest = listAllLanguagePackManifests().find(
+      (m) => m.id === activeLanguagePackId
+    );
+    return manifest?.badge ?? 'EN';
+  })();
   const [incomingClassroomCode, setIncomingClassroomCode] = useState<
     string | null
   >(null);
@@ -1463,6 +1483,8 @@ export default function App() {
         setStudyGuildModalOpen(false);
       } else if (classroomModalOpen) {
         setClassroomModalOpen(false);
+      } else if (languagePackModalOpen) {
+        setLanguagePackModalOpen(false);
       } else if (realtimeRoomModalOpen) {
         setRealtimeRoomModalOpen(false);
       } else if (pvpArenaModalOpen) {
@@ -1526,6 +1548,7 @@ export default function App() {
     studyGuildModalOpen,
     realtimeRoomModalOpen,
     classroomModalOpen,
+    languagePackModalOpen,
     pvpArenaModalOpen,
     globalRaidModalOpen,
     worldBossModalOpen,
@@ -2643,6 +2666,22 @@ export default function App() {
 
   const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
     handleBattleComplete(payload);
+    if (payload.encounter.languagePackMeta) {
+      const answeredItemIds: string[] = [];
+      const correctItemIds: string[] = [];
+      for (const turn of payload.turnResults) {
+        const itemId = turn.challenge.packItemId;
+        if (itemId) {
+          answeredItemIds.push(itemId);
+          if (turn.correct) correctItemIds.push(itemId);
+        }
+      }
+      savePackProgress(payload.encounter.languagePackMeta.packId, {
+        won: payload.victory,
+        answeredItemIds,
+        correctItemIds,
+      });
+    }
     if (payload.victory && payload.encounter.sharedDungeonCode) {
       const totalTurns = Math.max(1, payload.turnResults.length);
       const correctTurns = payload.turnResults.filter((t) => t.correct).length;
@@ -3045,6 +3084,11 @@ export default function App() {
           playClick();
           setCefrExamModalOpen(true);
         }}
+        onOpenLanguagePacks={() => {
+          playClick();
+          setLanguagePackModalOpen(true);
+        }}
+        activeLanguageBadge={activeLanguageBadge}
         latestCefrLevel={hero.cefrExamHistory?.[0]?.cefrLevel ?? null}
         onOpenRoleplayTavern={() => {
           playClick();
@@ -3272,6 +3316,11 @@ export default function App() {
                 playClick();
                 setClassroomModalOpen(true);
               }}
+              onOpenLanguagePacks={() => {
+                playClick();
+                setLanguagePackModalOpen(true);
+              }}
+              activeLanguageBadge={activeLanguageBadge}
               onOpenDailyDungeon={() => {
                 sfx.click(hero.soundEnabled);
                 setView('DAILY_DUNGEON');
@@ -3568,6 +3617,11 @@ export default function App() {
               if (activeEncounter.id.startsWith('community_story_')) {
                 setView('TOWN');
                 setCommunityStoryModalOpen(true);
+                return;
+              }
+              if (activeEncounter.id.startsWith('langpack_')) {
+                setView('TOWN');
+                setLanguagePackModalOpen(true);
                 return;
               }
               if (activeEncounter.id.startsWith('world_boss_')) {
@@ -4183,6 +4237,23 @@ export default function App() {
               setClassroomModalOpen(false);
               setIncomingClassroomCode(null);
             }}
+          />
+        )}
+
+        {languagePackModalOpen && (
+          <LanguagePackModal
+            activePackId={activeLanguagePackId}
+            onSelectActivePackId={setActiveLanguagePackId}
+            onStartPackBattle={(encounter, packId) => {
+              setActiveLanguagePackId(packId);
+              setLanguagePackModalOpen(false);
+              startEncounter(encounter);
+            }}
+            onOpenEnglishCampaign={() => {
+              setLanguagePackModalOpen(false);
+              setView('MAP');
+            }}
+            onClose={() => setLanguagePackModalOpen(false)}
           />
         )}
 

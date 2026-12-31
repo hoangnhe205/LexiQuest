@@ -131,9 +131,12 @@ import { PostBattleReviewCard } from './PostBattleReviewCard';
 import type { BattleMistakeRecord } from '../utils/postBattleCoach';
 import {
   buildLocalMistakeExplanation,
+  type ExplainTargetLanguage,
   type MistakeExplainInput,
   type MistakeExplainResult,
 } from '../utils/mistakeExplainerFallback';
+import type { SpeechLocale } from '../types/languagePack';
+import { speakWithBrowserTts } from '../utils/speechTts';
 import { useVoiceRecognition } from '../hooks/useVoiceRecognition';
 import { useBattleHotkeys } from '../hooks/useBattleHotkeys';
 import { getBattleTransitionDelay } from '../utils/battleHotkeys';
@@ -327,6 +330,22 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const isLabyrinth = Boolean(labyrinthContext);
   const labMods = labyrinthContext?.modifiers ?? null;
   const isDailyDungeon = encounter.id.startsWith('daily_dungeon_');
+  const languagePackMeta = encounter.languagePackMeta;
+  const isLanguagePackBattle = Boolean(languagePackMeta);
+  const battleSpeechLocale: SpeechLocale =
+    languagePackMeta?.speechLocale ?? 'en-US';
+  const battleTargetLanguage: ExplainTargetLanguage =
+    languagePackMeta?.targetLang === 'ja'
+      ? 'ja'
+      : languagePackMeta?.targetLang === 'zh'
+        ? 'zh'
+        : 'en';
+  const cjkFontStyle: React.CSSProperties | undefined = isLanguagePackBattle
+    ? {
+        fontFamily:
+          "'Noto Sans JP', 'Hiragino Sans', 'Yu Gothic', 'Meiryo', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif",
+      }
+    : undefined;
   const dailyAlreadyRewarded =
     isDailyDungeon &&
     Boolean(
@@ -535,7 +554,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const recognitionRef = useRef<any>(null);
 
   // Voice Chant (Hô Chú Ngữ - hồi chiêu 2 lượt)
-  const voiceRec = useVoiceRecognition();
+  const voiceRec = useVoiceRecognition(battleSpeechLocale);
+  const [showReadingHint, setShowReadingHint] = useState<boolean>(
+    () => languagePackMeta?.showReadingHintDefault ?? true
+  );
   const [voiceChantCooldown, setVoiceChantCooldown] = useState(0);
   const [voiceChantCursor, setVoiceChantCursor] = useState(0);
   const [voiceChantTarget, setVoiceChantTarget] = useState<{
@@ -1259,35 +1281,28 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     const text = voiceChantTarget.sentence;
 
     const speakBrowserFallback = () => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      const started = speakWithBrowserTts(text, {
+        locale: battleSpeechLocale,
+        rate: 0.92,
+        onStart: () => {
+          setVoiceChantTtsPlaying(true);
+          bgm.duck(true);
+        },
+        onEnd: () => {
+          setVoiceChantTtsPlaying(false);
+          bgm.duck(false);
+        },
+        onError: () => {
+          setVoiceChantTtsPlaying(false);
+          bgm.duck(false);
+        },
+      });
+      if (!started) {
         bgm.duck(false);
-        return;
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.92;
-      const voices = window.speechSynthesis.getVoices();
-      const enVoice =
-        voices.find((v) => v.lang.startsWith('en-US')) ??
-        voices.find((v) => v.lang.startsWith('en'));
-      if (enVoice) utterance.voice = enVoice;
-      utterance.onstart = () => {
-        setVoiceChantTtsPlaying(true);
-        bgm.duck(true);
-      };
-      utterance.onend = () => {
-        setVoiceChantTtsPlaying(false);
-        bgm.duck(false);
-      };
-      utterance.onerror = () => {
-        setVoiceChantTtsPlaying(false);
-        bgm.duck(false);
-      };
-      window.speechSynthesis.speak(utterance);
     };
 
-    const cacheKey = `Kore::${text}`;
+    const cacheKey = `Kore::${battleSpeechLocale}::${text}`;
     try {
       let base64 = clientTtsCache.get(cacheKey);
       if (!base64) {
@@ -1295,7 +1310,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const res = await fetch(apiUrl('/api/audio/tts'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, voiceName: 'Kore' }),
+          body: JSON.stringify({
+            text,
+            voiceName: 'Kore',
+            lang: battleSpeechLocale,
+          }),
         });
         const data = await res.json();
         if (!res.ok || !data.audioBase64) {
@@ -1855,7 +1874,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setPoolCursor((c) => ({ ...c, normal: c.normal + 1 }));
     }
 
-    if (!isTutorial && cursorNum % 2 === 1) {
+    if (!isTutorial && !isLanguagePackBattle && cursorNum % 2 === 1) {
       if (picked.skill === 'reading') {
         const scramble = buildScrambleData(picked);
         if (scramble) {
@@ -2180,7 +2199,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setMicError(null);
     setSpokenTranscript('');
     const recognition = new SpeechRec();
-    recognition.lang = 'en-US';
+    recognition.lang = battleSpeechLocale;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
@@ -3077,55 +3096,52 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
-  // Play English Audio
-  const handlePlayListeningAudio = async (useSlow: boolean) => {
-    if (!activeChallenge || activeChallenge.skill !== 'listening') return;
+  // Play multi-language audio (EN / JA / ZH)
+  const handlePlayPackAudio = async (rawText: string, useSlow = false) => {
+    const text = String(rawText || '').trim();
+    if (!text) return;
     setAudioError(null);
     setSlowMode(useSlow);
     setAudioPlayCount((c) => c + 1);
 
+    const locale = activeChallenge?.speechLocale ?? battleSpeechLocale;
+    const speedRate = useSlow
+      ? isChronosBoss
+        ? 0.95
+        : 0.75
+      : isChronosBoss
+        ? 1.25
+        : 1.0;
+
     const speakWithBrowser = () => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      const started = speakWithBrowserTts(text, {
+        locale,
+        rate: speedRate,
+        onStart: () => {
+          setIsPlayingAudio(true);
+          setAudioPlayedOnce(true);
+          bgm.duck(true);
+        },
+        onEnd: () => {
+          setIsPlayingAudio(false);
+          bgm.duck(false);
+        },
+        onError: () => {
+          setIsPlayingAudio(false);
+          bgm.duck(false);
+        },
+      });
+      if (!started) {
         setAudioError('Trình duyệt không hỗ trợ đọc âm thanh.');
         bgm.duck(false);
-        return;
       }
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(activeChallenge.audioText);
-      utterance.lang = 'en-US';
-      const speedRate = useSlow
-        ? isChronosBoss
-          ? 0.95
-          : 0.75
-        : isChronosBoss
-          ? 1.25
-          : 1.0;
-      utterance.rate = speedRate;
-
-      const voices = window.speechSynthesis.getVoices();
-      const enVoice =
-        voices.find((v) => v.lang.startsWith('en-US')) ??
-        voices.find((v) => v.lang.startsWith('en'));
-      if (enVoice) utterance.voice = enVoice;
-
-      utterance.onstart = () => {
-        setIsPlayingAudio(true);
-        setAudioPlayedOnce(true);
-        bgm.duck(true);
-      };
-      utterance.onend = () => {
-        setIsPlayingAudio(false);
-        bgm.duck(false);
-      };
-      utterance.onerror = () => {
-        setIsPlayingAudio(false);
-        bgm.duck(false);
-      };
-      window.speechSynthesis.speak(utterance);
     };
 
-    const voiceName = activeChallenge.voiceName || 'Kore';
-    const cacheKey = `${voiceName}::${activeChallenge.audioText}`;
+    const voiceName =
+      activeChallenge && activeChallenge.skill === 'listening'
+        ? activeChallenge.voiceName || 'Kore'
+        : 'Kore';
+    const cacheKey = `${voiceName}::${locale}::${text}`;
 
     try {
       let base64 = clientTtsCache.get(cacheKey);
@@ -3135,8 +3151,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            text: activeChallenge.audioText,
+            text,
             voiceName,
+            lang: locale,
           }),
         });
         const data = await res.json();
@@ -3151,13 +3168,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         audioRef.current.pause();
       }
       const audio = new Audio(`data:audio/wav;base64,${base64}`);
-      audio.playbackRate = useSlow
-        ? isChronosBoss
-          ? 0.95
-          : 0.75
-        : isChronosBoss
-          ? 1.25
-          : 1.0;
+      audio.playbackRate = speedRate;
       audioRef.current = audio;
 
       audio.onplay = () => {
@@ -3177,6 +3188,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } finally {
       setAudioLoading(false);
     }
+  };
+
+  // Play Audio for Listening Challenges
+  const handlePlayListeningAudio = async (useSlow: boolean) => {
+    if (!activeChallenge || activeChallenge.skill !== 'listening') return;
+    await handlePlayPackAudio(activeChallenge.audioText, useSlow);
   };
 
   // Submit AI Writing Heavy Spell
@@ -3403,6 +3420,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       skillType: baseInput.skillType,
       contextSentence: baseInput.contextSentence?.trim().slice(0, 500),
       uiLanguage: lang,
+      targetLanguage: battleTargetLanguage,
     };
 
     setMistakeExplainLoading(true);
@@ -5467,10 +5485,85 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </form>
                 )}
 
-              {/* STANDARD READING UI (với Chạm Tra Từ Trực Tiếp) */}
+              {/* STANDARD READING UI (với Chạm Tra Từ Trực Tiếp & Hỗ trợ Gói Ngôn Ngữ CJK) */}
               {challengeMode === 'standard' &&
                 activeChallenge.skill === 'reading' && (
                   <div className="space-y-4">
+                    {isLanguagePackBattle && languagePackMeta ? (
+                      <div className="bg-[#121624] border-2 border-cyan-400/60 p-4 sm:p-5 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="px-2 py-0.5 font-mono-num font-bold bg-cyan-950/80 border border-cyan-400/70 text-cyan-200">
+                              {languagePackMeta.badge} · {activeChallenge.levelTag || languagePackMeta.levelTag}
+                            </span>
+                            <span className="text-slate-300">
+                              {t('battle.pack.readingContext', {
+                                badge: languagePackMeta.badge,
+                                level: activeChallenge.levelTag || languagePackMeta.levelTag,
+                              })}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {activeChallenge.readingHint && (
+                              <button
+                                type="button"
+                                data-testid="battle-reading-hint-toggle"
+                                onClick={() => {
+                                  playClick();
+                                  setShowReadingHint((v) => !v);
+                                }}
+                                className={`pixel-btn px-2.5 py-1 text-[11px] font-bold cursor-pointer ${
+                                  showReadingHint
+                                    ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                    : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                                }`}
+                              >
+                                {showReadingHint
+                                  ? t('battle.pack.readingToggleOn')
+                                  : t('battle.pack.readingToggleOff')}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={audioLoading}
+                              data-testid="battle-pack-audio-btn"
+                              onClick={() =>
+                                void handlePlayPackAudio(
+                                  activeChallenge.audioText ||
+                                    activeChallenge.nativeText ||
+                                    activeChallenge.passage,
+                                  false
+                                )
+                              }
+                              className="pixel-btn inline-flex items-center gap-1.5 px-2.5 py-1 bg-sky-500 hover:bg-sky-400 text-[#121624] text-[11px] font-bold cursor-pointer disabled:opacity-60"
+                            >
+                              {audioLoading ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Volume2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>{t('battle.pack.listenBtn')}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div
+                          className="text-xl sm:text-2xl font-bold text-white leading-relaxed tracking-wide"
+                          style={cjkFontStyle}
+                        >
+                          {activeChallenge.nativeText || activeChallenge.passage}
+                        </div>
+
+                        {showReadingHint && activeChallenge.readingHint && (
+                          <div
+                            className="text-xs sm:text-sm text-amber-300 font-medium bg-[#181e30] border border-amber-400/40 px-3 py-2"
+                            style={cjkFontStyle}
+                          >
+                            {activeChallenge.readingHint}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
                     <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-slate-400">
@@ -5616,8 +5709,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         </div>
                       )}
                     </div>
+                    )}
 
-                    <div className="text-sm sm:text-base font-semibold text-white">
+                    <div
+                      className="text-sm sm:text-base font-semibold text-white"
+                      style={cjkFontStyle}
+                    >
                       {activeChallenge.question}
                     </div>
 
@@ -5649,6 +5746,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             data-testid={`battle-option-${idx}`}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
+                            style={cjkFontStyle}
                             className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
                             <span>
@@ -5670,9 +5768,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 activeChallenge.skill === 'listening' && (
                   <div className="space-y-4">
                     <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <div className="text-xs text-sky-400 font-semibold">
-                          Âm thanh tiếng Anh (Gemini TTS)
+                      <div className="space-y-1.5">
+                        <div className="text-xs text-sky-400 font-semibold flex flex-wrap items-center gap-2">
+                          <span>
+                            {isLanguagePackBattle
+                              ? t('battle.pack.listeningContext', {
+                                  locale: battleSpeechLocale,
+                                })
+                              : 'Âm thanh tiếng Anh (Gemini TTS)'}
+                          </span>
+                          {isLanguagePackBattle && activeChallenge.readingHint && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playClick();
+                                setShowReadingHint((v) => !v);
+                              }}
+                              className={`px-2 py-0.5 text-[10px] font-bold border cursor-pointer ${
+                                showReadingHint
+                                  ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                                  : 'bg-[#1c2236] border-[#343e5c] text-slate-300'
+                              }`}
+                            >
+                              {showReadingHint
+                                ? t('battle.pack.readingToggleOn')
+                                : t('battle.pack.readingToggleOff')}
+                            </button>
+                          )}
                           {towerAug.firstListenDmgBonus > 0 &&
                             audioPlayCount <= 1 && (
                               <span className="ml-2 text-amber-300">
@@ -5685,6 +5807,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             ? 'Chọn đáp án chính xác nhất dựa trên câu vừa nghe.'
                             : 'Nhấn Phát âm thanh để nghe (đồng hồ tạm dừng khi tải âm thanh).'}
                         </p>
+                        {isLanguagePackBattle &&
+                          showReadingHint &&
+                          (activeChallenge.nativeText || activeChallenge.readingHint) && (
+                            <div
+                              className="mt-1 px-3 py-1.5 bg-[#181e30] border border-amber-400/40 text-xs text-amber-200 space-y-0.5"
+                              style={cjkFontStyle}
+                            >
+                              {activeChallenge.nativeText && (
+                                <div className="font-semibold text-white">
+                                  {activeChallenge.nativeText}
+                                </div>
+                              )}
+                              {activeChallenge.readingHint && (
+                                <div>{activeChallenge.readingHint}</div>
+                              )}
+                            </div>
+                          )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -5741,7 +5880,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       </div>
                     )}
 
-                    <div className="text-sm sm:text-base font-semibold text-white">
+                    <div
+                      className="text-sm sm:text-base font-semibold text-white"
+                      style={cjkFontStyle}
+                    >
                       {activeChallenge.question}
                     </div>
 
@@ -5773,6 +5915,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             data-testid={`battle-option-${idx}`}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
+                            style={cjkFontStyle}
                             className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
                           >
                             <span>

@@ -611,13 +611,13 @@ app.post(
   handleEvaluateWriting
 );
 
-// 2. Listening Echoes TTS: Giọng đọc tiếng Anh qua gemini-2.5-flash-preview-tts (LRU Cache 120 mục / 24h)
+// 2. Listening Echoes TTS: Giọng đọc đa ngôn ngữ (en-US / ja-JP / zh-CN) qua gemini-2.5-flash-preview-tts (LRU Cache 120 mục / 24h)
 app.post(
   '/api/audio/tts',
   validateRequest({ body: ttsRequestSchema }),
   async (req, res) => {
   try {
-    const { text, voiceName = 'Kore', format } = req.body ?? {};
+    const { text, voiceName = 'Kore', format, lang = 'en-US' } = req.body ?? {};
 
     if (typeof text !== 'string' || text.trim().length < 2) {
       return res.status(400).json({ error: 'Văn bản đọc không hợp lệ.' });
@@ -626,7 +626,9 @@ app.post(
     const cleanText = text.trim().slice(0, 350);
     const allowedVoices = ['Puck', 'Charon', 'Kore', 'Fenrir', 'Zephyr'];
     const safeVoice = allowedVoices.includes(voiceName) ? voiceName : 'Kore';
-    const cacheKey = normalizeTtsCacheKey(cleanText, safeVoice);
+    const safeLang =
+      lang === 'ja-JP' || lang === 'zh-CN' ? lang : 'en-US';
+    const cacheKey = normalizeTtsCacheKey(cleanText, safeVoice, safeLang);
     const wantsBinary =
       format === 'binary' ||
       req.query.format === 'binary' ||
@@ -647,6 +649,12 @@ app.post(
     }
 
     const ai = createAiClient();
+    const ttsInstruction =
+      safeLang === 'ja-JP'
+        ? `Read this Japanese text clearly and naturally with standard Tokyo pronunciation: ${cleanText}`
+        : safeLang === 'zh-CN'
+          ? `Read this Mandarin Chinese text clearly and naturally with accurate tones: ${cleanText}`
+          : `Read this English sentence clearly and naturally: ${cleanText}`;
 
     let response;
     let lastTtsErr: unknown;
@@ -654,7 +662,7 @@ app.post(
       try {
         response = await ai.models.generateContent({
           model: 'gemini-2.5-flash-preview-tts',
-          contents: `Read this English sentence clearly and naturally: ${cleanText}`,
+          contents: ttsInstruction,
           config: {
             responseModalities: ['AUDIO'],
             speechConfig: {

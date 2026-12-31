@@ -27,15 +27,23 @@ interface InternalCacheRecord<V> {
 }
 
 /**
- * Chuẩn hóa khóa cache TTS theo từ/câu viết thường và tên giọng đọc.
+ * Chuẩn hóa khóa cache TTS theo từ/câu viết thường, tên giọng đọc và ngôn ngữ (tương thích ngược với en-US).
  */
-export function normalizeTtsCacheKey(text: string, voiceName = 'Kore'): string {
+export function normalizeTtsCacheKey(
+  text: string,
+  voiceName = 'Kore',
+  lang?: string
+): string {
   const normalizedVoice = String(voiceName || 'Kore').trim().toLowerCase();
+  const normalizedLang = String(lang || '').trim().toLowerCase();
   const normalizedText = String(text || '')
     .trim()
     .replace(/\s+/g, ' ')
     .toLowerCase();
-  return `${normalizedVoice}::${normalizedText}`;
+  if (!normalizedLang || normalizedLang === 'en-us') {
+    return `${normalizedVoice}::${normalizedText}`;
+  }
+  return `${normalizedVoice}::${normalizedLang}::${normalizedText}`;
 }
 
 /**

@@ -1,4 +1,6 @@
 import type { ListeningChallenge, ReadingChallenge } from '../types/game';
+import type { SpeechLocale } from '../types/languagePack';
+import { speakWithBrowserTts } from './speechTts';
 
 export interface ScrambleToken {
   id: string;
@@ -220,18 +222,11 @@ export function evaluatePronunciationWords(
   };
 }
 
-export function speakSingleWord(word: string) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const clean = word.replace(/[^a-zA-Z0-9'-]/g, '').trim();
+export function speakSingleWord(word: string, locale: SpeechLocale = 'en-US') {
+  const clean =
+    locale === 'en-US'
+      ? word.replace(/[^a-zA-Z0-9'-]/g, '').trim()
+      : word.trim();
   if (!clean) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(clean);
-  u.lang = 'en-US';
-  u.rate = 0.78;
-  const voices = window.speechSynthesis.getVoices();
-  const enVoice =
-    voices.find((v) => v.lang.startsWith('en-US')) ??
-    voices.find((v) => v.lang.startsWith('en'));
-  if (enVoice) u.voice = enVoice;
-  window.speechSynthesis.speak(u);
+  speakWithBrowserTts(clean, { locale, rate: 0.78 });
 }

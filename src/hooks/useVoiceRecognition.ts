@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SpeechLocale } from '../types/languagePack';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -83,7 +84,9 @@ function mapRecognitionErrorVi(code: string): string {
   }
 }
 
-export function useVoiceRecognition(): UseVoiceRecognitionResult {
+export function useVoiceRecognition(
+  locale: SpeechLocale = 'en-US'
+): UseVoiceRecognitionResult {
   const [isSupported] = useState<boolean>(() => Boolean(getSpeechRecognitionCtor()));
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
@@ -156,7 +159,7 @@ export function useVoiceRecognition(): UseVoiceRecognitionResult {
 
     try {
       const recognition = new Ctor();
-      recognition.lang = 'en-US';
+      recognition.lang = locale;
       recognition.interimResults = true;
       recognition.maxAlternatives = 1;
       recognitionRef.current = recognition;
@@ -216,7 +219,7 @@ export function useVoiceRecognition(): UseVoiceRecognitionResult {
         );
       }
     }
-  }, [safeCleanupInstance]);
+  }, [locale, safeCleanupInstance]);
 
   return {
     isSupported,

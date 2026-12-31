@@ -310,7 +310,7 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
       '/api/audio/tts': {
         post: {
           tags: ['AI & Learning'],
-          summary: 'Tổng hợp giọng đọc tiếng Anh (Gemini TTS + LRU Cache)',
+          summary: 'Tổng hợp giọng đọc đa ngôn ngữ EN / JA / ZH (Gemini TTS + LRU Cache)',
           requestBody: {
             required: true,
             content: jsonContent(
@@ -318,6 +318,7 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
               {
                 text: 'Distributed caching minimizes network latency.',
                 voiceName: 'Kore',
+                lang: 'en-US',
               }
             ),
           },
@@ -610,7 +611,7 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
         post: {
           tags: ['AI & Learning'],
           summary:
-            'AI Giải Thích Tại Sao? ngay trong trận (LRU Cache 200 mục + Local Fallback an toàn)',
+            'AI Giải Thích Tại Sao? đa ngôn ngữ EN / JA / ZH ngay trong trận (LRU Cache 200 mục + Local Fallback an toàn)',
           requestBody: {
             required: true,
             content: jsonContent(
@@ -624,6 +625,7 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
                 contextSentence:
                   'The distributed cache remained resilient during the traffic spike.',
                 uiLanguage: 'vi',
+                targetLanguage: 'en',
               }
             ),
           },
@@ -1835,6 +1837,11 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             },
             format: { type: 'string', enum: ['json', 'binary'] },
             language: { type: 'string', enum: ['vi', 'en'] },
+            lang: {
+              type: 'string',
+              enum: ['en-US', 'ja-JP', 'zh-CN'],
+              default: 'en-US',
+            },
             style: { type: 'string' },
           },
         },
@@ -1920,6 +1927,11 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
               type: 'string',
               enum: ['vi', 'en'],
               default: 'vi',
+            },
+            targetLanguage: {
+              type: 'string',
+              enum: ['en', 'ja', 'zh'],
+              default: 'en',
             },
           },
         },
@@ -2161,7 +2173,14 @@ export function buildOpenApiSpec(baseUrl?: string): OpenApiSpecDocument {
             },
             presetId: {
               type: 'string',
-              enum: ['cefr_a1_a2', 'cefr_a2_b1', 'cefr_b1_b2', 'it_english'],
+              enum: [
+                'cefr_a1_a2',
+                'cefr_a2_b1',
+                'cefr_b1_b2',
+                'it_english',
+                'ja-jlpt',
+                'zh-hsk',
+              ],
             },
             title: { type: 'string', maxLength: 120 },
             bossName: { type: 'string', maxLength: 100 },

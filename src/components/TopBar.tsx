@@ -73,6 +73,8 @@ interface TopBarProps {
   onOpenMasteryConstellation?: () => void;
   overallMasteryScore?: number;
   onOpenCefrExam?: () => void;
+  onOpenLanguagePacks?: () => void;
+  activeLanguageBadge?: string;
   latestCefrLevel?: string | null;
   onOpenRoleplayTavern?: () => void;
   clearedRoleplayCount?: number;
@@ -205,6 +207,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenMasteryConstellation,
   overallMasteryScore = 0,
   onOpenCefrExam,
+  onOpenLanguagePacks,
+  activeLanguageBadge = 'EN',
   latestCefrLevel = null,
   onOpenRoleplayTavern,
   clearedRoleplayCount = 0,
@@ -414,6 +418,19 @@ export const TopBar: React.FC<TopBarProps> = ({
             icon: Sparkles,
             accentClass: 'text-emerald-300',
             onSelect: onOpenCustomDungeon,
+          },
+        ]
+      : []),
+    ...(onOpenLanguagePacks
+      ? [
+          {
+            id: 'language_packs',
+            label: t('menu.languages'),
+            desc: t('menu.languagesDesc'),
+            icon: Globe2,
+            accentClass: 'text-emerald-300',
+            badge: activeLanguageBadge,
+            onSelect: onOpenLanguagePacks,
           },
         ]
       : []),
@@ -1021,6 +1038,20 @@ export const TopBar: React.FC<TopBarProps> = ({
               <span className="hidden xl:inline text-[10px] text-amber-300">
                 · {t('guest.syncBtn')}
               </span>
+            </button>
+          )}
+
+          {onOpenLanguagePacks && (
+            <button
+              type="button"
+              data-testid="topbar-language-packs-btn"
+              onClick={onOpenLanguagePacks}
+              title={t('topbar.languagesTitle')}
+              aria-label={t('topbar.languagesTitle')}
+              className="pixel-btn hidden md:inline-flex items-center gap-1 px-2 py-1.5 sm:py-2 bg-[#1c2236] hover:bg-[#27304d] border-emerald-400/60 text-emerald-300 text-[10px] sm:text-[11px] font-pixel font-bold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-400"
+            >
+              <Globe2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{activeLanguageBadge}</span>
             </button>
           )}
 
