@@ -117,7 +117,7 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
         className={
           isDrawer
             ? 'relative flex flex-col w-full max-w-2xl h-full bg-[#121624] border-l-2 border-[#3a4569] shadow-2xl overflow-hidden'
-            : 'relative flex flex-col w-full md:max-w-[1260px] h-full md:h-[min(92vh,880px)] bg-[#121624] md:border-2 border-[#3a4569] shadow-2xl overflow-hidden'
+            : 'relative flex flex-col w-full md:max-w-[1260px] h-full md:h-[min(92vh,880px)] bg-[#121624] md:lq-panel-9slice shadow-2xl overflow-hidden'
         }
       >
         {/* Workbench Header */}
@@ -127,7 +127,7 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
               {def.icon}
             </span>
             <h2
-              className="font-pixel text-xs sm:text-sm truncate"
+              className="lq-font-display font-pixel text-xs sm:text-sm truncate"
               style={{ color: def.accentColor }}
             >
               {title}

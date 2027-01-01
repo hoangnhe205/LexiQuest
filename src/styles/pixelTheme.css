@@ -1,0 +1,256 @@
+/* ============================================================================
+ * Đợt 42: Khung Viền Pixel 9-Slice, Typography Lai Đa Hệ Chữ,
+ * Bảng Màu Kép WCAG AA/AAA & Trợ Năng XAG
+ * ============================================================================ */
+
+:root {
+  /* 3 Tầng nền chuẩn */
+  --lq-bg-void: #0B0F19;
+  --lq-bg-surface-1: #121624;
+  --lq-bg-surface-2: #1C2236;
+
+  /* Văn bản & Viền AA */
+  --lq-text-primary: #F1F5F9;
+  --lq-text-secondary: #CBD5E1;
+  --lq-border-default: #343E5C;
+  --lq-border-strong: #64748B;
+
+  /* Màu ngữ nghĩa đạt WCAG AA (>= 4.5:1 trên #1C2236) */
+  --lq-rarity-basic: #94A3B8;
+  --lq-rarity-intermediate: #10B981;
+  --lq-rarity-advanced: #38BDF8;
+  --lq-rarity-epic: #C084FC;
+  --lq-rarity-legendary: #F59E0B;
+
+  --lq-skill-listening: #56B4E9;
+  --lq-skill-reading: #10B981;
+  --lq-skill-writing: #E69F00;
+  --lq-skill-speaking: #E08AC0;
+
+  --lq-focus-neutral: #E69F00;
+  --lq-focus-sweet: #10B981;
+  --lq-focus-overheat-bar: #D55E00;
+  --lq-focus-overheat-text: #FB7185;
+
+  /* Typography lai đa hệ chữ (Google Fonts unicode-range + Offline CJK fallback) */
+  --lq-font-display-stack: 'DotGothic16', 'Be Vietnam Pro', 'Noto Sans JP', 'Noto Sans SC', 'Yu Gothic UI', 'Microsoft YaHei', sans-serif;
+  --lq-font-body-stack: 'Be Vietnam Pro', 'Noto Sans JP', 'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
+
+  /* Tỉ lệ cỡ chữ (không scale root html rem để giữ ngân sách 720px & 375px) */
+  --lq-text-scale: 1;
+}
+
+html,
+body {
+  overflow-x: clip;
+}
+
+/* ============================================================================
+ * Typography Lai & XAG 101
+ * ============================================================================ */
+.lq-font-display {
+  font-family: var(--lq-font-display-stack);
+  letter-spacing: 0.02em;
+}
+
+.lq-font-body {
+  font-family: var(--lq-font-body-stack);
+  font-size: calc(14px * var(--lq-text-scale));
+  line-height: 1.55;
+}
+
+@media (max-width: 767px) {
+  .lq-font-body {
+    font-size: calc(15px * var(--lq-text-scale));
+  }
+}
+
+.lq-scalable-text {
+  font-size: calc(1em * var(--lq-text-scale));
+}
+
+.lq-reading-measure {
+  max-width: 72ch;
+  text-align: left;
+  text-transform: none;
+  line-height: 1.55;
+  font-size: calc(14px * var(--lq-text-scale));
+}
+
+@media (max-width: 767px) {
+  .lq-reading-measure {
+    font-size: calc(15px * var(--lq-text-scale));
+  }
+}
+
+/* Furigana / Pinyin <ruby> */
+ruby,
+.lq-ruby {
+  ruby-position: over;
+  ruby-align: center;
+  line-height: 1.75;
+}
+
+ruby rt,
+.lq-ruby rt {
+  font-size: 0.6em;
+  font-weight: 500;
+  user-select: none;
+  line-height: 1.2;
+}
+
+/* ============================================================================
+ * 3 Lớp Khung Viền Pixel 9-Slice (16x16 crisp SVG data-URI)
+ * ============================================================================ */
+.lq-panel-9slice {
+  border-style: solid;
+  border-width: 4px;
+  border-color: #4B5882;
+  background-color: var(--lq-bg-surface-2);
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231C2236'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%234B5882'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%238DA2D6'/%3E%3Cpath d='M2 2h12v1H2zM2 13h12v1H2zM2 2h1v12H2zM13 2h1v12h-1z' fill='%230B0F19'/%3E%3C/svg%3E");
+  border-image-slice: 4 4 4 4 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.lq-panel-9slice-gold {
+  border-style: solid;
+  border-width: 4px;
+  border-color: #F59E0B;
+  background-color: var(--lq-bg-surface-2);
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231C2236'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%23F59E0B'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%23FDE68A'/%3E%3Cpath d='M2 2h12v1H2zM2 13h12v1H2zM2 2h1v12H2zM13 2h1v12h-1z' fill='%2378350F'/%3E%3C/svg%3E");
+  border-image-slice: 4 4 4 4 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+.lq-panel-9slice-danger {
+  border-style: solid;
+  border-width: 4px;
+  border-color: #FB7185;
+  background-color: #2A121D;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%232A121D'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%23FB7185'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%23FDA4AF'/%3E%3Cpath d='M2 2h12v1H2zM2 13h12v1H2zM2 2h1v12H2zM13 2h1v12h-1z' fill='%234C0519'/%3E%3C/svg%3E");
+  border-image-slice: 4 4 4 4 fill;
+  border-image-repeat: stretch;
+  image-rendering: pixelated;
+}
+
+@media (min-width: 768px) {
+  .md\:lq-panel-9slice {
+    border-style: solid;
+    border-width: 4px;
+    border-color: #4B5882;
+    background-color: var(--lq-bg-surface-2);
+    border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231C2236'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%234B5882'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%238DA2D6'/%3E%3Cpath d='M2 2h12v1H2zM2 13h12v1H2zM2 2h1v12H2zM13 2h1v12h-1z' fill='%230B0F19'/%3E%3C/svg%3E");
+    border-image-slice: 4 4 4 4 fill;
+    border-image-repeat: stretch;
+    image-rendering: pixelated;
+  }
+}
+
+/* Họa tiết sọc chéo 45° cho vùng Overheat (Dual-Coding vượt Greyscale Test) */
+.lq-pattern-overheat {
+  background-color: #D55E00;
+  background-image: repeating-linear-gradient(
+    135deg,
+    #D55E00 0px,
+    #D55E00 4px,
+    #8A3900 4px,
+    #8A3900 8px
+  );
+}
+
+/* ============================================================================
+ * Chế Độ Trợ Năng: Tương Phản Cao AAA (>= 7.0:1 trên #0B1020)
+ * ============================================================================ */
+html[data-high-contrast="true"] {
+  --bg-canvas: #05070D;
+  --bg-surface: #0B1020;
+  --bg-elevated: #10172B;
+  --border-pixel: #94A3B8;
+  --lq-bg-void: #05070D;
+  --lq-bg-surface-1: #0B1020;
+  --lq-bg-surface-2: #0B1020;
+  --lq-text-primary: #FFFFFF;
+  --lq-text-secondary: #E2E8F0;
+  --lq-border-default: #94A3B8;
+  --lq-border-strong: #E2E8F0;
+  --lq-rarity-basic: #CBD5E1;
+  --lq-rarity-intermediate: #34D399;
+  --lq-rarity-advanced: #7DD3FC;
+  --lq-rarity-epic: #D8B4FE;
+  --lq-rarity-legendary: #FCD34D;
+}
+
+html[data-high-contrast="true"] body {
+  background-color: #05070D !important;
+  color: #FFFFFF !important;
+}
+
+html[data-high-contrast="true"] .pixel-panel,
+html[data-high-contrast="true"] .pixel-panel-elevated {
+  background-color: #0B1020 !important;
+  border-color: #94A3B8 !important;
+}
+
+html[data-high-contrast="true"] .lq-panel-9slice {
+  background-color: #0B1020;
+  border-color: #CBD5E1;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230B1020'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%23CBD5E1'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%23FFFFFF'/%3E%3C/svg%3E");
+}
+
+html[data-high-contrast="true"] .lq-panel-9slice-gold {
+  background-color: #0B1020;
+  border-color: #FDE047;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230B1020'/%3E%3Cpath d='M0 0h16v2H0zM0 14h16v2H0zM0 0h2v16H0zM14 0h2v16h-2z' fill='%23FDE047'/%3E%3Cpath d='M0 0h2v2H0zM14 0h2v2h-2zM0 14h2v2H0zM14 14h2v2h-2z' fill='%23FFFFFF'/%3E%3C/svg%3E");
+}
+
+html[data-high-contrast="true"] .text-slate-400,
+html[data-high-contrast="true"] .text-slate-500 {
+  color: #E2E8F0 !important;
+}
+
+html[data-high-contrast="true"] .text-slate-300 {
+  color: #F8FAFC !important;
+}
+
+/* ============================================================================
+ * Chế Độ Trợ Năng: Phông Dễ Đọc (XAG 101)
+ * ============================================================================ */
+html[data-high-legibility="true"] {
+  --lq-font-display-stack: var(--lq-font-body-stack);
+}
+
+html[data-high-legibility="true"] .lq-font-display,
+html[data-high-legibility="true"] .font-pixel {
+  font-family: var(--lq-font-body-stack) !important;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+/* ============================================================================
+ * Chế Độ Trợ Năng: Giảm Chuyển Động (An toàn quang học, không ẩn nội dung)
+ * ============================================================================ */
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduced-motion="true"] .animate-screen-shake-crit,
+html[data-reduced-motion="true"] .animate-screen-shake-heavy,
+html[data-reduced-motion="true"] .ceremony-seal-shake,
+html[data-reduced-motion="true"] .boss-enrage-arena-pulse,
+html[data-reduced-motion="true"] .animate-pulse {
+  animation: none !important;
+  transform: none !important;
+}
+
+html[data-reduced-motion="true"] .animate-cutscene-flash,
+html[data-reduced-motion="true"] .ceremony-seal-flash {
+  animation: none !important;
+  opacity: 0 !important;
+}

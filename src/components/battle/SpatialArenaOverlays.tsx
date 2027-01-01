@@ -2,6 +2,7 @@ import React from 'react';
 import { useI18n } from '../../contexts/I18nContext';
 import { MAX_LIVE_MANA, type BossPhase2Rule, type CombatStance, type SkillLockState } from '../../utils/tacticalCombatEngine';
 import { SmartTooltip } from '../ui/SmartTooltip';
+import { SKILL_LOCK_TOKENS } from '../../utils/wcagDesignTokens';
 
 export interface SpatialBannerItem {
   id: number;
@@ -139,9 +140,9 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
         <div
           role="status"
           aria-live="polite"
-          className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 bg-rose-950/95 border-2 border-rose-400 text-amber-200 font-pixel text-[10px] sm:text-xs shadow-[0_0_20px_rgba(244,63,94,0.75)] whitespace-nowrap"
+          className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 lq-panel-9slice-danger text-amber-200 lq-font-display font-pixel text-[10px] sm:text-xs shadow-[0_0_20px_rgba(244,63,94,0.75)] whitespace-nowrap"
         >
-          🔥 BOSS CUỒNG NỘ — PHASE 2!
+          ▲ BOSS CUỒNG NỘ — PHASE 2!
         </div>
       )}
 
@@ -172,29 +173,34 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
             ) : (
               <>
                 <div className="flex items-center gap-0.5 bg-[#121624]/90 border border-[#343e5c] px-1 py-0.5">
-                  {skillLocks.locks.map((lock) => (
-                    <span
-                      key={lock.id}
-                      title={t(`battle.tactical.skillShort.${lock.skill}`)}
-                      className={`inline-flex items-center gap-0.5 px-1 text-[9px] font-bold ${
-                        lock.broken
-                          ? 'text-slate-500 line-through'
-                          : 'text-indigo-200'
-                      }`}
-                    >
-                      <span aria-hidden="true">{lock.broken ? '🔓' : '🔒'}</span>
-                      {!compact && (
-                        <span>{t(`battle.tactical.skillShort.${lock.skill}`)}</span>
-                      )}
-                    </span>
-                  ))}
+                  {skillLocks.locks.map((lock) => {
+                    const skillToken = SKILL_LOCK_TOKENS[lock.skill];
+                    return (
+                      <span
+                        key={lock.id}
+                        title={t(`battle.tactical.skillShort.${lock.skill}`)}
+                        data-shape-icon={skillToken.shapeIcon}
+                        style={lock.broken ? undefined : { color: skillToken.hex }}
+                        className={`inline-flex items-center gap-0.5 px-1 text-[9px] font-bold ${
+                          lock.broken ? 'text-slate-500 line-through' : ''
+                        }`}
+                      >
+                        <span aria-hidden="true">
+                          {lock.broken ? '○' : skillToken.symbol}
+                        </span>
+                        {!compact && (
+                          <span>{t(`battle.tactical.skillShort.${lock.skill}`)}</span>
+                        )}
+                      </span>
+                    );
+                  })}
                   <span className="ml-1 text-[9px] font-mono-num font-bold text-amber-300">
                     {skillLocks.turnsUntilCast}l
                   </span>
                 </div>
                 {skillLocks.telegraphType === 'unparryable' && (
-                  <span className="px-1.5 py-0.5 bg-rose-600/95 border border-rose-200 text-white text-[9px] font-bold motion-safe:animate-pulse">
-                    {t('battle.tactical.unparryable')}
+                  <span className="px-1.5 py-0.5 lq-panel-9slice-danger text-rose-100 text-[9px] font-bold motion-safe:animate-pulse">
+                    ▲ {t('battle.tactical.unparryable')}
                   </span>
                 )}
               </>

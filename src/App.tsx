@@ -147,6 +147,12 @@ import {
   saveDailyLoopState,
   type DailyLoopState,
 } from './utils/dailyLoopEngine';
+import {
+  applyA11yPreferencesToDocument,
+  loadA11yPreferences,
+  saveA11yPreferences,
+  type A11yPreferences,
+} from './utils/a11yPreferences';
 import type { BattleMistakeRecord } from './utils/postBattleCoach';
 import {
   getActiveLanguagePackId,
@@ -958,6 +964,9 @@ function AppShell() {
   const [affixOverrides, setAffixOverrides] = useState<AffixOverrideStore>(() =>
     loadAffixOverrideStore()
   );
+  const [a11yPrefs, setA11yPrefs] = useState<A11yPreferences>(() =>
+    loadA11yPreferences()
+  );
   const [activeBattleClarityBuff, setActiveBattleClarityBuff] = useState(false);
   const [activeCustomCutscene, setActiveCustomCutscene] = useState<{
     cutscene: CutsceneDefinition;
@@ -1360,6 +1369,9 @@ function AppShell() {
     setParallelElo(loadParallelEloState());
     setDailyLoopState(loadDailyLoopState());
     setAffixOverrides(loadAffixOverrideStore());
+    const reloadedA11y = loadA11yPreferences();
+    setA11yPrefs(reloadedA11y);
+    applyA11yPreferencesToDocument(reloadedA11y);
     setSfxMutedState(isSfxMuted());
     setBgmEnabledState(bgm8bit.isEnabled());
     setBgmVolumeState(bgm8bit.getVolume());
@@ -1373,6 +1385,35 @@ function AppShell() {
       // Ignore storage access issues cleanly
     }
   }, [setLang]);
+
+  const handleUpdateA11yPrefs = useCallback(
+    (patch: Partial<A11yPreferences>) => {
+      setA11yPrefs((prev) => {
+        const saved = saveA11yPreferences({ ...prev, ...patch });
+        applyA11yPreferencesToDocument(saved);
+        return saved;
+      });
+    },
+    []
+  );
+
+  useEffect(() => {
+    applyA11yPreferencesToDocument(a11yPrefs);
+    if (
+      a11yPrefs.reducedMotion !== 'system' ||
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return;
+    }
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = () => applyA11yPreferencesToDocument(a11yPrefs);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, [a11yPrefs]);
 
   // Global keyboard shortcuts: F11 (fullscreen), Ctrl+K / Cmd+K & M (Quick Travel)
   useEffect(() => {
@@ -4045,6 +4086,8 @@ function AppShell() {
               }));
             }}
             onToggleHaptics={handleToggleHaptics}
+            a11yPrefs={a11yPrefs}
+            onUpdateA11yPrefs={handleUpdateA11yPrefs}
             urgentTabId={
               notifications.urgentDot.targetWorkbench === 'system'
                 ? notifications.urgentDot.targetTab

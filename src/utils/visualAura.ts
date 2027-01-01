@@ -71,7 +71,7 @@ export const AURA_META: Record<AuraId, AuraMeta> = {
     shortLabelVi: 'Hắc Diện',
     descriptionVi: 'Tia sét tím huyền bí bùng phát dọc khung nhân vật.',
     unlockHintVi: 'Kích hoạt khi mặc đủ 4/4 Bộ Long Ngữ Hắc Diện.',
-    accentColor: '#a855f7',
+    accentColor: '#C084FC',
     secondaryColor: '#e879f9',
     icon: '⚡',
   },

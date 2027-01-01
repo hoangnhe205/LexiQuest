@@ -38,8 +38,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright E2E Tests
-        run: npm run test:e2e
+      - name: Run Playwright Responsive & Overlap Layout Guard
+        run: npm run test:layout
+
+      - name: Run Playwright Core E2E Tests
+        run: npx playwright test e2e/lexiquest-core.spec.ts
 
       - name: Upload Playwright Failure Artifacts
         if: failure()

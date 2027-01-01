@@ -112,7 +112,7 @@ export function parseDistIndexHtml(html) {
 }
 
 export function validateDistIndexHtml(html, options = {}) {
-  const { maxStartupTags = 10, existingFiles } = options;
+  const { maxStartupTags = 10, maxScriptTags = 7, existingFiles } = options;
   const errors = [];
 
   if (typeof html !== 'string' || html.trim().length === 0) {
@@ -136,6 +136,12 @@ export function validateDistIndexHtml(html, options = {}) {
   if (stats.brokenPaths.length > 0) {
     errors.push(
       `Phát hiện đường dẫn rỗng hoặc hỏng: ${stats.brokenPaths.join(', ')}`
+    );
+  }
+
+  if (stats.scriptCount > maxScriptTags) {
+    errors.push(
+      `Số lượng thẻ <script> khởi động vượt ngân sách (${stats.scriptCount} > ${maxScriptTags}).`
     );
   }
 

@@ -158,6 +158,7 @@ import {
   BattleRightWing,
   type BattleStatusBadgeItem,
 } from './battle/BattleRightWing';
+import { RubyText } from './ui/RubyText';
 import { SpatialArenaOverlays } from './battle/SpatialArenaOverlays';
 import { BottomSheet } from './ui/BottomSheet';
 import { SmartTooltip } from './ui/SmartTooltip';
@@ -7607,11 +7608,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           className="text-xl sm:text-2xl font-bold text-white leading-relaxed tracking-wide"
                           style={cjkFontStyle}
                         >
-                          {isInkCorruptorActive
-                            ? applyInkBlurToWord(
-                                activeChallenge.nativeText || activeChallenge.passage
-                              )
-                            : activeChallenge.nativeText || activeChallenge.passage}
+                          {(() => {
+                            const scaffold = resolveScaffoldingVisibility(
+                              normalizeConceptId(
+                                activeChallenge.nativeText || activeChallenge.focusWord || '',
+                                battleTargetLanguage === 'ja' ? 'ja' : battleTargetLanguage === 'zh' ? 'zh' : 'en'
+                              ),
+                              fsrsStore,
+                              isScaffoldingPeeking
+                            );
+                            const basePrompt = isInkCorruptorActive
+                              ? applyInkBlurToWord(
+                                  activeChallenge.nativeText || activeChallenge.passage
+                                )
+                              : activeChallenge.nativeText || activeChallenge.passage;
+                            const showRubyNow =
+                              showReadingHint &&
+                              !isInkReadingHidden &&
+                              scaffold.visibility !== 'hidden';
+                            return (
+                              <RubyText
+                                baseText={basePrompt}
+                                reading={activeChallenge.readingHint}
+                                showReading={showRubyNow}
+                                dimmed={scaffold.visibility === 'dimmed'}
+                                lang={battleTargetLanguage === 'ja' ? 'ja' : battleTargetLanguage === 'zh' ? 'zh' : undefined}
+                              />
+                            );
+                          })()}
                         </div>
 
                         {(() => {
@@ -7671,7 +7695,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         })()}
                       </div>
                     ) : (
-                    <div className="bg-[#121624] border border-[#343e5c] p-2.5 sm:p-3 space-y-1.5">
+                    <div className="lq-panel-9slice p-2 sm:p-2.5 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-slate-400">
                           Ngữ cảnh tiếng Anh ·{' '}
@@ -7939,13 +7963,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                               className="mt-1 px-3 py-1.5 bg-[#181e30] border border-amber-400/40 text-xs text-amber-200 space-y-0.5"
                               style={cjkFontStyle}
                             >
-                              {activeChallenge.nativeText && (
+                              {activeChallenge.nativeText ? (
                                 <div className="font-semibold text-white">
-                                  {activeChallenge.nativeText}
+                                  <RubyText
+                                    baseText={activeChallenge.nativeText}
+                                    reading={activeChallenge.readingHint}
+                                    showReading={showReadingHint && !isInkReadingHidden}
+                                    lang={battleTargetLanguage === 'ja' ? 'ja' : battleTargetLanguage === 'zh' ? 'zh' : undefined}
+                                  />
                                 </div>
-                              )}
-                              {activeChallenge.readingHint && (
-                                <div>{activeChallenge.readingHint}</div>
+                              ) : (
+                                activeChallenge.readingHint && (
+                                  <div>{activeChallenge.readingHint}</div>
+                                )
                               )}
                             </div>
                           )}

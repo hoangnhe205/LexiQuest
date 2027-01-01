@@ -69,7 +69,7 @@ const NPC_META: Record<
     nameEn: 'Archmage Lyra',
     roleVi: 'Người Giữ Thư Viện',
     roleEn: 'Archive Archmage',
-    color: '#a855f7',
+    color: '#C084FC',
   },
   vex: {
     nameVi: 'Kẻ Ẩn Danh Vex',
@@ -97,7 +97,7 @@ const LOCATION_BACKDROP: Record<
   },
   archive: {
     gradient: 'from-[#1f1333] via-[#1b1f38] to-[#121624]',
-    accent: '#a855f7',
+    accent: '#C084FC',
   },
   underpass: {
     gradient: 'from-[#0d1924] via-[#162033] to-[#121624]',

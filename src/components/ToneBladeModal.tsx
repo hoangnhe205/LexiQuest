@@ -24,6 +24,12 @@ import {
   mapRightStickToMandarinTone,
   type StickPoint,
 } from '../utils/gamepadFallbacks';
+import {
+  TONE_CONTOUR_TOKENS,
+  resolveToneContourToken,
+  type ToneContourToken,
+} from '../utils/wcagDesignTokens';
+import { RubyText } from './ui/RubyText';
 
 export interface ToneBladeReviewPayload {
   word: string;
@@ -73,8 +79,8 @@ function getTechniqueLabel(
 
 const MiniContourSvg: React.FC<{
   points: readonly number[];
-  color: string;
-}> = ({ points, color }) => {
+  token: ToneContourToken;
+}> = ({ points, token }) => {
   const width = 120;
   const height = 40;
   const padX = 6;
@@ -86,8 +92,14 @@ const MiniContourSvg: React.FC<{
         : width / 2;
     const clamped = Math.max(1, Math.min(5, val));
     const y = height - padY - ((clamped - 1) / 4) * (height - padY * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
+    return { x, y };
   });
+  const dashAttr =
+    token.lineDash.length > 0 ? token.lineDash.join(' ') : undefined;
+  const toPolyline = (offsetY: number) =>
+    coords.map((p) => `${p.x.toFixed(1)},${(p.y + offsetY).toFixed(1)}`).join(' ');
+  const last = coords[coords.length - 1];
+
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -95,20 +107,42 @@ const MiniContourSvg: React.FC<{
       aria-hidden="true"
     >
       <line x1="0" y1="20" x2={width} y2="20" stroke="#1e293b" strokeDasharray="3 3" />
-      <polyline
-        fill="none"
-        stroke={color}
-        strokeWidth="2.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={coords.join(' ')}
-      />
-      {coords.length > 0 && (
+      {token.doubleStroke ? (
+        <>
+          <polyline
+            fill="none"
+            stroke={token.hex}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={toPolyline(-2.2)}
+          />
+          <polyline
+            fill="none"
+            stroke={token.hex}
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            points={toPolyline(2.2)}
+          />
+        </>
+      ) : (
+        <polyline
+          fill="none"
+          stroke={token.hex}
+          strokeWidth="2.75"
+          strokeDasharray={dashAttr}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={toPolyline(0)}
+        />
+      )}
+      {last && (
         <circle
-          cx={coords[coords.length - 1].split(',')[0]}
-          cy={coords[coords.length - 1].split(',')[1]}
+          cx={last.x.toFixed(1)}
+          cy={last.y.toFixed(1)}
           r="3.2"
-          fill={color}
+          fill={token.hex}
         />
       )}
     </svg>
@@ -227,19 +261,34 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
           return { x, y };
         });
 
-      // Target guide curve
+      // Target guide curve (dual-coded color + lineDash / doubleStroke)
+      const targetToken = resolveToneContourToken({
+        toneCode: activeTargetOption.toneCode,
+        pitchPattern: activeTargetOption.pitchPattern,
+      });
       const targetPts = mapPts(activeTargetOption.contourPreview);
       if (targetPts.length > 1) {
+        const strokePolyline = (offsetY: number, widthPx: number) => {
+          ctx.beginPath();
+          ctx.moveTo(targetPts[0].x, targetPts[0].y + offsetY);
+          for (let i = 1; i < targetPts.length; i += 1) {
+            ctx.lineTo(targetPts[i].x, targetPts[i].y + offsetY);
+          }
+          ctx.lineWidth = widthPx;
+          ctx.stroke();
+        };
+
         ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
-        ctx.lineWidth = 3;
-        ctx.setLineDash([7, 5]);
-        ctx.beginPath();
-        ctx.moveTo(targetPts[0].x, targetPts[0].y);
-        for (let i = 1; i < targetPts.length; i += 1) {
-          ctx.lineTo(targetPts[i].x, targetPts[i].y);
+        ctx.strokeStyle = targetToken.hex;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.setLineDash([...targetToken.lineDash]);
+        if (targetToken.doubleStroke) {
+          strokePolyline(-2.5, 2.5);
+          strokePolyline(2.5, 2.5);
+        } else {
+          strokePolyline(0, 3);
         }
-        ctx.stroke();
         ctx.restore();
       }
 
@@ -267,7 +316,11 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
         ctx.restore();
       }
     },
-    [activeTargetOption.contourPreview]
+    [
+      activeTargetOption.contourPreview,
+      activeTargetOption.pitchPattern,
+      activeTargetOption.toneCode,
+    ]
   );
 
   useEffect(() => {
@@ -686,13 +739,18 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
                 {activePair.language.toUpperCase()} · {activePair.levelTag}
               </span>
               {tab === 'mic' && (
-                <span className="text-lg sm:text-2xl font-bold text-white">
-                  {activeTargetOption.native}
-                </span>
+                <RubyText
+                  baseText={activeTargetOption.native}
+                  reading={activeTargetOption.reading}
+                  showReading
+                  lang={activePair.language}
+                  className="text-lg sm:text-2xl font-bold text-white"
+                  rtClassName="text-amber-300 font-mono-num"
+                />
               )}
               <span className="text-xs font-mono-num text-amber-300">
                 {tab === 'mic'
-                  ? `${activeTargetOption.reading} · ${activeTargetOption.toneOrPitchPattern}`
+                  ? activeTargetOption.toneOrPitchPattern
                   : t('toneBlade.listenPrompt')}
               </span>
             </div>
@@ -748,6 +806,20 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
               <span className="font-mono-num text-teal-300">
                 {micActive ? `LIVE · ${liveSampleCount} frames` : t('toneBlade.chaoHint')}
               </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono-num bg-[#0d121f] border border-[#28324d] px-2.5 py-1.5">
+              {Object.values(TONE_CONTOUR_TOKENS).map((tok) => (
+                <span
+                  key={tok.id}
+                  style={{ color: tok.hex }}
+                  className="inline-flex items-center gap-1 font-bold"
+                >
+                  <span aria-hidden="true">{tok.symbol}</span>
+                  <span>
+                    {tok.mandarinLabel}/{tok.japanesePattern}
+                  </span>
+                </span>
+              ))}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -905,6 +977,10 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
                 const choice = idx as 0 | 1;
                 const isPicked = pairResult?.picked === choice;
                 const isAnswer = choice === targetSide;
+                const contourToken = resolveToneContourToken({
+                  toneCode: opt.toneCode,
+                  pitchPattern: opt.pitchPattern,
+                });
                 const borderClass = pairResult
                   ? isAnswer
                     ? 'border-emerald-400 bg-emerald-950/45'
@@ -923,19 +999,28 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
                     className={`p-3.5 text-left border-2 transition-colors space-y-2 ${borderClass}`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xl sm:text-2xl font-bold text-white">
-                        {opt.native}
-                      </span>
+                      <RubyText
+                        baseText={opt.native}
+                        reading={opt.reading}
+                        showReading
+                        lang={activePair.language}
+                        className="text-xl sm:text-2xl font-bold text-white"
+                        rtClassName="text-cyan-300 font-mono-num"
+                      />
                       <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#0d121f] border border-amber-400/60 text-amber-300">
                         [{idx + 1} / {inputCtx ? inputCtx.getGlyph(idx === 0 ? 'OPT_1' : 'OPT_2') : idx === 0 ? 'A' : 'B'}]
                       </span>
                     </div>
-                    <div className="text-xs font-mono-num text-cyan-300">
-                      {opt.reading} · {opt.toneOrPitchPattern}
+                    <div
+                      className="text-xs font-mono-num flex items-center gap-1.5"
+                      style={{ color: contourToken.hex }}
+                    >
+                      <span aria-hidden="true">{contourToken.symbol}</span>
+                      <span>{opt.toneOrPitchPattern}</span>
                     </div>
                     <MiniContourSvg
                       points={opt.contourPreview}
-                      color={idx === 0 ? '#38bdf8' : '#fbbf24'}
+                      token={contourToken}
                     />
                     <div className="text-xs text-slate-300">
                       {lang === 'en' ? opt.meaningEn : opt.meaningVi}

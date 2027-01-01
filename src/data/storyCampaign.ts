@@ -105,7 +105,7 @@ export const STORY_ENDINGS: Record<StoryEndingId, StoryEndingDefinition> = {
     rewardCloakTheme: 'arcane_violet',
     titleBadgeEn: 'Keeper of the Lexicon',
     titleBadgeVi: 'Người Giữ Cổ Ngữ',
-    accentColor: '#a855f7',
+    accentColor: '#C084FC',
   },
   shadow_diplomat: {
     endingId: 'shadow_diplomat',

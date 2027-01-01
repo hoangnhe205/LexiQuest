@@ -395,6 +395,7 @@ export function parseAndValidateHeroSaveBundle(
     'lexiquest_affix_overrides_v1',
     'lexiquest_daily_loop_v1',
     'lexiquest_input_prefs_v1',
+    'lexiquest_a11y_prefs_v1',
   ] as const;
   for (const w36Key of optionalWave36ObjectKeys) {
     if (w36Key in normalizedPayload) {

@@ -142,7 +142,7 @@ export const CHAPTER_1_MILESTONE_BADGES: Record<number, MilestoneBadgeInfo> = {
     fullNameVi: 'Huyền Sư Lyra',
     unlockAreaVi: 'Khu Công Xưởng & Đài Cổ Ngữ',
     badgeLabelVi: 'NPC Lyra',
-    accentColor: '#a855f7',
+    accentColor: '#C084FC',
   },
   8: {
     stageNumber: 8,

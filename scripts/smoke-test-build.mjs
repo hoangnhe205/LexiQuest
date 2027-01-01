@@ -101,6 +101,7 @@ async function run() {
   const indexHtml = fs.readFileSync(indexPath, 'utf8');
   const validation = validateDistIndexHtml(indexHtml, {
     maxStartupTags: 10,
+    maxScriptTags: 7,
     existingFiles: (relPath) => {
       const fullPath = path.resolve(distDir, relPath);
       if (!fullPath.startsWith(distDir) || !fs.existsSync(fullPath)) {
@@ -126,7 +127,7 @@ async function run() {
   }
 
   console.log(
-    `[smoke-test] Kiểm tra tĩnh đạt: #root hợp lệ, ${validation.stats.startupTagCount}/10 thẻ script+modulepreload, ${validation.stats.localAssetRefs.length} asset tồn tại trong dist/assets/.`
+    `[smoke-test] Kiểm tra tĩnh đạt: #root hợp lệ, ${validation.stats.scriptCount}/7 thẻ <script>, ${validation.stats.startupTagCount}/10 thẻ script+modulepreload, ${validation.stats.localAssetRefs.length} asset tồn tại trong dist/assets/.`
   );
 
   const chromium = await loadPlaywrightChromium();

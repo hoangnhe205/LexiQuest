@@ -9,6 +9,7 @@ import {
   type FocusGaugeState,
 } from '../../utils/tacticalCombatEngine';
 import { SmartTooltip } from '../ui/SmartTooltip';
+import { FOCUS_ZONE_TOKENS } from '../../utils/wcagDesignTokens';
 
 export interface BattleLeftWingProps {
   width: number;
@@ -185,14 +186,18 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
 
           <div className="flex items-center justify-between gap-1 text-[9px] font-mono-num">
             <span
+              style={{ color: FOCUS_ZONE_TOKENS[focusGauge.zone].textHex }}
               className={`px-1 py-0.5 border font-bold truncate ${
                 focusGauge.zone === 'sweet'
-                  ? 'bg-emerald-950/80 border-emerald-400/75 text-emerald-200'
+                  ? 'bg-emerald-950/80 border-emerald-400/75'
                   : focusGauge.zone === 'overheat'
-                    ? 'bg-rose-950/80 border-rose-400/75 text-rose-200'
-                    : 'bg-amber-950/75 border-amber-400/60 text-amber-200'
+                    ? 'bg-rose-950/80 border-rose-400/75'
+                    : 'bg-amber-950/75 border-amber-400/60'
               }`}
             >
+              <span aria-hidden="true" className="mr-0.5">
+                {FOCUS_ZONE_TOKENS[focusGauge.zone].symbol}
+              </span>
               {focusGauge.zone === 'sweet'
                 ? compact
                   ? 'Sweet'
@@ -213,9 +218,18 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
 
           {/* 3-Zone Bar with Ghost Preview Arrow */}
           <div className="relative h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden flex">
-            <div className="h-full w-[35%] bg-amber-500/60" />
-            <div className="h-full w-[40%] bg-emerald-500/75" />
-            <div className="h-full w-[25%] bg-rose-500/75" />
+            <div
+              className="h-full w-[35%] opacity-80"
+              style={{ backgroundColor: FOCUS_ZONE_TOKENS.neutral.barHex }}
+            />
+            <div
+              className="h-full w-[40%] opacity-85"
+              style={{ backgroundColor: FOCUS_ZONE_TOKENS.sweet.barHex }}
+            />
+            <div
+              className="h-full w-[25%] lq-pattern-overheat"
+              style={{ borderLeft: '1px solid #121624' }}
+            />
 
             {/* Ghost Preview Range + Arrow */}
             {hasGhost && focusPreview && (

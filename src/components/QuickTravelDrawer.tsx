@@ -88,7 +88,7 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
       >
         <div
           ref={qtFocusRef}
-          className="pixel-panel w-full max-w-6xl bg-[#141a2c] border-2 border-amber-400/80 shadow-2xl overflow-hidden"
+          className="lq-panel-9slice-gold w-full max-w-6xl bg-[#141a2c] shadow-2xl overflow-hidden"
         >
         {/* Search Header */}
         <div className="flex items-center gap-2.5 px-3 sm:px-4 py-3 bg-[#192138] border-b border-[#343e5c]">

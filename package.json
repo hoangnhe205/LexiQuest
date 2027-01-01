@@ -17,6 +17,7 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "node scripts/smoke-test-build.mjs",
+    "test:layout": "playwright test e2e/layout-guard.spec.ts",
     "test:e2e": "playwright test",
     "screenshots:capture": "playwright test e2e/capture-showcase.spec.ts --config=playwright.config.ts"
   },

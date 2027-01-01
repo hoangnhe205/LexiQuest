@@ -45,7 +45,7 @@ export const GACHA_RARITY_META: Record<GachaRarity, GachaRarityMeta> = {
   epic: {
     id: 'epic',
     labelVi: 'Sử Thi',
-    color: '#a855f7',
+    color: '#C084FC',
     targetCount: 20,
     statRanges: { atk: [30, 42], hp: [72, 105], def: [18, 25] },
   },

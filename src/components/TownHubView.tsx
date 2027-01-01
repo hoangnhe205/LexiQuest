@@ -116,7 +116,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-pixel text-base sm:text-xl text-amber-400">
+            <h1 className="lq-font-display font-pixel text-base sm:text-xl text-amber-400">
               {t('town.title')}
             </h1>
             <span
@@ -194,7 +194,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               playClick();
               onContinueCampaign();
             }}
-            className="pixel-panel p-4 text-left bg-gradient-to-br from-amber-500/25 via-[#1f2438] to-[#151a2c] border-2 border-amber-400 hover:border-amber-200 flex flex-col justify-between gap-2 cursor-pointer transition-colors"
+            className="lq-panel-9slice-gold p-4 text-left bg-gradient-to-br from-amber-500/25 via-[#1f2438] to-[#151a2c] hover:brightness-110 flex flex-col justify-between gap-2 cursor-pointer transition-all"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-pixel text-xs sm:text-sm text-amber-300 inline-flex items-center gap-2">
@@ -375,7 +375,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {/* 5 Town Pillars Grid (Diegetic Hub) */}
       <section aria-label={t('town.pillarsAria')} className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-pixel text-xs sm:text-sm text-slate-200">
+          <h2 className="lq-font-display font-pixel text-xs sm:text-sm text-slate-200">
             {t('town.pillarsTitle')}
           </h2>
           <span className="text-[11px] text-slate-400 font-mono-num">
@@ -422,7 +422,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 data-focus-key={`town-pillar-${wbId}`}
                 onClick={openPillar}
                 onActivate={openPillar}
-                className={`relative pixel-panel p-4 text-left flex flex-col justify-between gap-3 min-h-[122px] bg-[#161d31] hover:bg-[#1e2742] border-2 cursor-pointer transition-colors ${def.borderClass}`}
+                className={`relative lq-panel-9slice p-4 text-left flex flex-col justify-between gap-3 min-h-[122px] hover:bg-[#232b44] cursor-pointer transition-colors ${def.borderClass}`}
               >
                 {/* Strict max 1 notification signal per pillar */}
                 <div className="flex items-start justify-between gap-2">
@@ -467,7 +467,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
                 <div className="space-y-1 min-w-0">
                   <h3
-                    className="font-pixel text-xs sm:text-[13px] truncate"
+                    className="lq-font-display font-pixel text-xs sm:text-[13px] truncate"
                     style={{ color: def.accentColor }}
                   >
                     {lang === 'en' ? def.pillarTitleEn : def.pillarTitleVi}

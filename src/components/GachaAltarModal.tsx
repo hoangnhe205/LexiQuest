@@ -85,6 +85,7 @@ import {
   getWeaponTypeElementLabelVi,
   isCrownOfLexiconiaItem,
 } from '../utils/weaponVfxCatalog';
+import { GACHA_RARITY_TOKENS } from '../utils/wcagDesignTokens';
 
 const WeaponVfxPreview = lazy(() => import('./WeaponVfxPreview'));
 const GachaBurstCanvas = lazy(() =>
@@ -147,12 +148,12 @@ const RARITY_UI: Record<
   },
   epic: {
     labelVi: 'Sử Thi',
-    hex: '#a855f7',
+    hex: GACHA_RARITY_TOKENS.epic.hex,
     textClass: 'text-purple-300',
     borderClass: 'border-purple-400/85',
     bgClass: 'bg-purple-950/45',
-    flashColor: 'rgba(168, 85, 247, 0.65)',
-    glowClass: 'shadow-[0_0_18px_rgba(168,85,247,0.3)]',
+    flashColor: 'rgba(192, 132, 252, 0.65)',
+    glowClass: 'shadow-[0_0_18px_rgba(192,132,252,0.3)]',
   },
   legendary: {
     labelVi: 'Huyền Thoại',
@@ -963,7 +964,8 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                       <span
                         className={`px-2 py-0.5 text-[11px] border bg-[#1c2236] ${RARITY_UI[lastHighestRarity].borderClass} ${RARITY_UI[lastHighestRarity].textClass}`}
                       >
-                        Cao nhất: {RARITY_UI[lastHighestRarity].labelVi}
+                        Cao nhất: {GACHA_RARITY_TOKENS[lastHighestRarity].shape}{' '}
+                        {RARITY_UI[lastHighestRarity].labelVi}
                       </span>
                     </h4>
                   </div>
@@ -984,7 +986,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                         >
                           <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
                             <span style={{ color: rStyle.hex }}>
-                              {rStyle.labelVi}
+                              {GACHA_RARITY_TOKENS[item.rarity].shape} {rStyle.labelVi}
                             </span>
                             {item.isDuplicate ? (
                               <span className="px-1.5 py-0.5 bg-amber-950/80 border border-amber-400/60 text-amber-200 font-mono-num">
@@ -1354,7 +1356,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                           active ? '' : 'bg-[#1c2236] hover:bg-[#262e47]'
                         }`}
                       >
-                        {meta.labelVi} ({discoveredByRarity[rarity]}/
+                        {GACHA_RARITY_TOKENS[rarity].shape} {meta.labelVi} ({discoveredByRarity[rarity]}/
                         {meta.targetCount})
                       </button>
                     );
@@ -1520,7 +1522,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                       className="font-bold truncate"
                                       style={{ color: ui.hex }}
                                     >
-                                      {ui.labelVi}
+                                      {GACHA_RARITY_TOKENS[item.rarity].shape} {ui.labelVi}
                                     </span>
                                   </div>
 
@@ -1711,7 +1713,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                                 <span
                                   className={`px-2 py-0.5 text-[10px] font-bold border bg-[#121624] ${rStyle.borderClass} ${rStyle.textClass}`}
                                 >
-                                  {rStyle.labelVi}
+                                  {GACHA_RARITY_TOKENS[normalizeGearRarity(pet.rarity)].shape} {rStyle.labelVi}
                                 </span>
                                 {isOwned && (
                                   <span
@@ -1979,7 +1981,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                               }}
                               className="px-1.5 py-0.5 text-[10px] font-bold border shrink-0"
                             >
-                              {rStyle.labelVi}
+                              {GACHA_RARITY_TOKENS[normalized].shape} {rStyle.labelVi}
                             </span>
                             <span className="font-semibold text-white truncate">
                               {entry.nameVi}

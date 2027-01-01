@@ -10,6 +10,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
+import { RubyText } from './ui/RubyText';
 import {
   classifyMonsterFromFsrs,
   getFsrsMemorySummary,
@@ -304,7 +305,23 @@ export const MemoryHubModal: React.FC<MemoryHubModalProps> = ({
 
               <div className="p-3 bg-[#121624] border border-[#343e5c] text-center">
                 <div className="font-pixel text-lg sm:text-xl text-amber-300">
-                  {activeDarkSeed.word}
+                  <RubyText
+                    baseText={activeDarkSeed.word}
+                    reading={activeDarkSeed.phonetic}
+                    showReading={
+                      Boolean(activeDarkSeed.phonetic) &&
+                      (activeDarkSeed.language === 'ja' ||
+                        activeDarkSeed.language === 'zh')
+                    }
+                    lang={
+                      activeDarkSeed.language === 'ja'
+                        ? 'ja'
+                        : activeDarkSeed.language === 'zh'
+                          ? 'zh'
+                          : 'en'
+                    }
+                    rtClassName="text-amber-200 font-mono-num"
+                  />
                 </div>
                 {activeDarkSeed.exampleEn && (
                   <p className="text-xs text-slate-400 italic mt-1">

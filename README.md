@@ -249,6 +249,9 @@ npm run build
 # Chạy smoke test chống màn hình đen trên bản dist/
 npm run test:smoke
 
+# Chạy bộ Playwright Responsive & Overlap Layout Guard (Đợt 42)
+npm run test:layout
+
 # Chạy bộ kiểm thử Playwright E2E (Chromium headless trên vite preview)
 npm run test:e2e
 
@@ -265,6 +268,15 @@ npm run build:desktop
 npm run desktop:dev
 npm run desktop:build
 ```
+
+---
+
+## 🎨 Pixel 9-Slice Theme, Multi-Script Typography, WCAG AA/AAA & Playwright Layout Guard (Đợt 42)
+
+* **Khung viền Pixel 9-Slice (`src/styles/pixelTheme.css`):** 3 lớp viền SVG pixel `16×16` sắc nét (`.lq-panel-9slice`, `.lq-panel-9slice-gold`, `.lq-panel-9slice-danger`) cùng họa tiết sọc chéo `.lq-pattern-overheat`.
+* **Typography lai đa hệ chữ & `<RubyText />`:** Google Fonts `display=swap` (`unicode-range` subsetting: `DotGothic16`, `Be Vietnam Pro`, `Noto Sans JP/SC`) kèm fallback hệ thống CJK offline và component `src/components/ui/RubyText.tsx` hiển thị Furigana/Pinyin liền mạch, tương thích chế độ Tự Mờ Dần Giàn Giáo.
+* **Bảng màu kép WCAG AA/AAA & Trợ năng XAG:** `src/utils/wcagDesignTokens.ts` bảo đảm `>= 4.5:1` AA (nâng bậc Sử Thi từ `#A855F7` lên `#C084FC ✦`), `>= 7.0:1` AAA ở chế độ Tương phản cao, mã hóa kép màu + hình khối/kiểu nét cho Gacha, Khóa Chiêu, Focus Overdrive và Canvas `ToneBladeModal`. Cài đặt trợ năng lưu tại `lexiquest_a11y_prefs_v1` (đồng bộ qua `desktopRuntime.ts`).
+* **Playwright Layout Guard (`e2e/layout-guard.spec.ts`):** Tự động kiểm tra `0 px` cuộn dọc trên Battle `1280×720`, `0` giao cắt `boundingBox` giữa các cụm HUD, `0 px` tràn ngang trên itch.io `960×540` & Mobile `375×812` và nút chạm `>= 44×44 px` trên CI.
 
 ---
 

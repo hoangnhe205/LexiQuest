@@ -989,6 +989,17 @@ export const TRANSLATIONS: Record<UiLanguage, Record<string, string>> = {
     'fallback.handoffToggleBtn': 'Mã QR / ĐT',
     'fallback.handoffTitle': 'Gửi Tài Liệu Từ Điện Thoại / Chrome Extension',
     'fallback.handoffRefreshBtn': 'Làm mới',
+    // Wave 42: WCAG AA/AAA, Multi-Script Typography & XAG Accessibility
+    'a11y.sectionTitle': 'Trợ Năng Hiển Thị (XAG & WCAG)',
+    'a11y.sectionDesc': 'Tùy chỉnh cỡ chữ, tương phản cao AAA (>= 7:1), giảm chuyển động và phông chữ dễ đọc đa hệ chữ.',
+    'a11y.textScaleLabel': 'Cỡ chữ văn bản',
+    'a11y.highContrastLabel': 'Tương phản cao (AAA)',
+    'a11y.highLegibilityLabel': 'Phông dễ đọc (XAG 101)',
+    'a11y.reducedMotionLabel': 'Giảm chuyển động',
+    'a11y.motionSystem': 'Hệ thống',
+    'a11y.motionOn': 'Bật',
+    'a11y.motionOff': 'Tắt',
+    'a11y.previewTitle': 'Xem trước trực tiếp (Đa hệ chữ & Sử Thi)',
   },
   en: {
     // Views
@@ -1953,6 +1964,17 @@ export const TRANSLATIONS: Record<UiLanguage, Record<string, string>> = {
     'fallback.handoffToggleBtn': 'QR / Phone',
     'fallback.handoffTitle': 'Send Docs From Phone / Chrome Extension',
     'fallback.handoffRefreshBtn': 'Refresh',
+    // Wave 42: WCAG AA/AAA, Multi-Script Typography & XAG Accessibility
+    'a11y.sectionTitle': 'Display Accessibility (XAG & WCAG)',
+    'a11y.sectionDesc': 'Adjust text scale, AAA high contrast (>= 7:1), reduced motion, and high-legibility multi-script typography.',
+    'a11y.textScaleLabel': 'Text Scale',
+    'a11y.highContrastLabel': 'High Contrast (AAA)',
+    'a11y.highLegibilityLabel': 'Legible Font (XAG 101)',
+    'a11y.reducedMotionLabel': 'Reduced Motion',
+    'a11y.motionSystem': 'System',
+    'a11y.motionOn': 'On',
+    'a11y.motionOff': 'Off',
+    'a11y.previewTitle': 'Live Preview (Multi-Script & Epic)',
   },
 };
 
