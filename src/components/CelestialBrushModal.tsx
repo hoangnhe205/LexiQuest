@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Brush, Eye, EyeOff, RotateCcw, Volume2, X, Gamepad2 } from 'lucide-react';
 import type HanziWriter from 'hanzi-writer';
 import { useI18n } from '../contexts/I18nContext';
@@ -21,6 +21,16 @@ import {
 import { speakWithBrowserTts } from '../utils/speechTts';
 import { playClick, playCrit, playDamage, playHit } from '../utils/sfx8bit';
 import type { ConceptLanguage, ConceptSource } from '../utils/fsrsMemoryHub';
+import {
+  useGamepadInterceptor,
+  useOptionalInputModality,
+} from '../context/SpatialNavProvider';
+import {
+  evaluateStrokeRhythmStep,
+  extractStrokeDirectionSequence,
+  STROKE_DIRECTION_META,
+  type StrokeDirection,
+} from '../utils/gamepadFallbacks';
 
 export interface CelestialBrushReviewPayload {
   word: string;
@@ -65,6 +75,7 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
   onRecordReview,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const [selectedChar, setSelectedChar] = useState(
     CELESTIAL_BRUSH_OFFLINE_MAP[initialChar] ? initialChar : '明'
   );
@@ -79,8 +90,12 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
     total: CELESTIAL_BRUSH_OFFLINE_MAP[initialChar]?.strokeData.strokes.length ?? 1,
   });
   const [result, setResult] = useState<CelestialBrushScoreResult | null>(null);
-  const [mode, setMode] = useState<'hanzi' | 'dollarq'>('hanzi');
+  const [mode, setMode] = useState<'hanzi' | 'dollarq' | 'rhythm'>(() =>
+    inputCtx?.modality === 'gamepad' ? 'rhythm' : 'hanzi'
+  );
   const [gestureFeedback, setGestureFeedback] = useState<string | null>(null);
+  const [rhythmStep, setRhythmStep] = useState(0);
+  const [rhythmFeedback, setRhythmFeedback] = useState<string | null>(null);
 
   const writerHostRef = useRef<HTMLDivElement | null>(null);
   const writerInstanceRef = useRef<HanziWriter | null>(null);
@@ -94,6 +109,115 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
 
   const entry = CELESTIAL_BRUSH_OFFLINE_MAP[selectedChar];
   const effectMeta = CELESTIAL_BRUSH_EFFECT_META[entry?.effectType ?? 'cleave'];
+  const rhythmSequence = useMemo(
+    () => (entry ? extractStrokeDirectionSequence(entry.strokeData.medians) : []),
+    [entry]
+  );
+
+  useEffect(() => {
+    if (inputCtx?.modality === 'gamepad') {
+      setMode('rhythm');
+    }
+  }, [inputCtx?.modality]);
+
+  useEffect(() => {
+    setRhythmStep(0);
+    setRhythmFeedback(null);
+    if (mode === 'rhythm' && entry) {
+      startTimeRef.current = Date.now();
+      setMistakes(0);
+      setResult(null);
+      setStrokeProgress({ done: 0, total: rhythmSequence.length });
+    }
+  }, [mode, selectedChar, entry, rhythmSequence.length]);
+
+  const handleRhythmInput = useCallback(
+    (inputDir: StrokeDirection) => {
+      if (mode !== 'rhythm' || !entry || result || rhythmSequence.length === 0) return;
+      const expected = rhythmSequence[rhythmStep];
+      if (!expected) return;
+
+      const stepRes = evaluateStrokeRhythmStep(expected, inputDir);
+      setRhythmFeedback(lang === 'en' ? stepRes.feedbackEn : stepRes.feedbackVi);
+
+      if (!stepRes.matched) {
+        playDamage();
+        setMistakes((m) => m + 1);
+        return;
+      }
+
+      const nextStep = rhythmStep + 1;
+      setRhythmStep(nextStep);
+      setStrokeProgress({ done: nextStep, total: rhythmSequence.length });
+
+      if (nextStep >= rhythmSequence.length) {
+        const finalScore = scoreCelestialBrushResult({
+          char: selectedChar,
+          effectType: entry.effectType,
+          totalStrokes: rhythmSequence.length,
+          mistakes,
+          durationMs: Date.now() - startTimeRef.current,
+          usedOutlineHint: false,
+        });
+        setResult(finalScore);
+        if (finalScore.perfectSeal) playCrit();
+        else playHit();
+
+        onRecordReview?.({
+          word: selectedChar,
+          meaningVi: entry.meaningVi,
+          meaningEn: entry.meaningEn,
+          phonetic: language === 'ja' ? entry.jaReading : entry.zhPinyin,
+          language,
+          source: 'celestial_brush',
+          isCorrect: finalScore.accuracy >= 60,
+          responseMs: Math.max(900, Date.now() - startTimeRef.current),
+          usedHint: false,
+        });
+        onComplete?.({
+          char: selectedChar,
+          entry,
+          score: finalScore,
+          loadSource: 'offline_builtin',
+        });
+      } else {
+        playHit();
+      }
+    },
+    [mode, entry, result, rhythmSequence, rhythmStep, lang, selectedChar, mistakes, onRecordReview, language, onComplete]
+  );
+
+  useGamepadInterceptor(
+    'celestial-brush-rhythm',
+    mode === 'rhythm' && !result,
+    (action) => {
+      if (action === 'NAV_RIGHT') {
+        handleRhythmInput('right');
+        return true;
+      }
+      if (action === 'NAV_DOWN') {
+        handleRhythmInput('down');
+        return true;
+      }
+      if (action === 'NAV_LEFT') {
+        handleRhythmInput('down_left');
+        return true;
+      }
+      if (action === 'OPTION_1') {
+        handleRhythmInput('down_right');
+        return true;
+      }
+      if (action === 'NAV_UP') {
+        handleRhythmInput('up_right');
+        return true;
+      }
+      if (action === 'OPTION_3') {
+        handleRhythmInput('hook');
+        return true;
+      }
+      return false;
+    }
+  );
 
   const getBoardSize = () => {
     if (typeof window === 'undefined') return 260;
@@ -227,11 +351,29 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (mode === 'rhythm' && !result) {
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleRhythmInput('right');
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          handleRhythmInput('down');
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleRhythmInput('down_left');
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          handleRhythmInput('up_right');
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose]);
+  }, [onClose, mode, result, handleRhythmInput]);
 
   const handleAnimate = () => {
     const writer = writerInstanceRef.current;
@@ -461,6 +603,113 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
                 </div>
               )}
             </div>
+          ) : mode === 'rhythm' && entry ? (
+            <div
+              data-testid="celestial-rhythm-panel"
+              className="w-full max-w-md space-y-3 p-3 bg-[#17151f] border-2 border-teal-400/75"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-teal-300 inline-flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4" aria-hidden="true" />
+                  {t('fallback.rhythmTitle')}
+                </span>
+                <span className="font-mono-num text-amber-300 font-bold">
+                  {rhythmStep}/{rhythmSequence.length}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-center gap-4">
+                <svg
+                  viewBox="0 -100 1024 1024"
+                  className="w-32 h-32 bg-[#0e0d14] border-2 border-amber-400/60 shrink-0"
+                  aria-label={selectedChar}
+                >
+                  <g transform="translate(0, 900) scale(1, -1)">
+                    {entry.strokeData.strokes.map((d, idx) => (
+                      <path
+                        key={idx}
+                        d={d}
+                        fill={
+                          idx < rhythmStep
+                            ? '#34d399'
+                            : idx === rhythmStep
+                              ? '#fbbf24'
+                              : '#334155'
+                        }
+                        opacity={idx <= rhythmStep ? 1 : 0.45}
+                      />
+                    ))}
+                  </g>
+                </svg>
+
+                <div className="space-y-1.5 text-xs flex-1 min-w-0">
+                  <div className="text-stone-300">
+                    {t('fallback.rhythmNextPrompt')}
+                  </div>
+                  {rhythmSequence[rhythmStep] ? (
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-amber-500/20 border-2 border-amber-400 text-amber-200 font-bold text-sm">
+                      <span className="text-lg">
+                        {STROKE_DIRECTION_META[rhythmSequence[rhythmStep]].symbol}
+                      </span>
+                      <span>
+                        {lang === 'en'
+                          ? STROKE_DIRECTION_META[rhythmSequence[rhythmStep]].labelEn
+                          : STROKE_DIRECTION_META[rhythmSequence[rhythmStep]].labelVi}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="text-emerald-300 font-bold">
+                      {t('fallback.rhythmComplete')}
+                    </div>
+                  )}
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {rhythmSequence.map((dir, idx) => (
+                      <span
+                        key={idx}
+                        className={`px-1.5 py-0.5 text-[11px] font-mono-num border ${
+                          idx < rhythmStep
+                            ? 'bg-emerald-950/70 border-emerald-400 text-emerald-300'
+                            : idx === rhythmStep
+                              ? 'bg-amber-950/80 border-amber-400 text-amber-200 font-bold'
+                              : 'bg-[#12131b] border-stone-600 text-stone-400'
+                        }`}
+                      >
+                        {STROKE_DIRECTION_META[dir].symbol}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {rhythmFeedback && (
+                <div className="text-xs font-semibold text-amber-200 text-center">
+                  {rhythmFeedback}
+                </div>
+              )}
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  ['right', 'down', 'down_left', 'down_right', 'up_right', 'hook'] as StrokeDirection[]
+                ).map((dir) => {
+                  const meta = STROKE_DIRECTION_META[dir];
+                  return (
+                    <button
+                      key={dir}
+                      type="button"
+                      data-testid={`rhythm-dir-${dir}`}
+                      disabled={Boolean(result)}
+                      onClick={() => handleRhythmInput(dir)}
+                      className="pixel-btn px-2 py-2 bg-[#232130] hover:bg-[#312e44] border-stone-500 hover:border-amber-400 text-stone-100 text-xs font-bold flex flex-col items-center justify-center gap-0.5 cursor-pointer disabled:opacity-45"
+                    >
+                      <span className="text-base leading-none">{meta.symbol}</span>
+                      <span className="text-[10px]">
+                        {lang === 'en' ? meta.labelEn : meta.labelVi}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <div className="space-y-2 flex flex-col items-center">
               <canvas
@@ -530,6 +779,24 @@ export const CelestialBrushModal: React.FC<CelestialBrushModalProps> = ({
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t('celestialBrush.resetBtn')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="brush-rhythm-toggle"
+              onClick={() => {
+                playClick();
+                setMode((m) => (m === 'rhythm' ? 'hanzi' : 'rhythm'));
+              }}
+              className={`pixel-btn inline-flex items-center gap-1 px-2.5 py-1.5 border text-[11px] font-bold cursor-pointer ${
+                mode === 'rhythm'
+                  ? 'bg-teal-500 border-teal-200 text-[#0c1a16]'
+                  : 'bg-[#1b1a22] hover:bg-[#262430] border-teal-400/70 text-teal-200'
+              }`}
+            >
+              <Gamepad2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                {mode === 'rhythm' ? 'Hanzi Quiz' : t('fallback.rhythmToggleBtn')}
+              </span>
             </button>
             <button
               type="button"

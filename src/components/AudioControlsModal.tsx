@@ -34,6 +34,16 @@ import {
 import { triggerJsonDownload } from '../utils/saveRescue';
 import { playClick, playForgeSuccess } from '../utils/sfx8bit';
 import { speakWithBrowserTts } from '../utils/speechTts';
+import {
+  getActionGlyph,
+  loadInputPreferences,
+  resolveGlyphFamily,
+  subscribeInputPreferences,
+  updateInputPreferences,
+  type GlyphOverride,
+  type InputPreferences,
+} from '../utils/inputDeviceManager';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
 
 export interface AudioControlsModalProps {
   onClose: () => void;
@@ -56,6 +66,10 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
   const [settings, setSettings] = useState<AudioMixerSettings>(() =>
     loadAudioMixerSettings()
   );
+  const [inputPrefs, setInputPrefs] = useState<InputPreferences>(() =>
+    loadInputPreferences()
+  );
+  const inputCtx = useOptionalInputModality();
   const [saveNotice, setSaveNotice] = useState<{
     kind: 'success' | 'error';
     message: string;
@@ -65,6 +79,20 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
   useEffect(() => {
     return subscribeAudioMixer((next) => setSettings(next));
   }, []);
+
+  useEffect(() => {
+    return subscribeInputPreferences((next) => setInputPrefs(next));
+  }, []);
+
+  const resolvedGamepadName = inputCtx?.gamepadName ?? gamepadName;
+  const resolvedConnected = Boolean(inputCtx?.isGamepadConnected || isGamepadConnected);
+  const activeGlyphFamily = resolveGlyphFamily(resolvedGamepadName, inputPrefs.glyphOverride);
+  const glyphFor = (action: Parameters<typeof getActionGlyph>[0]) =>
+    getActionGlyph(action, {
+      modality: 'gamepad',
+      glyphFamily: activeGlyphFamily,
+      swapNintendoConfirmCancel: inputPrefs.swapNintendoConfirmCancel,
+    });
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -163,37 +191,37 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
 
   const controlsRows = [
     {
-      gamepad: 'A / ✕',
-      keyboard: '1 / Q',
+      gamepad: `${glyphFor('OPT_1')} / ${glyphFor('CONFIRM')}`,
+      keyboard: '1 / Q / Enter',
       action: t('controls.actionOption1'),
     },
     {
-      gamepad: 'B / ○',
-      keyboard: '2 / W',
+      gamepad: `${glyphFor('OPT_2')} / ${glyphFor('CANCEL')}`,
+      keyboard: '2 / W / Esc',
       action: t('controls.actionOption2'),
     },
     {
-      gamepad: 'X / □',
+      gamepad: glyphFor('OPT_3'),
       keyboard: '3 / E',
       action: t('controls.actionOption3'),
     },
     {
-      gamepad: 'Y / △',
+      gamepad: glyphFor('OPT_4'),
       keyboard: '4 / R',
       action: t('controls.actionOption4'),
     },
     {
-      gamepad: 'LB / L1',
-      keyboard: 'Space',
+      gamepad: glyphFor('TAB_PREV'),
+      keyboard: 'Space / [',
       action: t('controls.actionAudioReplay'),
     },
     {
-      gamepad: 'RB / R1',
-      keyboard: 'H',
+      gamepad: glyphFor('TAB_NEXT'),
+      keyboard: 'H / ]',
       action: t('controls.actionPeekScaffolding'),
     },
     {
-      gamepad: 'LT / L2',
+      gamepad: glyphFor('LIVE_MANA'),
       keyboard: 'F',
       action: t('controls.actionLiveMana'),
     },
@@ -203,19 +231,19 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
       action: t('controls.actionLanguageWeapon'),
     },
     {
-      gamepad: 'A / B (pairs)',
+      gamepad: `R-Stick (→ ↗ ↘↗ ↘)`,
       keyboard: 'V',
       action: t('controls.actionToneBlade'),
     },
     {
-      gamepad: '—',
+      gamepad: 'D-Pad Rhythm',
       keyboard: 'B',
       action: t('controls.actionCelestialBrush'),
     },
     {
-      gamepad: 'Select / Back',
-      keyboard: 'Tab',
-      action: t('controls.actionCycleStance'),
+      gamepad: glyphFor('QUICK_TRAVEL'),
+      keyboard: 'Ctrl+K / M / Tab',
+      action: t('controls.actionQuickTravelStance'),
     },
     {
       gamepad: 'D-Pad / L-Stick',
@@ -324,21 +352,106 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
           </div>
 
           <div
+            data-testid="gamepad-connection-badge"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold border ${
-              isGamepadConnected
+              resolvedConnected
                 ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-200'
                 : 'bg-[#121624] border-[#343e5c] text-slate-400'
             }`}
-            title={gamepadName ?? undefined}
+            title={resolvedGamepadName ?? undefined}
           >
             <Gamepad2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>
-              {isGamepadConnected
-                ? t('gamepad.statusConnected')
+              {resolvedConnected
+                ? `${t('gamepad.statusConnected')} (${activeGlyphFamily.toUpperCase()})`
                 : t('gamepad.statusDisconnected')}
             </span>
           </div>
         </div>
+
+        {/* Gamepad Glyph Family & Nintendo Swap (Wave 41) */}
+        <section
+          data-testid="gamepad-prefs-panel"
+          className="bg-[#181e30] border border-[#343e5c] p-3.5 space-y-3"
+        >
+          <div className="space-y-1">
+            <h3 className="font-pixel text-xs text-emerald-300 flex items-center gap-2">
+              <Gamepad2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{t('gamepad.prefsTitle')}</span>
+            </h3>
+            <p className="text-[11px] text-slate-300 leading-relaxed" data-testid="gamepad-w3c-hint">
+              {resolvedConnected && resolvedGamepadName
+                ? resolvedGamepadName
+                : t('gamepad.w3cWakeHint')}
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11px] font-bold text-slate-200">
+              {t('gamepad.glyphFamilyLabel')}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: 'auto', label: t('gamepad.glyphAuto', { family: activeGlyphFamily.toUpperCase() }) },
+                  { id: 'xbox', label: 'Xbox (A/B/X/Y)' },
+                  { id: 'playstation', label: 'PS (✕/○/□/△)' },
+                  { id: 'nintendo', label: 'Nintendo (B/A/Y/X)' },
+                ] as { id: GlyphOverride; label: string }[]
+              ).map((opt) => {
+                const active = inputPrefs.glyphOverride === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    data-testid={`glyph-override-${opt.id}`}
+                    aria-pressed={active}
+                    onClick={() => {
+                      playClick();
+                      updateInputPreferences({ glyphOverride: opt.id });
+                    }}
+                    className={`px-2 py-2 text-[11px] font-bold border cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-emerald-500 border-emerald-200 text-[#0c1a16]'
+                        : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:border-emerald-400/70'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#2a3350]">
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-xs font-bold text-amber-200">
+                {t('gamepad.nintendoSwapLabel')}
+              </div>
+              <div className="text-[10px] text-slate-400">
+                {t('gamepad.nintendoSwapDesc')}
+              </div>
+            </div>
+            <button
+              type="button"
+              data-testid="nintendo-swap-toggle"
+              aria-pressed={inputPrefs.swapNintendoConfirmCancel}
+              onClick={() => {
+                playClick();
+                updateInputPreferences({
+                  swapNintendoConfirmCancel: !inputPrefs.swapNintendoConfirmCancel,
+                });
+              }}
+              className={`px-3 py-1.5 text-xs font-mono-num font-bold border cursor-pointer shrink-0 ${
+                inputPrefs.swapNintendoConfirmCancel
+                  ? 'bg-amber-500 border-amber-200 text-[#121624]'
+                  : 'bg-[#121624] border-[#343e5c] text-slate-300'
+              }`}
+            >
+              {inputPrefs.swapNintendoConfirmCancel ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </section>
 
         {/* 3 Independent Channel Sliders */}
         <div className="space-y-3">

@@ -223,6 +223,13 @@ LexiQuest v2.0 tái cấu trúc xương sống điều hướng thành **3 lớp
 * **Lớp Phủ Làm Mờ Theo Pha (*Contextual Phase Overlay*)**: Khi vào pha ngôn ngữ chuyên sâu (*Bút Pháp*, *Kiếm Khí*, *Giả Kim Hình Vị*, *Hợp Thành Bộ Thủ*, *Trọng Kích viết*, *Voice Chant*, *Syntax Weaver*), hai cánh HUD tự mờ `opacity-20` + `inert` để nhường trọng tâm màn hình.
 * **Vá 5 Lỗi `iframe` itch.io & Bàn Phím Ảo Mobile (`iframeGuard.ts`, `useVisualViewportKeyboard.ts`)**: Tự lấy lại focus khi click trong `iframe`, chặn cuộn trang cha với `Space`/`Arrow` khi không gõ input, mở khóa `AudioContext` đúng 1 lần ở cử chỉ đầu tiên, hỗ trợ fullscreen an toàn, và thu gọn sân đấu còn dải mini `48 px` khi bàn phím ảo Mobile mở (`interactive-widget=resizes-content`).
 
+## 🎮 Full Gamepad Ecosystem, 300-Item Virtualized Grid & 5 Controller Fallbacks (Đợt 41)
+
+* **Nhận Diện `VID/PID` & Chống Nhấp Nháy *Steam Input* (`src/utils/inputDeviceManager.ts`, `src/utils/gamepadController.ts`)**: Tự nhận diện **Sony PlayStation (`054c`)**, **Nintendo (`057e`)**, và **Microsoft Xbox (`045e`)** kèm override thủ công cho Safari và công tắc đảo phím Xác nhận/Quay lại (Nintendo); lưu tại `lexiquest_input_prefs_v1` (đồng bộ cùng `desktopRuntime` save bundle). Bỏ qua hoàn toàn `mouse_move` để không nhấp nháy HUD khi chuột xê dịch.
+* **Điều Hướng Tiêu Điểm Không Gian (`@noriginmedia/norigin-spatial-navigation`)**: `SpatialNavProvider` làm cầu nối Gamepad → Spatial Navigation / `ScreenStackContext`, chỉ báo đa tín hiệu chuẩn XAG 113 (`.lq-spatial-focused`), tích hợp tại `TownHubView`, `WorkbenchShell`, `QuickTravelDrawer` và bản đồ nhánh DAG 3 tầng `LabyrinthModal`.
+* **Ảo Hóa Lưới 300 Món Gacha (`@tanstack/react-virtual`, `src/utils/virtualGridFocus.ts`)**: Ảo hóa theo hàng (`overscan: 3`, 2 cột Mobile → 4–5 cột Desktop) cho Bách Khoa `X/300` & Hành trang Lò Rèn, kèm *Data-Driven Roving Focus* không bọc vòng 4 mép (chuẩn XAG 112) giữ chắc tiêu điểm tới tận món `#300`.
+* **5 Phương Án Dự Phòng Tay Cầm (`src/utils/gamepadFallbacks.ts`)**: (1) *Sentence Builder Chunks* cho Viết Trọng Kích, (2) *Guided Reply Blueprints* cho AI Đấu Khẩu, (3) *Stroke-Order Rhythm* trích từ `medians` cho Bút Pháp Thiên Giới, (4) *Analog Tone Contour* bằng cần phải cho Kiếm Khí Thanh Điệu, và (5) *Mobile QR / Sync Code Handoff* (SVG QR thuần TS + nút `RB` làm mới) cho Hầm Ngục Tài Liệu.
+
 ---
 
 ## 🧪 Kiểm Thử & Chất Lượng Mã Nguồn

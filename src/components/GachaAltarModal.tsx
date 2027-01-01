@@ -1,4 +1,12 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { useGamepadInterceptor } from '../context/SpatialNavProvider';
+import {
+  computeNextGridIndex,
+  getRowIndexForItem,
+  resolveGridColumnsForWidth,
+  type GridNavDirection,
+} from '../utils/virtualGridFocus';
 import {
   ArrowRight,
   BookOpen,
@@ -205,6 +213,14 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   const [previewWeapon, setPreviewWeapon] = useState<GearItem | null>(null);
   const [gachaBurstKey, setGachaBurstKey] = useState(0);
   const animTimerRef = useRef<number | null>(null);
+  // Wave 41: Virtualized 300-item grid & Data-Driven Roving Focus
+  const encScrollRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
+  const pendingFocusIndexRef = useRef<number | null>(null);
+  const [gridColumns, setGridColumns] = useState<number>(() =>
+    typeof window !== 'undefined' ? resolveGridColumnsForWidth(window.innerWidth) : 4
+  );
+  const [focusedItemIndex, setFocusedItemIndex] = useState<number>(0);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -257,6 +273,109 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
       return true;
     });
   }, [rarityFilter, slotFilter, onlyDiscovered, discoveredSet]);
+
+  const totalRows = Math.ceil(filteredCatalog.length / Math.max(1, gridColumns));
+  const rowVirtualizer = useVirtualizer({
+    count: totalRows,
+    getScrollElement: () => encScrollRef.current,
+    estimateSize: () => 214,
+    overscan: 3,
+  });
+
+  const virtualRows = rowVirtualizer.getVirtualItems();
+
+  useEffect(() => {
+    if (activeTab !== 'encyclopedia') return;
+    const el = encScrollRef.current;
+    if (!el) return;
+    const updateCols = (width: number) => {
+      if (width > 0) {
+        setGridColumns(resolveGridColumnsForWidth(width));
+      }
+    };
+    updateCols(el.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 900));
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) updateCols(entry.contentRect.width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeTab, filteredCatalog.length]);
+
+  useEffect(() => {
+    setFocusedItemIndex((prev) =>
+      filteredCatalog.length === 0 ? 0 : Math.min(prev, filteredCatalog.length - 1)
+    );
+  }, [filteredCatalog.length]);
+
+  // Apply DOM focus after virtualized row mounts (prevents dropped focus when scrolling to #300)
+  useEffect(() => {
+    if (activeTab !== 'encyclopedia') return;
+    const targetIdx = pendingFocusIndexRef.current;
+    if (targetIdx === null) return;
+    const node = itemRefs.current.get(targetIdx);
+    if (node) {
+      node.focus({ preventScroll: true });
+      pendingFocusIndexRef.current = null;
+    }
+  }, [activeTab, focusedItemIndex, virtualRows]);
+
+  const moveGridFocus = useCallback(
+    (direction: GridNavDirection) => {
+      if (filteredCatalog.length === 0) return;
+      const nextIdx = computeNextGridIndex({
+        currentIndex: focusedItemIndex,
+        totalItems: filteredCatalog.length,
+        columns: gridColumns,
+        direction,
+      });
+      setFocusedItemIndex(nextIdx);
+      pendingFocusIndexRef.current = nextIdx;
+      const nextRow = getRowIndexForItem(nextIdx, gridColumns);
+      rowVirtualizer.scrollToIndex(nextRow, { align: 'auto' });
+      const immediate = itemRefs.current.get(nextIdx);
+      if (immediate) {
+        requestAnimationFrame(() => {
+          itemRefs.current.get(nextIdx)?.focus({ preventScroll: true });
+          pendingFocusIndexRef.current = null;
+        });
+      }
+    },
+    [filteredCatalog.length, focusedItemIndex, gridColumns, rowVirtualizer]
+  );
+
+  useGamepadInterceptor(
+    'gacha-virtual-grid',
+    activeTab === 'encyclopedia' && filteredCatalog.length > 0 && !previewWeapon,
+    (action) => {
+      if (action === 'NAV_LEFT') {
+        moveGridFocus('left');
+        return true;
+      }
+      if (action === 'NAV_RIGHT') {
+        moveGridFocus('right');
+        return true;
+      }
+      if (action === 'NAV_UP') {
+        moveGridFocus('up');
+        return true;
+      }
+      if (action === 'NAV_DOWN') {
+        moveGridFocus('down');
+        return true;
+      }
+      if (action === 'OPTION_1' || action === 'CONFIRM') {
+        const current = filteredCatalog[focusedItemIndex];
+        if (current && (current.slot === 'weapon' || isCrownOfLexiconiaItem(current))) {
+          playClick();
+          setPreviewWeapon(current);
+          return true;
+        }
+      }
+      return false;
+    }
+  );
 
   const currentLegRate = getLegendaryRate(pityCount);
   const pityPercent = Math.min(
@@ -1277,104 +1396,211 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                 </div>
               </div>
 
-              {/* 300-Item Encyclopedia Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
-                {filteredCatalog.map((item) => {
-                  const isUnlocked = discoveredSet.has(item.id);
-                  const ui = RARITY_UI[item.rarity];
-                  return (
-                    <div
-                      key={item.id}
-                      style={{
-                        borderColor: isUnlocked ? ui.hex : '#2a324d',
-                      }}
-                      className={`p-2.5 border-2 flex flex-col justify-between gap-2 ${
-                        isUnlocked
-                          ? `${ui.bgClass}`
-                          : 'bg-[#141826] opacity-70'
-                      }`}
+              {/* 300-Item Virtualized Encyclopedia Grid (@tanstack/react-virtual + Roving Focus) */}
+              {filteredCatalog.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono-num text-slate-400">
+                    <span>
+                      Virtualized · {gridColumns} cols · {totalRows} rows (overscan 3)
+                    </span>
+                    <span
+                      data-testid="gacha-grid-focus-status"
+                      className="px-2 py-0.5 bg-[#121624] border border-amber-400/50 text-amber-200 font-bold"
                     >
-                      <div className="flex items-center justify-between gap-1 text-[10px] font-mono-num">
-                        <span className="text-slate-400">
-                          #{String(item.catalogIndex).padStart(3, '0')}
-                        </span>
-                        <span
-                          className="font-bold"
-                          style={{ color: ui.hex }}
-                        >
-                          {ui.labelVi}
-                        </span>
-                      </div>
+                      #{String(filteredCatalog[focusedItemIndex]?.catalogIndex ?? 1).padStart(3, '0')} / {filteredCatalog.length}
+                    </span>
+                  </div>
 
-                      <div className="flex items-center gap-2.5">
-                        <div
-                          className={`w-10 h-10 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0 ${
-                            isUnlocked ? '' : 'grayscale opacity-45'
-                          }`}
-                        >
-                          <GearPixelIcon
-                            slot={item.slot}
-                            rarity={item.rarity}
-                            size={32}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-white leading-tight line-clamp-2">
-                            {isUnlocked ? item.nameVi : '??? (Chưa mở khóa)'}
-                          </div>
-                          <div className="text-[10px] text-slate-400">
-                            {item.slot === 'weapon'
-                              ? getWeaponTypeElementLabelVi(item)
-                              : SLOT_LABELS[item.slot]}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-[10px] font-mono-num text-slate-300 border-t border-white/10 pt-1.5 flex items-center justify-between">
-                        <span>ATK {item.baseAtk}</span>
-                        <span>HP {item.baseHp}</span>
-                        <span>DEF {item.baseDef}</span>
-                      </div>
-
-                      {isUnlocked && item.perkLabelVi && (
-                        <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">
-                          {item.perkLabelVi}
-                        </div>
-                      )}
-                      {isUnlocked && (() => {
-                        const mechAffix = getItemAffix(item, affixOverrides);
-                        return mechAffix ? (
+                  <div
+                    ref={encScrollRef}
+                    role="grid"
+                    aria-label="Bách Khoa 300 Cổ Vật"
+                    data-testid="gacha-virtual-grid-container"
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        moveGridFocus('left');
+                      } else if (e.key === 'ArrowRight') {
+                        e.preventDefault();
+                        moveGridFocus('right');
+                      } else if (e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        moveGridFocus('up');
+                      } else if (e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        moveGridFocus('down');
+                      } else if (e.key === 'Home') {
+                        e.preventDefault();
+                        moveGridFocus('home');
+                      } else if (e.key === 'End') {
+                        e.preventDefault();
+                        moveGridFocus('end');
+                      } else if (e.key === 'Enter') {
+                        const current = filteredCatalog[focusedItemIndex];
+                        if (
+                          current &&
+                          (current.slot === 'weapon' || isCrownOfLexiconiaItem(current))
+                        ) {
+                          e.preventDefault();
+                          playClick();
+                          setPreviewWeapon(current);
+                        }
+                      }
+                    }}
+                    className="h-[460px] sm:h-[520px] overflow-y-auto overflow-x-hidden border-2 border-[#2c3654] bg-[#0e121f] p-2"
+                  >
+                    <div
+                      style={{
+                        height: `${rowVirtualizer.getTotalSize()}px`,
+                        width: '100%',
+                        position: 'relative',
+                      }}
+                    >
+                      {virtualRows.map((virtualRow) => {
+                        const rowStart = virtualRow.index * gridColumns;
+                        const rowItems = filteredCatalog.slice(
+                          rowStart,
+                          rowStart + gridColumns
+                        );
+                        return (
                           <div
-                            title={mechAffix.shortDescVi}
-                            className="text-[9px] font-bold px-1.5 py-0.5 bg-[#121624] border inline-flex items-center gap-1"
+                            key={virtualRow.key}
+                            data-index={virtualRow.index}
+                            ref={rowVirtualizer.measureElement}
+                            role="row"
                             style={{
-                              color: mechAffix.accentColor,
-                              borderColor: `${mechAffix.accentColor}80`,
+                              position: 'absolute',
+                              top: 0,
+                              left: 0,
+                              width: '100%',
+                              transform: `translateY(${virtualRow.start}px)`,
+                              gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))`,
                             }}
+                            className="grid gap-2.5 pb-2.5"
                           >
-                            <span>{mechAffix.icon}</span>
-                            <span className="truncate">{mechAffix.nameVi}</span>
-                          </div>
-                        ) : null;
-                      })()}
+                            {rowItems.map((item, offset) => {
+                              const globalIdx = rowStart + offset;
+                              const isUnlocked = discoveredSet.has(item.id);
+                              const isFocused = globalIdx === focusedItemIndex;
+                              const ui = RARITY_UI[item.rarity];
+                              return (
+                                <div
+                                  key={item.id}
+                                  ref={(el) => {
+                                    if (el) {
+                                      itemRefs.current.set(globalIdx, el);
+                                    } else {
+                                      itemRefs.current.delete(globalIdx);
+                                    }
+                                  }}
+                                  role="gridcell"
+                                  tabIndex={isFocused ? 0 : -1}
+                                  data-virtual-item="true"
+                                  data-testid={`gacha-catalog-item-${item.catalogIndex}`}
+                                  data-item-index={globalIdx}
+                                  data-force-focus={isFocused ? 'true' : undefined}
+                                  onFocus={() => setFocusedItemIndex(globalIdx)}
+                                  onClick={() => setFocusedItemIndex(globalIdx)}
+                                  style={{
+                                    borderColor: isUnlocked ? ui.hex : '#2a324d',
+                                  }}
+                                  className={`p-2.5 border-2 flex flex-col justify-between gap-2 min-w-0 outline-none focus:outline-2 focus:outline-amber-400 ${
+                                    isFocused ? 'lq-spatial-focused ' : ''
+                                  }${
+                                    isUnlocked
+                                      ? `${ui.bgClass}`
+                                      : 'bg-[#141826] opacity-75'
+                                  }`}
+                                >
+                                  <div className="flex items-center justify-between gap-1 text-[10px] font-mono-num">
+                                    <span className="text-slate-400">
+                                      #{String(item.catalogIndex).padStart(3, '0')}
+                                    </span>
+                                    <span
+                                      className="font-bold truncate"
+                                      style={{ color: ui.hex }}
+                                    >
+                                      {ui.labelVi}
+                                    </span>
+                                  </div>
 
-                      {(item.slot === 'weapon' ||
-                        isCrownOfLexiconiaItem(item)) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playClick();
-                            setPreviewWeapon(item);
-                          }}
-                          className="w-full py-1 px-2 text-[10px] font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/55 text-amber-200 cursor-pointer"
-                        >
-                          ⚔️ Thử Chiêu
-                        </button>
-                      )}
+                                  <div className="flex items-center gap-2 min-w-0">
+                                    <div
+                                      className={`w-10 h-10 bg-[#121624] border border-[#343e5c] flex items-center justify-center shrink-0 ${
+                                        isUnlocked ? '' : 'grayscale opacity-45'
+                                      }`}
+                                    >
+                                      <GearPixelIcon
+                                        slot={item.slot}
+                                        rarity={item.rarity}
+                                        size={32}
+                                      />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="text-xs font-bold text-white leading-tight line-clamp-2">
+                                        {isUnlocked ? item.nameVi : '??? (Chưa mở khóa)'}
+                                      </div>
+                                      <div className="text-[10px] text-slate-400 truncate">
+                                        {item.slot === 'weapon'
+                                          ? getWeaponTypeElementLabelVi(item)
+                                          : SLOT_LABELS[item.slot]}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="text-[10px] font-mono-num text-slate-300 border-t border-white/10 pt-1.5 flex items-center justify-between gap-1">
+                                    <span>ATK {item.baseAtk}</span>
+                                    <span>HP {item.baseHp}</span>
+                                    <span>DEF {item.baseDef}</span>
+                                  </div>
+
+                                  {isUnlocked && item.perkLabelVi && (
+                                    <div className="text-[10px] text-slate-300 leading-tight line-clamp-2">
+                                      {item.perkLabelVi}
+                                    </div>
+                                  )}
+                                  {isUnlocked && (() => {
+                                    const mechAffix = getItemAffix(item, affixOverrides);
+                                    return mechAffix ? (
+                                      <div
+                                        title={mechAffix.shortDescVi}
+                                        className="text-[9px] font-bold px-1.5 py-0.5 bg-[#121624] border inline-flex items-center gap-1 max-w-full"
+                                        style={{
+                                          color: mechAffix.accentColor,
+                                          borderColor: `${mechAffix.accentColor}80`,
+                                        }}
+                                      >
+                                        <span>{mechAffix.icon}</span>
+                                        <span className="truncate">{mechAffix.nameVi}</span>
+                                      </div>
+                                    ) : null;
+                                  })()}
+
+                                  {(item.slot === 'weapon' ||
+                                    isCrownOfLexiconiaItem(item)) && (
+                                    <button
+                                      type="button"
+                                      tabIndex={-1}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        playClick();
+                                        setPreviewWeapon(item);
+                                      }}
+                                      className="w-full py-1 px-2 text-[10px] font-bold bg-[#1c2236] hover:bg-[#262e47] border border-amber-400/55 text-amber-200 cursor-pointer"
+                                    >
+                                      ⚔️ Thử Chiêu
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })}
                     </div>
-                  );
-                })}
-              </div>
+                  </div>
+                </div>
+              )}
 
               {filteredCatalog.length === 0 && (
                 <div className="p-6 text-center bg-[#1c2236] border border-[#343e5c] text-xs sm:text-sm text-slate-400">

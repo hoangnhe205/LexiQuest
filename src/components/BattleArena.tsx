@@ -244,6 +244,11 @@ import {
   startGamepadPolling,
   type GamepadAction,
 } from '../utils/gamepadController';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
+import {
+  buildSentenceBuilderPrompt,
+  evaluateSentenceBuilder,
+} from '../utils/gamepadFallbacks';
 import {
   buildSyntaxPuzzle,
   pickSyntaxSourceForEncounter,
@@ -437,6 +442,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   onRecordLanguageWeaponReview,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const activeStudyMode =
     hero.studyMode ?? (lang === 'en' ? 'academic_en' : 'bilingual_vi');
   const isFastBattle = fastBattleMode ?? Boolean(hero.fastBattleMode);
@@ -461,7 +467,37 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [gamepadConnectedLocal, setGamepadConnectedLocal] = useState(
     isGamepadConnectedProp
   );
-  const gamepadConnected = isGamepadConnectedProp || gamepadConnectedLocal;
+  const gamepadConnected = isGamepadConnectedProp || gamepadConnectedLocal || Boolean(inputCtx?.isGamepadConnected);
+  const [sentenceBuilderMode, setSentenceBuilderMode] = useState<boolean>(
+    () => inputCtx?.modality === 'gamepad'
+  );
+  const [builderChoices, setBuilderChoices] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (inputCtx?.modality === 'gamepad') {
+      setSentenceBuilderMode(true);
+    }
+  }, [inputCtx?.modality]);
+
+  const mapBadgeGlyph = (label: string): string => {
+    if (!inputCtx || inputCtx.modality !== 'gamepad') return label;
+    switch (label) {
+      case 'A':
+        return inputCtx.getGlyph('OPT_1');
+      case 'B':
+        return inputCtx.getGlyph('OPT_2');
+      case 'X':
+        return inputCtx.getGlyph('OPT_3');
+      case 'Y':
+        return inputCtx.getGlyph('OPT_4');
+      case 'LB':
+        return inputCtx.getGlyph('TAB_PREV');
+      case 'RB':
+        return inputCtx.getGlyph('TAB_NEXT');
+      default:
+        return label;
+    }
+  };
 
   const renderGamepadBadge = (
     label: string,
@@ -473,7 +509,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         data-testid={`gamepad-badge-${label}`}
         className={`inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-mono-num font-bold leading-none border shrink-0 ${toneClass}`}
       >
-        [{label}]
+        [{mapBadgeGlyph(label)}]
       </span>
     ) : null;
   const isTower = encounter.id.startsWith('tower_floor_');
@@ -5244,12 +5280,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   useEffect(() => {
     return startGamepadPolling({
+      swapConfirmCancel: () => Boolean(inputCtx?.swapNintendoConfirmCancel),
       onAction: (action) => gamepadHandlerRef.current(action),
       onConnectionChange: (info) => {
         setGamepadConnectedLocal(info.connected);
       },
     });
-  }, []);
+  }, [inputCtx?.swapNintendoConfirmCancel]);
 
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
@@ -8039,7 +8076,158 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 )}
 
               {/* WRITING UI */}
-              {activeChallenge.skill === 'writing' && (
+              {activeChallenge.skill === 'writing' && (() => {
+                const sbPrompt = buildSentenceBuilderPrompt({
+                  promptVi: activeChallenge.promptVi,
+                  sampleAnswer: activeChallenge.sampleAnswer,
+                  targetKeywords: activeChallenge.targetKeywords,
+                  focusWord: activeChallenge.focusWord,
+                });
+                const effectiveChoices = sbPrompt.chunks.map(
+                  (_, i) => builderChoices[i] ?? 0
+                );
+                const sbPreview = evaluateSentenceBuilder(
+                  sbPrompt.chunks,
+                  effectiveChoices
+                );
+                const handleSubmitSentenceBuilder = () => {
+                  if (phase !== 'PLAYER_CHALLENGE' || outcome) return;
+                  const ev = evaluateSentenceBuilder(sbPrompt.chunks, effectiveChoices);
+                  const evalRes: WritingEvalResult = {
+                    verdict: ev.isCorrect
+                      ? 'CRITICAL'
+                      : ev.score >= 65
+                        ? 'HIT'
+                        : ev.score >= 40
+                          ? 'GRAZE'
+                          : 'MISS',
+                    score: ev.score,
+                    correctedSentence: sbPrompt.expectedSentence,
+                    grammarIssues: ev.isCorrect
+                      ? []
+                      : [lang === 'en' ? ev.feedbackEn : ev.feedbackVi],
+                    feedbackVi: ev.feedbackVi,
+                    usedKeywords: activeChallenge.targetKeywords.filter((kw) =>
+                      ev.assembledSentence.toLowerCase().includes(kw.toLowerCase())
+                    ),
+                    bonusNote:
+                      lang === 'en' ? sbPrompt.grammarTipEn : sbPrompt.grammarTipVi,
+                  };
+                  setWrittenText(ev.assembledSentence);
+                  resolvePlayerAttack({
+                    correct: ev.score >= 65,
+                    baseMultiplier: ev.isCorrect
+                      ? 1.25 * (1 + stats.perks.writingCritBonus)
+                      : ev.score >= 65
+                        ? 1.0 * (1 + stats.perks.writingCritBonus)
+                        : ev.score >= 40
+                          ? 0.45
+                          : 0,
+                    forceCrit: ev.isCorrect,
+                    headline: ev.isCorrect
+                      ? `Sentence Builder Hoàn Hảo! · ${ev.score}/100`
+                      : `Sentence Builder · ${ev.score}/100`,
+                    detailVi: ev.feedbackVi,
+                    correctedSentence: sbPrompt.expectedSentence,
+                    bonusNote: sbPrompt.grammarTipVi,
+                    writingEval: evalRes,
+                    writtenSentence: ev.assembledSentence,
+                  });
+                };
+
+                return (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-300">
+                      {sentenceBuilderMode
+                        ? t('fallback.sentenceBuilderTitle')
+                        : t('battle.skillWriting')}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="battle-writing-builder-toggle"
+                      onClick={() => {
+                        playClick();
+                        setSentenceBuilderMode((v) => !v);
+                      }}
+                      className={`px-2.5 py-1 text-[11px] font-bold border cursor-pointer ${
+                        sentenceBuilderMode
+                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                          : 'bg-[#121624] border-[#414d70] text-slate-300 hover:border-emerald-400'
+                      }`}
+                    >
+                      {sentenceBuilderMode
+                        ? t('fallback.switchToTyping')
+                        : t('fallback.sentenceBuilderToggleBtn')}
+                    </button>
+                  </div>
+
+                  {sentenceBuilderMode ? (
+                    <div
+                      data-testid="battle-sentence-builder-panel"
+                      className="space-y-2.5 bg-[#121624] border-2 border-emerald-400/70 p-3"
+                    >
+                      <div className="text-xs sm:text-sm font-semibold text-white">
+                        {activeChallenge.promptVi}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {sbPrompt.chunks.map((chunk, sIdx) => (
+                          <div
+                            key={chunk.id}
+                            className="p-2 bg-[#181e30] border border-[#2f3b5c] space-y-1.5"
+                          >
+                            <div className="text-[10px] font-bold text-emerald-300 uppercase">
+                              {sIdx + 1}. {lang === 'en' ? chunk.roleLabelEn : chunk.roleLabelVi}
+                            </div>
+                            <div className="flex flex-col gap-1">
+                              {chunk.options.map((optText, oIdx) => {
+                                const active = effectiveChoices[sIdx] === oIdx;
+                                return (
+                                  <button
+                                    key={oIdx}
+                                    type="button"
+                                    data-testid={`sb-slot-${sIdx}-opt-${oIdx}`}
+                                    disabled={phase === 'TURN_FEEDBACK'}
+                                    onClick={() => {
+                                      playClick();
+                                      setBuilderChoices((prev) => {
+                                        const next = [...prev];
+                                        next[sIdx] = oIdx;
+                                        return next;
+                                      });
+                                    }}
+                                    className={`text-left px-2.5 py-1.5 text-xs border cursor-pointer ${
+                                      active
+                                        ? 'bg-amber-500/25 border-amber-400 text-amber-100 font-bold'
+                                        : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:border-amber-400/60'
+                                    }`}
+                                  >
+                                    {optText}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="p-2 bg-[#0d121f] border border-[#2c3654] text-xs text-sky-200 italic">
+                        {sbPreview.assembledSentence}
+                      </div>
+                      {phase !== 'TURN_FEEDBACK' && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            data-testid="sb-submit-btn"
+                            onClick={handleSubmitSentenceBuilder}
+                            className="pixel-btn inline-flex items-center gap-2 px-4 py-2 bg-rose-500 hover:bg-rose-400 text-white text-xs sm:text-sm font-bold cursor-pointer"
+                          >
+                            <Zap className="w-4 h-4" />
+                            <span>{t('fallback.sentenceBuilderSubmitBtn')}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                 <form onSubmit={handleSubmitWriting} className="space-y-4">
                   <div className="bg-[#121624] border border-[#343e5c] p-4 space-y-2.5">
                     <div className="text-sm sm:text-base font-semibold text-white">
@@ -8119,7 +8307,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     )}
                   </div>
                 </form>
-              )}
+                  )}
+                </div>
+                );
+              })()}
 
               {/* TURN FEEDBACK PANEL */}
               {phase === 'TURN_FEEDBACK' && turnFeedback && !outcome && (

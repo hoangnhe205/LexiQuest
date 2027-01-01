@@ -634,4 +634,84 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('9. Đợt 41: Ảo hóa lưới Gacha 300 món (roving focus), Stroke-Order Rhythm & Cài đặt Tay Cầm', async ({
+    page,
+    pageErrors,
+    setupApiAndLang,
+  }) => {
+    await setupApiAndLang({
+      tutorialCompleted: true,
+      seenCutscenes: ['enter_meadow'],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: ['meadow-stage-1'],
+    });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('lexiquest_active_pack_v1', 'ja-jlpt');
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+
+    await page.getByTestId('landing-enter-map').click();
+    await dismissOverlays(page);
+
+    // 1) Open Hero & Armory -> Gacha -> Encyclopedia (300 items virtualized)
+    await openWorkbench(page, 'armory', 'gacha');
+    const encyclopediaTab = page
+      .getByRole('dialog')
+      .getByRole('tab', { name: /Bách Khoa \(\d+\/300\)/i });
+    await expect(encyclopediaTab).toBeVisible({ timeout: 15000 });
+    await encyclopediaTab.click();
+
+    const gridContainer = page.getByTestId('gacha-virtual-grid-container');
+    await expect(gridContainer).toBeVisible();
+
+    // Virtualizer must render only a subset of the 300 items
+    const renderedCount = await gridContainer.locator('[data-virtual-item="true"]').count();
+    expect(renderedCount).toBeGreaterThan(0);
+    expect(renderedCount).toBeLessThan(80);
+
+    // Keyboard navigation reaches item #300 without losing focus
+    const firstItem = page.getByTestId('gacha-catalog-item-1');
+    await firstItem.focus();
+    await gridContainer.press('ArrowRight');
+    await gridContainer.press('ArrowDown');
+    await gridContainer.press('End');
+
+    const item300 = page.getByTestId('gacha-catalog-item-300');
+    await expect(item300).toBeVisible({ timeout: 10000 });
+    await expect(item300).toBeFocused();
+    await expect(page.getByTestId('gacha-grid-focus-status')).toContainText('#300');
+
+    await closeAllOverlays(page);
+
+    // 2) Celestial Brush Stroke-Order Rhythm fallback completes cleanly on 一
+    await openWorkbench(page, 'academy', 'skills');
+    const brushBtn = page.getByTestId('skill-tool-celestial_brush');
+    await expect(brushBtn).toBeVisible({ timeout: 15000 });
+    await brushBtn.click();
+
+    const brushModal = page.getByTestId('celestial-brush-modal');
+    await expect(brushModal).toBeVisible();
+    await brushModal.getByTestId('brush-rhythm-toggle').click();
+    await expect(brushModal.getByTestId('celestial-rhythm-panel')).toBeVisible();
+    await brushModal.getByTestId('brush-char-一').click();
+    await brushModal.getByTestId('rhythm-dir-right').click();
+    await expect(brushModal.getByTestId('celestial-brush-result')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await closeAllOverlays(page);
+
+    // 3) System Quick Drawer (audio_input) shows W3C hint, Glyph selector & Nintendo Swap toggle
+    await page.getByTestId('topbar-system-btn').click();
+    const sysDrawer = page.getByTestId('workbench-system');
+    await expect(sysDrawer).toBeVisible({ timeout: 15000 });
+    await sysDrawer.getByTestId('workbench-tab-audio_input').click();
+    await expect(page.getByTestId('gamepad-w3c-hint')).toBeVisible();
+    await page.getByTestId('glyph-override-playstation').click();
+    await expect(page.getByTestId('glyph-override-playstation')).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('nintendo-swap-toggle').click();
+    await expect(page.getByTestId('nintendo-swap-toggle')).toHaveAttribute('aria-pressed', 'true');
+
+    expect(pageErrors).toEqual([]);
+  });
 });

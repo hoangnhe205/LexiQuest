@@ -1,11 +1,16 @@
 import React, { useEffect, useMemo } from 'react';
+import {
+  FocusContext,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
 import { Lock, X } from 'lucide-react';
 import { useI18n } from '../../contexts/I18nContext';
 import { useInertRef } from '../../context/ScreenStackContext';
+import { useOptionalInputModality } from '../../context/SpatialNavProvider';
 import { isTypingTarget } from '../../utils/battleHotkeys';
-import { startGamepadPolling } from '../../utils/gamepadController';
 import type { WorkbenchId } from '../../utils/screenStack';
 import { playClick } from '../../utils/sfx8bit';
+import { SpatialFocusItem } from '../ui/SpatialFocusItem';
 import {
   getTabUnlockState,
   getWorkbenchDef,
@@ -45,9 +50,17 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
   children,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const def = getWorkbenchDef(workbenchId);
   const inertRef = useInertRef<HTMLDivElement>(isInert);
   const tabIds = useMemo(() => def.tabs.map((tab) => tab.id), [def.tabs]);
+  const { ref: wbFocusRef, focusKey: wbFocusKey } = useFocusable({
+    focusKey: `WORKBENCH_${workbenchId.toUpperCase()}`,
+    isFocusBoundary: true,
+    saveLastFocusedChild: true,
+    autoRestoreFocus: true,
+    focusable: !isInert,
+  });
 
   // Keyboard `[` / `]` rapid tab cycling when active & not inert
   useEffect(() => {
@@ -71,53 +84,36 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeTab, isInert, onSelectTab, tabIds]);
 
-  // Gamepad LB (AUDIO_REPLAY) / RB (TOGGLE_READING) tab switching & Start (CANCEL) close
-  useEffect(() => {
-    if (isInert) return;
-    return startGamepadPolling({
-      onAction: (action) => {
-        if (action === 'CANCEL') {
-          playClick();
-          onClose();
-          return;
-        }
-        if (tabIds.length <= 1) return;
-        if (action === 'AUDIO_REPLAY' || action === 'TOGGLE_READING') {
-          const idx = Math.max(0, tabIds.indexOf(activeTab));
-          const delta = action === 'TOGGLE_READING' ? 1 : -1;
-          const nextIdx = (idx + delta + tabIds.length) % tabIds.length;
-          const nextTab = tabIds[nextIdx];
-          if (nextTab && nextTab !== activeTab) {
-            playClick();
-            onSelectTab(nextTab);
-          }
-        }
-      },
-    });
-  }, [activeTab, isInert, onClose, onSelectTab, tabIds]);
-
   const title = lang === 'en' ? def.titleEn : def.titleVi;
   const isDrawer = variant === 'drawer';
+  const closeHint =
+    inputCtx?.modality === 'gamepad' ? inputCtx.getGlyph('CANCEL') : 'Esc';
+  const tabHint =
+    inputCtx?.modality === 'gamepad'
+      ? `${inputCtx.getGlyph('TAB_PREV')} / ${inputCtx.getGlyph('TAB_NEXT')}`
+      : '[ / ] · LB / RB';
 
   return (
-    <div
-      ref={inertRef}
-      data-testid={`workbench-${workbenchId}`}
-      data-workbench-inert={isInert ? 'true' : 'false'}
-      className={
-        isDrawer
-          ? 'fixed inset-0 z-40 flex justify-end bg-black/70 backdrop-blur-xs overflow-hidden'
-          : 'fixed inset-0 z-40 flex items-stretch md:items-center justify-center md:p-3 lg:p-4 bg-black/75 backdrop-blur-xs overflow-hidden'
-      }
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isInert) {
-          playClick();
-          onClose();
+    <FocusContext.Provider value={wbFocusKey}>
+      <div
+        ref={inertRef}
+        data-testid={`workbench-${workbenchId}`}
+        data-workbench-inert={isInert ? 'true' : 'false'}
+        className={
+          isDrawer
+            ? 'fixed inset-0 z-40 flex justify-end bg-black/70 backdrop-blur-xs overflow-hidden'
+            : 'fixed inset-0 z-40 flex items-stretch md:items-center justify-center md:p-3 lg:p-4 bg-black/75 backdrop-blur-xs overflow-hidden'
         }
-      }}
-    >
-      <section
-        aria-label={title}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && !isInert) {
+            playClick();
+            onClose();
+          }
+        }}
+      >
+        <section
+          ref={wbFocusRef}
+          aria-label={title}
         className={
           isDrawer
             ? 'relative flex flex-col w-full max-w-2xl h-full bg-[#121624] border-l-2 border-[#3a4569] shadow-2xl overflow-hidden'
@@ -151,7 +147,7 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
               className="pixel-btn inline-flex items-center gap-1.5 px-2.5 h-8 bg-[#1e2640] hover:bg-[#2a3457] border border-[#43507a] text-slate-200 hover:text-white text-[11px] font-bold cursor-pointer"
             >
               <X className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline font-mono-num">Esc</span>
+              <span className="hidden sm:inline font-mono-num">{closeHint}</span>
             </button>
           </div>
         </header>
@@ -176,14 +172,20 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
             const fullLabel = lang === 'en' ? tab.labelEn : tab.labelVi;
 
             return (
-              <button
+              <SpatialFocusItem
                 key={tab.id}
-                type="button"
+                focusKey={`wb-${workbenchId}-tab-${tab.id}`}
                 role="tab"
                 aria-selected={active}
-                data-testid={`workbench-tab-${tab.id}`}
+                testId={`workbench-tab-${tab.id}`}
                 title={fullLabel}
                 onClick={() => {
+                  if (tab.id !== activeTab) {
+                    playClick();
+                    onSelectTab(tab.id);
+                  }
+                }}
+                onActivate={() => {
                   if (tab.id !== activeTab) {
                     playClick();
                     onSelectTab(tab.id);
@@ -210,12 +212,12 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
                     className="w-2 h-2 rounded-full bg-[#FB7185] shrink-0"
                   />
                 )}
-              </button>
+              </SpatialFocusItem>
             );
           })}
 
           <span className="hidden lg:inline-flex ml-auto text-[10px] font-mono-num text-slate-500 px-2 whitespace-nowrap">
-            [ / ] · LB / RB
+            {tabHint}
           </span>
         </nav>
 
@@ -226,7 +228,8 @@ export const WorkbenchShell: React.FC<WorkbenchShellProps> = ({
         >
           {children}
         </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    </FocusContext.Provider>
   );
 };

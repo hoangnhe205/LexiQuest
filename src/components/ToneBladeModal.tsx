@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mic, MicOff, Volume2, X, Swords, Ear, Sparkles } from 'lucide-react';
+import { Mic, MicOff, Volume2, X, Swords, Ear, Sparkles, Gamepad2 } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import {
   getMinimalPairsByLanguage,
@@ -19,6 +19,11 @@ import { speakWithBrowserTts } from '../utils/speechTts';
 import { startGamepadPolling } from '../utils/gamepadController';
 import { playClick, playCrit, playDamage, playHit } from '../utils/sfx8bit';
 import type { ConceptLanguage, ConceptSource } from '../utils/fsrsMemoryHub';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
+import {
+  mapRightStickToMandarinTone,
+  type StickPoint,
+} from '../utils/gamepadFallbacks';
 
 export interface ToneBladeReviewPayload {
   word: string;
@@ -33,7 +38,7 @@ export interface ToneBladeReviewPayload {
 }
 
 export interface ToneBladeCompletePayload {
-  mode: 'mic' | 'minimal_pair';
+  mode: 'mic' | 'minimal_pair' | 'analog';
   language: 'zh' | 'ja';
   option: MinimalPairOption;
   score: ToneAttemptScore;
@@ -43,7 +48,7 @@ export interface ToneBladeCompletePayload {
 export interface ToneBladeModalProps {
   onClose: () => void;
   defaultLanguage?: 'zh' | 'ja' | 'all';
-  defaultTab?: 'mic' | 'minimal';
+  defaultTab?: 'mic' | 'minimal' | 'analog';
   inBattle?: boolean;
   onComplete?: (payload: ToneBladeCompletePayload) => void;
   onRecordReview?: (payload: ToneBladeReviewPayload) => void;
@@ -119,7 +124,12 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
   onRecordReview,
 }) => {
   const { lang, t } = useI18n();
-  const [tab, setTab] = useState<'mic' | 'minimal'>(defaultTab);
+  const inputCtx = useOptionalInputModality();
+  const [tab, setTab] = useState<'mic' | 'minimal' | 'analog'>(defaultTab);
+  const [analogHistory, setAnalogHistory] = useState<StickPoint[]>([]);
+  const [analogScore, setAnalogScore] = useState<ToneAttemptScore | null>(null);
+  const [analogSymbol, setAnalogSymbol] = useState<string | null>(null);
+  const analogBufferRef = useRef<StickPoint[]>([]);
   const [langFilter, setLangFilter] = useState<'zh' | 'ja' | 'all'>(defaultLanguage);
   const [pairIdx, setPairIdx] = useState(0);
   const [targetSide, setTargetSide] = useState<0 | 1>(() => (Math.random() < 0.5 ? 0 : 1));
@@ -462,7 +472,49 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleNextPair, handlePickMinimalPair, onClose, playTargetAudio, pairResult, stopMic, tab]);
 
-  // Gamepad polling (A/B for Minimal Pairs, LB replay, Start close)
+  const evaluateAnalogGesture = useCallback(
+    (points: readonly StickPoint[]) => {
+      const mapped = mapRightStickToMandarinTone(points);
+      setAnalogSymbol(`${mapped.gestureSymbol} T${mapped.tone}`);
+      setObservedContour(mapped.contour);
+
+      const score = scoreToneContourAttempt(
+        {
+          language: 'zh',
+          expectedTone: activeTargetOption.toneCode ?? 1,
+          originalTones: activeTargetOption.originalTones,
+          targetContour: activeTargetOption.contourPreview,
+        },
+        mapped.contour
+      );
+      setAnalogScore(score);
+      if (score.matched) playCrit();
+      else playDamage();
+
+      onRecordReview?.({
+        word: activeTargetOption.native,
+        meaningVi: activeTargetOption.meaningVi,
+        meaningEn: activeTargetOption.meaningEn,
+        phonetic: activeTargetOption.reading,
+        language: activePair.language,
+        source: 'tone_blade',
+        isCorrect: score.matched,
+        responseMs: Math.max(600, Date.now() - promptStartedAtRef.current),
+      });
+      if (inBattle && onComplete) {
+        onComplete({
+          mode: 'analog',
+          language: activePair.language,
+          option: activeTargetOption,
+          score,
+          minimalPairStreak: streak,
+        });
+      }
+    },
+    [activePair.language, activeTargetOption, inBattle, onComplete, onRecordReview, streak]
+  );
+
+  // Gamepad polling (A/B for Minimal Pairs, LB replay, Start close, Right-Stick contour for Analog tab)
   useEffect(() => {
     return startGamepadPolling({
       onAction: (action) => {
@@ -478,8 +530,22 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
           handleNextPair();
         }
       },
+      onRightStick: (vec) => {
+        if (tab !== 'analog') return;
+        if (vec.active) {
+          analogBufferRef.current.push({ x: vec.x, y: vec.y });
+          if (analogBufferRef.current.length > 48) {
+            analogBufferRef.current.shift();
+          }
+          setAnalogHistory([...analogBufferRef.current]);
+        } else if (analogBufferRef.current.length >= 2) {
+          const snapshot = [...analogBufferRef.current];
+          analogBufferRef.current = [];
+          evaluateAnalogGesture(snapshot);
+        }
+      },
     });
-  }, [handleNextPair, handlePickMinimalPair, onClose, playTargetAudio, pairResult, stopMic, tab]);
+  }, [evaluateAnalogGesture, handleNextPair, handlePickMinimalPair, onClose, playTargetAudio, pairResult, stopMic, tab]);
 
   return (
     <div
@@ -555,6 +621,25 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
             >
               <Ear className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t('toneBlade.tabMinimal')}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="tone-tab-analog"
+              onClick={() => {
+                playClick();
+                stopMic();
+                setTab('analog');
+                setAnalogScore(null);
+                setAnalogSymbol(null);
+              }}
+              className={`pixel-btn px-3 py-1.5 text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                tab === 'analog'
+                  ? 'bg-violet-400 text-[#121624] border-violet-100'
+                  : 'bg-[#172034] text-slate-300 border-[#344266] hover:border-violet-400/70'
+              }`}
+            >
+              <Gamepad2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t('fallback.analogTab')}</span>
             </button>
           </div>
 
@@ -720,7 +805,99 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
           </div>
         )}
 
-        {/* TAB 2: Minimal Pairs (Keys 1/2, Gamepad A/B) */}
+        {/* TAB 3: Analog Tone Contour (Right-Stick Gesture Fallback) */}
+        {tab === 'analog' && (
+          <div data-testid="tone-analog-panel" className="space-y-3">
+            <div className="p-3 bg-[#151e32] border-2 border-violet-400/70 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-violet-200 inline-flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4" aria-hidden="true" />
+                  {t('fallback.analogTitle')}
+                </span>
+                <span className="font-mono-num text-amber-300">
+                  {analogSymbol ?? `${analogHistory.length} pts`}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300">
+                {t('fallback.analogDesc')}
+              </p>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+                {(
+                  [
+                    {
+                      tone: 1,
+                      symbol: '→',
+                      label: lang === 'en' ? 'Tone 1 (55)' : 'Thanh 1 (55)',
+                      pts: [
+                        { x: 0.4, y: 0 },
+                        { x: 0.85, y: 0 },
+                      ],
+                    },
+                    {
+                      tone: 2,
+                      symbol: '↗',
+                      label: lang === 'en' ? 'Tone 2 (35)' : 'Thanh 2 (35)',
+                      pts: [
+                        { x: 0.3, y: 0.25 },
+                        { x: 0.7, y: -0.7 },
+                      ],
+                    },
+                    {
+                      tone: 3,
+                      symbol: '↘↗',
+                      label: lang === 'en' ? 'Tone 3 (214)' : 'Thanh 3 (214)',
+                      pts: [
+                        { x: 0.2, y: 0.0 },
+                        { x: 0.5, y: 0.75 },
+                        { x: 0.8, y: -0.55 },
+                      ],
+                    },
+                    {
+                      tone: 4,
+                      symbol: '↘',
+                      label: lang === 'en' ? 'Tone 4 (51)' : 'Thanh 4 (51)',
+                      pts: [
+                        { x: 0.25, y: -0.7 },
+                        { x: 0.85, y: 0.7 },
+                      ],
+                    },
+                  ] as const
+                ).map((g) => (
+                  <button
+                    key={g.tone}
+                    type="button"
+                    data-testid={`analog-gesture-t${g.tone}`}
+                    onClick={() => evaluateAnalogGesture(g.pts)}
+                    className="pixel-btn p-2.5 bg-[#1a243d] hover:bg-[#243254] border-violet-400/60 hover:border-amber-300 text-white text-xs font-bold flex flex-col items-center gap-1 cursor-pointer"
+                  >
+                    <span className="text-lg text-violet-300">{g.symbol}</span>
+                    <span>{g.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {analogScore && (
+              <div
+                data-testid="analog-tone-result"
+                className={`p-3 border-2 text-xs space-y-1 ${
+                  analogScore.matched
+                    ? 'bg-emerald-950/60 border-emerald-400 text-emerald-100'
+                    : 'bg-rose-950/60 border-rose-400 text-rose-100'
+                }`}
+              >
+                <div className="font-pixel text-xs">
+                  {analogScore.matched ? '⚔️ ' : '💨 '}
+                  {getTechniqueLabel(analogScore.bladeTechnique, lang)} ({analogScore.accuracy}%)
+                </div>
+                <div className="text-slate-200">{analogScore.detectedLabel}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: Minimal Pairs (Keys 1/2, Gamepad A/B or swapped) */}
         {tab === 'minimal' && (
           <div className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -750,7 +927,7 @@ export const ToneBladeModal: React.FC<ToneBladeModalProps> = ({
                         {opt.native}
                       </span>
                       <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#0d121f] border border-amber-400/60 text-amber-300">
-                        [{idx + 1} / {idx === 0 ? 'A' : 'B'}]
+                        [{idx + 1} / {inputCtx ? inputCtx.getGlyph(idx === 0 ? 'OPT_1' : 'OPT_2') : idx === 0 ? 'A' : 'B'}]
                       </span>
                     </div>
                     <div className="text-xs font-mono-num text-cyan-300">

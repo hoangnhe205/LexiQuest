@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import {
+  FocusContext,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
+import {
   Brain,
   Flame,
   Globe2,
@@ -24,6 +28,8 @@ import {
   WORKBENCH_CATALOG,
 } from '../utils/workbenchCatalog';
 import { playClick } from '../utils/sfx8bit';
+import { SpatialFocusItem } from './ui/SpatialFocusItem';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
 
 export interface TownHubViewProps {
   hero: HeroSaveState;
@@ -66,7 +72,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onHuntShadowMimic,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const [dismissedNextStep, setDismissedNextStep] = useState(false);
+  const { ref: townRef, focusKey: townFocusKey } = useFocusable({
+    focusKey: 'TOWN_HUB',
+    isFocusBoundary: true,
+    saveLastFocusedChild: true,
+    autoRestoreFocus: true,
+  });
 
   const activeClass = getHeroClassSpec(hero.heroClass);
   const equippedTitle = getEquippedTitle(hero);
@@ -93,10 +106,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   };
 
   return (
-    <div
-      data-testid="town-hub-view"
-      className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-clip"
-    >
+    <FocusContext.Provider value={townFocusKey}>
+      <div
+        ref={townRef}
+        data-testid="town-hub-view"
+        className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-clip"
+      >
       {/* Compact Hero Status Strip */}
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div className="min-w-0 space-y-1">
@@ -167,11 +182,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       >
         {/* 2 Primary CTAs */}
         <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            data-testid="town-quick-fight-btn"
+          <SpatialFocusItem
+            focusKey="town-quick-fight-btn"
+            testId="town-quick-fight-btn"
             data-focus-key="town-quick-fight-btn"
             onClick={() => {
+              playClick();
+              onContinueCampaign();
+            }}
+            onActivate={() => {
               playClick();
               onContinueCampaign();
             }}
@@ -189,13 +208,17 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <p className="text-xs text-slate-300">
               {t('town.continueBattleDesc', { pack: activeLanguageBadge })}
             </p>
-          </button>
+          </SpatialFocusItem>
 
-          <button
-            type="button"
-            data-testid="town-open-memory-hub"
+          <SpatialFocusItem
+            focusKey="town-open-memory-hub"
+            testId="town-open-memory-hub"
             data-focus-key="town-open-memory-hub"
             onClick={() => {
+              playClick();
+              onOpenMemoryHub();
+            }}
+            onActivate={() => {
               playClick();
               onOpenMemoryHub();
             }}
@@ -226,7 +249,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <p className="text-xs text-slate-300">
               {t('town.reviewFsrsDesc')}
             </p>
-          </button>
+          </SpatialFocusItem>
         </div>
 
         {/* Tier-2 Single Amber Daily Ring & 0..100 Bar */}
@@ -356,7 +379,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             {t('town.pillarsTitle')}
           </h2>
           <span className="text-[11px] text-slate-400 font-mono-num">
-            {t('town.pillarsHint')}
+            {inputCtx?.modality === 'gamepad'
+              ? `[D-Pad] · [${inputCtx.getGlyph('CONFIRM')}] · [${inputCtx.getGlyph('QUICK_TRAVEL')}]`
+              : t('town.pillarsHint')}
           </span>
         </div>
 
@@ -377,23 +402,26 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               !hasUrgent &&
               notifications.dailyRing.hasUnclaimedRewards;
 
+            const openPillar = () => {
+              playClick();
+              const defaultTab =
+                hasUrgent && notifications.urgentDot.targetWorkbench === wbId
+                  ? notifications.urgentDot.targetTab ?? undefined
+                  : undefined;
+              onOpenWorkbench(wbId, {
+                tab: defaultTab,
+                returnFocusKey: `town-pillar-${wbId}`,
+              });
+            };
+
             return (
-              <button
+              <SpatialFocusItem
                 key={wbId}
-                type="button"
-                data-testid={`town-pillar-${wbId}`}
+                focusKey={`town-pillar-${wbId}`}
+                testId={`town-pillar-${wbId}`}
                 data-focus-key={`town-pillar-${wbId}`}
-                onClick={() => {
-                  playClick();
-                  const defaultTab =
-                    hasUrgent && notifications.urgentDot.targetWorkbench === wbId
-                      ? notifications.urgentDot.targetTab ?? undefined
-                      : undefined;
-                  onOpenWorkbench(wbId, {
-                    tab: defaultTab,
-                    returnFocusKey: `town-pillar-${wbId}`,
-                  });
-                }}
+                onClick={openPillar}
+                onActivate={openPillar}
                 className={`relative pixel-panel p-4 text-left flex flex-col justify-between gap-3 min-h-[122px] bg-[#161d31] hover:bg-[#1e2742] border-2 cursor-pointer transition-colors ${def.borderClass}`}
               >
                 {/* Strict max 1 notification signal per pillar */}
@@ -448,11 +476,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                     {lang === 'en' ? def.pillarDescEn : def.pillarDescVi}
                   </p>
                 </div>
-              </button>
+              </SpatialFocusItem>
             );
           })}
         </div>
       </section>
-    </div>
+      </div>
+    </FocusContext.Provider>
   );
 };

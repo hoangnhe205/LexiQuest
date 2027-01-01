@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   Coins,
+  Gamepad2,
   Lightbulb,
   Loader2,
   MessageSquare,
@@ -41,6 +42,11 @@ import {
   playLevelUp,
   playVictory,
 } from '../utils/sfx8bit';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
+import {
+  buildGuidedReplyBlueprints,
+  composeGuidedReply,
+} from '../utils/gamepadFallbacks';
 
 export interface RoleplayDuelCompletionPayload {
   scenarioId: RoleplayDuelScenarioId;
@@ -128,6 +134,7 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
   onClose,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const [cefrFilter, setCefrFilter] = useState<'ALL' | RoleplayDuelCefr>('ALL');
   const [scenario, setScenario] = useState<RoleplayDuelScenario | null>(null);
   const [bubbles, setBubbles] = useState<DuelBubble[]>([]);
@@ -136,6 +143,11 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
   const [turnScores, setTurnScores] = useState<number[]>([]);
   const [inputText, setInputText] = useState('');
   const [openersVisible, setOpenersVisible] = useState(false);
+  const [guidedMode, setGuidedMode] = useState<boolean>(
+    () => inputCtx?.modality === 'gamepad'
+  );
+  const [selectedBlueprintIdx, setSelectedBlueprintIdx] = useState(0);
+  const [selectedKeywordIdx, setSelectedKeywordIdx] = useState(0);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [floatingDmg, setFloatingDmg] = useState<{
@@ -237,10 +249,36 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
     }
   };
 
-  const handleSendTurn = async (e?: React.FormEvent) => {
+  useEffect(() => {
+    if (inputCtx?.modality === 'gamepad') {
+      setGuidedMode(true);
+    }
+  }, [inputCtx?.modality]);
+
+  const guidedBlueprints = useMemo(
+    () =>
+      buildGuidedReplyBlueprints(
+        scenario
+          ? {
+              titleEn: scenario.titleEn,
+              npcName: scenario.npcName,
+              missionGoalEn: scenario.missionGoalEn,
+              targetKeywords: scenario.targetKeywords,
+            }
+          : undefined
+      ),
+    [scenario]
+  );
+
+  const activeBlueprint = guidedBlueprints[selectedBlueprintIdx] ?? guidedBlueprints[0];
+  const composedGuidedText = activeBlueprint
+    ? composeGuidedReply(activeBlueprint, selectedKeywordIdx)
+    : '';
+
+  const handleSendTurn = async (e?: React.FormEvent, overrideText?: string) => {
     e?.preventDefault();
     if (!scenario || sending || summary) return;
-    const trimmed = inputText.trim();
+    const trimmed = (overrideText ?? inputText).trim();
     if (!trimmed) return;
 
     if (voiceRec.isListening) {
@@ -873,6 +911,82 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
                   </div>
                 )}
 
+                {/* Wave 41 Fallback #2: Guided Reply Blueprints (Gamepad-friendly, 0 typing) */}
+                {guidedMode && activeBlueprint && (
+                  <div
+                    data-testid="roleplay-guided-panel"
+                    className="p-2.5 bg-[#121624] border-2 border-emerald-400/65 space-y-2.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="font-bold text-emerald-300 inline-flex items-center gap-1.5">
+                        <Gamepad2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t('fallback.guidedReplyTitle')}</span>
+                      </span>
+                      <span className="text-slate-400">
+                        {t('fallback.guidedReplyHint')}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {guidedBlueprints.map((bp, idx) => (
+                        <button
+                          key={bp.id}
+                          type="button"
+                          data-testid={`guided-stance-${bp.id}`}
+                          onClick={() => {
+                            playClick();
+                            setSelectedBlueprintIdx(idx);
+                            setSelectedKeywordIdx(0);
+                          }}
+                          className={`px-2 py-1.5 border text-[11px] font-bold cursor-pointer transition-colors ${
+                            selectedBlueprintIdx === idx
+                              ? 'bg-emerald-500 border-emerald-200 text-[#0b1915]'
+                              : 'bg-[#181e30] border-[#343e5c] text-slate-200 hover:border-emerald-400/70'
+                          }`}
+                        >
+                          {bp.icon} {lang === 'en' ? bp.labelEn : bp.labelVi}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeBlueprint.keywords.map((kw, idx) => (
+                        <button
+                          key={kw.id}
+                          type="button"
+                          data-testid={`guided-kw-${idx}`}
+                          onClick={() => {
+                            playClick();
+                            setSelectedKeywordIdx(idx);
+                          }}
+                          className={`px-2.5 py-1 border text-[11px] font-semibold cursor-pointer ${
+                            selectedKeywordIdx === idx
+                              ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                              : 'bg-[#181e30] border-[#343e5c] text-slate-300 hover:border-amber-400/60'
+                          }`}
+                        >
+                          #{kw.keyword} · {kw.hintVi}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="p-2 bg-[#181e30] border border-[#2f3b5c] flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-slate-100 italic flex-1 min-w-[180px]">
+                        “{composedGuidedText}”
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="guided-send-btn"
+                        disabled={sending}
+                        onClick={() => void handleSendTurn(undefined, composedGuidedText)}
+                        className="pixel-btn px-3 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs font-bold cursor-pointer shrink-0 disabled:opacity-45"
+                      >
+                        {t('fallback.guidedSendBtn')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {voiceRec.isListening && (
                   <div className="text-[11px] text-rose-300 font-mono-num flex items-center gap-1.5 animate-pulse">
                     <Mic className="w-3.5 h-3.5" />
@@ -911,6 +1025,27 @@ export const RoleplayDuelModal: React.FC<RoleplayDuelModalProps> = ({
                       </span>
                     </button>
                   )}
+
+                  <button
+                    type="button"
+                    data-testid="roleplay-guided-toggle"
+                    onClick={() => {
+                      playClick();
+                      setGuidedMode((v) => !v);
+                    }}
+                    className={`pixel-btn px-3 py-2.5 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                      guidedMode
+                        ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                        : 'bg-[#121624] border-[#43507a] text-emerald-300 hover:border-emerald-400'
+                    }`}
+                  >
+                    <Gamepad2 className="w-4 h-4" />
+                    <span className="hidden sm:inline">
+                      {guidedMode
+                        ? t('fallback.switchToTyping')
+                        : t('fallback.guidedToggleBtn')}
+                    </span>
+                  </button>
 
                   <button
                     type="button"

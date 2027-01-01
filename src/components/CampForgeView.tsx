@@ -1,4 +1,6 @@
-import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { computeNextGridIndex } from '../utils/virtualGridFocus';
 import {
   Anvil,
   Bookmark,
@@ -162,6 +164,9 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
   const [previewWeapon, setPreviewWeapon] = useState<GearItem | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const invScrollRef = useRef<HTMLDivElement | null>(null);
+  const invItemRefs = useRef<Map<number, HTMLDivElement | null>>(new Map());
+  const [focusedInvIndex, setFocusedInvIndex] = useState(0);
 
   const stats = useMemo(() => computeHeroStats(hero), [hero]);
   const tacticalClass = useMemo(
@@ -199,9 +204,27 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
     [hero.inventory]
   );
 
-  const filteredInventory = hero.inventory.filter(
-    (item) => slotFilter === 'all' || item.slot === slotFilter
+  const filteredInventory = useMemo(
+    () =>
+      hero.inventory.filter(
+        (item) => slotFilter === 'all' || item.slot === slotFilter
+      ),
+    [hero.inventory, slotFilter]
   );
+
+  const inventoryVirtualizer = useVirtualizer({
+    count: filteredInventory.length,
+    getScrollElement: () => invScrollRef.current,
+    estimateSize: () => 162,
+    overscan: 3,
+  });
+  const virtualInvRows = inventoryVirtualizer.getVirtualItems();
+
+  useEffect(() => {
+    setFocusedInvIndex((prev) =>
+      filteredInventory.length === 0 ? 0 : Math.min(prev, filteredInventory.length - 1)
+    );
+  }, [filteredInventory.length]);
 
   const craftableBlueprints = GEAR_CATALOG.filter(
     (g) =>
@@ -1060,8 +1083,43 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                   Chưa có trang bị thuộc loại này. Hãy farm quái thường hoặc đánh Tinh Anh để nhặt thêm đồ!
                 </div>
               ) : (
-                <div className="space-y-3">
-                  {filteredInventory.map((item) => {
+                <div
+                  ref={invScrollRef}
+                  data-testid="forge-inventory-virtual-container"
+                  onKeyDown={(e) => {
+                    let dir: 'up' | 'down' | 'home' | 'end' | null = null;
+                    if (e.key === 'ArrowUp') dir = 'up';
+                    else if (e.key === 'ArrowDown') dir = 'down';
+                    else if (e.key === 'Home') dir = 'home';
+                    else if (e.key === 'End') dir = 'end';
+                    if (!dir) return;
+                    e.preventDefault();
+                    const nextIdx = computeNextGridIndex({
+                      currentIndex: focusedInvIndex,
+                      totalItems: filteredInventory.length,
+                      columns: 1,
+                      direction: dir,
+                    });
+                    setFocusedInvIndex(nextIdx);
+                    inventoryVirtualizer.scrollToIndex(nextIdx, { align: 'auto' });
+                    requestAnimationFrame(() => {
+                      invItemRefs.current.get(nextIdx)?.focus({ preventScroll: true });
+                    });
+                  }}
+                  className="max-h-[540px] overflow-y-auto overflow-x-hidden pr-1"
+                >
+                  <div
+                    style={{
+                      height: `${inventoryVirtualizer.getTotalSize()}px`,
+                      width: '100%',
+                      position: 'relative',
+                    }}
+                  >
+                  {virtualInvRows.map((vRow) => {
+                    const itemIdx = vRow.index;
+                    const item = filteredInventory[itemIdx];
+                    if (!item) return null;
+                    const isFocusedInv = itemIdx === focusedInvIndex;
                     const isEquipped = hero.equipped[item.slot] === item.id;
                     const scaled = getGearStats(item);
                     const statTokens = formatScaledStats(scaled);
@@ -1087,7 +1145,25 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                     return (
                       <div
                         key={item.id}
-                        className={`p-3.5 sm:p-4 bg-[#121624] border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 ${
+                        data-index={vRow.index}
+                        ref={(el) => {
+                          inventoryVirtualizer.measureElement(el);
+                          if (el) invItemRefs.current.set(itemIdx, el);
+                          else invItemRefs.current.delete(itemIdx);
+                        }}
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          width: '100%',
+                          transform: `translateY(${vRow.start}px)`,
+                        }}
+                        className="pb-3"
+                      >
+                      <div
+                        tabIndex={isFocusedInv ? 0 : -1}
+                        onFocus={() => setFocusedInvIndex(itemIdx)}
+                        className={`p-3.5 sm:p-4 bg-[#121624] border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 sm:gap-4 outline-none focus:border-amber-300 ${
                           isEquipped ? 'border-amber-500/80' : 'border-[#343e5c]'
                         }`}
                       >
@@ -1289,8 +1365,10 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                           )}
                         </div>
                       </div>
+                      </div>
                     );
                   })}
+                  </div>
                 </div>
               )}
             </section>

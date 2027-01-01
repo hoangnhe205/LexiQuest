@@ -9,23 +9,28 @@ export type GamepadAction =
   | 'TOGGLE_READING'
   | 'CONSUME_LIVE_MANA'
   | 'CYCLE_STANCE'
+  | 'QUICK_TRAVEL'
+  | 'TAB_PREV'
+  | 'TAB_NEXT'
+  | 'RIGHT_STICK_CONTOUR'
   | 'NAV_UP'
   | 'NAV_DOWN'
   | 'NAV_LEFT'
   | 'NAV_RIGHT';
 
 export const DEFAULT_GAMEPAD_DEADZONE = 0.45;
+export const DEFAULT_RIGHT_STICK_DEADZONE = 0.25;
 export const GAMEPAD_FACE_BADGES = ['A', 'B', 'X', 'Y'] as const;
 
 export const STANDARD_BUTTON_ACTION_MAP: Readonly<Record<number, GamepadAction>> = {
-  0: 'OPTION_1', // A / Cross
-  1: 'OPTION_2', // B / Circle
+  0: 'OPTION_1', // A / Cross (or B on Nintendo)
+  1: 'OPTION_2', // B / Circle (or A on Nintendo)
   2: 'OPTION_3', // X / Square
   3: 'OPTION_4', // Y / Triangle
   4: 'AUDIO_REPLAY', // LB / L1
   5: 'TOGGLE_READING', // RB / R1
   6: 'CONSUME_LIVE_MANA', // LT / L2
-  8: 'CYCLE_STANCE', // Select / Back
+  8: 'CYCLE_STANCE', // Select / Back / View
   9: 'CANCEL', // Start / Options
   12: 'NAV_UP', // D-pad Up
   13: 'NAV_DOWN', // D-pad Down
@@ -34,6 +39,19 @@ export const STANDARD_BUTTON_ACTION_MAP: Readonly<Record<number, GamepadAction>>
 };
 
 export type GamepadButtonInput = boolean | { pressed: boolean; value?: number };
+
+export interface RightStickVector {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+export interface DiffGamepadSnapshotOptions {
+  /** Swaps B0 and B1 mapping so Nintendo right button (A) confirms and bottom button (B) cancels. */
+  swapConfirmCancel?: boolean;
+  /** Emits QUICK_TRAVEL on Select/View (B8) instead of CYCLE_STANCE. */
+  emitQuickTravelOnSelect?: boolean;
+}
 
 function isButtonPressed(input: GamepadButtonInput | undefined): boolean {
   if (typeof input === 'boolean') return input;
@@ -61,6 +79,26 @@ function resolveAxisDirs(
 }
 
 /**
+ * Pure helper reading Right Analog Stick axes (`axes[2]`, `axes[3]`) for Tone-Contour gestures.
+ */
+export function readRightStickVector(
+  axes: readonly number[],
+  deadzone = DEFAULT_RIGHT_STICK_DEADZONE
+): RightStickVector {
+  const rawX = typeof axes[2] === 'number' && Number.isFinite(axes[2]) ? axes[2] : 0;
+  const rawY = typeof axes[3] === 'number' && Number.isFinite(axes[3]) ? axes[3] : 0;
+  const safeDz =
+    typeof deadzone === 'number' && Number.isFinite(deadzone) && deadzone >= 0
+      ? deadzone
+      : DEFAULT_RIGHT_STICK_DEADZONE;
+  const mag = Math.hypot(rawX, rawY);
+  if (mag < safeDz) {
+    return { x: 0, y: 0, active: false };
+  }
+  return { x: rawX, y: rawY, active: true };
+}
+
+/**
  * Pure diff helper comparing previous and current gamepad snapshots.
  * Emits rising-edge button presses (no spam while held) and deadzone-filtered left stick navigation.
  */
@@ -69,13 +107,25 @@ export function diffGamepadSnapshot(
   nextButtons: readonly GamepadButtonInput[],
   axes: readonly number[] = [],
   deadzone = DEFAULT_GAMEPAD_DEADZONE,
-  prevAxes: readonly number[] = []
+  prevAxes: readonly number[] = [],
+  options?: DiffGamepadSnapshotOptions
 ): GamepadAction[] {
   const actions: GamepadAction[] = [];
   const emitted = new Set<GamepadAction>();
+  const swap = Boolean(options?.swapConfirmCancel);
+  const quickTravelOnSelect = Boolean(options?.emitQuickTravelOnSelect);
 
-  for (const [indexStr, action] of Object.entries(STANDARD_BUTTON_ACTION_MAP)) {
+  for (const [indexStr, baseAction] of Object.entries(STANDARD_BUTTON_ACTION_MAP)) {
     const idx = Number(indexStr);
+    let action: GamepadAction = baseAction;
+    if (swap) {
+      if (idx === 0) action = 'OPTION_2';
+      else if (idx === 1) action = 'OPTION_1';
+    }
+    if (quickTravelOnSelect && idx === 8) {
+      action = 'QUICK_TRAVEL';
+    }
+
     const wasPressed = isButtonPressed(prevButtons[idx]);
     const isPressed = isButtonPressed(nextButtons[idx]);
     if (!wasPressed && isPressed && !emitted.has(action)) {
@@ -110,7 +160,12 @@ export interface GamepadConnectionInfo {
 
 export interface StartGamepadPollingOptions {
   deadzone?: number;
+  rightStickDeadzone?: number;
+  swapConfirmCancel?: boolean | (() => boolean);
+  emitQuickTravelOnSelect?: boolean | (() => boolean);
   onAction: (action: GamepadAction, pad: Gamepad) => void;
+  onRightStick?: (vec: RightStickVector, pad: Gamepad) => void;
+  onAnyInput?: (pad: Gamepad) => void;
   onConnectionChange?: (info: GamepadConnectionInfo) => void;
 }
 
@@ -146,7 +201,11 @@ export function startGamepadPolling(
   }
 
   const deadzone = options.deadzone ?? DEFAULT_GAMEPAD_DEADZONE;
-  const prevSnapshots = new Map<number, { buttons: boolean[]; axes: number[] }>();
+  const rightStickDeadzone = options.rightStickDeadzone ?? DEFAULT_RIGHT_STICK_DEADZONE;
+  const prevSnapshots = new Map<
+    number,
+    { buttons: boolean[]; axes: number[]; rightStickActive: boolean }
+  >();
   let rafId: number | null = null;
   let disposed = false;
 
@@ -154,6 +213,7 @@ export function startGamepadPolling(
     prevSnapshots.set(pad.index, {
       buttons: pad.buttons.map((b) => Boolean(b.pressed)),
       axes: [...pad.axes],
+      rightStickActive: false,
     });
   };
 
@@ -172,24 +232,47 @@ export function startGamepadPolling(
       return;
     }
 
+    const swapConfirmCancel =
+      typeof options.swapConfirmCancel === 'function'
+        ? options.swapConfirmCancel()
+        : Boolean(options.swapConfirmCancel);
+    const emitQuickTravelOnSelect =
+      typeof options.emitQuickTravelOnSelect === 'function'
+        ? options.emitQuickTravelOnSelect()
+        : Boolean(options.emitQuickTravelOnSelect);
+
     for (const pad of pads) {
       const prev = prevSnapshots.get(pad.index) ?? {
         buttons: [],
         axes: [],
+        rightStickActive: false,
       };
       const actions = diffGamepadSnapshot(
         prev.buttons,
         pad.buttons,
         pad.axes,
         deadzone,
-        prev.axes
+        prev.axes,
+        { swapConfirmCancel, emitQuickTravelOnSelect }
       );
+      const rightStick = readRightStickVector(pad.axes, rightStickDeadzone);
+
       prevSnapshots.set(pad.index, {
         buttons: pad.buttons.map((b) => Boolean(b.pressed)),
         axes: [...pad.axes],
+        rightStickActive: rightStick.active,
       });
+
+      if (actions.length > 0 || rightStick.active) {
+        options.onAnyInput?.(pad);
+      }
+
       for (const action of actions) {
         options.onAction(action, pad);
+      }
+
+      if (options.onRightStick && (rightStick.active || prev.rightStickActive)) {
+        options.onRightStick(rightStick, pad);
       }
     }
 

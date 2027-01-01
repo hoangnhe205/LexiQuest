@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FocusContext,
+  useFocusable,
+} from '@noriginmedia/norigin-spatial-navigation';
 import { Search, X } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
+import { useOptionalInputModality } from '../context/SpatialNavProvider';
 import type { WorkbenchId } from '../utils/screenStack';
 import { playClick } from '../utils/sfx8bit';
+import { SpatialFocusItem } from './ui/SpatialFocusItem';
 import {
   MAIN_WORKBENCH_IDS,
   WORKBENCH_CATALOG,
@@ -23,8 +29,15 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
   onClose,
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const { ref: qtFocusRef, focusKey: qtFocusKey } = useFocusable({
+    focusKey: 'QUICK_TRAVEL_DRAWER',
+    isFocusBoundary: true,
+    saveLastFocusedChild: true,
+    autoRestoreFocus: true,
+  });
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -55,21 +68,28 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
     onSelectEntry(entry);
   };
 
+  const closeHint =
+    inputCtx?.modality === 'gamepad' ? inputCtx.getGlyph('CANCEL') : 'Esc';
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('quickTravel.title')}
-      data-testid="quick-travel-drawer"
-      className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-start justify-center p-2 sm:p-5 pt-8 sm:pt-14 overflow-y-auto"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          playClick();
-          onClose();
-        }
-      }}
-    >
-      <div className="pixel-panel w-full max-w-6xl bg-[#141a2c] border-2 border-amber-400/80 shadow-2xl overflow-hidden">
+    <FocusContext.Provider value={qtFocusKey}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('quickTravel.title')}
+        data-testid="quick-travel-drawer"
+        className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-start justify-center p-2 sm:p-5 pt-8 sm:pt-14 overflow-y-auto"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            playClick();
+            onClose();
+          }
+        }}
+      >
+        <div
+          ref={qtFocusRef}
+          className="pixel-panel w-full max-w-6xl bg-[#141a2c] border-2 border-amber-400/80 shadow-2xl overflow-hidden"
+        >
         {/* Search Header */}
         <div className="flex items-center gap-2.5 px-3 sm:px-4 py-3 bg-[#192138] border-b border-[#343e5c]">
           <Search className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
@@ -89,7 +109,7 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
             className="flex-1 min-w-0 bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
           />
           <span className="hidden sm:inline text-[10px] font-mono-num text-slate-400 px-1.5 py-0.5 bg-[#121624] border border-[#343e5c]">
-            Esc
+            {closeHint}
           </span>
           <button
             type="button"
@@ -135,11 +155,12 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
                       </div>
                       <div className="space-y-1">
                         {items.map((entry) => (
-                          <button
+                          <SpatialFocusItem
                             key={entry.id}
-                            type="button"
-                            data-testid={`quick-travel-item-${entry.id.replace(/:/g, '-')}`}
+                            focusKey={`qt-item-${entry.id}`}
+                            testId={`quick-travel-item-${entry.id.replace(/:/g, '-')}`}
                             onClick={() => handleChoose(entry)}
+                            onActivate={() => handleChoose(entry)}
                             className="w-full text-left px-2 py-1.5 bg-[#182036] hover:bg-[#232f50] border border-transparent hover:border-amber-400/70 transition-colors cursor-pointer space-y-0.5"
                           >
                             <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5 truncate">
@@ -149,7 +170,7 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
                             <p className="text-[10px] text-slate-400 line-clamp-1">
                               {entry.desc}
                             </p>
-                          </button>
+                          </SpatialFocusItem>
                         ))}
                       </div>
                     </div>
@@ -169,16 +190,17 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {groupedByMain.system.map((entry) => (
-                      <button
+                      <SpatialFocusItem
                         key={entry.id}
-                        type="button"
-                        data-testid={`quick-travel-item-${entry.id.replace(/:/g, '-')}`}
+                        focusKey={`qt-sys-${entry.id}`}
+                        testId={`quick-travel-item-${entry.id.replace(/:/g, '-')}`}
                         onClick={() => handleChoose(entry)}
+                        onActivate={() => handleChoose(entry)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-[#182036] hover:bg-[#232f50] border border-[#343e5c] hover:border-amber-400/70 text-xs font-bold text-slate-200 cursor-pointer"
                       >
                         <span aria-hidden="true">{entry.icon}</span>
                         <span>{entry.label}</span>
-                      </button>
+                      </SpatialFocusItem>
                     ))}
                   </div>
                 </div>
@@ -194,9 +216,10 @@ export const QuickTravelDrawer: React.FC<QuickTravelDrawerProps> = ({
               ? `Filtered for ${activeTargetLang.toUpperCase()} pack · Accent-insensitive search`
               : `Đang lọc theo gói ${activeTargetLang.toUpperCase()} · Tìm không dấu VI/EN`}
           </span>
-          <span>Ctrl+K / M · Enter · Esc</span>
+          <span>Ctrl+K / M · Enter · {closeHint}</span>
+        </div>
         </div>
       </div>
-    </div>
+    </FocusContext.Provider>
   );
 };

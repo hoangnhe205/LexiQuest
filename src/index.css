@@ -786,3 +786,43 @@
   min-width: 0;
   overflow-x: hidden;
 }
+
+/* ============================================================================
+ * Đợt 41: XAG 113 Multi-Signal Spatial Focus Indicator (Gamepad / Keyboard Nav)
+ * ============================================================================ */
+.lq-spatial-focused:not(.absolute):not(.fixed) {
+  position: relative;
+}
+
+html[data-input-modality="gamepad"] .lq-spatial-focused,
+html[data-nav-visual="active"] .lq-spatial-focused,
+.lq-spatial-focused[data-force-focus="true"] {
+  outline: 2px solid #F59E0B !important;
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 4px rgba(56, 189, 248, 0.38),
+    inset 0 0 12px rgba(245, 158, 11, 0.18) !important;
+  z-index: 25;
+}
+
+html[data-input-modality="gamepad"] .lq-spatial-focused::before,
+html[data-nav-visual="active"] .lq-spatial-focused::before,
+.lq-spatial-focused[data-force-focus="true"]::before {
+  content: '▶';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #F59E0B;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 0 6px rgba(18, 22, 36, 0.95);
+  z-index: 30;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-spatial-focused {
+    transition: none !important;
+  }
+}

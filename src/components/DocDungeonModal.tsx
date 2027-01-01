@@ -9,9 +9,12 @@ import {
   Crown,
   FileText,
   Flame,
+  Gamepad2,
   KeyRound,
   Link2,
   Loader2,
+  QrCode,
+  RefreshCw,
   Share2,
   Skull,
   Sparkles,
@@ -36,6 +39,15 @@ import {
   type DocDungeonResult,
 } from '../utils/docDungeon';
 import { playClick, playLevelUp } from '../utils/sfx8bit';
+import { getOrCreateCommunitySyncCode } from '../utils/community';
+import {
+  useGamepadInterceptor,
+  useOptionalInputModality,
+} from '../context/SpatialNavProvider';
+import {
+  buildMobileHandoffUrl,
+  buildSyncQrMatrix,
+} from '../utils/gamepadFallbacks';
 
 interface SharedLeaderboardEntry {
   playerName: string;
@@ -109,6 +121,7 @@ export const DocDungeonModal: React.FC<DocDungeonModalProps> = ({
   defaultAuthorName = 'Scholar',
 }) => {
   const { lang, t } = useI18n();
+  const inputCtx = useOptionalInputModality();
   const normalizedInitialCode = initialShareCode
     ? normalizeInputCode(initialShareCode)
     : '';
@@ -116,6 +129,60 @@ export const DocDungeonModal: React.FC<DocDungeonModalProps> = ({
   const [activeTab, setActiveTab] = useState<'create' | 'join'>(
     normalizedInitialCode.length === 6 ? 'join' : 'create'
   );
+  const [handoffOpen, setHandoffOpen] = useState<boolean>(
+    () => inputCtx?.modality === 'gamepad'
+  );
+  const [handoffStatus, setHandoffStatus] = useState<string | null>(null);
+  const [handoffRefreshing, setHandoffRefreshing] = useState(false);
+  const syncCode = React.useMemo(() => getOrCreateCommunitySyncCode(), []);
+  const handoffUrl = React.useMemo(
+    () => buildMobileHandoffUrl(PUBLIC_SHARE_ORIGIN, syncCode),
+    [syncCode]
+  );
+  const qrMatrix = React.useMemo(
+    () => buildSyncQrMatrix(handoffUrl, 21),
+    [handoffUrl]
+  );
+
+  useEffect(() => {
+    if (inputCtx?.modality === 'gamepad') {
+      setHandoffOpen(true);
+    }
+  }, [inputCtx?.modality]);
+
+  const handleRefreshHandoff = useCallback(async () => {
+    if (handoffRefreshing) return;
+    playClick();
+    setHandoffRefreshing(true);
+    try {
+      const res = await fetch(
+        apiUrl(`/api/captured-words/${encodeURIComponent(syncCode)}`)
+      );
+      const data = await res.json().catch(() => ({}));
+      const count = Array.isArray(data?.words) ? data.words.length : 0;
+      setHandoffStatus(
+        lang === 'en'
+          ? `Synced ${count} captured item(s) from mobile / extension.`
+          : `Đã đồng bộ ${count} mục từ điện thoại / Chrome Extension.`
+      );
+    } catch {
+      setHandoffStatus(
+        lang === 'en'
+          ? 'Offline mode — waiting for connection to sync.'
+          : 'Đang ngoại tuyến — chờ kết nối để đồng bộ.'
+      );
+    } finally {
+      setHandoffRefreshing(false);
+    }
+  }, [handoffRefreshing, syncCode, lang]);
+
+  useGamepadInterceptor('doc-dungeon-handoff', handoffOpen, (action) => {
+    if (action === 'TOGGLE_READING' || action === 'TAB_NEXT') {
+      void handleRefreshHandoff();
+      return true;
+    }
+    return false;
+  });
 
   // Tab 1: Create
   const [sourceText, setSourceText] = useState('');
@@ -443,10 +510,80 @@ export const DocDungeonModal: React.FC<DocDungeonModalProps> = ({
           >
             {t('docDungeon.tabJoin')}
           </button>
+
+          <button
+            type="button"
+            data-testid="doc-mobile-handoff-toggle"
+            onClick={() => {
+              playClick();
+              setHandoffOpen((v) => !v);
+            }}
+            className={`ml-auto mb-1.5 px-2.5 py-1 text-[11px] font-bold border inline-flex items-center gap-1.5 cursor-pointer ${
+              handoffOpen
+                ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:border-emerald-400'
+            }`}
+          >
+            <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">{t('fallback.handoffToggleBtn')}</span>
+          </button>
         </div>
 
         {/* Body */}
         <div className="p-4 sm:p-6 overflow-y-auto space-y-5">
+          {/* Wave 41 Fallback #5: Mobile QR / 6-Char Sync Code Handoff */}
+          {handoffOpen && (
+            <div
+              data-testid="doc-mobile-handoff-panel"
+              className="p-3.5 bg-[#16202e] border-2 border-emerald-400/75 flex flex-col sm:flex-row items-center gap-4"
+            >
+              <svg
+                viewBox={`0 0 ${qrMatrix.length} ${qrMatrix.length}`}
+                className="w-24 h-24 bg-white p-1 border border-emerald-300 shrink-0"
+                aria-label={`QR ${syncCode}`}
+              >
+                {qrMatrix.map((row, r) =>
+                  row.map((cell, c) =>
+                    cell ? (
+                      <rect key={`${r}-${c}`} x={c} y={r} width={1} height={1} fill="#0f172a" />
+                    ) : null
+                  )
+                )}
+              </svg>
+              <div className="flex-1 min-w-0 space-y-1.5 text-center sm:text-left">
+                <div className="text-xs font-bold text-emerald-300 inline-flex items-center gap-1.5">
+                  <Gamepad2 className="w-4 h-4" aria-hidden="true" />
+                  <span>{t('fallback.handoffTitle')}</span>
+                </div>
+                <div className="font-pixel text-lg sm:text-2xl tracking-[0.25em] text-amber-300">
+                  {syncCode}
+                </div>
+                <div className="text-[11px] font-mono-num text-slate-400 truncate max-w-md">
+                  {handoffUrl}
+                </div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
+                  <button
+                    type="button"
+                    data-testid="doc-handoff-refresh-btn"
+                    onClick={() => void handleRefreshHandoff()}
+                    disabled={handoffRefreshing}
+                    className="pixel-btn inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${handoffRefreshing ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      [{inputCtx ? inputCtx.getGlyph('TAB_NEXT') : 'RB'}] {t('fallback.handoffRefreshBtn')}
+                    </span>
+                  </button>
+                  {handoffStatus && (
+                    <span className="text-[11px] text-emerald-200">{handoffStatus}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {activeTab === 'create' ? (
             <>
               {/* Quick Samples */}

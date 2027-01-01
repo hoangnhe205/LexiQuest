@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useGamepadInterceptor } from '../context/SpatialNavProvider';
 import {
   AlertTriangle,
   Check,
@@ -172,6 +173,8 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
   const [campfirePurifyPickerOpen, setCampfirePurifyPickerOpen] =
     useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [focusedDagNodeId, setFocusedDagNodeId] = useState<string | null>(null);
+  const dagNodeRefs = useRef<Map<string, HTMLButtonElement | null>>(new Map());
 
   const todayKey = getLocalDateKey();
   const claimedFullToday = hero.labyrinthLastRewardDate === todayKey;
@@ -218,6 +221,75 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
     if (!run || !run.activeEventId) return null;
     return getLabyrinthEventById(run.activeEventId) ?? null;
   }, [run]);
+
+  // Wave 41: Declarative DAG map focus initialization & scroll-into-center
+  useEffect(() => {
+    if (activeRoomMode !== 'map' || !currentFloorMap) return;
+    if (
+      focusedDagNodeId &&
+      currentFloorMap.nodes.some((n) => n.id === focusedDagNodeId)
+    ) {
+      return;
+    }
+    const firstSelectable = selectableNodeIds[0];
+    if (firstSelectable) {
+      setFocusedDagNodeId(firstSelectable);
+    } else if (run?.currentNodeId) {
+      setFocusedDagNodeId(run.currentNodeId);
+    } else if (currentFloorMap.nodes[0]) {
+      setFocusedDagNodeId(currentFloorMap.nodes[0].id);
+    }
+  }, [activeRoomMode, currentFloorMap, focusedDagNodeId, selectableNodeIds, run?.currentNodeId]);
+
+  useEffect(() => {
+    if (activeRoomMode !== 'map' || !focusedDagNodeId) return;
+    const el = dagNodeRefs.current.get(focusedDagNodeId);
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+    }
+  }, [activeRoomMode, focusedDagNodeId]);
+
+  const moveDagFocus = useCallback(
+    (dir: 'left' | 'right' | 'up' | 'down') => {
+      if (!currentFloorMap || currentFloorMap.nodes.length === 0) return false;
+      const nodes = currentFloorMap.nodes;
+      const current =
+        nodes.find((n) => n.id === focusedDagNodeId) ??
+        nodes.find((n) => selectableSet.has(n.id)) ??
+        nodes[0];
+      if (!current) return false;
+
+      if (dir === 'left' || dir === 'right') {
+        const sameRow = nodes
+          .filter((n) => n.row === current.row)
+          .sort((a, b) => a.col - b.col);
+        const idx = sameRow.findIndex((n) => n.id === current.id);
+        const nextIdx = dir === 'left' ? idx - 1 : idx + 1;
+        if (nextIdx >= 0 && nextIdx < sameRow.length) {
+          setFocusedDagNodeId(sameRow[nextIdx].id);
+          playClick();
+        }
+        return true;
+      }
+
+      // Vertical: row 0 is bottom (88%), row 4 Boss is top (12%)
+      const deltaRow = dir === 'up' ? 1 : -1;
+      let targetRow = current.row + deltaRow;
+      while (targetRow >= 0 && targetRow <= 4) {
+        const candidates = nodes
+          .filter((n) => n.row === targetRow)
+          .sort((a, b) => Math.abs(a.col - current.col) - Math.abs(b.col - current.col));
+        if (candidates.length > 0) {
+          setFocusedDagNodeId(candidates[0].id);
+          playClick();
+          return true;
+        }
+        targetRow += deltaRow;
+      }
+      return true;
+    },
+    [currentFloorMap, focusedDagNodeId, selectableSet]
+  );
 
   const handleSelectMapNode = (node: LabyrinthNode) => {
     if (!run || !selectableSet.has(node.id)) return;
@@ -279,6 +351,53 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
       });
     }
   };
+
+  useGamepadInterceptor(
+    'labyrinth-dag-map',
+    Boolean(run && !summary && activeRoomMode === 'map'),
+    (action) => {
+      if (action === 'NAV_LEFT') return moveDagFocus('left');
+      if (action === 'NAV_RIGHT') return moveDagFocus('right');
+      if (action === 'NAV_UP') return moveDagFocus('up');
+      if (action === 'NAV_DOWN') return moveDagFocus('down');
+      if (action === 'OPTION_1' || action === 'CONFIRM') {
+        const target = currentFloorMap?.nodes.find((n) => n.id === focusedDagNodeId);
+        if (target && selectableSet.has(target.id)) {
+          handleSelectMapNode(target);
+          return true;
+        }
+      }
+      return false;
+    }
+  );
+
+  useEffect(() => {
+    if (!run || summary || activeRoomMode !== 'map') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        moveDagFocus('left');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        moveDagFocus('right');
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveDagFocus('up');
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveDagFocus('down');
+      } else if (e.key === 'Enter' && focusedDagNodeId) {
+        const target = currentFloorMap?.nodes.find((n) => n.id === focusedDagNodeId);
+        if (target && selectableSet.has(target.id)) {
+          e.preventDefault();
+          handleSelectMapNode(target);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [run, summary, activeRoomMode, focusedDagNodeId, currentFloorMap, selectableSet, moveDagFocus]);
 
   const handleEventChoice = (choiceId: string) => {
     if (!run || !activeEvent) return;
@@ -1407,12 +1526,19 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
                         !isCompleted &&
                         !isSelectable &&
                         node.row <= activeRow;
+                      const isDagFocused = focusedDagNodeId === node.id;
 
                       return (
                         <button
                           key={node.id}
+                          ref={(el) => {
+                            dagNodeRefs.current.set(node.id, el);
+                          }}
                           type="button"
                           disabled={!isSelectable}
+                          data-dag-node-id={node.id}
+                          data-force-focus={isDagFocused ? 'true' : undefined}
+                          onFocus={() => setFocusedDagNodeId(node.id)}
                           onClick={() => handleSelectMapNode(node)}
                           style={{
                             left: `${pos.x}%`,
@@ -1420,6 +1546,8 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
                           }}
                           title={`${meta.labelVi} (Hàng ${node.row + 1})`}
                           className={`absolute -translate-x-1/2 -translate-y-1/2 w-[92px] sm:w-[122px] px-2 py-2 border-2 flex flex-col items-center justify-center gap-1 transition-all ${
+                            isDagFocused ? 'lq-spatial-focused ' : ''
+                          }${
                             isSelectable
                               ? 'bg-[#1c2838] border-emerald-400 shadow-[0_0_18px_rgba(52,211,153,0.45)] animate-pulse cursor-pointer hover:scale-105 hover:border-amber-300 z-20'
                               : isCompleted

@@ -35,6 +35,7 @@ import {
   useInertRef,
   useScreenStack,
 } from './context/ScreenStackContext';
+import { SpatialNavProvider } from './context/SpatialNavProvider';
 import {
   useBattleRewards,
   type BattleDiaryDropResult,
@@ -4190,7 +4191,9 @@ function AppShell() {
 export default function App() {
   return (
     <ScreenStackProvider initialRoot="landing">
-      <AppShell />
+      <SpatialNavProvider>
+        <AppShell />
+      </SpatialNavProvider>
     </ScreenStackProvider>
   );
 }
