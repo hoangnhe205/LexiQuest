@@ -552,4 +552,86 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('8. Đợt 40: Spatial Battle HUD 0px cuộn dọc (1280x720), itch.io (960x540) & Mobile 375x812 (>= 44px touch)', async ({
+    page,
+    pageErrors,
+    setupApiAndLang,
+  }) => {
+    await setupApiAndLang({
+      tutorialCompleted: true,
+      seenCutscenes: ['enter_meadow'],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: [],
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+
+    await page.getByTestId('landing-enter-map').click();
+    await dismissOverlays(page);
+    await page.getByTestId('town-quick-fight-btn').click();
+    await dismissOverlays(page);
+
+    // 1) Desktop 1280x720: 0px vertical scroll, 0px horizontal overflow, spatial wings visible
+    await expect(page.getByTestId('battle-arena-root')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('battle-arena-root')).toHaveAttribute('data-viewport-preset', 'desktop_720p');
+    await expect(page.getByTestId('battle-left-wing')).toBeVisible();
+    await expect(page.getByTestId('battle-right-wing')).toBeVisible();
+    await expect(page.getByTestId('battle-focus-gauge')).toBeVisible();
+    await expect(page.getByTestId('battle-stage-canvas')).toBeVisible();
+
+    const desktopMetricsSelect = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(desktopMetricsSelect.scrollHeight).toBeLessThanOrEqual(desktopMetricsSelect.innerHeight);
+    expect(desktopMetricsSelect.scrollWidth).toBeLessThanOrEqual(desktopMetricsSelect.innerWidth);
+
+    // Enter PLAYER_CHALLENGE (reading/listening 4 options) and confirm still 0px scroll
+    await page.getByTestId('battle-normal-attack').click();
+    await expect(page.getByTestId('battle-challenge-box')).toBeVisible();
+
+    const desktopMetricsChallenge = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(desktopMetricsChallenge.scrollHeight).toBeLessThanOrEqual(desktopMetricsChallenge.innerHeight);
+    expect(desktopMetricsChallenge.scrollWidth).toBeLessThanOrEqual(desktopMetricsChallenge.innerWidth);
+
+    // 2) itch.io 960x540: zero horizontal & vertical overflow
+    await page.setViewportSize({ width: 960, height: 540 });
+    await page.waitForTimeout(200);
+    const itchMetrics = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(itchMetrics.scrollWidth).toBeLessThanOrEqual(itchMetrics.innerWidth);
+    expect(itchMetrics.scrollHeight).toBeLessThanOrEqual(itchMetrics.innerHeight);
+
+    // 3) Mobile 375x812: zero horizontal overflow (fixes 25px overflow) & 4 options >= 44x44px
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(200);
+    await expect(page.getByTestId('battle-arena-root')).toHaveAttribute('data-viewport-preset', 'mobile_portrait');
+
+    const mobileMetrics = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(mobileMetrics.scrollWidth).toBeLessThanOrEqual(mobileMetrics.innerWidth);
+
+    for (let i = 0; i < 4; i += 1) {
+      const optBox = await page.getByTestId(`battle-option-${i}`).boundingBox();
+      expect(optBox).not.toBeNull();
+      expect(optBox!.height).toBeGreaterThanOrEqual(44);
+      expect(optBox!.width).toBeGreaterThanOrEqual(44);
+    }
+
+    expect(pageErrors).toEqual([]);
+  });
 });

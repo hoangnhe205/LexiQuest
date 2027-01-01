@@ -21,6 +21,7 @@
     "screenshots:capture": "playwright test e2e/capture-showcase.spec.ts --config=playwright.config.ts"
   },
   "dependencies": {
+    "@floating-ui/react": "^0.27.20",
     "@google/genai": "^3.6.1",
     "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.3.3",

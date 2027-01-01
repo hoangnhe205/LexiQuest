@@ -25,6 +25,7 @@ import {
   Swords,
   Ticket,
   Volume2,
+  VolumeX,
   Wind,
   X,
   XCircle,
@@ -82,6 +83,7 @@ import {
   TOWER_AUGMENTS,
 } from '../utils/endlessTower';
 import {
+  isMuted as isSfxMuted,
   playClick,
   playCrit,
   playDamage,
@@ -90,6 +92,8 @@ import {
   playLevelUp,
   playParry,
   playVictory,
+  subscribeSfxState,
+  toggleMuted as toggleSfxMuted,
 } from '../utils/sfx8bit';
 import {
   gainCompanionRage,
@@ -141,8 +145,22 @@ import {
 import { getEquippedCompanionPerks } from '../utils/gachaSystem';
 import {
   computeActiveAffixBonuses,
+  getItemAffix,
   type AffixOverrideStore,
 } from '../utils/mechanicalAffixes';
+import {
+  computeBattleViewportPreset,
+  previewFocusOverdriveTarget,
+} from '../utils/battleViewportLayout';
+import { useVisualViewportKeyboard } from '../hooks/useVisualViewportKeyboard';
+import { BattleLeftWing } from './battle/BattleLeftWing';
+import {
+  BattleRightWing,
+  type BattleStatusBadgeItem,
+} from './battle/BattleRightWing';
+import { SpatialArenaOverlays } from './battle/SpatialArenaOverlays';
+import { BottomSheet } from './ui/BottomSheet';
+import { SmartTooltip } from './ui/SmartTooltip';
 import {
   resolveScaffoldingVisibility,
 } from '../utils/clozeDeductionEngine';
@@ -5235,9 +5253,405 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
   const nextTowerFloor = (encounter.stageNumber ?? 1) + 1;
 
+  // Wave 40: Spatial Battle HUD, Contextual Phase Overlay & Mobile VisualViewport Keyboard
+  const vvState = useVisualViewportKeyboard();
+  const [hoveredSkill, setHoveredSkill] = useState<TacticalSkill | null>(null);
+  const [statusSheetOpen, setStatusSheetOpen] = useState(false);
+  const [sfxMutedLocal, setSfxMutedLocal] = useState<boolean>(() => isSfxMuted());
+
+  useEffect(() => {
+    return subscribeSfxState((s) => setSfxMutedLocal(s.muted));
+  }, []);
+
+  const hasLongPrompt = useMemo(() => {
+    if (
+      phase !== 'PLAYER_CHALLENGE' &&
+      phase !== 'ENEMY_DEFENSE' &&
+      phase !== 'VOICE_CHANT'
+    ) {
+      return false;
+    }
+    if (isLanguagePackBattle) return true;
+    const textLen =
+      activeChallenge?.skill === 'reading'
+        ? activeChallenge.passage.length + activeChallenge.question.length
+        : activeChallenge?.skill === 'listening'
+          ? activeChallenge.question.length
+          : activeChallenge?.skill === 'writing'
+            ? activeChallenge.promptVi.length
+            : 0;
+    return textLen > 95;
+  }, [phase, isLanguagePackBattle, activeChallenge]);
+
+  const viewportPreset = useMemo(
+    () =>
+      computeBattleViewportPreset({
+        width: vvState.viewportWidth,
+        height: vvState.viewportHeight,
+        hasLongPrompt,
+        isKeyboardOpen: vvState.isKeyboardOpen,
+      }),
+    [vvState.viewportWidth, vvState.viewportHeight, hasLongPrompt, vvState.isKeyboardOpen]
+  );
+
+  const focusPreview = useMemo(
+    () =>
+      previewFocusOverdriveTarget(
+        focusGauge,
+        hoveredSkill,
+        noMicMode,
+        encounterSkillPool
+      ),
+    [focusGauge, hoveredSkill, noMicMode, encounterSkillPool]
+  );
+
+  const isDeepLanguagePhase = Boolean(
+    !outcome &&
+      (celestialBrushOpen ||
+        toneBladeOpen ||
+        phase === 'LANGUAGE_WEAPON' ||
+        phase === 'VOICE_CHANT' ||
+        phase === 'SPEAKING_ULTIMATE' ||
+        phase === 'SYNTAX_WEAVER' ||
+        (phase === 'PLAYER_CHALLENGE' && activeChallenge?.skill === 'writing'))
+  );
+
+  const enemyIntentType: 'parry' | 'dodge' = isDefense ? activeDefense : nextEnemyIntent;
+  const expectedEnemyDamage =
+    enemyIntentType === 'dodge'
+      ? Math.round(effectiveEnemyAtk * 1.65)
+      : effectiveEnemyAtk;
+  const enemyDefenseSec = enemyIntentType === 'dodge' ? dodgeLimit : parryLimit;
+
+  const compressedStatusItems = useMemo<BattleStatusBadgeItem[]>(() => {
+    const items: BattleStatusBadgeItem[] = [];
+    if (enemyBurnTurns > 0) {
+      items.push({
+        id: 'enemy-burn',
+        icon: '🔥',
+        label: lang === 'en' ? 'Burn' : 'Đốt',
+        description:
+          lang === 'en'
+            ? `Enemy takes burn damage each turn (${enemyBurnTurns}t left).`
+            : `Địch chịu sát thương lửa mỗi lượt (còn ${enemyBurnTurns} lượt).`,
+        turns: enemyBurnTurns,
+        toneClass: 'bg-orange-950/90 border-orange-400 text-orange-200',
+      });
+    }
+    if (enemyBlindTurns > 0) {
+      items.push({
+        id: 'enemy-blind',
+        icon: '👁',
+        label: lang === 'en' ? 'Blind' : 'Mù',
+        description:
+          lang === 'en'
+            ? `Enemy accuracy reduced (${enemyBlindTurns}t left).`
+            : `Giảm độ chính xác của địch (còn ${enemyBlindTurns} lượt).`,
+        turns: enemyBlindTurns,
+        toneClass: 'bg-cyan-950/90 border-cyan-400 text-cyan-200',
+      });
+    }
+    if (telegraphRevealedTurns > 0) {
+      items.push({
+        id: 'telegraph-reveal',
+        icon: '🔮',
+        label: 'Telegraph',
+        description:
+          enemyIntentType === 'dodge'
+            ? `Trọng kích (~${expectedEnemyDamage} ST)`
+            : `Đánh thường (~${expectedEnemyDamage} ST)`,
+        turns: telegraphRevealedTurns,
+        toneClass: 'bg-amber-950/90 border-amber-300 text-amber-200',
+      });
+    }
+    if (dodgeCritBuff) {
+      items.push({
+        id: 'dodge-crit',
+        icon: '💨',
+        label: lang === 'en' ? 'Dodge Crit' : 'Né Chí Mạng',
+        description:
+          lang === 'en'
+            ? '+15% Critical rate on next strike.'
+            : '+15% tỷ lệ Chí Mạng ở đòn đánh kế tiếp.',
+        toneClass: 'bg-emerald-950/85 border-emerald-400 text-emerald-200',
+      });
+    }
+    if (heroShield > 0) {
+      items.push({
+        id: 'hero-shield',
+        icon: '🛡️',
+        label: lang === 'en' ? `Shield +${heroShield}` : `Khiên +${heroShield}`,
+        description:
+          lang === 'en'
+            ? `Absorbs up to ${heroShield} incoming damage.`
+            : `Hấp thụ tối đa ${heroShield} sát thương nhận vào.`,
+        toneClass: 'bg-sky-950/85 border-sky-400 text-sky-200',
+      });
+    }
+    if (encounter.fsrsMonsterTier === 'bounty') {
+      items.push({
+        id: 'bounty',
+        icon: '👑',
+        label: t('battle.bountyBadge'),
+        description:
+          lang === 'en'
+            ? 'FSRS Golden Aura foe grants 1.5x EXP & Shards.'
+            : 'Quái Hào Quang FSRS thưởng 1.5× EXP & Mảnh Cổ Ngữ.',
+        toneClass: 'bg-amber-950/90 border-amber-400 text-amber-200',
+      });
+    }
+    if (activeChallengeTier !== 'standard') {
+      items.push({
+        id: 'elo-tier',
+        icon: '🎯',
+        label: t(`elo.tier.${activeChallengeTier}`),
+        description:
+          lang === 'en'
+            ? 'Active Parallel Elo challenge tier modifier.'
+            : 'Cấp thử thách Parallel Elo đang bật.',
+        toneClass: 'bg-violet-950/85 border-violet-400 text-violet-200',
+      });
+    }
+    if (isSlimeBoss && slimeMudTaps > 0) {
+      items.push({
+        id: 'slime-mud',
+        icon: '🟢',
+        label: lang === 'en' ? 'Slime Mud' : 'Bùn Độc Che Chữ',
+        description:
+          lang === 'en'
+            ? 'Tap to wipe slime mud off reading text.'
+            : 'Chạm vào chữ để lau lớp bùn che khuất.',
+        toneClass: 'bg-lime-950/85 border-lime-400 text-lime-200',
+      });
+    }
+    if (isChronosBoss) {
+      items.push({
+        id: 'chronos-haste',
+        icon: '⏳',
+        label: 'Chronos 1.25×',
+        description:
+          lang === 'en'
+            ? 'Audio speed 1.25x & -2s defense window.'
+            : 'Tua nhanh Audio 1.25x & -2s Đỡ đòn.',
+        toneClass: 'bg-amber-950/85 border-amber-400 text-amber-200',
+      });
+    }
+    if (isDragonBoss && dragonShield > 0) {
+      items.push({
+        id: 'dragon-shield',
+        icon: '🪨',
+        label: `${lang === 'en' ? 'Obsidian Shield' : 'Khiên Hắc Diện'} ${dragonShield}/2`,
+        description:
+          lang === 'en'
+            ? 'Reduces normal attack damage by 50%.'
+            : 'Giảm 50% sát thương Đánh Thường cho tới khi vỡ.',
+        toneClass: 'bg-rose-950/85 border-rose-400 text-rose-200',
+      });
+    }
+    if (freeMistakeShieldsLeft > 0) {
+      items.push({
+        id: 'mistake-shield',
+        icon: '⏳',
+        label: `${lang === 'en' ? 'Mistake Shield' : 'Miễn Sai'} ${freeMistakeShieldsLeft}`,
+        description:
+          lang === 'en'
+            ? 'Blocks penalty on wrong answers.'
+            : 'Miễn sát thương phạt khi trả lời sai.',
+        toneClass: 'bg-sky-950/85 border-sky-400 text-sky-200',
+      });
+    }
+    if (enemyStunnedByCompanion) {
+      items.push({
+        id: 'comp-stun',
+        icon: '🦉',
+        label: lang === 'en' ? 'Companion Stun' : 'Địch Choáng',
+        description:
+          lang === 'en'
+            ? 'Enemy skips next turn.'
+            : 'Kẻ địch bị choáng ở lượt kế tiếp.',
+        toneClass: 'bg-sky-950/85 border-sky-300 text-sky-100',
+      });
+    }
+    if (companionGoldBonusPct > 0) {
+      items.push({
+        id: 'comp-gold',
+        icon: '🪙',
+        label: `+${Math.round(companionGoldBonusPct * 100)}% Gold`,
+        description:
+          lang === 'en'
+            ? 'Bonus Gold earned from this battle.'
+            : 'Thưởng thêm Vàng khi kết thúc trận.',
+        toneClass: 'bg-amber-950/85 border-amber-400 text-amber-200',
+      });
+    }
+    // Equipped Mechanical Affixes
+    const seenAffix = new Set<string>();
+    for (const gear of equippedGearList) {
+      const affix = getItemAffix(gear, affixOverrides);
+      if (!affix || seenAffix.has(affix.id)) continue;
+      seenAffix.add(affix.id);
+      items.push({
+        id: `affix-${affix.id}`,
+        icon: affix.icon,
+        label: lang === 'en' ? affix.nameEn : affix.nameVi,
+        description: lang === 'en' ? affix.shortDescEn : affix.shortDescVi,
+        toneClass: 'bg-[#1a2238] border-amber-400/60 text-amber-100',
+      });
+    }
+    return items;
+  }, [
+    enemyBurnTurns,
+    enemyBlindTurns,
+    telegraphRevealedTurns,
+    enemyIntentType,
+    expectedEnemyDamage,
+    dodgeCritBuff,
+    heroShield,
+    encounter.fsrsMonsterTier,
+    activeChallengeTier,
+    isSlimeBoss,
+    slimeMudTaps,
+    isChronosBoss,
+    isDragonBoss,
+    dragonShield,
+    freeMistakeShieldsLeft,
+    enemyStunnedByCompanion,
+    companionGoldBonusPct,
+    equippedGearList,
+    affixOverrides,
+    lang,
+    t,
+  ]);
+
+  const modeBadgeInfo = useMemo(() => {
+    if (isDailyDungeon && encounter.dailyModifier) {
+      return {
+        label: `Daily · ${encounter.dailyRunDate ?? ''}`,
+        detail: `${encounter.dailyModifier.nameVi}: ${encounter.dailyModifier.shortTagVi}${dailyAlreadyRewarded ? ' (Đã nhận thưởng hôm nay)' : ''}`,
+        color: encounter.dailyModifier.accentColor,
+      };
+    }
+    if (isLabyrinth && labyrinthContext && labMods) {
+      return {
+        label: `Mê Cung T${labyrinthContext.floor}/3`,
+        detail: `Giữ nguyên HP sau trận${labMods.atkPercent ? ` · ATK ${labMods.atkPercent > 0 ? '+' : ''}${Math.round(labMods.atkPercent * 100)}%` : ''}${labMods.damageReductionPercent ? ` · Giảm DMG ${Math.round(labMods.damageReductionPercent * 100)}%` : ''}`,
+        color: '#34d399',
+      };
+    }
+    if (isBossRush && bossRushContext) {
+      return {
+        label: `Boss Rush ${bossRushContext.bossNumber}/${bossRushContext.totalBosses}`,
+        detail: `Tử Chiến Thức Tỉnh · Bùa Chú: ${ownedBossRushAugments.map((a) => a.nameVi).join(', ') || 'Chưa có'}`,
+        color: '#fb7185',
+      };
+    }
+    if (isTower && ownedAugments.length > 0) {
+      return {
+        label: `Tháp (${ownedAugments.length} Lõi)`,
+        detail: ownedAugments.map((a) => `${a.nameVi}: ${a.descriptionVi}`).join(' · '),
+        color: '#fbbf24',
+      };
+    }
+    return null;
+  }, [
+    isDailyDungeon,
+    encounter.dailyModifier,
+    encounter.dailyRunDate,
+    dailyAlreadyRewarded,
+    isLabyrinth,
+    labyrinthContext,
+    labMods,
+    isBossRush,
+    bossRushContext,
+    ownedBossRushAugments,
+    isTower,
+    ownedAugments,
+  ]);
+
+  const companionStageLabel = activeGachaCompanion
+    ? `${activeGachaCompanion.nameVi} · Lv.${gachaCompanionLevel}`
+    : activeCompanion
+      ? `${activeCompanion.stageNamesVi[companionStage - 1]} · Lv.${companionStage}`
+      : null;
+
+  const renderExplainPanelBody = () => {
+    if (!mistakeExplainResult) return null;
+    return (
+      <div
+        data-testid="battle-explain-panel"
+        className="space-y-2 text-xs"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#283250] pb-1.5">
+          <span className="font-pixel text-[11px] text-amber-300">
+            {t('battle.explain.title')}
+          </span>
+          <span
+            className={`px-2 py-0.5 text-[10px] font-mono-num font-bold border ${
+              mistakeExplainResult.source === 'gemini'
+                ? 'bg-emerald-950/75 border-emerald-400/70 text-emerald-300'
+                : 'bg-sky-950/75 border-sky-400/70 text-sky-300'
+            }`}
+          >
+            {mistakeExplainResult.source === 'gemini'
+              ? t('battle.explain.badgeGemini')
+              : t('battle.explain.badgeFallback')}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+          <div className="p-2 bg-[#151c30] border border-rose-400/45 space-y-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-rose-300">
+              ✗ {t('battle.explain.whyWrong')}
+            </div>
+            <p className="text-slate-200 leading-relaxed text-[11px]">
+              {mistakeExplainResult.whyWrong}
+            </p>
+          </div>
+          <div className="p-2 bg-[#151c30] border border-sky-400/45 space-y-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-sky-300">
+              📜 {t('battle.explain.grammarRule')}
+            </div>
+            <p className="text-slate-200 leading-relaxed text-[11px]">
+              {mistakeExplainResult.grammarRule}
+            </p>
+          </div>
+          <div className="p-2 bg-[#151c30] border border-amber-400/45 space-y-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-amber-300">
+              ⚡ {t('battle.explain.contrastTip')}
+            </div>
+            <p className="text-slate-200 leading-relaxed text-[11px]">
+              {mistakeExplainResult.contrastTip}
+            </p>
+          </div>
+        </div>
+
+        {mistakeExplainResult.examples.length > 0 && (
+          <div className="p-2 bg-[#141a2b] border border-emerald-400/40 space-y-1">
+            <div className="text-[10px] font-bold uppercase tracking-wide text-emerald-300">
+              💡 {t('battle.explain.examples')}
+            </div>
+            <ul className="space-y-1">
+              {mistakeExplainResult.examples.map((ex, idx) => (
+                <li
+                  key={`${ex.en}_${idx}`}
+                  className="text-[11px] leading-relaxed flex flex-col sm:flex-row sm:items-baseline gap-0.5 sm:gap-2"
+                >
+                  <span className="font-semibold text-white">• {ex.en}</span>
+                  <span className="text-slate-400 italic">— {ex.vi}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div
-      className={`max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-4 ${
+      data-testid="battle-arena-root"
+      data-viewport-preset={viewportPreset.id}
+      className={`h-dvh w-full overflow-hidden flex flex-col items-center bg-[#121624] ${
         screenShake === 'crit'
           ? 'animate-screen-shake-crit'
           : screenShake === 'heavy'
@@ -5245,1541 +5659,891 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             : ''
       }`}
     >
-      {/* Top Arena Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={onRetreat}
-          className="inline-flex items-center gap-2 text-sm text-slate-300 hover:text-white cursor-pointer"
+      <div
+        className="w-full h-full flex flex-col overflow-hidden"
+        style={{ maxWidth: viewportPreset.maxContainerWidth }}
+      >
+        {/* === TIER 1: HEADER BAR (48px Desktop / 40px itch.io & Mobile) === */}
+        <header
+          data-testid="battle-header-bar"
+          style={{ height: viewportPreset.headerHeight }}
+          className="shrink-0 w-full flex items-center justify-between gap-2 px-2 sm:px-3 bg-[#121624] border-b-2 border-[#343e5c] overflow-hidden"
         >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Rút lui về Bản đồ</span>
-        </button>
+          <button
+            type="button"
+            onClick={onRetreat}
+            aria-label={t('battle.hud.retreatLabel')}
+            className="inline-flex items-center gap-1 px-2 min-h-[34px] text-xs font-semibold text-slate-300 hover:text-white hover:bg-[#1c2236] border border-transparent hover:border-[#343e5c] cursor-pointer shrink-0 whitespace-nowrap"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{t('battle.hud.retreatLabel')}</span>
+          </button>
 
-        <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-slate-300 font-mono-num">
-          {bossEnraged && (
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-rose-950 border border-rose-400 text-rose-300 font-bold animate-pulse">
-              <Flame className="w-3.5 h-3.5 text-rose-400" />
-              BOSS CUỒNG NỘ PHASE 2
+          <div className="flex items-center justify-center gap-2 min-w-0 flex-1 text-[11px] sm:text-xs font-mono-num text-slate-200 overflow-hidden">
+            {bossEnraged && (
+              <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 bg-rose-950 border border-rose-400 text-rose-300 font-bold text-[10px] shrink-0">
+                <Flame className="w-3 h-3 text-rose-400" />
+                P2
+              </span>
+            )}
+            {comboStreak >= 2 && (
+              <span
+                key={comboStreak}
+                className="animate-combo-pop inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 font-bold text-[10px] shrink-0"
+              >
+                <Flame className="w-3 h-3 text-amber-400" />x{comboStreak}
+              </span>
+            )}
+            <span className="truncate font-semibold">
+              {encounter.nameVi} · {encounter.cefrLevel} · H{roundNumber}
             </span>
-          )}
-          {comboStreak >= 2 && (
-            <span
-              key={comboStreak}
-              className="animate-combo-pop inline-flex items-center gap-1 px-2.5 py-0.5 bg-amber-500/20 border border-amber-400 text-amber-300 font-bold"
-            >
-              <Flame className="w-3.5 h-3.5 text-amber-400" />
-              COMBO x{comboStreak}
-              {towerAug.comboDmgPerStack > 0 && (
-                <span className="text-emerald-300">
-                  (+
-                  {Math.round(
-                    Math.min(5, comboStreak) * towerAug.comboDmgPerStack * 100
-                  )}
-                  %)
+            {modeBadgeInfo && (
+              <SmartTooltip content={modeBadgeInfo.detail} placement="bottom">
+                <span
+                  className="hidden md:inline-flex px-1.5 py-0.5 bg-[#181e30] border text-[10px] font-bold cursor-help shrink-0"
+                  style={{ color: modeBadgeInfo.color, borderColor: modeBadgeInfo.color }}
+                >
+                  {modeBadgeInfo.label}
                 </span>
-              )}
-            </span>
-          )}
-          <span>
-            {encounter.nameVi} · {encounter.cefrLevel} · Hiệp {roundNumber}
-          </span>
-          {onToggleFastBattleMode && (
+              </SmartTooltip>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              role="switch"
-              aria-checked={isFastBattle}
-              onClick={onToggleFastBattleMode}
-              title={
-                isFastBattle
-                  ? 'Đang bật Chế Độ Đánh Nhanh (giảm thời gian chờ chuyển lượt)'
-                  : 'Bật Chế Độ Đánh Nhanh để rút ngắn thời gian chờ hiệu ứng'
-              }
-              className={`pixel-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
-                isFastBattle
-                  ? 'bg-amber-500/25 border-amber-400 text-amber-200'
-                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#343e5c] text-slate-300'
-              }`}
-            >
-              <span>⚡ Nhanh</span>
-              <span className="text-[10px] font-pixel">
-                {isFastBattle ? 'BẬT' : 'TẮT'}
-              </span>
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Daily Dungeon Environmental Modifier Banner */}
-      {isDailyDungeon && encounter.dailyModifier && (
-        <div
-          className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181e30] border-2 text-xs"
-          style={{ borderColor: encounter.dailyModifier.accentColor }}
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="font-pixel text-[11px] uppercase px-2 py-0.5 bg-[#121624] border"
-              style={{
-                color: encounter.dailyModifier.accentColor,
-                borderColor: encounter.dailyModifier.accentColor,
+              onClick={() => {
+                toggleSfxMuted();
               }}
-            >
-              Hầm Ngục Ngày · {encounter.dailyRunDate}
-            </span>
-            <strong className="text-white">{encounter.dailyModifier.nameVi}</strong>
-            <span className="text-slate-300">{encounter.dailyModifier.shortTagVi}</span>
-          </div>
-          {dailyAlreadyRewarded && (
-            <span className="text-[11px] text-amber-300 font-semibold">
-              Chế độ phá kỷ lục điểm (Đã nhận thưởng Vàng/Mảnh hôm nay)
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Labyrinth Active Modifiers Strip */}
-      {isLabyrinth && labyrinthContext && labMods && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181e30] border-2 border-emerald-400/75 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-pixel text-[11px] uppercase px-2 py-0.5 bg-emerald-950/80 border border-emerald-400 text-emerald-300">
-              MÊ CUNG CỔ NGỮ · TẦNG {labyrinthContext.floor}/3
-            </span>
-            <span className="text-slate-300">
-              Giữ nguyên HP sau trận
-            </span>
-            {labMods.startHpLoss > 0 && (
-              <span className="px-2 py-0.5 bg-rose-950/80 border border-rose-400/70 text-rose-200 font-semibold">
-                📕 Gánh Nặng Cổ Thư: -{labMods.startHpLoss} HP đầu trận
-              </span>
-            )}
-            {labMods.reviveOncePercent > 0 && (
-              <span
-                className={`px-2 py-0.5 border font-semibold ${
-                  labReviveConsumed
-                    ? 'bg-slate-900 border-slate-600 text-slate-400 line-through'
-                    : 'bg-amber-950/75 border-amber-400 text-amber-200'
-                }`}
-              >
-                🕊️ Hồi Sinh Cổ Ngữ ({Math.round(labMods.reviveOncePercent * 100)}%)
-              </span>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] text-emerald-200">
-            {labMods.atkPercent !== 0 && (
-              <span>
-                ATK {labMods.atkPercent > 0 ? '+' : ''}
-                {Math.round(labMods.atkPercent * 100)}%
-              </span>
-            )}
-            {labMods.extraParryDodgeSec !== 0 && (
-              <span>
-                Parry {labMods.extraParryDodgeSec > 0 ? '+' : ''}
-                {labMods.extraParryDodgeSec}s
-              </span>
-            )}
-            {labMods.damageReductionPercent !== 0 && (
-              <span>
-                Giảm DMG {labMods.damageReductionPercent > 0 ? '+' : ''}
-                {Math.round(labMods.damageReductionPercent * 100)}%
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Boss Rush Progress & Active Augments Strip */}
-      {isBossRush && bossRushContext && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#181e30] border-2 border-rose-500/75 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-pixel text-[11px] uppercase px-2 py-0.5 bg-rose-950/80 border border-rose-400 text-rose-300">
-              BOSS RUSH · BOSS {bossRushContext.bossNumber}/{bossRushContext.totalBosses}
-            </span>
-            <span className="text-slate-300">
-              Tử Chiến Thức Tỉnh · Giữ nguyên HP giữa trận
-            </span>
-          </div>
-          {ownedBossRushAugments.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-amber-300 font-semibold">Bùa Chú:</span>
-              {ownedBossRushAugments.map((aug) => (
-                <span
-                  key={aug.id}
-                  title={aug.descriptionVi}
-                  className="px-2 py-0.5 bg-[#121624] border text-[11px] font-semibold"
-                  style={{ color: aug.accentColor, borderColor: aug.accentColor }}
-                >
-                  {aug.nameVi}
-                </span>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Active Tower Augments Strip */}
-      {isTower && ownedAugments.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-[#181e30] border border-[#343e5c] text-xs">
-          <span className="inline-flex items-center gap-1 text-amber-400 font-semibold">
-            <Sparkles className="w-3.5 h-3.5" />
-            Lõi Tháp:
-          </span>
-          {ownedAugments.map((aug) => (
-            <span
-              key={aug.id}
-              title={aug.descriptionVi}
-              className="px-2 py-0.5 bg-[#121624] border border-[#414d70] text-slate-200 font-medium"
-            >
-              {aug.nameVi}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Interactive Tutorial Step Banner */}
-      {isTutorial && activeTutorialGuide && !outcome && (
-        <section className="pixel-panel-elevated p-4 border-amber-400/80 space-y-1.5">
-          <div className="flex items-center gap-2 text-amber-400 font-semibold text-sm">
-            <GraduationCap className="w-4 h-4 shrink-0" />
-            <span>{activeTutorialGuide.titleVi}</span>
-          </div>
-          <p className="text-sm text-white leading-relaxed">
-            {activeTutorialGuide.instructionVi}
-          </p>
-          <p className="text-xs text-slate-300">{activeTutorialGuide.tipVi}</p>
-        </section>
-      )}
-
-      {/* ZONE 1: 2D Pixel Battle Stage */}
-      <section
-        className={`pixel-panel relative overflow-hidden min-h-[260px] sm:min-h-[305px] flex flex-col justify-between p-4 sm:p-6 ${
-          bossEnrageState.isEnraged && !outcome
-            ? 'boss-enrage-arena-pulse'
-            : bossEnraged
-              ? 'border-rose-500 shadow-[0_0_24px_rgba(244,63,94,0.28)]'
-              : ''
-        }`}
-      >
-        {/* Boss Phase 2 Enrage Short Banner (<= 30% HP) */}
-        {showBossEnrageBanner && !outcome && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 bg-rose-950/95 border-2 border-rose-400 text-amber-200 font-pixel text-xs sm:text-sm tracking-wide shadow-[0_0_24px_rgba(244,63,94,0.75)] whitespace-nowrap"
-          >
-            🔥 BOSS CUỒNG NỘ — PHASE 2!
-          </div>
-        )}
-        {!(hero.parallaxEnabled ?? true) && (
-          <>
-            <PixelImage
-              src={chapter.backdropUrl}
-              alt={chapter.nameVi}
-              className="absolute inset-0 w-full h-full object-cover"
-              fallbackLabel={chapter.nameEn}
-            />
-            <div className="absolute inset-0 bg-gradient-to-b from-[#121624]/78 via-[#121624]/45 to-[#121624]/92" />
-          </>
-        )}
-
-        {/* HUD Row */}
-        <div className="relative z-20 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10">
-          {/* Hero HUD */}
-          <div className="bg-[#121624]/88 border border-[#343e5c] p-3 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="font-pixel text-sky-300 flex flex-wrap items-center gap-1.5">
-                {equippedTitle && (
-                  <span style={{ color: equippedTitle.titleColor }}>
-                    [{equippedTitle.titleVi}]
-                  </span>
-                )}
-                <span>Hiệp Sĩ · Lv.{hero.level}</span>
-                {heroAura !== 'none' && (
-                  <span
-                    title={AURA_META[heroAura].nameVi}
-                    className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-[#1c2236] border"
-                    style={{
-                      color: AURA_META[heroAura].accentColor,
-                      borderColor: AURA_META[heroAura].accentColor,
-                    }}
-                  >
-                    {AURA_META[heroAura].icon} {AURA_META[heroAura].shortLabelVi}
-                  </span>
-                )}
-                <span
-                  title={heroClassSpec.shortDescVi}
-                  className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-[#1c2236] border"
-                  style={{
-                    color: heroClassSpec.accentColor,
-                    borderColor: heroClassSpec.accentColor,
-                  }}
-                >
-                  {heroClassSpec.icon} {heroClassSpec.nameVi}
-                </span>
-                {hero.storyProgress?.equippedTitle && (
-                  <span className="font-sans text-[10px] font-bold px-1.5 py-0.5 bg-amber-950/80 border border-amber-400/75 text-amber-200">
-                    ✦ {hero.storyProgress.equippedTitle}
-                  </span>
-                )}
-              </span>
-              <span className="font-mono-num text-slate-200 whitespace-nowrap">
-                HP {heroHp}/{effectiveMaxHp}
-                {heroShield > 0 && (
-                  <span className="text-cyan-300 font-bold"> (+{heroShield}🛡️)</span>
-                )}
-              </span>
-            </div>
-            <div className="relative h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
-              <div
-                className={`h-full transition-transform duration-300 origin-left ${
-                  heroHpPct > 40 ? 'bg-emerald-500' : 'bg-rose-500'
-                }`}
-                style={{ transform: `scaleX(${heroHpPct / 100})` }}
-              />
-              {heroShield > 0 && (
-                <div
-                  className="absolute inset-y-0 left-0 bg-cyan-400/70 transition-transform duration-300 origin-left pointer-events-none"
-                  style={{ transform: `scaleX(${heroShieldPct / 100})` }}
-                />
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-slate-400 font-mono-num">
-              <span>ATK {effectiveAtk}</span>
-              <span>DEF {stats.def}</span>
-              <span>Chuỗi: {comboStreak}</span>
-              {liveScholarBonusPct > 0 && (
-                <span className="text-emerald-300 font-semibold">
-                  +{liveScholarBonusPct}% Học Giả
-                </span>
-              )}
-              {setBonusSummary.totals.freeMistakeShieldPerBattle > 0 && (
-                <span
-                  className={
-                    freeMistakeShieldsLeft > 0
-                      ? 'text-sky-300 font-semibold'
-                      : 'text-slate-500 line-through'
-                  }
-                >
-                  ⏳ Miễn sai: {freeMistakeShieldsLeft}/
-                  {setBonusSummary.totals.freeMistakeShieldPerBattle}
-                </span>
-              )}
-              <span
-                className={
-                  ultimateCharge >= 100
-                    ? 'text-amber-300 font-bold'
-                    : 'text-sky-300'
-                }
-              >
-                Nộ: {ultimateCharge}%
-              </span>
-              {dodgeCritBuff && (
-                <span className="text-emerald-400 font-semibold">
-                  +15% Chí Mạng (Né đòn)
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Enemy HUD + Skill Break Weakness Bar + Telegraphed Intent */}
-          <div
-            className={`bg-[#121624]/88 border p-3 space-y-1.5 ${
-              isEnemyBroken
-                ? 'border-amber-400 shadow-[0_0_16px_rgba(251,191,36,0.35)]'
-                : bossEnraged
-                  ? 'border-rose-500/80'
-                  : 'border-[#343e5c]'
-            }`}
-          >
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-pixel text-amber-400 flex items-center gap-1.5">
-                <span>{encounter.nameVi}</span>
-                {bossEnraged && (
-                  <span className="text-[10px] px-1.5 py-0.5 bg-rose-600 text-white">
-                    PHASE 2
-                  </span>
-                )}
-              </span>
-              <span className="font-mono-num text-slate-200">
-                HP {enemyHp}/{encounter.maxHp}
-              </span>
-            </div>
-            <div className="h-3 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
-              <div
-                className={`h-full transition-transform duration-300 origin-left ${
-                  bossEnraged
-                    ? 'bg-gradient-to-r from-rose-600 to-amber-500'
-                    : 'bg-rose-500'
-                }`}
-                style={{ transform: `scaleX(${enemyHpPct / 100})` }}
-              />
-            </div>
-
-            {/* Thanh Điểm Yếu Kỹ Năng (Skill Break) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1 bg-[#1c2236]/90 border border-[#343e5c] text-[11px]">
-              <div className="flex items-center gap-1.5 font-semibold">
-                <span aria-hidden="true">{enemyWeakness.icon}</span>
-                <span style={{ color: enemyWeakness.accentColor }}>
-                  Điểm yếu: {enemyWeakness.labelVi}
-                </span>
-              </div>
-              {isEnemyBroken ? (
-                <span className="font-pixel text-[10px] px-2 py-0.5 bg-amber-500 text-[#121624] animate-pulse">
-                  ⚡ PHÁ VỠ (BREAK!) · 1.5x DMG · CHOÁNG
-                </span>
-              ) : (
-                <div className="flex items-center gap-1.5 font-mono-num">
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: enemyWeakness.maxShield }).map((_, idx) => (
-                      <span
-                        key={idx}
-                        className={`inline-block w-2.5 h-2.5 border ${
-                          idx < enemyBreakShield
-                            ? 'bg-amber-400 border-yellow-200'
-                            : 'bg-[#121624] border-[#343e5c]'
-                        }`}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-amber-300 font-bold">
-                    🛡️ {enemyBreakShield}/{enemyWeakness.maxShield}
-                  </span>
-                </div>
-              )}
-            </div>
-            {(encounter.fsrsMonsterTier === 'bounty' ||
-              activeChallengeTier !== 'standard' ||
-              enemyBurnTurns > 0 ||
-              enemyBlindTurns > 0 ||
-              telegraphRevealedTurns > 0) && (
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-                {encounter.fsrsMonsterTier === 'bounty' && (
-                  <span
-                    data-testid="battle-bounty-badge"
-                    className="px-2 py-0.5 bg-amber-950/90 border border-amber-400 text-amber-200"
-                  >
-                    {t('battle.bountyBadge')}
-                  </span>
-                )}
-                {activeChallengeTier !== 'standard' && (
-                  <span className="px-2 py-0.5 bg-violet-950/85 border border-violet-400 text-violet-200">
-                    {t(`elo.tier.${activeChallengeTier}`)}
-                  </span>
-                )}
-                {enemyBurnTurns > 0 && (
-                  <span className="px-2 py-0.5 bg-orange-950/90 border border-orange-400 text-orange-200">
-                    🔥 Đốt ({enemyBurnTurns}l)
-                  </span>
-                )}
-                {enemyBlindTurns > 0 && (
-                  <span className="px-2 py-0.5 bg-cyan-950/90 border border-cyan-400 text-cyan-200">
-                    👁 Mù ({enemyBlindTurns}l)
-                  </span>
-                )}
-                {telegraphRevealedTurns > 0 && (
-                  <span className="px-2 py-0.5 bg-amber-950/90 border border-amber-300 text-amber-200">
-                    🔮 Telegraph: {nextEnemyIntent === 'dodge' ? `Trọng kích (~${Math.round(effectiveEnemyAtk * 1.65)} ST)` : `Đánh thường (~${effectiveEnemyAtk} ST)`}
-                  </span>
-                )}
-              </div>
-            )}
-            {(isSlimeBoss || isChronosBoss || isDragonBoss || bossEnraged) && (
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-                {bossEnraged && (
-                  <span className="text-rose-300">
-                    Cuồng Nộ: +20% ATK ({effectiveEnemyAtk}) & -1s Đỡ đòn
-                  </span>
-                )}
-                {isSlimeBoss && (
-                  <span className="text-lime-400">
-                    Nội tại Boss: Bùn Độc Che Chữ
-                  </span>
-                )}
-                {isChronosBoss && (
-                  <span className="text-amber-300">
-                    Nội tại Boss: Tua nhanh Audio 1.25x & -2s Đỡ đòn
-                  </span>
-                )}
-                {isDragonBoss && (
-                  <span className="text-rose-300">
-                    Khiên Hắc Diện: {dragonShield}/2{' '}
-                    {dragonShield > 0 ? '(Giảm 50% Đánh Thường)' : '(Đã vỡ!)'}
-                  </span>
-                )}
-              </div>
-            )}
-            {/* Wave 35: Skill Locks & Unparryable Telegraph + Boss Phase 2 Rule Badge */}
-            {!isTutorial && skillLocks && (
-              <div
-                data-testid="battle-skill-locks"
-                className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-[#181e30]/95 border border-[#343e5c] text-[10px] sm:text-[11px]"
-              >
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="font-bold text-slate-300">
-                    {t('battle.tactical.locksLabel')}
-                  </span>
-                  {skillLocks.stunnedTurns > 0 ? (
-                    <span className="px-1.5 py-0.5 bg-amber-500 text-[#121624] font-pixel text-[10px] animate-pulse">
-                      {t('battle.tactical.bossStunned')}
-                    </span>
-                  ) : (
-                    skillLocks.locks.map((lock) => (
-                      <span
-                        key={lock.id}
-                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-bold ${
-                          lock.broken
-                            ? 'bg-[#121624] border-slate-700 text-slate-500 line-through'
-                            : 'bg-indigo-950/85 border-indigo-400/75 text-indigo-200'
-                        }`}
-                      >
-                        <span aria-hidden="true">{lock.broken ? '🔓' : '🔒'}</span>
-                        <span>{t(`battle.tactical.skillShort.${lock.skill}`)}</span>
-                      </span>
-                    ))
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 font-mono-num shrink-0">
-                  {skillLocks.stunnedTurns === 0 && (
-                    <span className="text-amber-300 font-bold">
-                      {t('battle.tactical.castIn', { turns: skillLocks.turnsUntilCast })}
-                    </span>
-                  )}
-                  {skillLocks.telegraphType === 'unparryable' &&
-                    skillLocks.stunnedTurns === 0 && (
-                      <span className="px-1.5 py-0.5 bg-rose-600 text-white font-bold border border-rose-300 animate-pulse">
-                        {t('battle.tactical.unparryable')}
-                      </span>
-                    )}
-                </div>
-              </div>
-            )}
-
-            {!isTutorial && bossPhase2Rule?.active && (
-              <div
-                data-testid="battle-phase2-badge"
-                className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-purple-950/75 border border-purple-400/70 text-[10px] sm:text-[11px] font-bold text-purple-100"
-              >
-                {bossPhase2Rule.archetype === 'time_eater' && (
-                  <span>
-                    {t('battle.tactical.phase2TimeEater', {
-                      count: bossPhase2Rule.actionCounter,
-                      max: bossPhase2Rule.maxActionsBeforeCut,
-                    })}
-                    {bossPhase2Rule.atkBuffStacks > 0 &&
-                      t('battle.tactical.phase2TimeEaterStacks', {
-                        pct: bossPhase2Rule.atkBuffStacks * 10,
-                      })}
-                  </span>
-                )}
-                {bossPhase2Rule.archetype === 'ink_corruptor' && (
-                  <span>
-                    {t('battle.tactical.phase2InkCorruptor', {
-                      turns: bossPhase2Rule.inkBlurTurns,
-                    })}
-                    {isInkReadingHidden && ` · ${t('battle.tactical.phase2InkHintHidden')}`}
-                  </span>
-                )}
-                {bossPhase2Rule.archetype === 'memory_leech' && (
-                  <span>
-                    {bossPhase2Rule.cursedBomb?.purified
-                      ? t('battle.tactical.phase2MemoryPurified')
-                      : bossPhase2Rule.cursedBomb?.exploded
-                        ? t('battle.tactical.phase2MemoryExploded')
-                        : t('battle.tactical.phase2MemoryLeech', {
-                            word: bossPhase2Rule.cursedBomb?.word ?? 'lexicon',
-                            turns: bossPhase2Rule.cursedBomb?.fuseTurns ?? 0,
-                          })}
-                  </span>
-                )}
-                {bossPhase2Rule.archetype === 'register_warden' && (
-                  <span>
-                    {bossPhase2Rule.nuanceBarrier
-                      ? t('battle.tactical.phase2RegisterWarden')
-                      : t('battle.tactical.phase2RegisterBroken')}
-                  </span>
-                )}
-              </div>
-            )}
-
-            <div className="flex items-center justify-between text-[11px] font-mono-num">
-              <span
-                className={
-                  (isDefense ? activeDefense : nextEnemyIntent) === 'dodge'
-                    ? 'text-rose-400 font-semibold'
-                    : 'text-sky-300 font-semibold'
-                }
-              >
-                {(isDefense ? activeDefense : nextEnemyIntent) === 'dodge'
-                  ? `Cảnh báo: Đòn Trọng Kích · Buộc Né (${dodgeLimit}s)`
-                  : `Ý đồ địch: Đòn Thường · Có thể Parry (${parryLimit}s)`}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Live Pixel Combat Stage: phủ toàn bộ sân đấu, Hiệp Sĩ góc dưới trái đối diện quái vật góc dưới phải */}
-        <Suspense fallback={null}>
-          <BattlePixelStage
-            hero={hero}
-            combatEvent={combatStageEvent}
-            fastBattleMode={isFastBattle}
-            enemyNameVi={encounter.nameVi}
-            enemyEnraged={bossEnraged}
-            enemyBroken={isEnemyBroken}
-            enemy={{
-              id: encounter.id,
-              name: encounter.nameVi,
-              chapterId: encounter.chapterId,
-              isBoss: encounter.kind === 'boss',
-              isElite: encounter.kind === 'elite',
-              sprite: encounter.sprite,
-              kind: encounter.kind,
-            }}
-            equippedCompanion={stageCompanionId}
-            companionEvolutionStage={stageCompanionEvolution}
-            weatherType={stageWeatherType}
-            battleMode={battleWeatherMode}
-            floatingTextEvents={floatingTextEvents}
-            monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
-            monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
-            monsterDefeated={enemyHp <= 0}
-            className="z-10"
-          />
-        </Suspense>
-
-        {/* Sprites Arena Floor */}
-        <div className="relative z-20 flex items-end justify-between px-4 sm:px-14 pt-6 pb-2 pointer-events-none">
-          {/* Hero Sprite + Companion (đã vẽ sống động trực tiếp trên Canvas) */}
-          <div className="relative flex flex-col items-center">
-            {banners
-              .filter((b) => b.side === 'hero')
-              .map((b) => (
-                <div
-                  key={b.id}
-                  className={`absolute -top-10 font-pixel text-xs sm:text-sm whitespace-nowrap animate-float-damage ${
-                    b.tone === 'heal' || b.tone === 'dodge'
-                      ? 'text-emerald-300'
-                      : 'text-rose-400'
-                  }`}
-                >
-                  {b.text}
-                </div>
-              ))}
-            {/* Vị trí giữ chỗ cho Hiệp Sĩ & Linh Thú Pixel (vẽ trên canvas phủ sân đấu) */}
-            <div aria-hidden="true" className="w-24 h-24 sm:w-32 sm:h-32" />
-
-            {(activeGachaCompanion || activeCompanion) && (
-              <div
-                title={
-                  activeGachaCompanion
-                    ? `${activeGachaCompanion.nameVi} (${getCompanionLevelBadgeVi(gachaCompanionLevel)}): ${activeGachaCompanion.perkLabelVi}`
-                    : `${activeCompanion!.stageNamesVi[companionStage - 1]} (Cấp ${companionStage})`
-                }
-                className="absolute -left-2 bottom-0 z-30 pointer-events-none"
-              >
-                <span
-                  className={`inline-block max-w-[120px] truncate text-[10px] font-bold px-1.5 py-0.5 bg-[#121624]/90 border ${
-                    canActivateCompanionUltimate
-                      ? 'border-yellow-300 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
-                      : 'border-amber-400/60'
-                  }`}
-                  style={{
-                    color: activeGachaCompanion?.accentColor ?? '#fcd34d',
-                  }}
-                >
-                  {activeGachaCompanion
-                    ? `${activeGachaCompanion.nameVi} · Lv.${gachaCompanionLevel}`
-                    : `${activeCompanion!.stageNamesVi[companionStage - 1]} · Lv.${companionStage}`}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Center Phase Cue */}
-          <div className="hidden md:flex flex-col items-center text-center pb-8 space-y-2">
-            {comboStreak >= 3 && (
-              <div className="px-3 py-1 bg-amber-500/20 border border-amber-400/70 font-pixel text-xs text-amber-300">
-                CHUỖI {comboStreak} LIÊN HOÀN!
-              </div>
-            )}
-            {!bossIntroDone && (
-              <span className="font-pixel text-xs text-amber-300">
-                ĐỐI THOẠI TRƯỚC TRẬN BOSS
-              </span>
-            )}
-            {bossIntroDone && phase === 'PLAYER_SELECT' && (
-              <span className="font-pixel text-xs text-amber-300">
-                LƯỢT CỦA BẠN · CHỌN ĐÒN ĐÁNH
-              </span>
-            )}
-            {phase === 'PLAYER_CHALLENGE' && (
-              <span
-                className={`font-pixel text-xs ${
-                  activeStance === 'heavy' ? 'text-rose-400' : 'text-emerald-400'
-                }`}
-              >
-                {activeStance === 'heavy' ? 'TỤ LỰC TRỌNG KÍCH!' : 'ĐÒN ĐÁNH THƯỜNG'}
-              </span>
-            )}
-            {phase === 'ENEMY_DEFENSE' && (
-              <span
-                className={`font-pixel text-xs ${
-                  activeDefense === 'dodge' ? 'text-rose-400' : 'text-sky-300'
-                }`}
-              >
-                {activeDefense === 'dodge'
-                  ? 'KẺ ĐỊCH TRỌNG KÍCH · NÉ NGAY!'
-                  : 'KẺ ĐỊCH TẤN CÔNG · PARRY!'}
-              </span>
-            )}
-            {phase === 'VOICE_CHANT' && (
-              <span className="font-pixel text-xs text-cyan-300">
-                HÔ CHÚ NGỮ CỘNG HƯỞNG · ĐỌC TO CÂU PHÉP!
-              </span>
-            )}
-            {phase === 'SYNTAX_WEAVER' && (
-              <span className="font-pixel text-xs text-amber-300 animate-pulse">
-                KẺ ĐỊCH DỰNG GIÁP CỔ NGỮ · GHÉP CÂU PHÁ GIÁP!
-              </span>
-            )}
-          </div>
-
-          {/* Enemy Sprite */}
-          <div className="relative flex flex-col items-center">
-            {banners
-              .filter((b) => b.side === 'enemy')
-              .map((b) => (
-                <div
-                  key={b.id}
-                  className={`absolute -top-10 font-pixel text-xs sm:text-sm whitespace-nowrap animate-float-damage ${
-                    b.tone === 'crit'
-                      ? 'text-amber-300'
-                      : b.tone === 'parry'
-                        ? 'text-sky-300'
-                        : 'text-emerald-300'
-                  }`}
-                >
-                  {b.text}
-                </div>
-              ))}
-            {/* Vị trí giữ chỗ cho Quái/Boss Pixel (vẽ trên canvas phủ sân đấu) */}
-            <div
-              aria-hidden="true"
-              className={`w-24 h-24 sm:w-32 sm:h-32 rounded-lg ${
-                bossEnraged
-                  ? 'ring-2 ring-rose-500 bg-rose-950/30 shadow-[0_0_24px_rgba(244,63,94,0.45)]'
-                  : ''
+              aria-label={sfxMutedLocal ? t('battle.hud.audioUnmute') : t('battle.hud.audioMute')}
+              title={sfxMutedLocal ? t('battle.hud.audioUnmute') : t('battle.hud.audioMute')}
+              className={`inline-flex items-center justify-center w-8 h-8 border text-xs cursor-pointer ${
+                sfxMutedLocal
+                  ? 'bg-rose-950/70 border-rose-400/70 text-rose-200'
+                  : 'bg-[#1c2236] hover:bg-[#262e47] border-[#343e5c] text-slate-200'
               }`}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
-      <section className="pixel-panel p-4 sm:p-6 space-y-4 sm:space-y-5 safe-bottom-pad">
-        {/* Wave 36: Compact Mechanical Affix Activation Log */}
-        {!isTutorial && affixLogs.length > 0 && !outcome && (
-          <div
-            data-testid="battle-affix-logs"
-            className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 bg-amber-950/35 border border-amber-400/50 text-[10px] sm:text-[11px] text-amber-200"
-          >
-            {affixLogs.map((log, i) => (
-              <span
-                key={`${log}-${i}`}
-                className="px-1.5 py-0.5 bg-[#121624] border border-amber-400/40 font-semibold"
-              >
-                {log}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Wave 35: Compact Tactical Strip (Focus Overdrive · Live Mana · 3 Stances) */}
-        {bossIntroDone && !isTutorial && !outcome && (
-          <div className="bg-[#121624] border border-[#343e5c] px-3 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-[11px]">
-            {/* Focus Overdrive Gauge */}
-            <div
-              data-testid="battle-focus-gauge"
-              className="flex-1 min-w-0 space-y-1"
             >
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-pixel text-[10px] text-amber-300">
-                    {t('battle.tactical.focusLabel')}
-                  </span>
-                  <span
-                    className={`font-mono-num font-bold px-1.5 py-0.5 border text-[10px] ${
-                      focusGauge.zone === 'sweet'
-                        ? 'bg-emerald-950/80 border-emerald-400/75 text-emerald-200'
-                        : focusGauge.zone === 'overheat'
-                          ? 'bg-rose-950/80 border-rose-400/75 text-rose-200'
-                          : 'bg-amber-950/75 border-amber-400/60 text-amber-200'
+              {sfxMutedLocal ? (
+                <VolumeX className="w-3.5 h-3.5" />
+              ) : (
+                <Volume2 className="w-3.5 h-3.5" />
+              )}
+            </button>
+
+            {onToggleFastBattleMode && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isFastBattle}
+                onClick={onToggleFastBattleMode}
+                className={`pixel-btn inline-flex items-center gap-1 px-2 h-8 text-[10px] font-bold whitespace-nowrap cursor-pointer ${
+                  isFastBattle
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                    : 'bg-[#1c2236] hover:bg-[#262e47] border-[#343e5c] text-slate-300'
+                }`}
+              >
+                <span>⚡</span>
+                <span className="hidden sm:inline font-pixel text-[9px]">
+                  {isFastBattle ? 'BẬT' : 'TẮT'}
+                </span>
+              </button>
+            )}
+          </div>
+        </header>
+
+        {/* === TIER 2: SPATIAL STAGE (360px Desktop / 264px itch-B / 184px itch-A / 196px or 48px Mobile) === */}
+        {viewportPreset.isCompactStage ? (
+          /* Mobile Virtual Keyboard Compact Mini-Strip (48px) */
+          <section
+            data-testid="battle-stage-mini-strip"
+            style={{ height: viewportPreset.stageHeight }}
+            className="shrink-0 w-full px-3 flex items-center justify-between gap-2 bg-[#161c2e] border-b border-[#343e5c] text-[11px] font-mono-num"
+          >
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-emerald-300 font-bold shrink-0">
+                HP {heroHp}/{effectiveMaxHp}
+              </span>
+              {heroShield > 0 && (
+                <span className="text-cyan-300 font-bold shrink-0">+{heroShield}🛡️</span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="text-rose-300 font-bold truncate">
+                {encounter.nameVi}: {enemyHp}/{encounter.maxHp}
+              </span>
+            </div>
+          </section>
+        ) : !viewportPreset.isMobile ? (
+          /* Desktop & itch.io 3-Column Spatial Stage (Left Wing · Pixel Stage · Right Wing) */
+          <section
+            data-testid="battle-stage-tier"
+            style={{ height: viewportPreset.stageHeight }}
+            className="shrink-0 w-full flex items-center justify-between gap-2 px-2 py-1 overflow-hidden border-b border-[#343e5c] bg-[#0e1220]"
+          >
+            <BattleLeftWing
+              width={viewportPreset.wingWidth}
+              dimmed={isDeepLanguagePhase}
+              isTutorial={isTutorial}
+              heroLevel={hero.level}
+              heroHp={heroHp}
+              heroMaxHp={effectiveMaxHp}
+              heroShield={heroShield}
+              heroAtk={effectiveAtk}
+              heroDef={stats.def}
+              heroClassIcon={heroClassSpec.icon}
+              heroClassName={heroClassSpec.nameVi}
+              heroClassColor={heroClassSpec.accentColor}
+              heroClassDesc={heroClassSpec.shortDescVi}
+              ultimateCharge={ultimateCharge}
+              comboStreak={comboStreak}
+              freeMistakeShieldsLeft={freeMistakeShieldsLeft}
+              freeMistakeShieldMax={setBonusSummary.totals.freeMistakeShieldPerBattle}
+              dodgeCritBuff={dodgeCritBuff}
+              focusGauge={focusGauge}
+              focusPreview={focusPreview}
+              noMicMode={noMicMode}
+              onToggleNoMicMode={handleToggleNoMicMode}
+              combatStance={combatStance}
+              stanceSwitchedThisTurn={stanceSwitchedThisTurn}
+              flowStanceUnlocked={flowStanceUnlocked}
+              onSelectStance={handleSelectCombatStance}
+              liveMana={liveMana}
+              liveManaArmed={liveManaArmed}
+              onToggleLiveMana={handleToggleLiveMana}
+              hotkeyHintsEnabled={hotkeyHintsEnabled}
+              gamepadConnected={gamepadConnected}
+            />
+
+            {/* Center Crisp Integer-Scaled Pixel Canvas + Spatial Overlays */}
+            <div
+              style={{
+                width: viewportPreset.canvasCssWidth,
+                height: viewportPreset.canvasCssHeight,
+              }}
+              className={`relative shrink-0 overflow-hidden border-2 bg-[#121624] ${
+                bossEnrageState.isEnraged && !outcome
+                  ? 'boss-enrage-arena-pulse'
+                  : bossEnraged
+                    ? 'border-rose-500 shadow-[0_0_20px_rgba(244,63,94,0.3)]'
+                    : 'border-[#343e5c]'
+              }`}
+            >
+              {!(hero.parallaxEnabled ?? true) && (
+                <>
+                  <PixelImage
+                    src={chapter.backdropUrl}
+                    alt={chapter.nameVi}
+                    className="absolute inset-0 w-full h-full object-cover"
+                    fallbackLabel={chapter.nameEn}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#121624]/75 via-[#121624]/40 to-[#121624]/90" />
+                </>
+              )}
+
+              <Suspense fallback={null}>
+                <BattlePixelStage
+                  hero={hero}
+                  combatEvent={combatStageEvent}
+                  fastBattleMode={isFastBattle}
+                  enemyNameVi={encounter.nameVi}
+                  enemyEnraged={bossEnraged}
+                  enemyBroken={isEnemyBroken}
+                  enemy={{
+                    id: encounter.id,
+                    name: encounter.nameVi,
+                    chapterId: encounter.chapterId,
+                    isBoss: encounter.kind === 'boss',
+                    isElite: encounter.kind === 'elite',
+                    sprite: encounter.sprite,
+                    kind: encounter.kind,
+                  }}
+                  equippedCompanion={stageCompanionId}
+                  companionEvolutionStage={stageCompanionEvolution}
+                  weatherType={stageWeatherType}
+                  battleMode={battleWeatherMode}
+                  floatingTextEvents={floatingTextEvents}
+                  monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
+                  monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
+                  monsterDefeated={enemyHp <= 0}
+                  viewportCrop={viewportPreset.canvasCrop}
+                  integerScale={viewportPreset.scale}
+                  className="z-10"
+                />
+              </Suspense>
+
+              <SpatialArenaOverlays
+                isTutorial={isTutorial}
+                combatStance={combatStance}
+                liveMana={liveMana}
+                liveManaArmed={liveManaArmed}
+                skillLocks={skillLocks}
+                bossPhase2Rule={bossPhase2Rule}
+                isInkReadingHidden={isInkReadingHidden}
+                showBossEnrageBanner={showBossEnrageBanner && !outcome}
+                enemyIntentType={enemyIntentType}
+                expectedEnemyDamage={expectedEnemyDamage}
+                enemyDefenseSec={enemyDefenseSec}
+                banners={banners}
+                companionName={companionStageLabel}
+                companionColor={activeGachaCompanion?.accentColor ?? '#fcd34d'}
+                companionReady={canActivateCompanionUltimate}
+                showPhaseMiniBar={isDeepLanguagePhase}
+                heroHp={heroHp}
+                heroMaxHp={effectiveMaxHp}
+                enemyHp={enemyHp}
+                enemyMaxHp={encounter.maxHp}
+              />
+            </div>
+
+            <BattleRightWing
+              width={viewportPreset.wingWidth}
+              dimmed={isDeepLanguagePhase}
+              enemyNameVi={encounter.nameVi}
+              enemyHp={enemyHp}
+              enemyMaxHp={encounter.maxHp}
+              bossEnraged={bossEnraged}
+              weaknessIcon={enemyWeakness.icon}
+              weaknessLabel={enemyWeakness.labelVi}
+              weaknessColor={enemyWeakness.accentColor}
+              breakShield={enemyBreakShield}
+              breakMaxShield={enemyWeakness.maxShield}
+              isEnemyBroken={isEnemyBroken}
+              gachaCompanion={
+                activeGachaCompanion
+                  ? {
+                      id: activeGachaCompanion.id,
+                      nameVi: activeGachaCompanion.nameVi,
+                      accentColor: activeGachaCompanion.accentColor,
+                      perkLabelVi: activeGachaCompanion.perkLabelVi,
+                      level: gachaCompanionLevel,
+                    }
+                  : null
+              }
+              companionRage={companionRage}
+              companionRageCost={companionUltimate?.rageCost ?? 100}
+              companionUltName={companionUltimate?.nameVi}
+              companionUltDesc={companionUltimate?.descriptionVi}
+              canActivateCompanionUlt={canActivateCompanionUltimate}
+              onActivateCompanionUlt={handleActivateCompanionUltimate}
+              legacyCompanion={
+                !activeGachaCompanion && activeCompanion
+                  ? {
+                      id: activeCompanion.id,
+                      name: activeCompanion.stageNamesVi[companionStage - 1],
+                      skillName: activeCompanion.activeSkillNameVi,
+                      accentColor: activeCompanion.accentColor,
+                      stage: companionStage,
+                      used: petSkillUsed,
+                      canUse: canUseCompanionSkill,
+                    }
+                  : null
+              }
+              onUseLegacyCompanion={handleUseCompanionSkill}
+              statusItems={compressedStatusItems}
+              affixLogs={isTutorial ? [] : affixLogs}
+              hotkeyHintsEnabled={hotkeyHintsEnabled}
+            />
+          </section>
+        ) : (
+          /* Mobile Portrait Stage (canvasCssWidth <= 352px, zero horizontal overflow) */
+          <section
+            data-testid="battle-stage-tier"
+            className="shrink-0 w-full flex flex-col items-center bg-[#0e1220] border-b border-[#343e5c] overflow-hidden"
+          >
+            {/* Compact Mobile HP & Companion / Status Strip */}
+            <div className="w-full px-3 py-1 flex items-center justify-between gap-2 text-[10px] font-mono-num bg-[#121624] border-b border-[#262f4b]">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-emerald-300 font-bold whitespace-nowrap">
+                  HP {heroHp}/{effectiveMaxHp}
+                </span>
+                {heroShield > 0 && (
+                  <span className="text-cyan-300 font-bold">+{heroShield}🛡️</span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {activeGachaCompanion && companionUltimate && (
+                  <button
+                    type="button"
+                    disabled={!canActivateCompanionUltimate}
+                    onClick={handleActivateCompanionUltimate}
+                    className={`px-1.5 py-0.5 border text-[9px] font-bold ${
+                      canActivateCompanionUltimate
+                        ? 'bg-amber-400 border-yellow-100 text-[#121624] animate-pulse'
+                        : 'bg-[#1c2236] border-[#343e5c] text-sky-300'
                     }`}
                   >
-                    {focusGauge.zone === 'sweet'
-                      ? t('battle.tactical.zoneSweet')
-                      : focusGauge.zone === 'overheat'
-                        ? t('battle.tactical.zoneOverheat')
-                        : t('battle.tactical.zoneNeutral')}{' '}
-                    ({focusGauge.damageMultiplier.toFixed(2)}x)
-                  </span>
-                  <span className="px-1.5 py-0.5 bg-sky-950/80 border border-sky-400/75 text-sky-200 font-bold text-[10px] motion-safe:animate-pulse">
-                    ★ {t(`battle.tactical.skillShort.${focusGauge.highlightedSkill}`)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleToggleNoMicMode}
-                  className={`px-1.5 py-0.5 border text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 ${
-                    noMicMode
-                      ? 'bg-emerald-950/80 border-emerald-400 text-emerald-200'
-                      : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {noMicMode ? (
-                    <MicOff className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Mic className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>
-                    {noMicMode
-                      ? t('battle.tactical.noMicOn')
-                      : t('battle.tactical.noMicOff')}
-                  </span>
-                </button>
-              </div>
-              <div className="relative h-2 bg-[#1c2236] border border-[#343e5c] overflow-hidden flex">
-                <div className="h-full w-[34%] bg-amber-500/70" />
-                <div className="h-full w-[40%] bg-emerald-500/80" />
-                <div className="h-full w-[26%] bg-rose-500/80" />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 w-1 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)] transition-transform duration-300 motion-reduce:transition-none"
-                  style={{
-                    transform: `translateX(${Math.max(0, Math.min(98, focusGauge.value))}%)`,
-                  }}
-                />
+                    R {Math.round((companionRage / companionUltimate.rageCost) * 100)}%
+                  </button>
+                )}
+                {compressedStatusItems.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="mobile-status-sheet-btn"
+                    onClick={() => setStatusSheetOpen(true)}
+                    className="px-1.5 py-0.5 border border-amber-400/70 bg-amber-950/70 text-amber-200 text-[9px] font-bold cursor-pointer"
+                  >
+                    +{compressedStatusItems.length}
+                  </button>
+                )}
+                <span className="text-rose-300 font-bold whitespace-nowrap">
+                  {enemyHp}/{encounter.maxHp}
+                </span>
               </div>
             </div>
 
-            {/* Live Mana + 3-Stance Controls */}
-            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 shrink-0">
-              {/* Live Mana Runes (0-3) */}
+            {!isDeepLanguagePhase && (
               <div
-                data-testid="battle-live-mana"
-                className="flex items-center gap-1.5"
+                style={{
+                  width: viewportPreset.canvasCssWidth,
+                  height: viewportPreset.canvasCssHeight,
+                }}
+                className={`relative my-1 overflow-hidden border-2 bg-[#121624] ${
+                  bossEnrageState.isEnraged && !outcome
+                    ? 'boss-enrage-arena-pulse'
+                    : bossEnraged
+                      ? 'border-rose-500'
+                      : 'border-[#343e5c]'
+                }`}
               >
-                <div className="flex items-center gap-0.5" title={t('battle.tactical.liveManaLabel')}>
-                  {Array.from({ length: MAX_LIVE_MANA }).map((_, i) => (
-                    <span
-                      key={i}
-                      className={`inline-block w-3 h-3 border rotate-45 ${
-                        i < liveMana
-                          ? liveManaArmed
-                            ? 'bg-cyan-300 border-white shadow-[0_0_8px_rgba(103,232,249,0.9)]'
-                            : 'bg-sky-400 border-sky-200'
-                          : 'bg-[#1c2236] border-[#343e5c]'
-                      }`}
-                    />
-                  ))}
-                </div>
+                <Suspense fallback={null}>
+                  <BattlePixelStage
+                    hero={hero}
+                    combatEvent={combatStageEvent}
+                    fastBattleMode={isFastBattle}
+                    enemyNameVi={encounter.nameVi}
+                    enemyEnraged={bossEnraged}
+                    enemyBroken={isEnemyBroken}
+                    enemy={{
+                      id: encounter.id,
+                      name: encounter.nameVi,
+                      chapterId: encounter.chapterId,
+                      isBoss: encounter.kind === 'boss',
+                      isElite: encounter.kind === 'elite',
+                      sprite: encounter.sprite,
+                      kind: encounter.kind,
+                    }}
+                    equippedCompanion={stageCompanionId}
+                    companionEvolutionStage={stageCompanionEvolution}
+                    weatherType={stageWeatherType}
+                    battleMode={battleWeatherMode}
+                    floatingTextEvents={floatingTextEvents}
+                    monsterTelegraph={phase === 'ENEMY_DEFENSE' && !outcome}
+                    monsterStunned={enemyStunnedByCompanion || isEnemyBroken}
+                    monsterDefeated={enemyHp <= 0}
+                    viewportCrop={viewportPreset.canvasCrop}
+                    integerScale={viewportPreset.scale}
+                    className="z-10"
+                  />
+                </Suspense>
+
+                <SpatialArenaOverlays
+                  compact
+                  isTutorial={isTutorial}
+                  combatStance={combatStance}
+                  liveMana={liveMana}
+                  liveManaArmed={liveManaArmed}
+                  skillLocks={skillLocks}
+                  bossPhase2Rule={bossPhase2Rule}
+                  isInkReadingHidden={isInkReadingHidden}
+                  showBossEnrageBanner={showBossEnrageBanner && !outcome}
+                  enemyIntentType={enemyIntentType}
+                  expectedEnemyDamage={expectedEnemyDamage}
+                  enemyDefenseSec={enemyDefenseSec}
+                  banners={banners}
+                />
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* === TIER 3: COMMAND & CHALLENGE TRAY (312px Desktop / 236px itch-B / 316px itch-A / flexible Mobile) === */}
+        <section
+          data-testid="battle-command-tray"
+          className={`flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden bg-[#161c2e] ${
+            viewportPreset.isMobile
+              ? 'px-4 py-2 space-y-2 safe-bottom-pad'
+              : 'px-3 py-2 space-y-2'
+          }`}
+        >
+          {/* Mobile Mini Tactical Bar (Focus · Live Mana · Stance) */}
+          {viewportPreset.isMobile && bossIntroDone && !isTutorial && !outcome && (
+            <div className="flex items-center justify-between gap-1.5 px-2 py-1 bg-[#121624] border border-[#343e5c] text-[10px] shrink-0">
+              <span className="font-mono-num text-amber-200 truncate">
+                F:{focusGauge.value} ★{t(`battle.tactical.skillShort.${focusGauge.highlightedSkill}`)}
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   disabled={liveMana <= 0}
                   onClick={handleToggleLiveMana}
-                  className={`pixel-btn px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                  className={`px-1.5 py-1 border font-bold text-[10px] ${
                     liveManaArmed
-                      ? 'bg-cyan-400 border-white text-[#121624] shadow-[0_0_10px_rgba(34,211,238,0.65)]'
-                      : 'bg-[#1c2236] hover:bg-[#262e47] border-sky-400/60 text-sky-200'
+                      ? 'bg-cyan-400 border-white text-[#121624]'
+                      : 'bg-[#1c2236] border-sky-400/60 text-sky-200 disabled:opacity-40'
                   }`}
                 >
-                  <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
-                  <span>
-                    {liveManaArmed
-                      ? t('battle.tactical.manaArmed', { pct: liveMana * 15 })
-                      : t('battle.tactical.armMana')}
-                  </span>
-                  {renderHotkeyBadge('F', 'bg-[#121624] border-sky-400/60 text-sky-200')}
-                  {renderGamepadBadge('LT', 'bg-[#121624] border-sky-400/60 text-sky-200')}
+                  💎{liveMana}
                 </button>
-              </div>
-
-              {/* 3-Stance Switcher */}
-              <div
-                data-testid="battle-stance-switcher"
-                className="flex items-center gap-1"
-              >
-                {(['guard', 'assault', 'flow'] as CombatStance[]).map((st) => {
-                  const isCurrent = combatStance === st;
-                  const isLockedFlow = st === 'flow' && !flowStanceUnlocked;
-                  const labelKey =
-                    st === 'guard'
-                      ? 'battle.tactical.stanceGuard'
-                      : st === 'assault'
-                        ? 'battle.tactical.stanceAssault'
-                        : 'battle.tactical.stanceFlow';
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      disabled={isLockedFlow || (stanceSwitchedThisTurn && !isCurrent)}
-                      onClick={() => handleSelectCombatStance(st)}
-                      title={
-                        isLockedFlow
-                          ? t('battle.tactical.flowLockedHint')
-                          : stanceSwitchedThisTurn && !isCurrent
-                            ? t('battle.tactical.stanceLocked')
-                            : undefined
-                      }
-                      className={`px-2 py-1 border text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                        isCurrent
-                          ? st === 'guard'
-                            ? 'bg-sky-500/25 border-sky-400 text-sky-100'
-                            : st === 'assault'
-                              ? 'bg-rose-500/25 border-rose-400 text-rose-100'
-                              : 'bg-amber-500/25 border-amber-400 text-amber-100'
-                          : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:border-slate-400'
-                      }`}
-                    >
-                      {t(labelKey)}
-                    </button>
-                  );
-                })}
-                {renderHotkeyBadge('Tab', 'bg-[#121624] border-slate-500/70 text-slate-200')}
-                {renderGamepadBadge('Sel', 'bg-[#121624] border-emerald-400/70 text-emerald-200')}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* BOSS INTRO ROLEPLAY DIALOGUE */}
-        {!bossIntroDone && bossIntro && !outcome && (
-          <div className="p-5 bg-[#121624] border-2 border-amber-400/70 space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-pixel text-amber-400">
-                  <MessageSquare className="w-4 h-4 shrink-0" />
-                  <span>{bossIntro.speakerTitleVi} Tuyên Chiến:</span>
-                </div>
-                <p className="text-base sm:text-lg font-bold text-white leading-relaxed">
-                  &ldquo;{bossIntro.quoteEn}&rdquo;
-                </p>
-                <p className="text-xs sm:text-sm text-slate-300 italic">
-                  {bossIntro.quoteVi}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => speakSingleWord(bossIntro.quoteEn)}
-                title="Nghe lời thoại Boss"
-                className="pixel-btn px-3 py-2 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span>Nghe</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-              {bossIntro.choices.map((ch, idx) => (
                 <button
-                  key={idx}
                   type="button"
-                  onClick={() => handleBossIntroChoice(ch)}
-                  className={`p-4 text-left border-2 space-y-1.5 transition-colors cursor-pointer ${
-                    ch.effectType === 'pierce'
-                      ? 'bg-rose-950/35 border-rose-500/60 hover:border-rose-400'
-                      : 'bg-sky-950/35 border-sky-500/60 hover:border-sky-400'
-                  }`}
+                  onClick={() => handleSelectCombatStance(cycleCombatStance(combatStance, flowStanceUnlocked))}
+                  disabled={stanceSwitchedThisTurn}
+                  className="px-1.5 py-1 border border-[#414d70] bg-[#1c2236] text-slate-100 font-bold text-[10px] disabled:opacity-50"
                 >
-                  <div className="text-xs font-bold text-amber-300">
-                    {ch.subVi} · {ch.effectSummaryVi}
-                  </div>
-                  <div className="text-sm font-semibold text-white">
-                    {ch.labelEn}
-                  </div>
+                  {combatStance === 'guard' ? '🛡️' : combatStance === 'assault' ? '⚔️' : '✨'}
                 </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Gacha Companion Passive & Ultimate Rage Strip */}
-        {bossIntroDone && activeGachaCompanion && companionUltimate && !outcome && (
-          <div
-            className={`p-3 bg-[#121624] border-2 space-y-2.5 text-xs transition-all ${
-              canActivateCompanionUltimate
-                ? 'border-yellow-300 shadow-[0_0_20px_rgba(251,191,36,0.35)]'
-                : 'border-amber-400/50'
-            }`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <GachaCompanionSprite
-                  companionId={activeGachaCompanion.id}
-                  size={28}
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className="font-bold"
-                      style={{ color: activeGachaCompanion.accentColor }}
-                    >
-                      {activeGachaCompanion.nameVi}
-                    </span>
-                    <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-[#1c2236] border border-amber-400/60 text-amber-200">
-                      {getCompanionLevelBadgeVi(gachaCompanionLevel)}
-                    </span>
-                    {enemyStunnedByCompanion && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-bold bg-sky-950/80 border border-sky-400 text-sky-200">
-                        🦉 Địch choáng lượt kế
-                      </span>
-                    )}
-                    {companionGoldBonusPct > 0 && (
-                      <span className="px-1.5 py-0.5 text-[10px] font-mono-num font-bold bg-amber-950/80 border border-amber-400 text-amber-200">
-                        +{Math.round(companionGoldBonusPct * 100)}% Vàng trận
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-300 truncate">
-                    {activeGachaCompanion.perkLabelVi}
-                  </div>
-                </div>
-              </div>
-
-              {companionPerks.freeHintPerBattle && (
-                <span
-                  className={`px-2 py-0.5 text-[11px] font-bold border shrink-0 ${
-                    freeCompanionHintUsed
-                      ? 'bg-slate-900 border-slate-600 text-slate-400'
-                      : 'bg-purple-950/70 border-purple-400/70 text-purple-200'
-                  }`}
-                >
-                  {freeCompanionHintUsed
-                    ? 'Đã dùng Gợi Ý Hồ Ly'
-                    : 'Miễn phí từ Hồ Ly (1/1)'}
-                </span>
-              )}
-            </div>
-
-            {/* Thanh Nộ Linh Thú & Nút Kích Hoạt Tuyệt Chiêu */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[#262f4b]">
-              <div className="flex-1 space-y-1 min-w-0">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
-                  <span className="font-semibold text-amber-200 truncate">
-                    Nộ Linh Thú ·{' '}
-                    <strong className="text-yellow-300">
-                      {companionUltimate.nameVi}
-                    </strong>
-                  </span>
-                  <span
-                    className={`font-mono-num font-bold shrink-0 ${
-                      canActivateCompanionUltimate
-                        ? 'text-yellow-300'
-                        : 'text-sky-300'
-                    }`}
-                  >
-                    {companionRage} / {companionUltimate.rageCost}
-                  </span>
-                </div>
-                <div className="h-2.5 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      canActivateCompanionUltimate
-                        ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500'
-                        : 'bg-gradient-to-r from-sky-500 to-amber-400'
-                    }`}
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round(
-                          (companionRage / companionUltimate.rageCost) * 100
-                        )
-                      )}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-[10px] text-slate-400 leading-snug">
-                  {companionUltimate.descriptionVi}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                disabled={!canActivateCompanionUltimate}
-                onClick={handleActivateCompanionUltimate}
-                title={companionUltimate.descriptionVi}
-                className={`pixel-btn px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5 transition-all ${
-                  canActivateCompanionUltimate
-                    ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-yellow-300 hover:to-amber-400 border-yellow-100 text-[#121624] shadow-[0_0_20px_rgba(251,191,36,0.75)] animate-pulse cursor-pointer'
-                    : 'bg-[#1c2236] border-[#343e5c] text-slate-400 opacity-60 cursor-not-allowed'
-                }`}
-              >
-                <Zap className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {canActivateCompanionUltimate
-                    ? 'Kích Hoạt Tuyệt Chiêu!'
-                    : `Tích Nộ (${companionRage}/${companionUltimate.rageCost})`}
-                </span>
-                {renderHotkeyBadge(
-                  'R',
-                  canActivateCompanionUltimate
-                    ? 'bg-[#121624] border-yellow-200 text-amber-300'
-                    : 'bg-[#121624] border-[#343e5c] text-slate-400'
-                )}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Companion Active Skill Bar */}
-        {bossIntroDone && activeCompanion && !outcome && (
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#121624] border border-[#343e5c] text-xs">
-            <div className="flex items-center gap-2.5">
-              <CompanionSprite
-                companionId={activeCompanion.id}
-                stage={companionStage}
-                size={28}
-              />
-              <div>
-                <span
-                  className="font-bold"
-                  style={{ color: activeCompanion.accentColor }}
-                >
-                  {activeCompanion.stageNamesVi[companionStage - 1]}
-                </span>
-                <span className="text-slate-400">
-                  {' '}
-                  · {activeCompanion.activeSkillNameVi}
-                </span>
-                {dragonBuffActive && (
-                  <span className="ml-2 text-rose-300 font-bold">
-                    [Đang kích hoạt +15 điểm AI & +25% Viết!]
-                  </span>
-                )}
               </div>
             </div>
+          )}
 
-            <button
-              type="button"
-              disabled={!canUseCompanionSkill}
-              onClick={handleUseCompanionSkill}
-              className="pixel-btn px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs font-bold whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              {petSkillUsed
-                ? 'Đã dùng (1/1 trận)'
-                : `Kích hoạt (${activeCompanion.activeSkillNameVi})`}
-            </button>
-          </div>
-        )}
+          {/* Interactive Tutorial Step Banner (compact) */}
+          {isTutorial && activeTutorialGuide && !outcome && (
+            <div className="bg-[#1c2236] border border-amber-400/80 px-3 py-1.5 text-xs shrink-0">
+              <span className="font-bold text-amber-300 mr-2">
+                {activeTutorialGuide.titleVi}:
+              </span>
+              <span className="text-white">{activeTutorialGuide.instructionVi}</span>
+            </div>
+          )}
 
-        {/* === PHASE A: PLAYER ATTACK CHOICE === */}
-        {bossIntroDone && phase === 'PLAYER_SELECT' && !outcome && (
-          <div className="space-y-3 sm:space-y-4">
-            {/* Desktop Speaking Ultimate Banner (md+) */}
-            {!isTutorial && (
-              <button
-                type="button"
-                disabled={ultimateCharge < 100}
-                onClick={handleStartSpeakingUltimate}
-                className={`hidden md:flex battle-touch-btn w-full text-left p-4 border-2 transition-all flex-wrap items-center justify-between gap-3 ${
-                  ultimateCharge >= 100
-                    ? 'bg-gradient-to-r from-amber-950/70 via-rose-950/70 to-purple-950/70 border-amber-400 hover:border-amber-300 cursor-pointer shadow-[0_0_20px_rgba(251,191,36,0.25)]'
-                    : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 font-pixel text-sm text-amber-300">
-                    <Mic className="w-4 h-4 shrink-0" />
-                    <span>TUYỆT KỸ NÓI (SPEAKING ULTIMATE)</span>
+          {/* BOSS INTRO ROLEPLAY DIALOGUE */}
+          {!bossIntroDone && bossIntro && !outcome && (
+            <div className="p-3 bg-[#121624] border-2 border-amber-400/70 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex items-center gap-1.5 text-[11px] font-pixel text-amber-400">
+                    <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+                    <span>{bossIntro.speakerTitleVi} Tuyên Chiến:</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-slate-300">
-                    {ultimateCharge >= 100
-                      ? `Thanh Nộ đã đầy! Đọc to câu tiếng Anh để tung đòn ${(
-                          2.6 *
-                          (1 + stats.perks.speakingDmgBonus)
-                        ).toFixed(1)}x ATK Chí Mạng (chấm phát âm từng từ).`
-                      : `Trả lời đúng để tích Nộ (${ultimateCharge}/100%).`}
+                  <p className="text-sm sm:text-base font-bold text-white leading-snug">
+                    &ldquo;{bossIntro.quoteEn}&rdquo;
                   </p>
+                  <p className="text-[11px] text-slate-300 italic">{bossIntro.quoteVi}</p>
                 </div>
-                <span className="font-mono-num text-xs font-bold px-3 py-1 bg-[#121624] border border-amber-500/50 text-amber-300">
-                  {ultimateCharge}% / 100%
-                </span>
-              </button>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-2.5 sm:pb-3">
-              <div className="font-semibold text-white text-sm sm:text-base">
-                {t('battle.selectAttack')}
-              </div>
-              <div className="text-[11px] sm:text-xs text-slate-400">
-                {t('battle.enemyIntent')}{' '}
-                <strong
-                  className={
-                    nextEnemyIntent === 'dodge' ? 'text-rose-400' : 'text-sky-400'
-                  }
-                >
-                  {nextEnemyIntent === 'dodge'
-                    ? t('battle.intentHeavy', { sec: dodgeLimit })
-                    : t('battle.intentNormal', { sec: parryLimit })}
-                </strong>
-              </div>
-            </div>
-
-            {/* Mobile One-Handed Thumb-Zone 2-Column Skill Grid (< md) */}
-            <div className="grid grid-cols-2 gap-2.5 md:hidden safe-bottom-pad">
-              <button
-                type="button"
-                data-testid="battle-normal-attack-mobile"
-                disabled={normalLockedByTutorial}
-                onClick={() => handleSelectAttackStance('normal')}
-                className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !normalLockedByTutorial &&
-                  isTutorial &&
-                  activeTutorialGuide?.mode === 'player_normal'
-                    ? 'bg-emerald-950/40 border-emerald-400'
-                    : 'bg-[#121624] border-[#343e5c] active:border-emerald-400'
-                }`}
-              >
-                <span className="flex items-center gap-1.5 font-pixel text-xs text-emerald-400 leading-tight">
-                  <Swords className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('battle.normalStrikeShort')}</span>
-                  {renderGamepadBadge('A')}
-                </span>
-                <span className="text-[11px] font-mono-num text-slate-300">
-                  1.0x ATK · 15% Crit
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={heavyLockedByTutorial}
-                onClick={() => handleSelectAttackStance('heavy')}
-                className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !heavyLockedByTutorial &&
-                  isTutorial &&
-                  activeTutorialGuide?.mode === 'player_heavy'
-                    ? 'bg-rose-950/45 border-amber-400'
-                    : 'bg-[#121624] border-[#343e5c] active:border-amber-400'
-                }`}
-              >
-                <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-400 leading-tight">
-                  <Flame className="w-3.5 h-3.5 shrink-0" />
-                  <span>{t('battle.heavyStrikeShort')}</span>
-                  {renderGamepadBadge('B')}
-                </span>
-                <span className="text-[11px] font-mono-num text-rose-300">
-                  {(
-                    1.75 *
-                    (1 +
-                      companionPerks.heavyAndVoiceBonus +
-                      bossRushEffects.heavyAndVoiceDmgBonus)
-                  ).toFixed(2)}
-                  x ATK · Crit
-                </span>
-              </button>
-
-              {!isTutorial && (
                 <button
                   type="button"
-                  disabled={voiceChantCooldown > 0}
-                  onClick={handleStartVoiceChant}
-                  className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 ${
-                    voiceChantCooldown > 0
-                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
-                      : 'bg-[#121624] border-cyan-500/70 active:border-cyan-300 cursor-pointer'
-                  }`}
+                  onClick={() => speakSingleWord(bossIntro.quoteEn)}
+                  className="pixel-btn px-2.5 py-1.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 >
-                  <span className="flex items-center gap-1.5 font-pixel text-xs text-cyan-300 leading-tight">
-                    <Mic className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('battle.voiceChantShort')}</span>
-                    {renderGamepadBadge('X')}
-                  </span>
-                  <span
-                    className={`text-[11px] font-mono-num ${
-                      voiceChantCooldown > 0 ? 'text-amber-300' : 'text-cyan-200'
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Nghe</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {bossIntro.choices.map((ch, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => handleBossIntroChoice(ch)}
+                    className={`p-2.5 min-h-[44px] text-left border-2 space-y-0.5 cursor-pointer ${
+                      ch.effectType === 'pierce'
+                        ? 'bg-rose-950/35 border-rose-500/60 hover:border-rose-400'
+                        : 'bg-sky-950/35 border-sky-500/60 hover:border-sky-400'
                     }`}
                   >
-                    {voiceChantCooldown > 0
-                      ? t('battle.cooldownShort', { count: voiceChantCooldown })
-                      : '1.35–1.65x · Voice'}
-                  </span>
-                </button>
-              )}
-
-              {!isTutorial && (
-                <button
-                  type="button"
-                  disabled={ultimateCharge < 100}
-                  onClick={handleStartSpeakingUltimate}
-                  className={`battle-touch-btn min-h-[58px] text-left p-3 border-2 transition-colors flex flex-col justify-between gap-1 ${
-                    ultimateCharge >= 100
-                      ? 'bg-gradient-to-br from-amber-950/80 via-rose-950/80 to-purple-950/80 border-amber-400 cursor-pointer shadow-[0_0_16px_rgba(251,191,36,0.3)]'
-                      : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 leading-tight">
-                    <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('battle.ultimate')}</span>
-                    {renderGamepadBadge('Y')}
-                  </span>
-                  <span className="text-[11px] font-mono-num text-amber-200">
-                    {ultimateCharge >= 100
-                      ? t('battle.ultimateReady')
-                      : t('battle.ultimateCharge', { pct: ultimateCharge })}
-                  </span>
-                </button>
-              )}
-              {!isTutorial && (
-                <button
-                  type="button"
-                  data-testid="battle-language-weapon-btn-mobile"
-                  disabled={weaponCooldown > 0}
-                  onClick={() => void handleOpenLanguageWeapon()}
-                  className={`battle-touch-btn col-span-2 min-h-[52px] text-left p-3 border-2 transition-colors flex items-center justify-between gap-2 ${
-                    weaponCooldown > 0
-                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
-                      : 'bg-gradient-to-r from-[#14202c] to-[#1e1930] border-emerald-400/75 text-emerald-200 cursor-pointer'
-                  }`}
-                >
-                  <span className="font-pixel text-xs">
-                    {isCjkWeaponMode
-                      ? t('battle.languageWeapon.radicalShort')
-                      : t('battle.languageWeapon.morphemeShort')}
-                  </span>
-                  <span className="text-[11px] font-mono-num">
-                    {weaponCooldown > 0
-                      ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
-                      : '[C] +25%/30%'}
-                  </span>
-                </button>
-              )}
-              {!isTutorial && isCjkWeaponMode && (
-                <>
-                  <button
-                    type="button"
-                    data-testid="battle-tone-blade-btn-mobile"
-                    onClick={() => {
-                      playClick();
-                      setToneBladeOpen(true);
-                    }}
-                    className="battle-touch-btn min-h-[48px] p-2.5 border-2 border-teal-400/80 bg-[#102226] text-teal-200 font-pixel text-[11px] flex items-center justify-between gap-1 cursor-pointer"
-                  >
-                    <span>{t('battle.toneBladeShort')}</span>
-                    <span className="font-mono-num text-[10px]">[V]</span>
+                    <div className="text-[11px] font-bold text-amber-300">
+                      {ch.subVi} · {ch.effectSummaryVi}
+                    </div>
+                    <div className="text-xs font-semibold text-white">{ch.labelEn}</div>
                   </button>
-                  <button
-                    type="button"
-                    data-testid="battle-celestial-brush-btn-mobile"
-                    disabled={inkBottles.current <= 0}
-                    onClick={() => {
-                      playClick();
-                      setCelestialBrushOpen(true);
-                    }}
-                    className="battle-touch-btn min-h-[48px] p-2.5 border-2 border-amber-400/80 bg-[#1f1916] text-amber-200 font-pixel text-[11px] flex items-center justify-between gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                  >
-                    <span>{t('battle.celestialBrushShort')}</span>
-                    <span className="font-mono-num text-[10px]">🖋️{inkBottles.current}/{inkBottles.max}</span>
-                  </button>
-                </>
-              )}
+                ))}
+              </div>
             </div>
+          )}
 
-            {/* Desktop Detailed Skill Cards (md+) */}
-            <div
-              className={`hidden md:grid ${
-                isTutorial ? 'md:grid-cols-2' : 'md:grid-cols-3'
-              } gap-4`}
-            >
-              {/* Normal Attack Card */}
-              <button
-                type="button"
-                data-testid="battle-normal-attack"
-                disabled={normalLockedByTutorial}
-                onClick={() => handleSelectAttackStance('normal')}
-                className={`battle-touch-btn text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !normalLockedByTutorial &&
-                  isTutorial &&
-                  activeTutorialGuide?.mode === 'player_normal'
-                    ? 'bg-emerald-950/40 border-emerald-400'
-                    : 'bg-[#121624] border-[#343e5c] hover:border-emerald-400'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-emerald-400">
-                    <Swords className="w-4 h-4 shrink-0" />
-                    {t('battle.normalStrike')}
-                    {renderHotkeyBadge('Q', 'bg-[#181e30] border-emerald-400/70 text-emerald-300')}
+          {/* === PHASE A: PLAYER ATTACK CHOICE === */}
+          {bossIntroDone && phase === 'PLAYER_SELECT' && !outcome && (
+            <div className="flex-1 flex flex-col justify-end md:justify-start gap-2">
+              <div className="hidden md:flex items-center justify-between gap-2 border-b border-[#343e5c] pb-1.5 text-xs">
+                <div className="font-semibold text-white flex items-center gap-2">
+                  <span>{t('battle.selectAttack')}</span>
+                  {!isTutorial && (
+                    <span className="text-[10px] font-mono-num text-amber-300">
+                      · {t('battle.hud.ultChargeShort', { pct: ultimateCharge })}
+                    </span>
+                  )}
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  {t('battle.enemyIntent')}{' '}
+                  <strong
+                    className={
+                      nextEnemyIntent === 'dodge' ? 'text-rose-400' : 'text-sky-400'
+                    }
+                  >
+                    {nextEnemyIntent === 'dodge'
+                      ? t('battle.intentHeavy', { sec: dodgeLimit })
+                      : t('battle.intentNormal', { sec: parryLimit })}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Mobile One-Handed Thumb-Zone 2-Column Skill Grid (< md) — anchored to bottom 40% */}
+              <div className="grid grid-cols-2 gap-2 md:hidden mt-auto">
+                <button
+                  type="button"
+                  data-testid="battle-normal-attack-mobile"
+                  disabled={normalLockedByTutorial}
+                  onClick={() => handleSelectAttackStance('normal')}
+                  className={`battle-touch-btn min-h-[52px] text-left p-2.5 border-2 transition-colors flex flex-col justify-between gap-0.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    !normalLockedByTutorial &&
+                    isTutorial &&
+                    activeTutorialGuide?.mode === 'player_normal'
+                      ? 'bg-emerald-950/40 border-emerald-400'
+                      : 'bg-[#121624] border-[#343e5c] active:border-emerald-400'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 font-pixel text-[11px] text-emerald-400 leading-tight">
+                    <Swords className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('battle.normalStrikeShort')}</span>
                     {renderGamepadBadge('A')}
                   </span>
-                  <span className="text-xs font-mono-num text-slate-300">
-                    1.0x ATK · 15% Crit
+                  <span className="text-[10px] font-mono-num text-slate-300">
+                    1.0× · 15%C
                   </span>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {t('battle.normalStrikeDesc')}
-                </p>
-              </button>
+                </button>
 
-              {/* Heavy Attack Card */}
-              <button
-                type="button"
-                disabled={heavyLockedByTutorial}
-                onClick={() => handleSelectAttackStance('heavy')}
-                className={`battle-touch-btn text-left p-5 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
-                  !heavyLockedByTutorial &&
-                  isTutorial &&
-                  activeTutorialGuide?.mode === 'player_heavy'
-                    ? 'bg-rose-950/45 border-amber-400'
-                    : 'bg-[#121624] border-[#343e5c] hover:border-amber-400'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-amber-400">
-                    <Flame className="w-4 h-4 shrink-0" />
-                    {t('battle.heavyStrike')}
-                    {renderHotkeyBadge('W', 'bg-[#181e30] border-amber-400/70 text-amber-300')}
+                <button
+                  type="button"
+                  disabled={heavyLockedByTutorial}
+                  onClick={() => handleSelectAttackStance('heavy')}
+                  className={`battle-touch-btn min-h-[52px] text-left p-2.5 border-2 transition-colors flex flex-col justify-between gap-0.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    !heavyLockedByTutorial &&
+                    isTutorial &&
+                    activeTutorialGuide?.mode === 'player_heavy'
+                      ? 'bg-rose-950/45 border-amber-400'
+                      : 'bg-[#121624] border-[#343e5c] active:border-amber-400'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 font-pixel text-[11px] text-amber-400 leading-tight">
+                    <Flame className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t('battle.heavyStrikeShort')}</span>
                     {renderGamepadBadge('B')}
                   </span>
-                  <span className="text-xs font-mono-num text-rose-300">
+                  <span className="text-[10px] font-mono-num text-rose-300">
                     {(
                       1.75 *
                       (1 +
                         companionPerks.heavyAndVoiceBonus +
                         bossRushEffects.heavyAndVoiceDmgBonus)
                     ).toFixed(2)}
-                    x ATK ·{' '}
-                    {Math.round(
-                      Math.min(
-                        0.95,
-                        0.45 +
-                          (dodgeCritBuff ? 0.15 : 0) +
-                          companionPerks.critBonus +
-                          bossRushEffects.critRateBonus
-                      ) * 100
-                    )}
-                    % Crit
+                    × · Crit
                   </span>
-                </div>
-                <p className="text-sm text-slate-300 leading-relaxed">
-                  {t('battle.heavyStrikeDesc')}
-                </p>
-              </button>
+                </button>
 
-              {/* Voice Chant Skill Card (CD 2 turns, disabled in Tutorial) */}
-              {!isTutorial && (
-                <button
-                  type="button"
-                  disabled={voiceChantCooldown > 0}
-                  onClick={handleStartVoiceChant}
-                  className={`battle-touch-btn text-left p-5 border-2 transition-colors ${
-                    voiceChantCooldown > 0
-                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
-                      : 'bg-[#121624] border-cyan-500/70 hover:border-cyan-300 hover:bg-cyan-950/25 cursor-pointer'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="flex items-center gap-2 font-pixel text-sm sm:text-base text-cyan-300">
-                      <Mic className="w-4 h-4 shrink-0" />
-                      {t('battle.voiceChant')}
-                      {renderHotkeyBadge('E', 'bg-[#181e30] border-cyan-400/70 text-cyan-200')}
+                {!isTutorial && (
+                  <button
+                    type="button"
+                    disabled={voiceChantCooldown > 0}
+                    onClick={handleStartVoiceChant}
+                    className={`battle-touch-btn min-h-[52px] text-left p-2.5 border-2 transition-colors flex flex-col justify-between gap-0.5 ${
+                      voiceChantCooldown > 0
+                        ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                        : 'bg-[#121624] border-cyan-500/70 active:border-cyan-300 cursor-pointer'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1 font-pixel text-[11px] text-cyan-300 leading-tight">
+                      <Mic className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('battle.voiceChantShort')}</span>
                       {renderGamepadBadge('X')}
                     </span>
                     <span
-                      className={`text-xs font-mono-num font-semibold ${
+                      className={`text-[10px] font-mono-num ${
                         voiceChantCooldown > 0 ? 'text-amber-300' : 'text-cyan-200'
                       }`}
                     >
                       {voiceChantCooldown > 0
-                        ? t('battle.cooldownTurns', { count: voiceChantCooldown })
-                        : `1.35x–1.65x · CD ${voiceChantBaseCooldown}${
-                            heroClassSpec.passives.heavyWritingAndVoiceBonus > 0
-                              ? ' (+25%)'
-                              : ''
-                          }`}
+                        ? t('battle.cooldownShort', { count: voiceChantCooldown })
+                        : '1.35–1.65×'}
+                    </span>
+                  </button>
+                )}
+
+                {!isTutorial && (
+                  <button
+                    type="button"
+                    disabled={ultimateCharge < 100}
+                    onClick={handleStartSpeakingUltimate}
+                    className={`battle-touch-btn min-h-[52px] text-left p-2.5 border-2 transition-colors flex flex-col justify-between gap-0.5 ${
+                      ultimateCharge >= 100
+                        ? 'bg-gradient-to-br from-amber-950/80 via-rose-950/80 to-purple-950/80 border-amber-400 cursor-pointer'
+                        : 'bg-[#121624]/70 border-[#2c3654] opacity-60 cursor-not-allowed'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1 font-pixel text-[11px] text-amber-300 leading-tight">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('battle.ultimate')}</span>
+                      {renderGamepadBadge('Y')}
+                    </span>
+                    <span className="text-[10px] font-mono-num text-amber-200">
+                      {ultimateCharge >= 100
+                        ? t('battle.ultimateReady')
+                        : `${ultimateCharge}%`}
+                    </span>
+                  </button>
+                )}
+
+                {!isTutorial && (
+                  <button
+                    type="button"
+                    data-testid="battle-language-weapon-btn-mobile"
+                    disabled={weaponCooldown > 0}
+                    onClick={() => void handleOpenLanguageWeapon()}
+                    className={`battle-touch-btn col-span-2 min-h-[44px] text-left px-3 py-2 border-2 transition-colors flex items-center justify-between gap-2 ${
+                      weaponCooldown > 0
+                        ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-[#14202c] to-[#1e1930] border-emerald-400/75 text-emerald-200 cursor-pointer'
+                    }`}
+                  >
+                    <span className="font-pixel text-[11px] truncate">
+                      {isCjkWeaponMode
+                        ? t('battle.languageWeapon.radicalShort')
+                        : t('battle.languageWeapon.morphemeShort')}
+                    </span>
+                    <span className="text-[10px] font-mono-num shrink-0">
+                      {weaponCooldown > 0
+                        ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
+                        : '[C]'}
+                    </span>
+                  </button>
+                )}
+
+                {!isTutorial && isCjkWeaponMode && (
+                  <>
+                    <button
+                      type="button"
+                      data-testid="battle-tone-blade-btn-mobile"
+                      onClick={() => {
+                        playClick();
+                        setToneBladeOpen(true);
+                      }}
+                      className="battle-touch-btn min-h-[44px] px-2.5 border-2 border-teal-400/80 bg-[#102226] text-teal-200 font-pixel text-[10px] flex items-center justify-between gap-1 cursor-pointer"
+                    >
+                      <span>{t('battle.toneBladeShort')}</span>
+                      <span className="font-mono-num text-[9px]">[V]</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="battle-celestial-brush-btn-mobile"
+                      disabled={inkBottles.current <= 0}
+                      onClick={() => {
+                        playClick();
+                        setCelestialBrushOpen(true);
+                      }}
+                      className="battle-touch-btn min-h-[44px] px-2.5 border-2 border-amber-400/80 bg-[#1f1916] text-amber-200 font-pixel text-[10px] flex items-center justify-between gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                    >
+                      <span>{t('battle.celestialBrushShort')}</span>
+                      <span className="font-mono-num text-[9px]">🖋️{inkBottles.current}/{inkBottles.max}</span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Desktop & itch.io Compact Skill Grid (md+) */}
+              <div
+                className={`hidden md:grid ${
+                  isTutorial ? 'md:grid-cols-2' : 'md:grid-cols-3'
+                } gap-2.5`}
+              >
+                <button
+                  type="button"
+                  data-testid="battle-normal-attack"
+                  disabled={normalLockedByTutorial}
+                  onMouseEnter={() => setHoveredSkill(focusGauge.highlightedSkill === 'listening' ? 'listening' : 'reading')}
+                  onMouseLeave={() => setHoveredSkill(null)}
+                  onFocus={() => setHoveredSkill(focusGauge.highlightedSkill === 'listening' ? 'listening' : 'reading')}
+                  onBlur={() => setHoveredSkill(null)}
+                  onClick={() => handleSelectAttackStance('normal')}
+                  className={`battle-touch-btn text-left p-3 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    !normalLockedByTutorial &&
+                    isTutorial &&
+                    activeTutorialGuide?.mode === 'player_normal'
+                      ? 'bg-emerald-950/40 border-emerald-400'
+                      : 'bg-[#121624] border-[#343e5c] hover:border-emerald-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 mb-1">
+                    <span className="flex items-center gap-1.5 font-pixel text-xs text-emerald-400">
+                      <Swords className="w-3.5 h-3.5 shrink-0" />
+                      {t('battle.normalStrike')}
+                      {renderHotkeyBadge('Q', 'bg-[#181e30] border-emerald-400/70 text-emerald-300')}
+                      {renderGamepadBadge('A')}
+                    </span>
+                    <span className="text-[11px] font-mono-num text-slate-300 shrink-0">
+                      1.0× · 15%C
                     </span>
                   </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    {t('battle.voiceChantDesc')}
+                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-snug">
+                    {t('battle.normalStrikeDesc')}
                   </p>
                 </button>
+
+                <button
+                  type="button"
+                  disabled={heavyLockedByTutorial}
+                  onMouseEnter={() => setHoveredSkill('writing')}
+                  onMouseLeave={() => setHoveredSkill(null)}
+                  onFocus={() => setHoveredSkill('writing')}
+                  onBlur={() => setHoveredSkill(null)}
+                  onClick={() => handleSelectAttackStance('heavy')}
+                  className={`battle-touch-btn text-left p-3 border-2 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    !heavyLockedByTutorial &&
+                    isTutorial &&
+                    activeTutorialGuide?.mode === 'player_heavy'
+                      ? 'bg-rose-950/45 border-amber-400'
+                      : 'bg-[#121624] border-[#343e5c] hover:border-amber-400'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 mb-1">
+                    <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-400">
+                      <Flame className="w-3.5 h-3.5 shrink-0" />
+                      {t('battle.heavyStrike')}
+                      {renderHotkeyBadge('W', 'bg-[#181e30] border-amber-400/70 text-amber-300')}
+                      {renderGamepadBadge('B')}
+                    </span>
+                    <span className="text-[11px] font-mono-num text-rose-300 shrink-0">
+                      {(
+                        1.75 *
+                        (1 +
+                          companionPerks.heavyAndVoiceBonus +
+                          bossRushEffects.heavyAndVoiceDmgBonus)
+                      ).toFixed(2)}
+                      × · Crit
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 line-clamp-2 leading-snug">
+                    {t('battle.heavyStrikeDesc')}
+                  </p>
+                </button>
+
+                {!isTutorial && (
+                  <button
+                    type="button"
+                    disabled={voiceChantCooldown > 0}
+                    onMouseEnter={() => setHoveredSkill('speaking')}
+                    onMouseLeave={() => setHoveredSkill(null)}
+                    onFocus={() => setHoveredSkill('speaking')}
+                    onBlur={() => setHoveredSkill(null)}
+                    onClick={handleStartVoiceChant}
+                    className={`battle-touch-btn text-left p-3 border-2 transition-colors ${
+                      voiceChantCooldown > 0
+                        ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                        : 'bg-[#121624] border-cyan-500/70 hover:border-cyan-300 hover:bg-cyan-950/25 cursor-pointer'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1.5 mb-1">
+                      <span className="flex items-center gap-1.5 font-pixel text-xs text-cyan-300">
+                        <Mic className="w-3.5 h-3.5 shrink-0" />
+                        {t('battle.voiceChant')}
+                        {renderHotkeyBadge('E', 'bg-[#181e30] border-cyan-400/70 text-cyan-200')}
+                        {renderGamepadBadge('X')}
+                      </span>
+                      <span
+                        className={`text-[10px] font-mono-num font-semibold shrink-0 ${
+                          voiceChantCooldown > 0 ? 'text-amber-300' : 'text-cyan-200'
+                        }`}
+                      >
+                        {voiceChantCooldown > 0
+                          ? t('battle.cooldownTurns', { count: voiceChantCooldown })
+                          : `CD ${voiceChantBaseCooldown}`}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 line-clamp-2 leading-snug">
+                      {t('battle.voiceChantDesc')}
+                    </p>
+                  </button>
+                )}
+              </div>
+
+              {/* Desktop Secondary Actions Row: Ultimate · Language Weapon · CJK Tools */}
+              {!isTutorial && (
+                <div className="hidden md:flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={ultimateCharge < 100}
+                    onMouseEnter={() => setHoveredSkill('speaking')}
+                    onMouseLeave={() => setHoveredSkill(null)}
+                    onClick={handleStartSpeakingUltimate}
+                    className={`battle-touch-btn flex-1 min-w-0 px-3 py-2 border-2 flex items-center justify-between gap-2 text-left transition-all ${
+                      ultimateCharge >= 100
+                        ? 'bg-gradient-to-r from-amber-950/80 via-rose-950/80 to-purple-950/80 border-amber-400 hover:border-amber-300 cursor-pointer shadow-[0_0_16px_rgba(251,191,36,0.25)]'
+                        : 'bg-[#121624]/70 border-[#2c3654] opacity-65 cursor-not-allowed'
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 truncate">
+                      <Mic className="w-3.5 h-3.5 shrink-0" />
+                      <span>TUYỆT KỸ NÓI</span>
+                    </span>
+                    <span className="font-mono-num text-[11px] font-bold text-amber-200 shrink-0">
+                      {ultimateCharge}%/100%
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="battle-language-weapon-btn"
+                    disabled={weaponCooldown > 0}
+                    onMouseEnter={() => setHoveredSkill('reading')}
+                    onMouseLeave={() => setHoveredSkill(null)}
+                    onClick={() => void handleOpenLanguageWeapon()}
+                    className={`battle-touch-btn flex-1 min-w-0 px-3 py-2 border-2 flex items-center justify-between gap-2 text-left transition-colors ${
+                      weaponCooldown > 0
+                        ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                        : isCjkWeaponMode
+                          ? 'bg-[#241621] border-rose-400/80 hover:border-rose-300 cursor-pointer'
+                          : 'bg-[#132422] border-emerald-400/80 hover:border-emerald-300 cursor-pointer'
+                    }`}
+                  >
+                    <span className="font-pixel text-xs text-emerald-300 flex items-center gap-1.5 truncate">
+                      <span className="truncate">
+                        {isCjkWeaponMode
+                          ? `🀄 ${t('battle.languageWeapon.radicalShort')}`
+                          : `⚗️ ${t('battle.languageWeapon.morphemeShort')}`}
+                      </span>
+                      {renderHotkeyBadge('C', 'bg-[#181e30] border-emerald-400/70 text-emerald-200')}
+                    </span>
+                    <span className="text-[10px] font-mono-num font-bold text-amber-300 shrink-0">
+                      {weaponCooldown > 0
+                        ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
+                        : 'READY'}
+                    </span>
+                  </button>
+
+                  {isCjkWeaponMode && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="battle-tone-blade-btn"
+                        onClick={() => {
+                          playClick();
+                          setToneBladeOpen(true);
+                        }}
+                        className="battle-touch-btn px-3 py-2 border-2 border-teal-400/80 hover:border-teal-300 bg-[#102226] text-teal-200 font-pixel text-xs flex items-center gap-1.5 cursor-pointer shrink-0"
+                      >
+                        <span>{t('battle.toneBladeShort')}</span>
+                        {renderHotkeyBadge('V', 'bg-[#181e30] border-teal-400/70 text-teal-200')}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="battle-celestial-brush-btn"
+                        disabled={inkBottles.current <= 0}
+                        onClick={() => {
+                          playClick();
+                          setCelestialBrushOpen(true);
+                        }}
+                        className="battle-touch-btn px-3 py-2 border-2 border-amber-400/80 hover:border-amber-300 bg-[#1f1916] text-amber-200 font-pixel text-xs flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-45 disabled:cursor-not-allowed"
+                      >
+                        <span>{t('battle.celestialBrushShort')}</span>
+                        <span className="font-mono-num text-[10px]">
+                          {inkBottles.current}/{inkBottles.max}
+                        </span>
+                        {renderHotkeyBadge('B', 'bg-[#181e30] border-amber-400/70 text-amber-200')}
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
-
-            {/* Desktop Intrinsic Language Weapon Card (Wave 37) */}
-            {!isTutorial && (
-              <button
-                type="button"
-                data-testid="battle-language-weapon-btn"
-                disabled={weaponCooldown > 0}
-                onClick={() => void handleOpenLanguageWeapon()}
-                className={`hidden md:flex battle-touch-btn w-full text-left p-4 border-2 transition-colors items-center justify-between gap-3 ${
-                  weaponCooldown > 0
-                    ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
-                    : isCjkWeaponMode
-                      ? 'bg-gradient-to-r from-[#241621] via-[#1c1a30] to-[#121624] border-rose-400/80 hover:border-rose-300 cursor-pointer'
-                      : 'bg-gradient-to-r from-[#132422] via-[#162230] to-[#121624] border-emerald-400/80 hover:border-emerald-300 cursor-pointer'
-                }`}
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 font-pixel text-sm text-emerald-300">
-                    <span>
-                      {isCjkWeaponMode
-                        ? `🀄 ${t('battle.languageWeapon.radicalTitle')}`
-                        : `⚗️ ${t('battle.languageWeapon.morphemeTitle')}`}
-                    </span>
-                    {renderHotkeyBadge('C', 'bg-[#181e30] border-emerald-400/70 text-emerald-200')}
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    {isCjkWeaponMode
-                      ? t('battle.languageWeapon.radicalDesc')
-                      : t('battle.languageWeapon.morphemeDesc')}
-                  </p>
-                </div>
-                <span className="text-xs font-mono-num font-bold text-amber-300 shrink-0">
-                  {weaponCooldown > 0
-                    ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
-                    : 'READY'}
-                </span>
-              </button>
-            )}
-            {!isTutorial && isCjkWeaponMode && (
-              <div className="hidden md:grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  data-testid="battle-tone-blade-btn"
-                  onClick={() => {
-                    playClick();
-                    setToneBladeOpen(true);
-                  }}
-                  className="battle-touch-btn p-3.5 border-2 border-teal-400/80 hover:border-teal-300 bg-gradient-to-r from-[#102226] to-[#141e30] text-left flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <span className="font-pixel text-xs text-teal-300 flex items-center gap-2">
-                    <span>{t('battle.toneBladeShort')}</span>
-                    {renderHotkeyBadge('V', 'bg-[#181e30] border-teal-400/70 text-teal-200')}
-                  </span>
-                  <span className="text-[11px] font-mono-num text-teal-200">pitchy · Pairs</span>
-                </button>
-                <button
-                  type="button"
-                  data-testid="battle-celestial-brush-btn"
-                  disabled={inkBottles.current <= 0}
-                  onClick={() => {
-                    playClick();
-                    setCelestialBrushOpen(true);
-                  }}
-                  className="battle-touch-btn p-3.5 border-2 border-amber-400/80 hover:border-amber-300 bg-gradient-to-r from-[#1f1916] to-[#18151d] text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
-                >
-                  <span className="font-pixel text-xs text-amber-300 flex items-center gap-2">
-                    <span>{t('battle.celestialBrushShort')}</span>
-                    {renderHotkeyBadge('B', 'bg-[#181e30] border-amber-400/70 text-amber-200')}
-                  </span>
-                  <span className="text-[11px] font-mono-num text-amber-200">
-                    🖋️ {inkBottles.current}/{inkBottles.max}
-                  </span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+          )}
 
         {/* === PHASE LANGUAGE WEAPON (Wave 37: Morpheme Forge / Collocation / Radical Fusion) === */}
         {bossIntroDone && phase === 'LANGUAGE_WEAPON' && !outcome && (
@@ -7380,7 +7144,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             phase === 'ENEMY_DEFENSE' ||
             phase === 'TURN_FEEDBACK') &&
           activeChallenge && (
-            <div data-testid="battle-challenge-box" className="space-y-4">
+            <div data-testid="battle-challenge-box" className="flex-1 flex flex-col gap-2">
               {/* Timed Countdown Bar for Parry & Dodge */}
               {phase === 'ENEMY_DEFENSE' && (
                 <div
@@ -7441,7 +7205,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               )}
 
               {/* Challenge Header Metadata */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-3 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-1.5 text-xs">
                 <div className="flex items-center gap-2 font-semibold text-white">
                   {challengeMode === 'scramble' ? (
                     <>
@@ -7741,7 +7505,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {/* STANDARD READING UI (với Chạm Tra Từ Trực Tiếp & Hỗ trợ Gói Ngôn Ngữ CJK) */}
               {challengeMode === 'standard' &&
                 activeChallenge.skill === 'reading' && (
-                  <div className="space-y-4">
+                  <div className="flex-1 flex flex-col gap-2">
                     {isLanguagePackBattle && languagePackMeta ? (
                       <div className="bg-[#121624] border-2 border-cyan-400/60 p-4 sm:p-5 space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -7870,7 +7634,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         })()}
                       </div>
                     ) : (
-                    <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
+                    <div className="bg-[#121624] border border-[#343e5c] p-2.5 sm:p-3 space-y-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-slate-400">
                           Ngữ cảnh tiếng Anh ·{' '}
@@ -8024,7 +7788,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.question}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-2 gap-2 mt-auto md:mt-0">
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
@@ -8061,12 +7825,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             data-testid={`battle-option-${idx}`}
                             data-poisoned={isPoisoned ? 'true' : undefined}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
+                            onMouseEnter={() => setHoveredSkill('reading')}
+                            onMouseLeave={() => setHoveredSkill(null)}
+                            onFocus={() => setHoveredSkill('reading')}
+                            onBlur={() => setHoveredSkill(null)}
                             onClick={() => handleSelectChoice(idx)}
                             style={cjkFontStyle}
-                            className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
+                            className={`battle-touch-btn min-h-[44px] text-left px-2.5 py-2 sm:p-2.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-1.5 ${style}`}
                           >
-                            <span>
-                              <span className="font-mono-num text-amber-400 mr-1.5 sm:mr-2">
+                            <span className="min-w-0 break-words">
+                              <span className="font-mono-num text-amber-400 mr-1 sm:mr-1.5">
                                 {String.fromCharCode(65 + idx)}.
                               </span>
                               {opt}
@@ -8085,8 +7853,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               {/* STANDARD LISTENING UI */}
               {challengeMode === 'standard' &&
                 activeChallenge.skill === 'listening' && (
-                  <div className="space-y-4">
-                    <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex-1 flex flex-col gap-2">
+                    <div className="bg-[#121624] border border-[#343e5c] p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                       <div className="space-y-1.5">
                         <div className="text-xs text-sky-400 font-semibold flex flex-wrap items-center gap-2">
                           <span>
@@ -8208,7 +7976,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {activeChallenge.question}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-2 gap-2 mt-auto md:mt-0">
                       {activeChallenge.options.map((opt, idx) => {
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
@@ -8245,12 +8013,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             data-testid={`battle-option-${idx}`}
                             data-poisoned={isPoisoned ? 'true' : undefined}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
+                            onMouseEnter={() => setHoveredSkill('listening')}
+                            onMouseLeave={() => setHoveredSkill(null)}
+                            onFocus={() => setHoveredSkill('listening')}
+                            onBlur={() => setHoveredSkill(null)}
                             onClick={() => handleSelectChoice(idx)}
                             style={cjkFontStyle}
-                            className={`battle-touch-btn min-h-[46px] text-left p-2.5 sm:p-3.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-2 ${style}`}
+                            className={`battle-touch-btn min-h-[44px] text-left px-2.5 py-2 sm:p-2.5 border-2 text-xs sm:text-sm font-medium transition-colors cursor-pointer disabled:cursor-default flex items-start justify-between gap-1.5 ${style}`}
                           >
-                            <span>
-                              <span className="font-mono-num text-sky-400 mr-1.5 sm:mr-2">
+                            <span className="min-w-0 break-words">
+                              <span className="font-mono-num text-sky-400 mr-1 sm:mr-1.5">
                                 {String.fromCharCode(65 + idx)}.
                               </span>
                               {opt}
@@ -8456,79 +8228,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
                   {!turnFeedback.correct &&
                     mistakeExplainOpen &&
-                    mistakeExplainResult && (
-                      <div
-                        data-testid="battle-explain-panel"
-                        className="mt-2 p-3.5 bg-[#0e1322] border-2 border-amber-400/75 space-y-2.5 text-xs sm:text-sm"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#283250] pb-2">
-                          <span className="font-pixel text-xs text-amber-300">
-                            {t('battle.explain.title')}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 text-[10px] font-mono-num font-bold border ${
-                              mistakeExplainResult.source === 'gemini'
-                                ? 'bg-emerald-950/75 border-emerald-400/70 text-emerald-300'
-                                : 'bg-sky-950/75 border-sky-400/70 text-sky-300'
-                            }`}
-                          >
-                            {mistakeExplainResult.source === 'gemini'
-                              ? t('battle.explain.badgeGemini')
-                              : t('battle.explain.badgeFallback')}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                          <div className="p-2.5 bg-[#151c30] border border-rose-400/45 space-y-1">
-                            <div className="text-[11px] font-bold uppercase tracking-wide text-rose-300">
-                              ✗ {t('battle.explain.whyWrong')}
-                            </div>
-                            <p className="text-slate-200 leading-relaxed text-xs">
-                              {mistakeExplainResult.whyWrong}
-                            </p>
-                          </div>
-
-                          <div className="p-2.5 bg-[#151c30] border border-sky-400/45 space-y-1">
-                            <div className="text-[11px] font-bold uppercase tracking-wide text-sky-300">
-                              📜 {t('battle.explain.grammarRule')}
-                            </div>
-                            <p className="text-slate-200 leading-relaxed text-xs">
-                              {mistakeExplainResult.grammarRule}
-                            </p>
-                          </div>
-
-                          <div className="p-2.5 bg-[#151c30] border border-amber-400/45 space-y-1">
-                            <div className="text-[11px] font-bold uppercase tracking-wide text-amber-300">
-                              ⚡ {t('battle.explain.contrastTip')}
-                            </div>
-                            <p className="text-slate-200 leading-relaxed text-xs">
-                              {mistakeExplainResult.contrastTip}
-                            </p>
-                          </div>
-                        </div>
-
-                        {mistakeExplainResult.examples.length > 0 && (
-                          <div className="p-2.5 bg-[#141a2b] border border-emerald-400/40 space-y-1.5">
-                            <div className="text-[11px] font-bold uppercase tracking-wide text-emerald-300">
-                              💡 {t('battle.explain.examples')}
-                            </div>
-                            <ul className="space-y-1.5">
-                              {mistakeExplainResult.examples.map((ex, idx) => (
-                                <li
-                                  key={`${ex.en}_${idx}`}
-                                  className="text-xs leading-relaxed flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2"
-                                >
-                                  <span className="font-semibold text-white">
-                                    • {ex.en}
-                                  </span>
-                                  <span className="text-slate-400 italic">
-                                    — {ex.vi}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
+                    mistakeExplainResult &&
+                    !viewportPreset.isMobile && (
+                      <div className="mt-2 p-3 bg-[#0e1322] border-2 border-amber-400/75">
+                        {renderExplainPanelBody()}
                       </div>
                     )}
                 </div>
@@ -8631,14 +8334,63 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         )}
 
         {hotkeyHintsEnabled && (
-          <div className="hidden md:flex items-center justify-between pt-3 border-t border-[#2c3654] text-[11px] font-mono-num text-slate-500">
+          <div className="hidden md:flex items-center justify-between pt-1.5 mt-auto border-t border-[#2c3654] text-[10px] font-mono-num text-slate-500 shrink-0">
             <span>
-              Phím tắt PC: [Q] Đánh Thường · [W] Trọng Kích{!isTutorial ? ' · [E] Hô Chú Ngữ' : ''} · [R] Tuyệt Chiêu · [H] Gợi Ý · [1–4] Chọn đáp án
+              [Q] Thường · [W] Trọng Kích{!isTutorial ? ' · [E] Chú Ngữ · [C] Vũ Khí' : ''} · [Tab] Thế · [F] Mana · [R] Nộ · [H] Gợi Ý · [1–4]
             </span>
-            <span>[Space] Phát lại Audio · [Enter] Tiếp tục</span>
+            <span>[Space] Audio · [Enter] Tiếp tục</span>
           </div>
         )}
-      </section>
+        </section>
+      </div>
+
+      {/* Mobile Bottom Sheet: Status Effects & Mechanical Affixes */}
+      <BottomSheet
+        open={statusSheetOpen}
+        onClose={() => setStatusSheetOpen(false)}
+        sheetId="battle_status_sheet"
+        testId="battle-status-bottom-sheet"
+        title={t('battle.hud.effectsSheetTitle')}
+      >
+        {compressedStatusItems.length === 0 ? (
+          <p className="text-slate-400">{t('battle.hud.noEffects')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {compressedStatusItems.map((item) => (
+              <li
+                key={item.id}
+                className={`p-2.5 border space-y-0.5 ${item.toneClass}`}
+              >
+                <div className="font-bold flex items-center justify-between gap-2">
+                  <span>
+                    {item.icon} {item.label}
+                  </span>
+                  {item.turns !== undefined && (
+                    <span className="font-mono-num text-[11px]">{item.turns}l</span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-200/90">{item.description}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </BottomSheet>
+
+      {/* Mobile Bottom Sheet: AI Explain Why */}
+      <BottomSheet
+        open={Boolean(
+          viewportPreset.isMobile &&
+            !turnFeedback?.correct &&
+            mistakeExplainOpen &&
+            mistakeExplainResult
+        )}
+        onClose={() => setMistakeExplainOpen(false)}
+        sheetId="battle_explain_sheet"
+        testId="battle-explain-bottom-sheet"
+        title={t('battle.explain.title')}
+      >
+        {renderExplainPanelBody()}
+      </BottomSheet>
 
       {/* Victory / Defeat Loot & Tower Augment Picker Modal */}
       {outcome && (

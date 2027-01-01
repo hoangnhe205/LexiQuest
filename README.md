@@ -216,6 +216,13 @@ LexiQuest v2.0 tái cấu trúc xương sống điều hướng thành **3 lớp
 * **Thị Trấn 5 Trụ Cột (`TownHubView.tsx`) & Mobile Bottom Nav (`MobileBottomNav.tsx`)**: Dải hành động ưu tiên 1 cú bấm (**Tiếp Tục Chiến Đấu** + **Ôn FSRS Đến Hạn** + **Vòng Tiến Độ Ngày 0–100**), lưới 5 công trình đại diện cho đúng 5 Workbench (`Adventure Atlas · Hero & Armory · Scholar Academy · Guild & Arena Hall · Chronicle & Codex`) + 1 `System Quick Drawer` (đúng **6 ranh giới `React.lazy()`**).
 * **Lọc Ngữ Cảnh Ngôn Ngữ Đích & Kỷ Luật Thông Báo 3 Tầng**: `workbenchCatalog.ts` tự ẩn công cụ Nhật/Trung khi học `EN` và ngược lại khi học `JA/ZH`; `notificationDiscipline.ts` giới hạn tối đa **1 chấm đỏ khẩn cấp (`#FB7185`)** theo ưu tiên `unfinished_maze > room_invite > save_or_pwa_alert`.
 
+## 🎯 Spatial Battle HUD, Contextual Phase Overlay, itch.io iframe Guards & Mobile VisualViewport Keyboard (Đợt 40)
+
+* **Bố Cục Chiến Đấu 3 Tầng Neo Trực Quan (`battleViewportLayout.ts`, `BattleLeftWing.tsx`, `BattleRightWing.tsx`, `SpatialArenaOverlays.tsx`)**: Khóa khung `1280×720` (`48 + 360 + 312 = 720 px`, **`0 px` cuộn dọc**) với Canvas phóng nguyên bội `2×` (`400×176` → `800×352`), `itch_960_mode_b` (`320×128` @ `2×`), `itch_960_mode_a` (`400×176` @ `1×` cho đoạn đọc dài / Ruby Nhật–Trung), và `mobile_portrait` (`352×176` @ `1×`, hết hẳn tràn ngang `25 px` trên `375×812`).
+* **Ghost Preview Arrow & Vòng Cung Nộ Linh Thú**: Rê chuột/focus vào kỹ năng dự báo trước vị trí đích trên thanh *Focus Overdrive* (`previewFocusOverdriveTarget`); Vòng cung SVG ôm chân dung Linh Thú; dải trạng thái nén tối đa 4 icon + nút **`+N`** mở `SmartTooltip` (`@floating-ui/react`) / `BottomSheet` (`subSheet` Đợt 39).
+* **Lớp Phủ Làm Mờ Theo Pha (*Contextual Phase Overlay*)**: Khi vào pha ngôn ngữ chuyên sâu (*Bút Pháp*, *Kiếm Khí*, *Giả Kim Hình Vị*, *Hợp Thành Bộ Thủ*, *Trọng Kích viết*, *Voice Chant*, *Syntax Weaver*), hai cánh HUD tự mờ `opacity-20` + `inert` để nhường trọng tâm màn hình.
+* **Vá 5 Lỗi `iframe` itch.io & Bàn Phím Ảo Mobile (`iframeGuard.ts`, `useVisualViewportKeyboard.ts`)**: Tự lấy lại focus khi click trong `iframe`, chặn cuộn trang cha với `Space`/`Arrow` khi không gõ input, mở khóa `AudioContext` đúng 1 lần ở cử chỉ đầu tiên, hỗ trợ fullscreen an toàn, và thu gọn sân đấu còn dải mini `48 px` khi bàn phím ảo Mobile mở (`interactive-widget=resizes-content`).
+
 ---
 
 ## 🧪 Kiểm Thử & Chất Lượng Mã Nguồn

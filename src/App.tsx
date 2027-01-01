@@ -245,7 +245,9 @@ import {
   playVictory,
   setMuted as setSfxMuted,
   subscribeSfxState,
+  unlockAudioContext,
 } from './utils/sfx8bit';
+import { installIframeGuards } from './utils/iframeGuard';
 import { bgm8bit, type Bgm8BitTheme } from './utils/bgm8bit';
 import {
   loadAudioMixerSettings,
@@ -1493,6 +1495,15 @@ function AppShell() {
     const timer = window.setTimeout(() => setGamepadToast(null), 3500);
     return () => window.clearTimeout(timer);
   }, [gamepadToast]);
+
+  useEffect(() => {
+    return installIframeGuards({
+      onUnlockAudio: () => {
+        unlockAudioContext();
+        bgm8bit.unlockAudio();
+      },
+    });
+  }, []);
 
   useEffect(() => {
     if (!gemDropToast) return;
@@ -3023,40 +3034,54 @@ function AppShell() {
     );
   }
 
+  const isBattleRoot = stack.root === 'battle' && Boolean(activeEncounter);
+
   return (
-    <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col overflow-x-clip">
+    <div
+      className={
+        isBattleRoot
+          ? 'h-dvh w-full bg-[#121624] text-slate-100 flex flex-col overflow-hidden'
+          : 'min-h-screen bg-[#121624] text-slate-100 flex flex-col overflow-x-clip'
+      }
+    >
       {/* Layer 1: Base Root Surface (becomes native `inert` when any Workbench or QuickTravel is open) */}
       <div
         ref={rootInertRef}
         data-testid="layer-root"
         data-root-inert={rootInert ? 'true' : 'false'}
-        className="flex flex-col flex-1 min-h-screen"
+        className={
+          isBattleRoot
+            ? 'flex flex-col flex-1 min-h-0 h-full overflow-hidden'
+            : 'flex flex-col flex-1 min-h-screen'
+        }
       >
-        <TopBar
-          heroLevel={hero.level}
-          gold={hero.gold}
-          runeShards={hero.runeShards}
-          hintScrolls={hero.hintScrolls}
-          activeLanguageBadge={activeLanguageBadge}
-          notifications={notifications}
-          onGoTown={() => {
-            setRoot('town');
-          }}
-          onOpenLanguageDrawer={() =>
-            openWorkbench('system', { tab: 'language', returnFocusKey: 'topbar-lang-pill' })
-          }
-          onOpenQuickTravel={() =>
-            openSubSheet('quick_travel', { returnFocusKey: 'topbar-quick-travel-btn' })
-          }
-          onOpenSystemDrawer={() =>
-            openWorkbench('system', {
-              tab: notifications.urgentDotByWorkbench.system ? 'cloud_save' : 'audio_input',
-              returnFocusKey: 'topbar-system-btn',
-            })
-          }
-        />
+        {!isBattleRoot && (
+          <TopBar
+            heroLevel={hero.level}
+            gold={hero.gold}
+            runeShards={hero.runeShards}
+            hintScrolls={hero.hintScrolls}
+            activeLanguageBadge={activeLanguageBadge}
+            notifications={notifications}
+            onGoTown={() => {
+              setRoot('town');
+            }}
+            onOpenLanguageDrawer={() =>
+              openWorkbench('system', { tab: 'language', returnFocusKey: 'topbar-lang-pill' })
+            }
+            onOpenQuickTravel={() =>
+              openSubSheet('quick_travel', { returnFocusKey: 'topbar-quick-travel-btn' })
+            }
+            onOpenSystemDrawer={() =>
+              openWorkbench('system', {
+                tab: notifications.urgentDotByWorkbench.system ? 'cloud_save' : 'audio_input',
+                returnFocusKey: 'topbar-system-btn',
+              })
+            }
+          />
+        )}
 
-        {!isOnline && !offlineBannerDismissed && (
+        {!isBattleRoot && !isOnline && !offlineBannerDismissed && (
           <div
             role="status"
             aria-live="polite"
@@ -3085,7 +3110,13 @@ function AppShell() {
           </div>
         )}
 
-        <main className={`flex-1 ${stack.root === 'town' ? 'pb-20 md:pb-8' : 'pb-6'}`}>
+        <main
+          className={
+            isBattleRoot
+              ? 'flex-1 min-h-0 overflow-hidden'
+              : `flex-1 ${stack.root === 'town' ? 'pb-20 md:pb-8' : 'pb-6'}`
+          }
+        >
           {stack.root === 'town' && (
             <TownHubView
               hero={hero}

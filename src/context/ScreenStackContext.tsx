@@ -266,6 +266,10 @@ export function useScreenStack(): ScreenStackContextValue {
   return ctx;
 }
 
+export function useOptionalScreenStack(): ScreenStackContextValue | null {
+  return useContext(ScreenStackContext);
+}
+
 /**
  * React 18/19-safe helper that applies the native `inert` property + attribute cleanly via ref.
  */

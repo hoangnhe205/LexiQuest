@@ -133,6 +133,10 @@ export interface BattlePixelStageProps {
   graphicsMode?: 'procedural' | 'spritesheet';
   /** Ghi đè bật/tắt nền Parallax 4 lớp & Camera động (mặc định hero.parallaxEnabled ?? true) */
   parallaxEnabled?: boolean;
+  /** Cắt khung camera nội bộ từ preset khung nhìn chiến đấu (vd: 400x176, 320x128, 352x176) */
+  viewportCrop?: { x: number; y: number; w: number; h: number };
+  /** Hệ số phóng nguyên bội (1 | 2) bảo đảm pixel sắc nét 1:1 / 2:1 */
+  integerScale?: 1 | 2;
   className?: string;
 }
 
@@ -460,18 +464,47 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
   floatingTextEvents,
   graphicsMode,
   parallaxEnabled,
+  viewportCrop,
+  integerScale,
   className = '',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const cropW = viewportCrop?.w;
+  const cropH = viewportCrop?.h;
+  const computeFixedCropLayout = (cw: number, ch: number, scale: 1 | 2): StageLayout => {
+    const w = Math.max(160, Math.round(cw));
+    const h = Math.max(110, Math.round(ch));
+    const narrow = w <= 360;
+    const heroRatio = narrow ? 0.19 : 0.175;
+    const targetRatio = narrow ? 0.81 : 0.835;
+    return {
+      w,
+      h,
+      pc: scale,
+      heroX: Math.round(w * heroRatio),
+      targetX: Math.round(w * targetRatio),
+      groundY: Math.round(h * 0.93),
+      targetMidH: Math.round(h * 0.18),
+    };
+  };
   const [layout, setLayout] = useState<StageLayout>(() =>
-    computeStageLayout(DEFAULT_CSS_W, DEFAULT_CSS_H)
+    cropW && cropH
+      ? computeFixedCropLayout(cropW, cropH, integerScale ?? 1)
+      : computeStageLayout(DEFAULT_CSS_W, DEFAULT_CSS_H)
   );
   const layoutRef = useRef<StageLayout>(layout);
   layoutRef.current = layout;
 
-  // Theo dõi kích thước khu vực sân đấu để Hiệp Sĩ/quái luôn đứng đúng góc dưới
+  // Theo dõi kích thước khu vực sân đấu (hoặc khóa chặt theo preset viewportCrop)
   useEffect(() => {
+    if (cropW && cropH) {
+      const next = computeFixedCropLayout(cropW, cropH, integerScale ?? 1);
+      setLayout((prev) =>
+        prev.w === next.w && prev.h === next.h && prev.pc === next.pc ? prev : next
+      );
+      return;
+    }
     const el = wrapRef.current;
     if (!el) return;
     const apply = (w: number, h: number) => {
@@ -488,7 +521,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [cropW, cropH, integerScale]);
   const loadout = useMemo(() => resolveKnightVisualLoadout(hero), [hero]);
   const visualLoadout = useMemo(() => resolveHeroVisualLoadout(hero), [hero]);
   const effectiveGear = useMemo(() => getEffectiveEquippedGear(hero), [hero]);
@@ -1205,6 +1238,7 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
           : Math.min(1, st.animTimer / Math.max(0.01, st.animDuration));
 
       if (ctx) {
+        ctx.imageSmoothingEnabled = false;
         const camX = st.parallaxEnabled && !reducedMotion ? st.camera.x : 0;
         const camY = st.parallaxEnabled && !reducedMotion ? st.camera.y : 0;
         const camZoom =
@@ -1617,6 +1651,8 @@ export const BattlePixelStage: React.FC<BattlePixelStageProps> = ({
       <canvas
         ref={canvasRef}
         data-testid="battle-stage-canvas"
+        data-canvas-crop={cropW && cropH ? `${layout.w}x${layout.h}` : undefined}
+        data-canvas-scale={integerScale ?? undefined}
         width={layout.w}
         height={layout.h}
         aria-label={`Sân khấu chiến đấu pixel của Hiệp Sĩ đối đầu ${enemyNameVi ?? 'Quái vật'}`}
