@@ -18,7 +18,9 @@ export type MechanicalAffixId =
   | 'elo_scholar'
   | 'morpheme_alchemist'
   | 'radical_pyromancer'
-  | 'deduction_savant';
+  | 'deduction_savant'
+  | 'tone_resonance'
+  | 'celestial_ink';
 
 export type MechanicalAffixGroup = 'focus' | 'locks' | 'stance' | 'meta';
 
@@ -47,6 +49,8 @@ export const MECHANICAL_AFFIX_IDS: readonly MechanicalAffixId[] = [
   'morpheme_alchemist',
   'radical_pyromancer',
   'deduction_savant',
+  'tone_resonance',
+  'celestial_ink',
 ];
 
 export const MECHANICAL_AFFIX_CATALOG: Record<
@@ -183,6 +187,26 @@ export const MECHANICAL_AFFIX_CATALOG: Record<
     accentColor: '#fbbf24',
     icon: '🔍',
   },
+  tone_resonance: {
+    id: 'tone_resonance',
+    group: 'locks',
+    nameVi: 'Ấn Cộng Hưởng Thanh Điệu',
+    nameEn: 'Tone Resonance',
+    shortDescVi: 'Chính xác Kiếm Khí Thanh Điệu hoặc chuỗi 3 Cặp Tối Thiểu phá thêm 1 Khóa Chiêu và kéo Focus về vùng Xanh Ngọc.',
+    shortDescEn: 'Accurate Tone-Contour Blade or 3 Minimal Pairs streak breaks +1 Skill Lock and pulls Focus into Sweet Spot.',
+    accentColor: '#2dd4bf',
+    icon: '🎵',
+  },
+  celestial_ink: {
+    id: 'celestial_ink',
+    group: 'focus',
+    nameVi: 'Ấn Thiên Mặc',
+    nameEn: 'Celestial Ink',
+    shortDescVi: 'Hoàn thành ấn ký Bút Pháp hoàn mỹ (0 lỗi nét) hoàn lại 1 Bình Mực và +30% ST Chí Mạng.',
+    shortDescEn: 'Perfect Celestial Brush seal (0 mistakes) refunds 1 Ink Bottle and adds +30% Crit DMG.',
+    accentColor: '#f472b6',
+    icon: '🖌️',
+  },
 };
 
 export interface AffixOverrideStore {
@@ -210,7 +234,9 @@ export type CombatAffixEvent =
     }
   | { type: 'morpheme_craft'; partCount: number }
   | { type: 'radical_fusion'; partCount: number; isDeconstruction?: boolean }
-  | { type: 'cloze_solved'; firstTry: boolean };
+  | { type: 'cloze_solved'; firstTry: boolean }
+  | { type: 'tone_blade_hit'; matched: boolean; minimalPairStreak?: number }
+  | { type: 'celestial_brush_complete'; perfectSeal: boolean };
 
 export interface ComputedAffixBonuses {
   shieldHp: number;
@@ -225,6 +251,10 @@ export interface ComputedAffixBonuses {
   extraShardsPct: number;
   extraXpPct: number;
   extraDailyPoints: number;
+  extraLockBreaks: number;
+  pullFocusToSweetSpot: boolean;
+  inkBottleRefund: number;
+  critDamageBonus: number;
   triggeredAffixIds: MechanicalAffixId[];
   triggeredLogs: string[];
 }
@@ -440,6 +470,10 @@ export function computeActiveAffixBonuses(
     extraShardsPct: 0,
     extraXpPct: 0,
     extraDailyPoints: 0,
+    extraLockBreaks: 0,
+    pullFocusToSweetSpot: false,
+    inkBottleRefund: 0,
+    critDamageBonus: 0,
     triggeredAffixIds: [],
     triggeredLogs: [],
   };
@@ -560,6 +594,32 @@ export function computeActiveAffixBonuses(
         trigger(
           'deduction_savant',
           '🔍 Ấn Thám Tử Cổ Ngữ: +25% Vàng & +15 điểm ngày'
+        );
+      }
+      break;
+    }
+    case 'tone_blade_hit': {
+      if (
+        activeSet.has('tone_resonance') &&
+        (combatEvent.matched || (combatEvent.minimalPairStreak ?? 0) >= 3)
+      ) {
+        result.extraLockBreaks += 1;
+        result.pullFocusToSweetSpot = true;
+        trigger(
+          'tone_resonance',
+          '🎵 Ấn Cộng Hưởng Thanh Điệu: +1 Phá Khóa & Focus Xanh Ngọc'
+        );
+      }
+      break;
+    }
+    case 'celestial_brush_complete': {
+      if (activeSet.has('celestial_ink') && combatEvent.perfectSeal) {
+        result.inkBottleRefund += 1;
+        result.critDamageBonus += 0.3;
+        result.damageMultiplier = Number((result.damageMultiplier + 0.3).toFixed(4));
+        trigger(
+          'celestial_ink',
+          '🖌️ Ấn Thiên Mặc: Hoàn +1 Bình Mực & +30% ST Chí Mạng'
         );
       }
       break;

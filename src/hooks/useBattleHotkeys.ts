@@ -78,7 +78,9 @@ export function useBattleHotkeys(options: UseBattleHotkeysOptions): void {
           action.type === 'USE_HINT' ||
           action.type === 'TOGGLE_LIVE_MANA' ||
           action.type === 'CYCLE_STANCE' ||
-          action.type === 'LANGUAGE_WEAPON'
+          action.type === 'LANGUAGE_WEAPON' ||
+          action.type === 'TONE_BLADE' ||
+          action.type === 'CELESTIAL_BRUSH'
         ) {
           e.preventDefault();
         }

@@ -108,8 +108,8 @@ describe('Wave 36 — Parallel Elo', () => {
 });
 
 describe('Wave 36 — Mechanical Affixes & Hard Gold Sink', () => {
-  it('6. defines all 13 Mechanical Affixes (10 Wave 36 + 3 Wave 37)', () => {
-    expect(MECHANICAL_AFFIX_IDS).toHaveLength(13);
+  it('6. defines all 15 Mechanical Affixes (10 Wave 36 + 3 Wave 37 + 2 Wave 38)', () => {
+    expect(MECHANICAL_AFFIX_IDS).toHaveLength(15);
     const expected: MechanicalAffixId[] = [
       'focus_shield',
       'lock_mana',
@@ -124,6 +124,8 @@ describe('Wave 36 — Mechanical Affixes & Hard Gold Sink', () => {
       'morpheme_alchemist',
       'radical_pyromancer',
       'deduction_savant',
+      'tone_resonance',
+      'celestial_ink',
     ];
     for (const id of expected) {
       expect(MECHANICAL_AFFIX_CATALOG[id]).toBeDefined();
@@ -164,6 +166,34 @@ describe('Wave 36 — Mechanical Affixes & Hard Gold Sink', () => {
     );
     expect(clozeRes.extraGoldPct).toBe(0.25);
     expect(clozeRes.extraDailyPoints).toBe(15);
+
+    const wave38Overrides: AffixOverrideStore = {
+      overrides: {
+        w38_tone: 'tone_resonance',
+        w38_ink: 'celestial_ink',
+      },
+      rerollCounts: {},
+    };
+    const w38Items = [
+      { id: 'w38_tone', rarity: 'epic' as const },
+      { id: 'w38_ink', rarity: 'legendary' as const },
+    ];
+    const toneRes = computeActiveAffixBonuses(
+      w38Items,
+      { type: 'tone_blade_hit', matched: true },
+      wave38Overrides
+    );
+    expect(toneRes.extraLockBreaks).toBe(1);
+    expect(toneRes.pullFocusToSweetSpot).toBe(true);
+
+    const inkRes = computeActiveAffixBonuses(
+      w38Items,
+      { type: 'celestial_brush_complete', perfectSeal: true },
+      wave38Overrides
+    );
+    expect(inkRes.inkBottleRefund).toBe(1);
+    expect(inkRes.critDamageBonus).toBe(0.3);
+    expect(inkRes.damageMultiplier).toBe(1.3);
   });
 
   it('7. returns null for basic/intermediate gear and deterministic affix for Tier 3-5 gear', () => {

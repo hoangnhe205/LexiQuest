@@ -203,6 +203,16 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
       action: t('controls.actionLanguageWeapon'),
     },
     {
+      gamepad: 'A / B (pairs)',
+      keyboard: 'V',
+      action: t('controls.actionToneBlade'),
+    },
+    {
+      gamepad: '—',
+      keyboard: 'B',
+      action: t('controls.actionCelestialBrush'),
+    },
+    {
       gamepad: 'Select / Back',
       keyboard: 'Tab',
       action: t('controls.actionCycleStance'),

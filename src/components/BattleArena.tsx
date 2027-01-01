@@ -171,6 +171,22 @@ import {
   type RadicalDeconstructionTarget,
 } from '../utils/radicalFusionEngine';
 import {
+  chargeInkOnAccurateTurn,
+  consumeInkBottle,
+  createInitialInkBottleState,
+  refundInkBottle,
+  type InkBottleState,
+} from '../utils/celestialBrushEngine';
+import type { ToneBladeCompletePayload } from './ToneBladeModal';
+import type { CelestialBrushCompletePayload } from './CelestialBrushModal';
+
+const LazyToneBladeModal = lazy(() =>
+  import('./ToneBladeModal').then((m) => ({ default: m.ToneBladeModal }))
+);
+const LazyCelestialBrushModal = lazy(() =>
+  import('./CelestialBrushModal').then((m) => ({ default: m.CelestialBrushModal }))
+);
+import {
   CHALLENGE_TIERS,
   type ChallengeTierId,
 } from '../utils/parallelElo';
@@ -626,6 +642,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [enemyBurnTurns, setEnemyBurnTurns] = useState(0);
   const [enemyBlindTurns, setEnemyBlindTurns] = useState(0);
   const [telegraphRevealedTurns, setTelegraphRevealedTurns] = useState(0);
+  const [inkBottles, setInkBottles] = useState<InkBottleState>(() =>
+    createInitialInkBottleState()
+  );
+  const [toneBladeOpen, setToneBladeOpen] = useState(false);
+  const [celestialBrushOpen, setCelestialBrushOpen] = useState(false);
   const [weaponCooldown, setWeaponCooldown] = useState(0);
   const [weaponLoading, setWeaponLoading] = useState(false);
   const [weaponModeTab, setWeaponModeTab] = useState<
@@ -674,6 +695,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       skillPool: encounterSkillPool,
     });
     setFocusGauge(nextFg);
+    if (isCorrect) {
+      setInkBottles((prev) =>
+        chargeInkOnAccurateTurn(prev, { inSweetSpot: nextFg.zone === 'sweet' }).nextState
+      );
+    }
     if (focusGauge.zone !== 'sweet' && nextFg.zone === 'sweet') {
       const affixRes = computeActiveAffixBonuses(
         equippedGearList,
@@ -4867,13 +4893,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
   };
 
-  // Phím tắt bàn phím PC (Đợt 12: 1–4, Space, Q/W/E/R/H/C + Enter/Space chuyển lượt)
+  // Phím tắt bàn phím PC (Đợt 12: 1–4, Space, Q/W/E/R/H/C/V/B + Enter/Space chuyển lượt)
   useBattleHotkeys({
     disabled:
       Boolean(outcome) ||
       !bossIntroDone ||
       phase === 'SYNTAX_WEAVER' ||
-      phase === 'SPEAKING_ULTIMATE',
+      phase === 'SPEAKING_ULTIMATE' ||
+      toneBladeOpen ||
+      celestialBrushOpen,
     hasMultipleChoice: hasMultipleChoiceActive,
     canUltimate: canActivateCompanionUltimate,
     canContinueFeedback: phase === 'TURN_FEEDBACK' && !outcome && bossIntroDone,
@@ -4985,6 +5013,27 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           }
           return false;
         }
+        case 'TONE_BLADE': {
+          if (phase === 'PLAYER_SELECT' && !isTutorial && isCjkWeaponMode) {
+            playClick();
+            setToneBladeOpen(true);
+            return true;
+          }
+          return false;
+        }
+        case 'CELESTIAL_BRUSH': {
+          if (
+            phase === 'PLAYER_SELECT' &&
+            !isTutorial &&
+            isCjkWeaponMode &&
+            inkBottles.current > 0
+          ) {
+            playClick();
+            setCelestialBrushOpen(true);
+            return true;
+          }
+          return false;
+        }
         case 'TOGGLE_LIVE_MANA': {
           if (!isTutorial && liveMana > 0) {
             handleToggleLiveMana();
@@ -5021,7 +5070,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       Boolean(outcome) ||
       !bossIntroDone ||
       phase === 'SYNTAX_WEAVER' ||
-      phase === 'SPEAKING_ULTIMATE';
+      phase === 'SPEAKING_ULTIMATE' ||
+      toneBladeOpen ||
+      celestialBrushOpen;
     if (disabled) return;
 
     if (phase === 'TURN_FEEDBACK') {
@@ -6501,6 +6552,35 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 </button>
               )}
+              {!isTutorial && isCjkWeaponMode && (
+                <>
+                  <button
+                    type="button"
+                    data-testid="battle-tone-blade-btn-mobile"
+                    onClick={() => {
+                      playClick();
+                      setToneBladeOpen(true);
+                    }}
+                    className="battle-touch-btn min-h-[48px] p-2.5 border-2 border-teal-400/80 bg-[#102226] text-teal-200 font-pixel text-[11px] flex items-center justify-between gap-1 cursor-pointer"
+                  >
+                    <span>{t('battle.toneBladeShort')}</span>
+                    <span className="font-mono-num text-[10px]">[V]</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="battle-celestial-brush-btn-mobile"
+                    disabled={inkBottles.current <= 0}
+                    onClick={() => {
+                      playClick();
+                      setCelestialBrushOpen(true);
+                    }}
+                    className="battle-touch-btn min-h-[48px] p-2.5 border-2 border-amber-400/80 bg-[#1f1916] text-amber-200 font-pixel text-[11px] flex items-center justify-between gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                  >
+                    <span>{t('battle.celestialBrushShort')}</span>
+                    <span className="font-mono-num text-[10px]">🖋️{inkBottles.current}/{inkBottles.max}</span>
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Desktop Detailed Skill Cards (md+) */}
@@ -6660,6 +6740,43 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     : 'READY'}
                 </span>
               </button>
+            )}
+            {!isTutorial && isCjkWeaponMode && (
+              <div className="hidden md:grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  data-testid="battle-tone-blade-btn"
+                  onClick={() => {
+                    playClick();
+                    setToneBladeOpen(true);
+                  }}
+                  className="battle-touch-btn p-3.5 border-2 border-teal-400/80 hover:border-teal-300 bg-gradient-to-r from-[#102226] to-[#141e30] text-left flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="font-pixel text-xs text-teal-300 flex items-center gap-2">
+                    <span>{t('battle.toneBladeShort')}</span>
+                    {renderHotkeyBadge('V', 'bg-[#181e30] border-teal-400/70 text-teal-200')}
+                  </span>
+                  <span className="text-[11px] font-mono-num text-teal-200">pitchy · Pairs</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="battle-celestial-brush-btn"
+                  disabled={inkBottles.current <= 0}
+                  onClick={() => {
+                    playClick();
+                    setCelestialBrushOpen(true);
+                  }}
+                  className="battle-touch-btn p-3.5 border-2 border-amber-400/80 hover:border-amber-300 bg-gradient-to-r from-[#1f1916] to-[#18151d] text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <span className="font-pixel text-xs text-amber-300 flex items-center gap-2">
+                    <span>{t('battle.celestialBrushShort')}</span>
+                    {renderHotkeyBadge('B', 'bg-[#181e30] border-amber-400/70 text-amber-200')}
+                  </span>
+                  <span className="text-[11px] font-mono-num text-amber-200">
+                    🖋️ {inkBottles.current}/{inkBottles.max}
+                  </span>
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -9038,6 +9155,178 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           </div>
         </div>
       )}
+
+      <Suspense fallback={null}>
+        {toneBladeOpen && (
+          <LazyToneBladeModal
+            inBattle
+            defaultLanguage={battleTargetLanguage === 'zh' ? 'zh' : 'ja'}
+            defaultTab="minimal"
+            onRecordReview={(payload) => {
+              onRecordLanguageWeaponReview?.(payload);
+            }}
+            onComplete={(payload: ToneBladeCompletePayload) => {
+              setToneBladeOpen(false);
+              const { score } = payload;
+              const logs: string[] = [];
+              const affixBonus = computeActiveAffixBonuses(
+                equippedGearList,
+                {
+                  type: 'tone_blade_hit',
+                  matched: score.matched,
+                  minimalPairStreak: payload.minimalPairStreak,
+                },
+                affixOverrides
+              );
+              if (affixBonus.triggeredLogs.length > 0) {
+                logs.push(...affixBonus.triggeredLogs);
+                pushAffixLogs(affixBonus.triggeredLogs);
+              }
+              if (affixBonus.pullFocusToSweetSpot) {
+                setFocusGauge((fg) => ({ ...fg, value: 52, zone: 'sweet', damageMultiplier: 1.25, damageTakenMultiplier: 0.9, rageMultiplier: 1.25 }));
+              }
+              const totalDmg = score.matched
+                ? Math.max(10, Math.round(effectiveAtk * score.damageMultiplier))
+                : 0;
+              let nextEnemyHp = enemyHp;
+              if (totalDmg > 0) {
+                nextEnemyHp = Math.max(0, enemyHp - totalDmg);
+                setEnemyHp(nextEnemyHp);
+                emitFloatingText('enemy', `-${totalDmg}`, score.damageMultiplier >= 1.35 ? 'crit' : 'damage');
+                logs.push(`-${totalDmg} HP`);
+              }
+              if (score.grantsParryShield) {
+                const shieldGain = Math.max(8, Math.round(effectiveMaxHp * 0.1));
+                setHeroShield((s) => s + shieldGain);
+                emitFloatingText('hero', `+${shieldGain} SHIELD`, 'shield');
+                logs.push(`+Khiên ${shieldGain}`);
+              }
+              const totalLockBreaks =
+                (score.breaksExtraLock ? 1 : 0) + affixBonus.extraLockBreaks;
+              if (totalLockBreaks > 0 && skillLocks && skillLocks.locksRemaining > 0) {
+                let cur = skillLocks;
+                for (let i = 0; i < totalLockBreaks; i += 1) {
+                  const unbroken = cur.locks.find((l) => !l.broken);
+                  if (!unbroken) break;
+                  const r = resolveSkillLockHit(cur, { hitSkill: unbroken.skill, consumedLiveMana: 0 });
+                  cur = r.nextState;
+                  if (r.brokenAll) {
+                    setFlowStanceUnlocked(true);
+                    pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
+                  }
+                }
+                setSkillLocks(cur);
+                logs.push(`🔓 Phá ${totalLockBreaks} Khóa`);
+              }
+              setTurnFeedback({
+                correct: score.matched,
+                headline: `${score.matched ? '🎵 Kiếm Khí Trúng Đích!' : '💨 Lệch Thanh Điệu'} (${score.accuracy}%)`,
+                detailVi: `${payload.option.native} (${payload.option.reading}) — ${payload.option.meaningVi}`,
+                bonusNote: logs.join(' · ') || undefined,
+              });
+              setNextPhaseAfterFeedback(score.matched ? 'ENEMY' : 'PLAYER');
+              setPhase('TURN_FEEDBACK');
+              if (nextEnemyHp <= 0) {
+                setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(800));
+              }
+            }}
+            onClose={() => setToneBladeOpen(false)}
+          />
+        )}
+
+        {celestialBrushOpen && (
+          <LazyCelestialBrushModal
+            inBattle
+            language={battleTargetLanguage === 'zh' ? 'zh' : 'ja'}
+            inkCurrent={inkBottles.current}
+            inkMax={inkBottles.max}
+            onSwitchToFallback={() => {
+              setCelestialBrushOpen(false);
+              setToneBladeOpen(true);
+            }}
+            onRecordReview={(payload) => {
+              onRecordLanguageWeaponReview?.(payload);
+            }}
+            onComplete={(payload: CelestialBrushCompletePayload) => {
+              setCelestialBrushOpen(false);
+              const { score } = payload;
+              const logs: string[] = [];
+              const consumed = consumeInkBottle(inkBottles, 1);
+              let nextInk = consumed.nextState;
+              const affixBonus = computeActiveAffixBonuses(
+                equippedGearList,
+                { type: 'celestial_brush_complete', perfectSeal: score.perfectSeal },
+                affixOverrides
+              );
+              if (affixBonus.inkBottleRefund > 0) {
+                nextInk = refundInkBottle(nextInk, affixBonus.inkBottleRefund);
+              }
+              setInkBottles(nextInk);
+              if (affixBonus.triggeredLogs.length > 0) {
+                logs.push(...affixBonus.triggeredLogs);
+                pushAffixLogs(affixBonus.triggeredLogs);
+              }
+
+              let nextEnemyHp = enemyHp;
+              const mult = score.damageMultiplier * affixBonus.damageMultiplier;
+              const dmg = Math.max(12, Math.round(effectiveAtk * mult));
+              nextEnemyHp = Math.max(0, enemyHp - dmg);
+              setEnemyHp(nextEnemyHp);
+              emitFloatingText('enemy', `-${dmg}`, score.perfectSeal ? 'crit' : 'damage');
+              logs.push(`-${dmg} HP`);
+
+              if (score.effectType === 'shield') {
+                const sh = Math.max(12, Math.round(effectiveMaxHp * 0.14));
+                setHeroShield((s) => s + sh);
+                emitFloatingText('hero', `+${sh} SHIELD`, 'shield');
+                logs.push(`+Khiên ${sh}`);
+              } else if (score.effectType === 'heal') {
+                const hl = Math.max(12, Math.round(effectiveMaxHp * 0.15));
+                setHeroHp((h) => Math.min(effectiveMaxHp, h + hl));
+                emitFloatingText('hero', `+${hl} HP`, 'heal');
+                logs.push(`+${hl} HP`);
+              } else if (score.effectType === 'burn') {
+                setEnemyBurnTurns((t) => Math.max(t, 2));
+                logs.push('🔥 Đốt 2l');
+              } else if (score.effectType === 'blind') {
+                setEnemyBlindTurns((b) => Math.max(b, 2));
+                logs.push('🌫️ Mù 2l');
+              }
+
+              if (score.extraLockBreaks > 0 && skillLocks && skillLocks.locksRemaining > 0) {
+                let cur = skillLocks;
+                for (let i = 0; i < score.extraLockBreaks; i += 1) {
+                  const unbroken = cur.locks.find((l) => !l.broken);
+                  if (!unbroken) break;
+                  const r = resolveSkillLockHit(cur, { hitSkill: unbroken.skill, consumedLiveMana: 0 });
+                  cur = r.nextState;
+                  if (r.brokenAll) {
+                    setFlowStanceUnlocked(true);
+                    pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
+                  }
+                }
+                setSkillLocks(cur);
+                logs.push(`🔓 Phá ${score.extraLockBreaks} Khóa`);
+              }
+
+              setTurnFeedback({
+                correct: true,
+                headline: score.perfectSeal
+                  ? `🖌️ Ấn Ký Hoàn Mỹ 「${payload.char}」 (${score.grade})!`
+                  : `🖌️ Khai Ấn 「${payload.char}」 (${score.accuracy}%)`,
+                detailVi: payload.entry?.meaningVi ?? payload.char,
+                bonusNote: logs.join(' · '),
+              });
+              setNextPhaseAfterFeedback('ENEMY');
+              setPhase('TURN_FEEDBACK');
+              if (nextEnemyHp <= 0) {
+                setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(800));
+              }
+            }}
+            onClose={() => setCelestialBrushOpen(false)}
+          />
+        )}
+      </Suspense>
     </div>
   );
 };

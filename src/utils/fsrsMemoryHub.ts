@@ -28,7 +28,9 @@ export type ConceptSource =
   | 'language_pack'
   | 'morpheme_forge'
   | 'cloze_deduction'
-  | 'radical_fusion';
+  | 'radical_fusion'
+  | 'tone_blade'
+  | 'celestial_brush';
 
 export type MonsterFsrsTier = 'bounty' | 'cursed' | 'fluency' | 'stable';
 
@@ -205,7 +207,9 @@ function isValidConceptSource(value: unknown): value is ConceptSource {
     value === 'language_pack' ||
     value === 'morpheme_forge' ||
     value === 'cloze_deduction' ||
-    value === 'radical_fusion'
+    value === 'radical_fusion' ||
+    value === 'tone_blade' ||
+    value === 'celestial_brush'
   );
 }
 

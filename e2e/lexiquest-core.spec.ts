@@ -408,4 +408,54 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('6. Đợt 38: Kiếm Khí Thanh Điệu (Cặp Tối Thiểu) & Bút Pháp Thiên Giới trên Desktop & Mobile 375x812', async ({
+    page,
+    pageErrors,
+    setupApiAndLang,
+  }) => {
+    await setupApiAndLang({
+      tutorialCompleted: true,
+      seenCutscenes: ['enter_meadow'],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: ['meadow-stage-1'],
+    });
+    await page.goto('/');
+
+    await page.getByTestId('landing-enter-map').click();
+    await dismissOverlays(page);
+    await openTopBarMenuItem(page, 'town');
+
+    // Open Tone Blade modal -> pick a Minimal Pair
+    const toneBtn = page.getByTestId('town-open-tone-blade');
+    await expect(toneBtn).toBeVisible({ timeout: 15000 });
+    await toneBtn.click();
+    const toneModal = page.getByTestId('tone-blade-modal');
+    await expect(toneModal).toBeVisible();
+    await toneModal.getByTestId('minimal-pair-option-0').click();
+    await expect(toneModal.getByTestId('minimal-pair-feedback')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Open Celestial Brush modal (lazy-loads hanzi-writer)
+    const brushBtn = page.getByTestId('town-open-celestial-brush');
+    await expect(brushBtn).toBeVisible();
+    await brushBtn.click();
+    const brushModal = page.getByTestId('celestial-brush-modal');
+    await expect(brushModal).toBeVisible();
+    await expect(brushModal.getByTestId('celestial-brush-board')).toBeVisible();
+
+    // Check mobile 375x812 responsiveness with zero horizontal overflow
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(200);
+    const overflowCheck = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(overflowCheck.scrollWidth).toBeLessThanOrEqual(
+      overflowCheck.innerWidth + 8
+    );
+
+    await page.keyboard.press('Escape');
+    expect(pageErrors).toEqual([]);
+  });
 });

@@ -8,7 +8,9 @@ export type BattleHotkeyAction =
   | { type: 'USE_HINT' }
   | { type: 'TOGGLE_LIVE_MANA' }
   | { type: 'CYCLE_STANCE' }
-  | { type: 'LANGUAGE_WEAPON' };
+  | { type: 'LANGUAGE_WEAPON' }
+  | { type: 'TONE_BLADE' }
+  | { type: 'CELESTIAL_BRUSH' };
 
 export interface BattleHotkeyContext {
   isTyping: boolean;
@@ -61,6 +63,10 @@ export function resolveBattleHotkeyAction(
       return { type: 'TOGGLE_LIVE_MANA' };
     case 'c':
       return { type: 'LANGUAGE_WEAPON' };
+    case 'v':
+      return { type: 'TONE_BLADE' };
+    case 'b':
+      return { type: 'CELESTIAL_BRUSH' };
     default:
       return null;
   }

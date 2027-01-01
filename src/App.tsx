@@ -151,6 +151,16 @@ const LanguageWeaponLabModal = lazy(() =>
     default: m.LanguageWeaponLabModal,
   }))
 );
+const ToneBladeModal = lazy(() =>
+  import('./components/ToneBladeModal').then((m) => ({
+    default: m.ToneBladeModal,
+  }))
+);
+const CelestialBrushModal = lazy(() =>
+  import('./components/CelestialBrushModal').then((m) => ({
+    default: m.CelestialBrushModal,
+  }))
+);
 const MasteryConstellationModal = lazy(() =>
   import('./components/MasteryConstellationModal').then((m) => ({
     default: m.MasteryConstellationModal,
@@ -1099,6 +1109,8 @@ export default function App() {
   const [fluencyBlitzOpen, setFluencyBlitzOpen] = useState(false);
   const [clozeDeductionOpen, setClozeDeductionOpen] = useState(false);
   const [languageWeaponLabOpen, setLanguageWeaponLabOpen] = useState(false);
+  const [toneBladeOpen, setToneBladeOpen] = useState(false);
+  const [celestialBrushOpen, setCelestialBrushOpen] = useState(false);
   const [labyrinthClozeContext, setLabyrinthClozeContext] = useState<{
     encounterId: string;
     onSolved: () => void;
@@ -3867,6 +3879,14 @@ export default function App() {
                 playClick();
                 setLanguageWeaponLabOpen(true);
               }}
+              onOpenToneBlade={() => {
+                playClick();
+                setToneBladeOpen(true);
+              }}
+              onOpenCelestialBrush={() => {
+                playClick();
+                setCelestialBrushOpen(true);
+              }}
             />
           </Suspense>
         )}
@@ -5242,6 +5262,81 @@ export default function App() {
               }
             }}
             onClose={() => setLanguageWeaponLabOpen(false)}
+          />
+        )}
+
+        {toneBladeOpen && (
+          <ToneBladeModal
+            defaultLanguage="all"
+            defaultTab="minimal"
+            onRecordReview={(payload) => {
+              const res = recordConceptReview(
+                fsrsStore,
+                {
+                  word: payload.word,
+                  meaningVi: payload.meaningVi,
+                  meaningEn: payload.meaningEn,
+                  phonetic: payload.phonetic,
+                  language: payload.language,
+                  source: payload.source,
+                },
+                {
+                  isCorrect: payload.isCorrect,
+                  responseMs: payload.responseMs ?? 3800,
+                  skillType: payload.source,
+                  usedHint: payload.usedHint ?? false,
+                }
+              );
+              setFsrsStore(res.nextStore);
+              saveFsrsMemoryStore(res.nextStore);
+              if (payload.isCorrect) {
+                setDailyLoopState((prev) => {
+                  const tick = recordFsrsReviewTick(prev, 1);
+                  saveDailyLoopState(tick.nextState);
+                  return tick.nextState;
+                });
+              }
+            }}
+            onClose={() => setToneBladeOpen(false)}
+          />
+        )}
+
+        {celestialBrushOpen && (
+          <CelestialBrushModal
+            language="ja"
+            onRecordReview={(payload) => {
+              const res = recordConceptReview(
+                fsrsStore,
+                {
+                  word: payload.word,
+                  meaningVi: payload.meaningVi,
+                  meaningEn: payload.meaningEn,
+                  phonetic: payload.phonetic,
+                  language: payload.language,
+                  source: payload.source,
+                },
+                {
+                  isCorrect: payload.isCorrect,
+                  responseMs: payload.responseMs ?? 4500,
+                  skillType: payload.source,
+                  usedHint: payload.usedHint ?? false,
+                }
+              );
+              setFsrsStore(res.nextStore);
+              saveFsrsMemoryStore(res.nextStore);
+              if (payload.isCorrect) {
+                setDailyLoopState((prev) => {
+                  const tick = recordFsrsReviewTick(prev, 1);
+                  saveDailyLoopState(tick.nextState);
+                  return tick.nextState;
+                });
+              }
+            }}
+            onSwitchToFallback={() => {
+              setCelestialBrushOpen(false);
+              setToneBladeOpen(true);
+            }}
+            onClose={() => setCelestialBrushOpen(false)}
           />
         )}
 
