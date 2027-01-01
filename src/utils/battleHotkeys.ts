@@ -5,7 +5,9 @@ export type BattleHotkeyAction =
   | { type: 'HEAVY_ATTACK' }
   | { type: 'VOICE_CHANT' }
   | { type: 'COMPANION_ULTIMATE' }
-  | { type: 'USE_HINT' };
+  | { type: 'USE_HINT' }
+  | { type: 'TOGGLE_LIVE_MANA' }
+  | { type: 'CYCLE_STANCE' };
 
 export interface BattleHotkeyContext {
   isTyping: boolean;
@@ -34,6 +36,10 @@ export function resolveBattleHotkeyAction(
     return { type: 'SELECT_CHOICE', index };
   }
 
+  if (key === 'Tab') {
+    return { type: 'CYCLE_STANCE' };
+  }
+
   if (key === ' ' || key === 'Spacebar' || key === 'Space') {
     return { type: 'REPLAY_TTS' };
   }
@@ -50,6 +56,8 @@ export function resolveBattleHotkeyAction(
       return context.canUltimate ? { type: 'COMPANION_ULTIMATE' } : null;
     case 'h':
       return { type: 'USE_HINT' };
+    case 'f':
+      return { type: 'TOGGLE_LIVE_MANA' };
     default:
       return null;
   }

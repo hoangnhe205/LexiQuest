@@ -193,6 +193,16 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
       action: t('controls.actionToggleReading'),
     },
     {
+      gamepad: 'LT / L2',
+      keyboard: 'F',
+      action: t('controls.actionLiveMana'),
+    },
+    {
+      gamepad: 'Select / Back',
+      keyboard: 'Tab',
+      action: t('controls.actionCycleStance'),
+    },
+    {
       gamepad: 'D-Pad / L-Stick',
       keyboard: '← ↑ ↓ →',
       action: t('controls.actionNavigate'),

@@ -40,6 +40,11 @@
 * **3 Chức Nghiệp, Set Bonus & Điểm Yếu Kỹ Năng (*Skill Break*):**
   * Chuyển đổi linh hoạt giữa **Kiếm Sĩ Phản Xạ** (`duelist`), **Pháp Sư Cổ Ngữ** (`arcanist`) và **Học Giả Bền Bỉ** (`scholar`).
   * Kích hoạt **Set Bonus (2/4 món)** theo chủ đề trang bị (*Thảo Nguyên, Đồng Hồ, Hắc Diện, Tinh Tú*) và cơ chế **Phá Vỡ Điểm Yếu Kỹ Năng** (Nghe / Đọc / Viết / Nói) làm choáng kẻ địch và nhân `1.5x` sát thương.
+* **Hệ Thống Chiến Đấu Chiến Thuật (Focus Overdrive · Skill Locks & Live Mana · 3 Thế Đứng · Boss Phase 2):**
+  * **Focus Overdrive:** Thanh nhịp `0–100` chia 3 vùng *Bình Thường* (`0–34`), *Điểm Ngọt* (`35–74`, `1.25x` ST) và *Quá Nhiệt* (`75–100`, `1.40x` ST nhưng chịu `1.25x` ST); dùng đúng kỹ năng sáng đèn kéo lùi `-22` và xoay gợi ý (có chế độ **Không Mic** bỏ qua kỹ năng Nói).
+  * **Skill Locks & Live Mana:** Quái Tinh Anh, Boss và Gói Ngôn Ngữ (`ja-jlpt` / `zh-hsk`) mang `2–4` ổ khóa kỹ năng kèm đếm ngược và cảnh báo `⚠️ KHÔNG THỂ PARRY`. Hấp thụ **Live Mana (`0–3` viên, phím `F` / `LT`)** phá thêm `+1` ổ khóa trong cùng lượt (`+15%` ST/viên); phá sạch để ngắt chiêu, choáng Boss 1 lượt và mở **Thế Dòng Chảy**.
+  * **3 Thế Đứng (`Tab` / `Select`):** Chuyển đổi 1 lần/lượt giữa **🛡️ Thủ** (`0.85x` ra / `0.70x` vào, thưởng Khiên khi Parry), **⚔️ Công** (`1.25x` ra / `1.20x` vào) và **✨ Dòng Chảy** (`1.35x` ra, `+1` Live Mana mỗi đòn đúng).
+  * **Boss Phase 2 Thay Đổi Luật Chơi (`<50%` HP):** 4 khuôn mẫu xác định — *Kẻ Ăn Thời Gian (`time_eater`)* cắt lượt mỗi 4 hành động, *Kẻ Bôi Mực (`ink_corruptor`)* che ký tự giữa bằng `■` & ẩn phiên âm 2 lượt, *Kẻ Hút Ký Ức (`memory_leech`)* gắn Bom Ký Ức phản sát thương khi thanh tẩy, và *Cai Ngục Sắc Thái (`register_warden`)* dựng Giáp Sắc Thái giảm 50% đòn đánh thường.
 
 ### 📖 2. Cốt Truyện 3 Hồi, Đa Kết Cục & Quán Trọ Nhập Vai AI
 * **In-Engine Pixel Cutscene:** Cảnh phim điện ảnh khung Letterbox, chữ chạy Typewriter kèm âm thanh 8-bit, rung màn hình/chớp sáng và lưu lại trong **Thư Viện Ký Ức**.

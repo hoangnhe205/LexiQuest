@@ -112,6 +112,32 @@ import {
   getHeroClassSpec,
   getVoiceChantCooldown,
 } from '../utils/tacticalBuild';
+import {
+  advanceFocusGauge,
+  applyInkBlurToWord,
+  createBossSkillLocks,
+  createInitialFocusGauge,
+  cycleCombatStance,
+  gainLiveMana,
+  getBossPhase2Archetype,
+  getStanceModifiers,
+  MAX_LIVE_MANA,
+  pickPoisonedOptionIndex,
+  recordTimeEaterAction,
+  resolveEnemyAttack,
+  resolveMemoryLeechPurify,
+  resolveRegisterWardenHit,
+  resolveSkillLockHit,
+  tickBossSkillLockCountdown,
+  tickInkCorruptorTurn,
+  tickMemoryLeechFuse,
+  triggerBossPhase2,
+  type BossPhase2Rule,
+  type CombatStance,
+  type FocusGaugeState,
+  type SkillLockState,
+  type TacticalSkill,
+} from '../utils/tacticalCombatEngine';
 import { getEquippedCompanionPerks } from '../utils/gachaSystem';
 import {
   calculateDailyDungeonScore,
@@ -504,9 +530,68 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const bossPhase2AudioTriggeredRef = useRef(false);
   const bossEnrageBannerTimerRef = useRef<number | null>(null);
 
-  const effectiveEnemyAtk = bossEnraged
-    ? Math.round(encounter.atk * 1.2)
-    : encounter.atk;
+  // Wave 35: Tactical Combat Engine (Focus Overdrive, Skill Locks & Live Mana, 3 Stances, Boss Phase 2)
+  const [noMicMode, setNoMicMode] = useState(false);
+  const encounterSkillPool = useMemo<TacticalSkill[]>(() => {
+    const present = new Set<TacticalSkill>();
+    for (const c of [...encounter.normalPool, ...encounter.heavyPool]) {
+      present.add(c.skill);
+    }
+    if (!isTutorial && !noMicMode && !isLanguagePackBattle) {
+      present.add('speaking');
+    }
+    const list = Array.from(present);
+    return list.length > 0 ? list : ['reading', 'listening'];
+  }, [encounter.normalPool, encounter.heavyPool, isTutorial, noMicMode, isLanguagePackBattle]);
+
+  const [focusGauge, setFocusGauge] = useState<FocusGaugeState>(() =>
+    createInitialFocusGauge({
+      noMicMode: false,
+      skillPool: encounterSkillPool,
+    })
+  );
+  const [combatStance, setCombatStance] = useState<CombatStance>('guard');
+  const [stanceSwitchedThisTurn, setStanceSwitchedThisTurn] = useState(false);
+  const [flowStanceUnlocked, setFlowStanceUnlocked] = useState(false);
+  const [liveMana, setLiveMana] = useState<number>(isTutorial ? 0 : 1);
+  const [liveManaArmed, setLiveManaArmed] = useState(false);
+  const hasSkillLocks =
+    !isTutorial &&
+    (isBoss || encounter.kind === 'elite' || isBossRush || isLanguagePackBattle);
+  const skillLockCycleRef = useRef(0);
+  const [skillLocks, setSkillLocks] = useState<SkillLockState | null>(() =>
+    hasSkillLocks
+      ? createBossSkillLocks(
+          encounter.recommendedLevel || encounter.stageNumber || 1,
+          1,
+          encounterSkillPool,
+          0
+        )
+      : null
+  );
+  const [bossPhase2Rule, setBossPhase2Rule] = useState<BossPhase2Rule | null>(null);
+
+  const timeEaterAtkMult =
+    bossPhase2Rule?.active && bossPhase2Rule.archetype === 'time_eater'
+      ? Number((1 + bossPhase2Rule.atkBuffStacks * 0.1).toFixed(2))
+      : 1.0;
+  const effectiveEnemyAtk = Math.round(
+    (bossEnraged ? encounter.atk * 1.2 : encounter.atk) * timeEaterAtkMult
+  );
+  const currentStanceMods = useMemo(
+    () => getStanceModifiers(combatStance),
+    [combatStance]
+  );
+  const isInkCorruptorActive = Boolean(
+    bossPhase2Rule?.active &&
+      bossPhase2Rule.archetype === 'ink_corruptor' &&
+      bossPhase2Rule.inkBlurTurns > 0
+  );
+  const isInkReadingHidden = Boolean(
+    bossPhase2Rule?.active &&
+      bossPhase2Rule.archetype === 'ink_corruptor' &&
+      bossPhase2Rule.hideReadingHintTurns > 0
+  );
 
   const parryLimit = Math.max(
     6,
@@ -1155,7 +1240,132 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       triggerScreenShake('heavy');
       playDamage();
       pushBanner('enemy', 'CUỒNG NỘ PHASE 2! (+20% ATK · -1s ĐỠ ĐÒN)', 'crit');
+
+      if (!isTutorial) {
+        const archetype = getBossPhase2Archetype(
+          `${encounter.sprite}_${encounter.id}`
+        );
+        const recentWords = battleMistakes
+          .map((m) => m.focusWord)
+          .filter((w) => Boolean(w && w.trim().length > 0));
+        const fallbackWord =
+          encounter.normalPool[0]?.focusWord ||
+          encounter.heavyPool[0]?.focusWord ||
+          'lexicon';
+        const triggered = triggerBossPhase2(archetype, recentWords, fallbackWord);
+        setBossPhase2Rule(triggered);
+        if (hasSkillLocks) {
+          skillLockCycleRef.current += 1;
+          setSkillLocks(
+            createBossSkillLocks(
+              encounter.recommendedLevel || encounter.stageNumber || 1,
+              2,
+              encounterSkillPool,
+              skillLockCycleRef.current
+            )
+          );
+        }
+        emitFloatingText('enemy', 'PHASE 2!', 'break');
+      }
     }
+  };
+
+  // Wave 35 tactical helpers (Stance, Live Mana, Time Eater action beat)
+  const recordTimeEaterBeatIfActive = (): boolean => {
+    if (!bossPhase2Rule?.active || bossPhase2Rule.archetype !== 'time_eater') {
+      return false;
+    }
+    const res = recordTimeEaterAction(bossPhase2Rule);
+    setBossPhase2Rule(res.nextRule);
+    if (res.turnCutTriggered) {
+      emitFloatingText('enemy', 'TURN CUT!', 'break');
+      pushBanner(
+        'enemy',
+        `⏳ ĐẾM NHỊP 4/4! +10% ATK BOSS (Tầng ${res.nextRule.atkBuffStacks}/3)`,
+        'crit'
+      );
+      if (hasSkillLocks) {
+        skillLockCycleRef.current += 1;
+        setSkillLocks(
+          createBossSkillLocks(
+            encounter.recommendedLevel || encounter.stageNumber || 1,
+            bossEnraged ? 2 : 1,
+            encounterSkillPool,
+            skillLockCycleRef.current
+          )
+        );
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const handleToggleNoMicMode = () => {
+    playClick();
+    setNoMicMode((prev) => {
+      const next = !prev;
+      const poolWithoutSpeak = encounterSkillPool.filter((s) =>
+        next ? s !== 'speaking' : true
+      );
+      setFocusGauge((fg) =>
+        fg.highlightedSkill === 'speaking' && next
+          ? createInitialFocusGauge({
+              noMicMode: next,
+              skillPool: poolWithoutSpeak.length > 0 ? poolWithoutSpeak : ['reading', 'listening', 'writing'],
+            })
+          : fg
+      );
+      return next;
+    });
+  };
+
+  const handleSelectCombatStance = (targetStance: CombatStance) => {
+    if (outcome || !bossIntroDone || isTutorial) return;
+    if (stanceSwitchedThisTurn || targetStance === combatStance) return;
+    if (targetStance === 'flow' && !flowStanceUnlocked) return;
+    playClick();
+    setCombatStance(targetStance);
+    setStanceSwitchedThisTurn(true);
+    emitFloatingText(
+      'hero',
+      targetStance === 'guard'
+        ? 'GUARD'
+        : targetStance === 'assault'
+          ? 'ASSAULT'
+          : 'FLOW!',
+      targetStance === 'flow' ? 'crit' : 'shield'
+    );
+    const cut = recordTimeEaterBeatIfActive();
+    if (cut && phase === 'PLAYER_SELECT') {
+      startEnemyDefensePhase(nextEnemyIntent);
+    }
+  };
+
+  const handleCycleCombatStance = () => {
+    if (outcome || !bossIntroDone || isTutorial || stanceSwitchedThisTurn) return;
+    const next = cycleCombatStance(combatStance, flowStanceUnlocked);
+    handleSelectCombatStance(next);
+  };
+
+  const handleToggleLiveMana = () => {
+    if (outcome || !bossIntroDone || isTutorial || liveMana <= 0) return;
+    playClick();
+    setLiveManaArmed((prev) => {
+      const next = !prev;
+      if (next) {
+        emitFloatingText('hero', `+${liveMana} MANA`, 'shield');
+        recordTimeEaterBeatIfActive();
+      }
+      return next;
+    });
+  };
+
+  const consumeArmedLiveMana = (): number => {
+    if (!liveManaArmed || liveMana <= 0) return 0;
+    const consumed = liveMana;
+    setLiveMana(0);
+    setLiveManaArmed(false);
+    return consumed;
   };
 
   // Kích hoạt Ghép Cổ Ngữ (Syntax Weaver) 1 lần duy nhất mỗi trận cho Elite/Boss khi HP <= 50%
@@ -1436,6 +1646,56 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         bossRushEffects.heavyAndVoiceDmgBonus +
         (labMods?.heavyAndVoiceDmgBonus ?? 0);
       const breakRes = evaluateSkillBreakHit('speaking');
+      const consumedMana = !isTutorial ? consumeArmedLiveMana() : 0;
+      const focusSnapshot = focusGauge;
+      const stanceSnapshot = currentStanceMods;
+      let lockDmgMult = 1 + 0.15 * consumedMana;
+      let wardenDmgMult = 1.0;
+      let lockBrokeAll = false;
+      let matchedSkillLock = false;
+
+      if (!isTutorial) {
+        setFocusGauge((prev) =>
+          advanceFocusGauge(prev, {
+            usedSkill: 'speaking',
+            isCorrect: true,
+            tookDamage: false,
+            noMicMode,
+            skillPool: encounterSkillPool,
+          })
+        );
+        setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnapshot.extraLiveMana));
+
+        if (skillLocks && skillLocks.locksRemaining > 0) {
+          const lockRes = resolveSkillLockHit(skillLocks, {
+            hitSkill: 'speaking',
+            consumedLiveMana: consumedMana,
+          });
+          setSkillLocks(lockRes.nextState);
+          lockDmgMult = lockRes.liveManaBonusMultiplier;
+          matchedSkillLock = lockRes.matchedLock;
+          if (lockRes.brokenAll) {
+            lockBrokeAll = true;
+            setFlowStanceUnlocked(true);
+            emitFloatingText('enemy', 'BREAK!', 'break');
+            pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
+          }
+        }
+
+        if (bossPhase2Rule?.active && bossPhase2Rule.archetype === 'register_warden') {
+          const wardenRes = resolveRegisterWardenHit(bossPhase2Rule, {
+            matchedSkillLock,
+            isNuanceOrGrammar: true,
+          });
+          setBossPhase2Rule(wardenRes.nextRule);
+          wardenDmgMult = wardenRes.damageMultiplier;
+          if (wardenRes.barrierBrokenNow) {
+            emitFloatingText('enemy', 'BARRIER BREAK!', 'break');
+            pushBanner('enemy', '⚖️ VỠ GIÁP SẮC THÁI!', 'crit');
+          }
+        }
+      }
+
       let dmg = Math.max(
         12,
         Math.round(
@@ -1443,7 +1703,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             tierMult *
             speakingMult *
             scholarStreakMult *
-            breakRes.breakDmgMult
+            breakRes.breakDmgMult *
+            (isTutorial ? 1 : focusSnapshot.damageMultiplier * stanceSnapshot.damageOut * lockDmgMult * wardenDmgMult)
         )
       );
       let shieldNote = breakRes.note;
@@ -1459,6 +1720,15 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       nextEnemyHp = Math.max(0, enemyHp - dmg);
+      if (!isTutorial && bossPhase2Rule?.active && bossPhase2Rule.archetype === 'memory_leech') {
+        const purifyRes = resolveMemoryLeechPurify(bossPhase2Rule, true, encounter.maxHp);
+        if (purifyRes.purified) {
+          setBossPhase2Rule(purifyRes.nextRule);
+          nextEnemyHp = Math.max(0, nextEnemyHp - purifyRes.reflectDamage);
+          emitFloatingText('enemy', `PURIFY! -${purifyRes.reflectDamage}`, 'crit');
+          shieldNote += ` · ✨ PHẢN ST -${purifyRes.reflectDamage}`;
+        }
+      }
       setEnemyHp(nextEnemyHp);
       checkBossEnrageThreshold(nextEnemyHp);
 
@@ -1505,15 +1775,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
       setComboStreak(nextStreak);
-      setUltimateCharge((prev) => Math.min(100, prev + 34));
+      setUltimateCharge((prev) =>
+        Math.min(100, prev + Math.round(34 * (isTutorial ? 1 : focusSnapshot.rageMultiplier)))
+      );
       addCompanionRage('voice');
       if (nextStreak >= 2) {
         sfx.comboUp(hero.soundEnabled, nextStreak);
       }
 
-      const nextPhaseAfterChant: 'ENEMY' | 'PLAYER' = breakRes.triggeredBreakNow
-        ? 'PLAYER'
-        : 'ENEMY';
+      const timeCutNow = !isTutorial ? recordTimeEaterBeatIfActive() : false;
+      const nextPhaseAfterChant: 'ENEMY' | 'PLAYER' = timeCutNow
+        ? 'ENEMY'
+        : breakRes.triggeredBreakNow || lockBrokeAll
+          ? 'PLAYER'
+          : 'ENEMY';
 
       if (
         nextEnemyHp > 0 &&
@@ -2282,6 +2557,36 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const scholarStreakMult =
           1 + computeScholarStreakDamageBonus(heroClassSpec.id, comboStreak + 1);
         const breakRes = evaluateSkillBreakHit('speaking');
+        const consumedMana = !isTutorial ? consumeArmedLiveMana() : 0;
+        const focusSnap = focusGauge;
+        const stanceSnap = currentStanceMods;
+        let lockDmgMult = 1 + 0.15 * consumedMana;
+        let lockBrokeAll = false;
+        if (!isTutorial) {
+          setFocusGauge((prev) =>
+            advanceFocusGauge(prev, {
+              usedSkill: 'speaking',
+              isCorrect: true,
+              tookDamage: false,
+              noMicMode,
+              skillPool: encounterSkillPool,
+            })
+          );
+          setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnap.extraLiveMana));
+          if (skillLocks && skillLocks.locksRemaining > 0) {
+            const lockRes = resolveSkillLockHit(skillLocks, {
+              hitSkill: 'speaking',
+              consumedLiveMana: consumedMana,
+            });
+            setSkillLocks(lockRes.nextState);
+            lockDmgMult = lockRes.liveManaBonusMultiplier;
+            if (lockRes.brokenAll) {
+              lockBrokeAll = true;
+              setFlowStanceUnlocked(true);
+              emitFloatingText('enemy', 'BREAK!', 'break');
+            }
+          }
+        }
         const ultDmg = Math.max(
           25,
           Math.round(
@@ -2292,13 +2597,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 heroClassSpec.passives.heavyWritingAndVoiceBonus) *
               perfectBonus *
               scholarStreakMult *
-              breakRes.breakDmgMult
+              breakRes.breakDmgMult *
+              (isTutorial ? 1 : focusSnap.damageMultiplier * stanceSnap.damageOut * lockDmgMult)
           )
         );
         if (isDragonBoss && dragonShield > 0) {
           setDragonShield(0);
         }
-        const nextEnemyHp = Math.max(0, enemyHp - ultDmg);
+        let adjustedUltHp = Math.max(0, enemyHp - ultDmg);
+        if (!isTutorial && bossPhase2Rule?.active && bossPhase2Rule.archetype === 'memory_leech') {
+          const purifyRes = resolveMemoryLeechPurify(bossPhase2Rule, true, encounter.maxHp);
+          if (purifyRes.purified) {
+            setBossPhase2Rule(purifyRes.nextRule);
+            adjustedUltHp = Math.max(0, adjustedUltHp - purifyRes.reflectDamage);
+            emitFloatingText('enemy', `PURIFY! -${purifyRes.reflectDamage}`, 'crit');
+          }
+        }
+        const nextEnemyHp = adjustedUltHp;
         setEnemyHp(nextEnemyHp);
         checkBossEnrageThreshold(nextEnemyHp);
         triggerAnim('hero', 'lunge');
@@ -2309,9 +2624,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         playCrit();
         triggerHaptic('crit', hapticsEnabled);
 
-        const nextPhaseAfterUlt: 'ENEMY' | 'PLAYER' = breakRes.triggeredBreakNow
-          ? 'PLAYER'
-          : 'ENEMY';
+        const nextPhaseAfterUlt: 'ENEMY' | 'PLAYER' =
+          breakRes.triggeredBreakNow || lockBrokeAll ? 'PLAYER' : 'ENEMY';
 
         if (
           nextEnemyHp > 0 &&
@@ -2392,6 +2706,14 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (!activeChallenge) return;
 
     const isHeavy = activeStance === 'heavy';
+    const consumedMana = !isTutorial && params.correct ? consumeArmedLiveMana() : 0;
+    const focusSnapshot = focusGauge;
+    const stanceSnapshot = currentStanceMods;
+    let lockDmgMult = 1 + 0.15 * consumedMana;
+    let wardenDmgMult = 1.0;
+    let lockBrokeAll = false;
+    let matchedSkillLock = false;
+
     const baseCritChance =
       (isHeavy ? 0.45 : 0.15) +
       (dodgeCritBuff ? 0.15 : 0) +
@@ -2410,6 +2732,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let extraHeadlineNotes = '';
     let tacticalBonusNote = params.bonusNote;
     let nextPhaseAfterAttack: 'ENEMY' | 'PLAYER' = 'ENEMY';
+
+    if (!isTutorial) {
+      setFocusGauge((prev) =>
+        advanceFocusGauge(prev, {
+          usedSkill: activeChallenge.skill,
+          isCorrect: params.correct,
+          tookDamage: !params.correct && params.baseMultiplier <= 0,
+          noMicMode,
+          skillPool: encounterSkillPool,
+        })
+      );
+      if (params.correct) {
+        setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnapshot.extraLiveMana));
+      }
+    }
 
     if (params.baseMultiplier > 0) {
       const arcanistHeavyWritingBonus =
@@ -2464,9 +2801,63 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       if (!params.correct && isEnemyBroken) {
         recoverEnemyBreakOnMiss();
       }
+      if (params.correct && !isTutorial) {
+        if (skillLocks && skillLocks.locksRemaining > 0) {
+          const lockRes = resolveSkillLockHit(skillLocks, {
+            hitSkill: activeChallenge.skill,
+            consumedLiveMana: consumedMana,
+          });
+          setSkillLocks(lockRes.nextState);
+          lockDmgMult = lockRes.liveManaBonusMultiplier;
+          matchedSkillLock = lockRes.matchedLock;
+          if (consumedMana > 0) {
+            extraHeadlineNotes += ` · ✨ Live Mana +${Math.round(consumedMana * 15)}%`;
+          }
+          if (lockRes.locksBrokenCount > 0 && !lockRes.brokenAll) {
+            extraHeadlineNotes += ` · 🔓 Phá ${lockRes.locksBrokenCount} khóa`;
+          }
+          if (lockRes.brokenAll) {
+            lockBrokeAll = true;
+            setFlowStanceUnlocked(true);
+            nextPhaseAfterAttack = 'PLAYER';
+            emitFloatingText('enemy', 'BREAK!', 'break');
+            pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
+            extraHeadlineNotes += ' · ⚡ NGẮT CHIÊU & MỞ THẾ DÒNG CHẢY!';
+          }
+        }
+
+        if (bossPhase2Rule?.active && bossPhase2Rule.archetype === 'register_warden') {
+          const isNuanceOrGrammar =
+            isHeavy ||
+            challengeMode === 'scramble' ||
+            activeChallenge.skill === 'writing' ||
+            activeChallenge.packSkillType === 'grammar';
+          const wardenRes = resolveRegisterWardenHit(bossPhase2Rule, {
+            matchedSkillLock,
+            isNuanceOrGrammar,
+          });
+          setBossPhase2Rule(wardenRes.nextRule);
+          wardenDmgMult = wardenRes.damageMultiplier;
+          if (wardenRes.barrierBrokenNow) {
+            emitFloatingText('enemy', 'BARRIER BREAK!', 'break');
+            pushBanner('enemy', '⚖️ VỠ GIÁP SẮC THÁI!', 'crit');
+            extraHeadlineNotes += ' · ⚖️ VỠ GIÁP SẮC THÁI!';
+          } else if (wardenDmgMult < 1) {
+            extraHeadlineNotes += ' · ⚖️ Giáp Sắc Thái -50%';
+          }
+        }
+      }
+
       if (breakRes.triggeredBreakNow) {
         nextPhaseAfterAttack = 'PLAYER';
       }
+
+      const tacticalOutMult = isTutorial
+        ? 1.0
+        : focusSnapshot.damageMultiplier *
+          stanceSnapshot.damageOut *
+          lockDmgMult *
+          wardenDmgMult;
 
       let dmg = Math.max(
         10,
@@ -2479,7 +2870,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             firstListenMult *
             comboMult *
             scholarStreakMult *
-            breakRes.breakDmgMult
+            breakRes.breakDmgMult *
+            tacticalOutMult
         )
       );
 
@@ -2502,8 +2894,32 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       const rawNextHp = Math.max(0, enemyHp - dmg);
+      let adjustedNextHp = rawNextHp;
+      if (
+        !isTutorial &&
+        params.correct &&
+        bossPhase2Rule?.active &&
+        bossPhase2Rule.archetype === 'memory_leech'
+      ) {
+        const purifyRes = resolveMemoryLeechPurify(
+          bossPhase2Rule,
+          true,
+          encounter.maxHp
+        );
+        if (purifyRes.purified) {
+          setBossPhase2Rule(purifyRes.nextRule);
+          adjustedNextHp = Math.max(0, adjustedNextHp - purifyRes.reflectDamage);
+          emitFloatingText('enemy', `PURIFY! -${purifyRes.reflectDamage}`, 'crit');
+          pushBanner(
+            'enemy',
+            `✨ THANH TẨY BOM! PHẢN -${purifyRes.reflectDamage} DMG!`,
+            'crit'
+          );
+          extraHeadlineNotes += ` · ✨ Thanh tẩy Bom (-${purifyRes.reflectDamage})`;
+        }
+      }
       nextEnemyHp =
-        isTutorial && tutorialStepIdx < 3 ? Math.max(15, rawNextHp) : rawNextHp;
+        isTutorial && tutorialStepIdx < 3 ? Math.max(15, adjustedNextHp) : adjustedNextHp;
       setEnemyHp(nextEnemyHp);
       checkBossEnrageThreshold(nextEnemyHp);
 
@@ -2530,15 +2946,33 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     } else {
       recoverEnemyBreakOnMiss();
+      const poisonedHit = Boolean(
+        !isTutorial &&
+          isInkCorruptorActive &&
+          activeChallenge.skill !== 'writing' &&
+          selectedOption !== null &&
+          selectedOption ===
+            pickPoisonedOptionIndex(
+              activeChallenge.correctIndex,
+              activeChallenge.options.length,
+              roundNumber
+            )
+      );
       const chipDmg = Math.max(
         5,
         Math.round(
           effectiveEnemyAtk *
             0.45 *
             (1 - effectiveMistakeShield) *
-            bossRushDamageMult
+            bossRushDamageMult *
+            (isTutorial ? 1 : currentStanceMods.damageIn * focusGauge.damageTakenMultiplier) *
+            (poisonedHit ? 1.2 : 1.0)
         )
       );
+      if (poisonedHit) {
+        extraHeadlineNotes += ' · 🖋️ Đáp án nhiễm mực (+20% ST)!';
+        emitFloatingText('hero', 'POISON!', 'hero_damage');
+      }
       const dmgRes = applyHeroIncomingDamage(
         chipDmg,
         isTutorial ? 20 : 0,
@@ -2622,10 +3056,25 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     maxComboRef.current = Math.max(maxComboRef.current, nextStreak);
     setComboStreak(nextStreak);
     if (params.correct) {
-      setUltimateCharge((prev) => Math.min(100, prev + 34));
+      setUltimateCharge((prev) =>
+        Math.min(
+          100,
+          prev + Math.round(34 * (isTutorial ? 1 : focusSnapshot.rageMultiplier))
+        )
+      );
       addCompanionRage(isHeavy ? 'heavy' : 'normal');
       if (nextStreak >= 2) {
         sfx.comboUp(hero.soundEnabled, nextStreak);
+      }
+    }
+
+    if (!isTutorial && nextEnemyHp > 0 && nextHeroHp > 0) {
+      const cutTriggered = recordTimeEaterBeatIfActive();
+      if (cutTriggered) {
+        nextPhaseAfterAttack = 'ENEMY';
+        extraHeadlineNotes += ' · ⏳ Đếm Nhịp 4/4 (Cắt lượt)!';
+      } else if (lockBrokeAll) {
+        nextPhaseAfterAttack = 'PLAYER';
       }
     }
 
@@ -2787,13 +3236,70 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     if (!activeChallenge || phase !== 'ENEMY_DEFENSE' || outcome) return;
 
     const isDodge = activeDefense === 'dodge';
+    const activeTelegraph =
+      !isTutorial && skillLocks ? skillLocks.telegraphType : 'normal';
+    const isUnparryableNow = activeTelegraph === 'unparryable';
+    const focusSnap = focusGauge;
+    const stanceSnap = currentStanceMods;
     let nextEnemyHp = enemyHp;
     let nextHeroHp = heroHp;
     let nextStreak = success ? comboStreak + 1 : 0;
     let defenseExtraNote = '';
     let defenseBonusNote: string | undefined;
 
-    if (success) {
+    if (!isTutorial) {
+      setFocusGauge((prev) =>
+        advanceFocusGauge(prev, {
+          usedSkill: activeChallenge.skill,
+          isCorrect: success,
+          tookDamage: !success || isUnparryableNow,
+          noMicMode,
+          skillPool: encounterSkillPool,
+        })
+      );
+      if (success) {
+        setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnap.extraLiveMana));
+      }
+    }
+
+    if (success && isUnparryableNow) {
+      const baseIncoming = Math.max(
+        8,
+        Math.round(
+          Math.max(8, (isDodge ? effectiveEnemyAtk * 1.45 : effectiveEnemyAtk) - Math.floor(stats.def * 0.45)) *
+            (1 - effectiveMistakeShield) *
+            incomingDamageMult
+        )
+      );
+      const attackRes = resolveEnemyAttack({
+        baseDamage: baseIncoming,
+        telegraphType: 'unparryable',
+        parrySuccess: true,
+        attemptedParry: true,
+        stance: combatStance,
+        activeShield: heroShield,
+        locksRemaining: skillLocks?.locksRemaining ?? 0,
+        totalLocks: skillLocks?.totalLocks ?? 0,
+        focusDamageTakenMultiplier: focusSnap.damageTakenMultiplier,
+      });
+      if (attackRes.shieldAbsorbed > 0) {
+        setHeroShield(attackRes.remainingShield);
+      }
+      const nextHpAfter = Math.max(0, heroHp - attackRes.finalHpDamage);
+      nextHeroHp = nextHpAfter;
+      setHeroHp(nextHeroHp);
+      triggerAnim('enemy', 'lunge');
+      triggerAnim('hero', 'shake');
+      emitFloatingText('hero', 'UNPARRYABLE!', 'hero_damage');
+      pushBanner(
+        'hero',
+        attackRes.finalHpDamage > 0
+          ? `-${attackRes.finalHpDamage} HP (Không thể Parry · Đã giảm ${Math.round(attackRes.locksBrokenRatio * 100)}%)`
+          : '🛡️ KHIÊN CHẶN ĐÒN KHÔNG THỂ PARRY!',
+        attackRes.finalHpDamage > 0 ? 'damage' : 'dodge'
+      );
+      defenseExtraNote += ` · ⚠️ Không thể Parry (giảm theo khóa đã phá)`;
+    } else if (success) {
       if (isDodge) {
         setDodgeCritBuff(true);
         triggerAnim('hero', 'dodge');
@@ -2808,6 +3314,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           setEnemyHp(0);
         }
       } else {
+        if (!isTutorial && stanceSnap.parryShieldBonus) {
+          const parryRes = resolveEnemyAttack({
+            baseDamage: effectiveEnemyAtk,
+            telegraphType: 'normal',
+            parrySuccess: true,
+            stance: combatStance,
+            activeShield: heroShield,
+            locksRemaining: skillLocks?.locksRemaining ?? 0,
+            totalLocks: skillLocks?.totalLocks ?? 0,
+            focusDamageTakenMultiplier: focusSnap.damageTakenMultiplier,
+          });
+          if (parryRes.grantedParryShield > 0) {
+            setHeroShield((prev) => prev + parryRes.grantedParryShield);
+            emitFloatingText('hero', `+${parryRes.grantedParryShield} SHIELD`, 'shield');
+            defenseExtraNote += ` · 🛡️ +${parryRes.grantedParryShield} Khiên Thế Thủ`;
+          }
+        }
         const scholarStreakMult =
           1 + computeScholarStreakDamageBonus(heroClassSpec.id, nextStreak);
         const breakRes = evaluateSkillBreakHit(activeChallenge.skill);
@@ -2885,7 +3408,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       defenseExtraNote += maybeGrantScholarShield(nextStreak);
     } else {
       const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
-      const mitigated = Math.max(
+      const baseMitigated = Math.max(
         6,
         Math.round(
           Math.max(8, rawEnemyAtk - Math.floor(stats.def * 0.45)) *
@@ -2893,6 +3416,26 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             incomingDamageMult
         )
       );
+      const tacticMitigated = !isTutorial
+        ? resolveEnemyAttack({
+            baseDamage: baseMitigated,
+            telegraphType: activeTelegraph,
+            parrySuccess: false,
+            attemptedParry: true,
+            stance: combatStance,
+            activeShield: 0,
+            locksRemaining: skillLocks?.locksRemaining ?? 0,
+            totalLocks: skillLocks?.totalLocks ?? 0,
+            focusDamageTakenMultiplier: focusSnap.damageTakenMultiplier,
+          })
+        : null;
+      const mitigated = tacticMitigated
+        ? Math.max(6, tacticMitigated.mitigatedDamageBeforeShield)
+        : baseMitigated;
+      if (tacticMitigated?.exposed) {
+        emitFloatingText('hero', 'EXPOSED!', 'hero_damage');
+        defenseExtraNote += ' · Sơ hở (+15% ST)';
+      }
       const dmgRes = applyHeroIncomingDamage(
         mitigated,
         isTutorial ? 15 : 0,
@@ -3548,7 +4091,46 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     } else {
       const nextRound = roundNumber + 1;
       setRoundNumber(nextRound);
+      setStanceSwitchedThisTurn(false);
       setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
+
+      if (!isTutorial && skillLocks) {
+        const tickRes = tickBossSkillLockCountdown(skillLocks);
+        if (tickRes.shouldCastNow || (skillLocks.locksRemaining === 0 && tickRes.nextState.stunnedTurns === 0)) {
+          skillLockCycleRef.current += 1;
+          setSkillLocks(
+            createBossSkillLocks(
+              encounter.recommendedLevel || encounter.stageNumber || 1,
+              bossEnraged ? 2 : 1,
+              encounterSkillPool,
+              skillLockCycleRef.current
+            )
+          );
+        } else {
+          setSkillLocks(tickRes.nextState);
+        }
+      }
+
+      if (!isTutorial && bossPhase2Rule?.active) {
+        if (bossPhase2Rule.archetype === 'ink_corruptor') {
+          setBossPhase2Rule(tickInkCorruptorTurn(bossPhase2Rule));
+        } else if (bossPhase2Rule.archetype === 'memory_leech') {
+          const fuseRes = tickMemoryLeechFuse(bossPhase2Rule, effectiveMaxHp);
+          setBossPhase2Rule(fuseRes.nextRule);
+          if (fuseRes.exploded) {
+            const dmgRes = applyHeroIncomingDamage(fuseRes.explosionDamage, 0, heroHp);
+            setHeroHp(dmgRes.nextHeroHp);
+            emitFloatingText('hero', `BOMB! -${dmgRes.hpLost}`, 'hero_damage');
+            pushBanner('hero', `💥 BOM KÝ ỨC NỔ! -${dmgRes.hpLost} HP`, 'damage');
+            playDamage();
+            if (dmgRes.nextHeroHp <= 0) {
+              setTimeout(() => finalizeBattle(false, turnResults, 0), delayMs(600));
+              return;
+            }
+          }
+        }
+      }
+
       if (isDragonBoss && nextRound % 3 === 0) {
         setDragonShield((s) => Math.min(2, s + 1));
         pushBanner('enemy', '+1 KHIÊN HẮC DIỆN!', 'parry');
@@ -3584,6 +4166,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         return <span key={idx}>{part}</span>;
       }
 
+      const isInkBlurredWord =
+        isInkCorruptorActive &&
+        activeChallenge?.focusWord &&
+        cleanWord.toLowerCase() === activeChallenge.focusWord.toLowerCase();
+
       return (
         <span
           key={idx}
@@ -3594,10 +4181,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               ? 'bg-sky-500/35 text-sky-200 border-b border-sky-400'
               : isClue
                 ? 'bg-amber-400/30 text-amber-200 border-b border-amber-400'
-                : ''
+                : isInkBlurredWord
+                  ? 'bg-violet-950/75 text-violet-200 border-b border-violet-400'
+                  : ''
           }`}
         >
-          {part}
+          {isInkBlurredWord ? applyInkBlurToWord(part) : part}
         </span>
       );
     });
@@ -3722,6 +4311,20 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           }
           return false;
         }
+        case 'TOGGLE_LIVE_MANA': {
+          if (!isTutorial && liveMana > 0) {
+            handleToggleLiveMana();
+            return true;
+          }
+          return false;
+        }
+        case 'CYCLE_STANCE': {
+          if (!isTutorial && !stanceSwitchedThisTurn) {
+            handleCycleCombatStance();
+            return true;
+          }
+          return false;
+        }
         default:
           return false;
       }
@@ -3796,6 +4399,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       bgm.duck(false);
       playClick();
       setPhase('PLAYER_SELECT');
+      return;
+    }
+
+    if (action === 'CONSUME_LIVE_MANA') {
+      handleToggleLiveMana();
+      return;
+    }
+
+    if (action === 'CYCLE_STANCE') {
+      handleCycleCombatStance();
       return;
     }
 
@@ -4281,6 +4894,99 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 )}
               </div>
             )}
+            {/* Wave 35: Skill Locks & Unparryable Telegraph + Boss Phase 2 Rule Badge */}
+            {!isTutorial && skillLocks && (
+              <div
+                data-testid="battle-skill-locks"
+                className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-[#181e30]/95 border border-[#343e5c] text-[10px] sm:text-[11px]"
+              >
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="font-bold text-slate-300">
+                    {t('battle.tactical.locksLabel')}
+                  </span>
+                  {skillLocks.stunnedTurns > 0 ? (
+                    <span className="px-1.5 py-0.5 bg-amber-500 text-[#121624] font-pixel text-[10px] animate-pulse">
+                      {t('battle.tactical.bossStunned')}
+                    </span>
+                  ) : (
+                    skillLocks.locks.map((lock) => (
+                      <span
+                        key={lock.id}
+                        className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border font-bold ${
+                          lock.broken
+                            ? 'bg-[#121624] border-slate-700 text-slate-500 line-through'
+                            : 'bg-indigo-950/85 border-indigo-400/75 text-indigo-200'
+                        }`}
+                      >
+                        <span aria-hidden="true">{lock.broken ? '🔓' : '🔒'}</span>
+                        <span>{t(`battle.tactical.skillShort.${lock.skill}`)}</span>
+                      </span>
+                    ))
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 font-mono-num shrink-0">
+                  {skillLocks.stunnedTurns === 0 && (
+                    <span className="text-amber-300 font-bold">
+                      {t('battle.tactical.castIn', { turns: skillLocks.turnsUntilCast })}
+                    </span>
+                  )}
+                  {skillLocks.telegraphType === 'unparryable' &&
+                    skillLocks.stunnedTurns === 0 && (
+                      <span className="px-1.5 py-0.5 bg-rose-600 text-white font-bold border border-rose-300 animate-pulse">
+                        {t('battle.tactical.unparryable')}
+                      </span>
+                    )}
+                </div>
+              </div>
+            )}
+
+            {!isTutorial && bossPhase2Rule?.active && (
+              <div
+                data-testid="battle-phase2-badge"
+                className="flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-purple-950/75 border border-purple-400/70 text-[10px] sm:text-[11px] font-bold text-purple-100"
+              >
+                {bossPhase2Rule.archetype === 'time_eater' && (
+                  <span>
+                    {t('battle.tactical.phase2TimeEater', {
+                      count: bossPhase2Rule.actionCounter,
+                      max: bossPhase2Rule.maxActionsBeforeCut,
+                    })}
+                    {bossPhase2Rule.atkBuffStacks > 0 &&
+                      t('battle.tactical.phase2TimeEaterStacks', {
+                        pct: bossPhase2Rule.atkBuffStacks * 10,
+                      })}
+                  </span>
+                )}
+                {bossPhase2Rule.archetype === 'ink_corruptor' && (
+                  <span>
+                    {t('battle.tactical.phase2InkCorruptor', {
+                      turns: bossPhase2Rule.inkBlurTurns,
+                    })}
+                    {isInkReadingHidden && ` · ${t('battle.tactical.phase2InkHintHidden')}`}
+                  </span>
+                )}
+                {bossPhase2Rule.archetype === 'memory_leech' && (
+                  <span>
+                    {bossPhase2Rule.cursedBomb?.purified
+                      ? t('battle.tactical.phase2MemoryPurified')
+                      : bossPhase2Rule.cursedBomb?.exploded
+                        ? t('battle.tactical.phase2MemoryExploded')
+                        : t('battle.tactical.phase2MemoryLeech', {
+                            word: bossPhase2Rule.cursedBomb?.word ?? 'lexicon',
+                            turns: bossPhase2Rule.cursedBomb?.fuseTurns ?? 0,
+                          })}
+                  </span>
+                )}
+                {bossPhase2Rule.archetype === 'register_warden' && (
+                  <span>
+                    {bossPhase2Rule.nuanceBarrier
+                      ? t('battle.tactical.phase2RegisterWarden')
+                      : t('battle.tactical.phase2RegisterBroken')}
+                  </span>
+                )}
+              </div>
+            )}
+
             <div className="flex items-center justify-between text-[11px] font-mono-num">
               <span
                 className={
@@ -4457,6 +5163,164 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-4 sm:p-6 space-y-4 sm:space-y-5 safe-bottom-pad">
+        {/* Wave 35: Compact Tactical Strip (Focus Overdrive · Live Mana · 3 Stances) */}
+        {bossIntroDone && !isTutorial && !outcome && (
+          <div className="bg-[#121624] border border-[#343e5c] px-3 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-[11px]">
+            {/* Focus Overdrive Gauge */}
+            <div
+              data-testid="battle-focus-gauge"
+              className="flex-1 min-w-0 space-y-1"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-pixel text-[10px] text-amber-300">
+                    {t('battle.tactical.focusLabel')}
+                  </span>
+                  <span
+                    className={`font-mono-num font-bold px-1.5 py-0.5 border text-[10px] ${
+                      focusGauge.zone === 'sweet'
+                        ? 'bg-emerald-950/80 border-emerald-400/75 text-emerald-200'
+                        : focusGauge.zone === 'overheat'
+                          ? 'bg-rose-950/80 border-rose-400/75 text-rose-200'
+                          : 'bg-amber-950/75 border-amber-400/60 text-amber-200'
+                    }`}
+                  >
+                    {focusGauge.zone === 'sweet'
+                      ? t('battle.tactical.zoneSweet')
+                      : focusGauge.zone === 'overheat'
+                        ? t('battle.tactical.zoneOverheat')
+                        : t('battle.tactical.zoneNeutral')}{' '}
+                    ({focusGauge.damageMultiplier.toFixed(2)}x)
+                  </span>
+                  <span className="px-1.5 py-0.5 bg-sky-950/80 border border-sky-400/75 text-sky-200 font-bold text-[10px] motion-safe:animate-pulse">
+                    ★ {t(`battle.tactical.skillShort.${focusGauge.highlightedSkill}`)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleNoMicMode}
+                  className={`px-1.5 py-0.5 border text-[10px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+                    noMicMode
+                      ? 'bg-emerald-950/80 border-emerald-400 text-emerald-200'
+                      : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {noMicMode ? (
+                    <MicOff className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Mic className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>
+                    {noMicMode
+                      ? t('battle.tactical.noMicOn')
+                      : t('battle.tactical.noMicOff')}
+                  </span>
+                </button>
+              </div>
+              <div className="relative h-2 bg-[#1c2236] border border-[#343e5c] overflow-hidden flex">
+                <div className="h-full w-[34%] bg-amber-500/70" />
+                <div className="h-full w-[40%] bg-emerald-500/80" />
+                <div className="h-full w-[26%] bg-rose-500/80" />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 w-1 bg-white shadow-[0_0_6px_rgba(255,255,255,0.9)] transition-transform duration-300 motion-reduce:transition-none"
+                  style={{
+                    transform: `translateX(${Math.max(0, Math.min(98, focusGauge.value))}%)`,
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Live Mana + 3-Stance Controls */}
+            <div className="flex flex-wrap items-center justify-between lg:justify-end gap-2 shrink-0">
+              {/* Live Mana Runes (0-3) */}
+              <div
+                data-testid="battle-live-mana"
+                className="flex items-center gap-1.5"
+              >
+                <div className="flex items-center gap-0.5" title={t('battle.tactical.liveManaLabel')}>
+                  {Array.from({ length: MAX_LIVE_MANA }).map((_, i) => (
+                    <span
+                      key={i}
+                      className={`inline-block w-3 h-3 border rotate-45 ${
+                        i < liveMana
+                          ? liveManaArmed
+                            ? 'bg-cyan-300 border-white shadow-[0_0_8px_rgba(103,232,249,0.9)]'
+                            : 'bg-sky-400 border-sky-200'
+                          : 'bg-[#1c2236] border-[#343e5c]'
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  disabled={liveMana <= 0}
+                  onClick={handleToggleLiveMana}
+                  className={`pixel-btn px-2 py-1 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    liveManaArmed
+                      ? 'bg-cyan-400 border-white text-[#121624] shadow-[0_0_10px_rgba(34,211,238,0.65)]'
+                      : 'bg-[#1c2236] hover:bg-[#262e47] border-sky-400/60 text-sky-200'
+                  }`}
+                >
+                  <Zap className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>
+                    {liveManaArmed
+                      ? t('battle.tactical.manaArmed', { pct: liveMana * 15 })
+                      : t('battle.tactical.armMana')}
+                  </span>
+                  {renderHotkeyBadge('F', 'bg-[#121624] border-sky-400/60 text-sky-200')}
+                  {renderGamepadBadge('LT', 'bg-[#121624] border-sky-400/60 text-sky-200')}
+                </button>
+              </div>
+
+              {/* 3-Stance Switcher */}
+              <div
+                data-testid="battle-stance-switcher"
+                className="flex items-center gap-1"
+              >
+                {(['guard', 'assault', 'flow'] as CombatStance[]).map((st) => {
+                  const isCurrent = combatStance === st;
+                  const isLockedFlow = st === 'flow' && !flowStanceUnlocked;
+                  const labelKey =
+                    st === 'guard'
+                      ? 'battle.tactical.stanceGuard'
+                      : st === 'assault'
+                        ? 'battle.tactical.stanceAssault'
+                        : 'battle.tactical.stanceFlow';
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      disabled={isLockedFlow || (stanceSwitchedThisTurn && !isCurrent)}
+                      onClick={() => handleSelectCombatStance(st)}
+                      title={
+                        isLockedFlow
+                          ? t('battle.tactical.flowLockedHint')
+                          : stanceSwitchedThisTurn && !isCurrent
+                            ? t('battle.tactical.stanceLocked')
+                            : undefined
+                      }
+                      className={`px-2 py-1 border text-[10px] font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                        isCurrent
+                          ? st === 'guard'
+                            ? 'bg-sky-500/25 border-sky-400 text-sky-100'
+                            : st === 'assault'
+                              ? 'bg-rose-500/25 border-rose-400 text-rose-100'
+                              : 'bg-amber-500/25 border-amber-400 text-amber-100'
+                          : 'bg-[#1c2236] border-[#343e5c] text-slate-300 hover:border-slate-400'
+                      }`}
+                    >
+                      {t(labelKey)}
+                    </button>
+                  );
+                })}
+                {renderHotkeyBadge('Tab', 'bg-[#121624] border-slate-500/70 text-slate-200')}
+                {renderGamepadBadge('Sel', 'bg-[#121624] border-emerald-400/70 text-emerald-200')}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* BOSS INTRO ROLEPLAY DIALOGUE */}
         {!bossIntroDone && bossIntro && !outcome && (
           <div className="p-5 bg-[#121624] border-2 border-amber-400/70 space-y-4">
@@ -5406,7 +6270,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   <span>
                     {t('battle.focusWord')}{' '}
                     <span className="text-amber-300 font-semibold">
-                      {activeChallenge.focusWord}
+                      {isInkCorruptorActive
+                        ? applyInkBlurToWord(activeChallenge.focusWord)
+                        : activeChallenge.focusWord}
                     </span>
                   </span>
 
@@ -5721,17 +6587,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           className="text-xl sm:text-2xl font-bold text-white leading-relaxed tracking-wide"
                           style={cjkFontStyle}
                         >
-                          {activeChallenge.nativeText || activeChallenge.passage}
+                          {isInkCorruptorActive
+                            ? applyInkBlurToWord(
+                                activeChallenge.nativeText || activeChallenge.passage
+                              )
+                            : activeChallenge.nativeText || activeChallenge.passage}
                         </div>
 
-                        {showReadingHint && activeChallenge.readingHint && (
-                          <div
-                            className="text-xs sm:text-sm text-amber-300 font-medium bg-[#181e30] border border-amber-400/40 px-3 py-2"
-                            style={cjkFontStyle}
-                          >
-                            {activeChallenge.readingHint}
-                          </div>
-                        )}
+                        {showReadingHint &&
+                          !isInkReadingHidden &&
+                          activeChallenge.readingHint && (
+                            <div
+                              className="text-xs sm:text-sm text-amber-300 font-medium bg-[#181e30] border border-amber-400/40 px-3 py-2"
+                              style={cjkFontStyle}
+                            >
+                              {activeChallenge.readingHint}
+                            </div>
+                          )}
                       </div>
                     ) : (
                     <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">
@@ -5893,8 +6765,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
                         const isEliminated = eliminatedOptions.includes(idx);
-                        let style =
-                          'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
+                        const isPoisoned =
+                          isInkCorruptorActive &&
+                          idx ===
+                            pickPoisonedOptionIndex(
+                              activeChallenge.correctIndex,
+                              activeChallenge.options.length,
+                              roundNumber
+                            );
+                        let style = isPoisoned
+                          ? 'bg-violet-950/65 hover:bg-violet-900/75 border-violet-500/80 text-violet-100'
+                          : 'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                         if (phase === 'TURN_FEEDBACK') {
                           if (isRight) {
                             style =
@@ -5914,6 +6795,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             key={opt}
                             type="button"
                             data-testid={`battle-option-${idx}`}
+                            data-poisoned={isPoisoned ? 'true' : undefined}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             style={cjkFontStyle}
@@ -5982,6 +6864,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         </p>
                         {isLanguagePackBattle &&
                           showReadingHint &&
+                          !isInkReadingHidden &&
                           (activeChallenge.nativeText || activeChallenge.readingHint) && (
                             <div
                               className="mt-1 px-3 py-1.5 bg-[#181e30] border border-amber-400/40 text-xs text-amber-200 space-y-0.5"
@@ -6066,8 +6949,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         const isSelected = selectedOption === idx;
                         const isRight = idx === activeChallenge.correctIndex;
                         const isEliminated = eliminatedOptions.includes(idx);
-                        let style =
-                          'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
+                        const isPoisoned =
+                          isInkCorruptorActive &&
+                          idx ===
+                            pickPoisonedOptionIndex(
+                              activeChallenge.correctIndex,
+                              activeChallenge.options.length,
+                              roundNumber
+                            );
+                        let style = isPoisoned
+                          ? 'bg-violet-950/65 hover:bg-violet-900/75 border-violet-500/80 text-violet-100'
+                          : 'bg-[#262e47] hover:bg-[#323d5e] border-[#414d70] text-slate-100';
                         if (phase === 'TURN_FEEDBACK') {
                           if (isRight) {
                             style =
@@ -6087,6 +6979,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             key={opt}
                             type="button"
                             data-testid={`battle-option-${idx}`}
+                            data-poisoned={isPoisoned ? 'true' : undefined}
                             disabled={phase === 'TURN_FEEDBACK' || isEliminated}
                             onClick={() => handleSelectChoice(idx)}
                             style={cjkFontStyle}

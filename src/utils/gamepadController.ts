@@ -7,6 +7,8 @@ export type GamepadAction =
   | 'CANCEL'
   | 'AUDIO_REPLAY'
   | 'TOGGLE_READING'
+  | 'CONSUME_LIVE_MANA'
+  | 'CYCLE_STANCE'
   | 'NAV_UP'
   | 'NAV_DOWN'
   | 'NAV_LEFT'
@@ -22,6 +24,8 @@ export const STANDARD_BUTTON_ACTION_MAP: Readonly<Record<number, GamepadAction>>
   3: 'OPTION_4', // Y / Triangle
   4: 'AUDIO_REPLAY', // LB / L1
   5: 'TOGGLE_READING', // RB / R1
+  6: 'CONSUME_LIVE_MANA', // LT / L2
+  8: 'CYCLE_STANCE', // Select / Back
   9: 'CANCEL', // Start / Options
   12: 'NAV_UP', // D-pad Up
   13: 'NAV_DOWN', // D-pad Down
@@ -33,7 +37,9 @@ export type GamepadButtonInput = boolean | { pressed: boolean; value?: number };
 
 function isButtonPressed(input: GamepadButtonInput | undefined): boolean {
   if (typeof input === 'boolean') return input;
-  if (input && typeof input === 'object') return Boolean(input.pressed);
+  if (input && typeof input === 'object') {
+    return Boolean(input.pressed) || (typeof input.value === 'number' && input.value > 0.5);
+  }
   return false;
 }
 
