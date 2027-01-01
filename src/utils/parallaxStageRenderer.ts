@@ -249,30 +249,84 @@ function drawLayer0Sky(
   }
   ctx.globalAlpha = 1;
 
-  // Mặt trăng / Đĩa đồng hồ hoàng hôn / Nhật thực Hắc Diện
+  // Mặt trăng / Đĩa đồng hồ hoàng hôn / Nhật thực Hắc Diện (vẽ pixel tròn & khuyết trong suốt, không đè ô vuông nền)
   const moonX = Math.round(w * 0.72 + offsetX);
   const moonY = Math.round(Math.min(34, skyH * 0.24));
-  const moonR = theme === 'clockwork_dusk' ? 14 : 11;
+  const moonR = theme === 'clockwork_dusk' ? 13 : 11;
 
-  ctx.fillStyle = pal.moonHalo;
-  ctx.fillRect(moonX - moonR - 5, moonY - moonR - 5, (moonR + 5) * 2, (moonR + 5) * 2);
+  // Quầng sáng tròn đồng tâm mờ dần, hòa mượt vào bầu trời
   ctx.fillStyle = pal.moonColor;
-  ctx.fillRect(moonX - moonR, moonY - moonR + 2, moonR * 2, moonR * 2 - 4);
-  ctx.fillRect(moonX - moonR + 2, moonY - moonR, moonR * 2 - 4, moonR * 2);
+  ctx.globalAlpha = 0.05;
+  fillPixelCircle(ctx, moonX, moonY, moonR + 4);
+  ctx.globalAlpha = 0.09;
+  fillPixelCircle(ctx, moonX, moonY, moonR + 2);
+  ctx.globalAlpha = 1;
 
   if (theme === 'obsidian_citadel') {
-    // Nhật thực lõi đen viền đỏ thẫm
+    // Nhật thực lõi đen tròn viền đỏ thẫm
+    ctx.fillStyle = pal.moonColor;
+    fillPixelCircle(ctx, moonX, moonY, moonR);
     ctx.fillStyle = '#120b1f';
-    ctx.fillRect(moonX - moonR + 2, moonY - moonR + 2, moonR * 2 - 4, moonR * 2 - 4);
+    fillPixelCircle(ctx, moonX, moonY, moonR - 2);
   } else if (theme === 'clockwork_dusk') {
-    // Kim đồng hồ hoàng hôn mờ
+    // Đĩa đồng hồ hoàng hôn tròn + kim mờ
+    ctx.fillStyle = pal.moonColor;
+    fillPixelCircle(ctx, moonX, moonY, moonR);
     ctx.fillStyle = '#92400e';
     ctx.fillRect(moonX, moonY - 7, 1, 8);
     ctx.fillRect(moonX, moonY, 6, 1);
   } else if (theme === 'meadow_night') {
-    // Bóng khuyết trăng lưỡi liềm nhẹ
-    ctx.fillStyle = pal.skyBands[1];
-    ctx.fillRect(moonX + 3, moonY - moonR + 1, moonR - 1, moonR * 2 - 4);
+    // Trăng lưỡi liềm trong suốt (chỉ vẽ pixel sáng, phần khuyết để trống lộ trời & sao)
+    ctx.fillStyle = pal.moonColor;
+    fillPixelCrescent(ctx, moonX, moonY, moonR, 5, -2, moonR - 1);
+  } else {
+    // Mặt trăng tròn xanh băng cho Astral Raid
+    ctx.fillStyle = pal.moonColor;
+    fillPixelCircle(ctx, moonX, moonY, moonR);
+  }
+}
+
+/** Vẽ hình tròn pixel sắc nét bằng scanline ngang (không tạo viền hộp vuông). */
+function fillPixelCircle(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number
+): void {
+  const radius = Math.max(1, Math.round(r));
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    const halfW = Math.floor(Math.sqrt(radius * radius - dy * dy));
+    ctx.fillRect(cx - halfW, cy + dy, halfW * 2 + 1, 1);
+  }
+}
+
+/** Vẽ trăng lưỡi liềm pixel trong suốt tuyệt đối (phần khuyết không tô đè màu nền). */
+function fillPixelCrescent(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  cutDx: number,
+  cutDy: number,
+  cutR: number
+): void {
+  const radius = Math.max(2, Math.round(r));
+  const rSq = radius * radius;
+  const cutRSq = cutR * cutR;
+  for (let dy = -radius; dy <= radius; dy += 1) {
+    let runStart: number | null = null;
+    for (let dx = -radius; dx <= radius + 1; dx += 1) {
+      const insideOuter = dx <= radius && dx * dx + dy * dy <= rSq;
+      const inCut =
+        (dx - cutDx) * (dx - cutDx) + (dy - cutDy) * (dy - cutDy) <= cutRSq;
+      const lit = insideOuter && !inCut;
+      if (lit && runStart === null) {
+        runStart = dx;
+      } else if (!lit && runStart !== null) {
+        ctx.fillRect(cx + runStart, cy + dy, dx - runStart, 1);
+        runStart = null;
+      }
+    }
   }
 }
 

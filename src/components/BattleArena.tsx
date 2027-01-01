@@ -162,6 +162,7 @@ import { RubyText } from './ui/RubyText';
 import { SpatialArenaOverlays } from './battle/SpatialArenaOverlays';
 import { BottomSheet } from './ui/BottomSheet';
 import { SmartTooltip } from './ui/SmartTooltip';
+import { FOCUS_ZONE_TOKENS } from '../utils/wcagDesignTokens';
 import {
   resolveScaffoldingVisibility,
 } from '../utils/clozeDeductionEngine';
@@ -5685,6 +5686,42 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     );
   };
 
+  const displayEnemyName =
+    lang === 'en' && isTutorial ? t('battle.tutorial.dummyName') : encounter.nameVi;
+  const displayCefrTag =
+    lang === 'en' && isTutorial ? t('battle.tutorial.levelTag') : encounter.cefrLevel;
+  const localizedHeroClassName =
+    lang === 'en' ? heroClassSpec.titleEn : heroClassSpec.nameVi;
+  const localizedHeroClassDesc = t(`battle.hud.classDesc.${heroClassSpec.id}`);
+  const localizedWeaknessLabel = t(`battle.hud.weaknessSkill.${enemyWeakness.skill}`);
+  const localizedIntentSummary =
+    nextEnemyIntent === 'dodge'
+      ? t('battle.intentHeavy', { sec: dodgeLimit })
+      : t('battle.intentNormal', { sec: parryLimit });
+  const tutorialStepNum = activeTutorialGuide?.stepNumber;
+  const tutorialTotalSteps = encounter.tutorialSteps?.length ?? 4;
+  const localizedTutorialTitle = activeTutorialGuide
+    ? lang === 'en'
+      ? t(`battle.tutorial.step${activeTutorialGuide.stepNumber}Title`)
+      : activeTutorialGuide.titleVi
+    : '';
+  const localizedTutorialDesc = activeTutorialGuide
+    ? lang === 'en'
+      ? t(`battle.tutorial.step${activeTutorialGuide.stepNumber}Desc`)
+      : activeTutorialGuide.instructionVi
+    : '';
+  const localizedTutorialTip = activeTutorialGuide
+    ? lang === 'en'
+      ? t(`battle.tutorial.step${activeTutorialGuide.stepNumber}Tip`)
+      : activeTutorialGuide.tipVi
+    : '';
+  const currentStanceLabel =
+    combatStance === 'guard'
+      ? t('battle.tactical.stanceGuard')
+      : combatStance === 'assault'
+        ? t('battle.tactical.stanceAssault')
+        : t('battle.tactical.stanceFlow');
+
   return (
     <div
       data-testid="battle-arena-root"
@@ -5733,7 +5770,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               </span>
             )}
             <span className="truncate font-semibold">
-              {encounter.nameVi} · {encounter.cefrLevel} · H{roundNumber}
+              {displayEnemyName} · {displayCefrTag} · {t('battle.hud.roundShort', { num: roundNumber })}
             </span>
             {modeBadgeInfo && (
               <SmartTooltip content={modeBadgeInfo.detail} placement="bottom">
@@ -5773,6 +5810,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 type="button"
                 role="switch"
                 aria-checked={isFastBattle}
+                aria-label={isFastBattle ? t('battle.hud.fastModeOn') : t('battle.hud.fastModeOff')}
+                title={t('battle.hud.fastModeTitle')}
                 onClick={onToggleFastBattleMode}
                 className={`pixel-btn inline-flex items-center gap-1 px-2 h-8 text-[10px] font-bold whitespace-nowrap cursor-pointer ${
                   isFastBattle
@@ -5782,7 +5821,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               >
                 <span>⚡</span>
                 <span className="hidden sm:inline font-pixel text-[9px]">
-                  {isFastBattle ? 'BẬT' : 'TẮT'}
+                  {isFastBattle ? t('battle.hud.fastModeOn') : t('battle.hud.fastModeOff')}
                 </span>
               </button>
             )}
@@ -5829,9 +5868,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               heroAtk={effectiveAtk}
               heroDef={stats.def}
               heroClassIcon={heroClassSpec.icon}
-              heroClassName={heroClassSpec.nameVi}
+              heroClassName={localizedHeroClassName}
               heroClassColor={heroClassSpec.accentColor}
-              heroClassDesc={heroClassSpec.shortDescVi}
+              heroClassDesc={localizedHeroClassDesc}
               ultimateCharge={ultimateCharge}
               comboStreak={comboStreak}
               freeMistakeShieldsLeft={freeMistakeShieldsLeft}
@@ -5850,6 +5889,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               onToggleLiveMana={handleToggleLiveMana}
               hotkeyHintsEnabled={hotkeyHintsEnabled}
               gamepadConnected={gamepadConnected}
+              tutorialStepNumber={tutorialStepNum}
+              tutorialTotalSteps={tutorialTotalSteps}
+              tutorialTip={localizedTutorialTip}
             />
 
             {/* Center Crisp Integer-Scaled Pixel Canvas + Spatial Overlays */}
@@ -5936,12 +5978,12 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             <BattleRightWing
               width={viewportPreset.wingWidth}
               dimmed={isDeepLanguagePhase}
-              enemyNameVi={encounter.nameVi}
+              enemyNameVi={displayEnemyName}
               enemyHp={enemyHp}
               enemyMaxHp={encounter.maxHp}
               bossEnraged={bossEnraged}
               weaknessIcon={enemyWeakness.icon}
-              weaknessLabel={enemyWeakness.labelVi}
+              weaknessLabel={localizedWeaknessLabel}
               weaknessColor={enemyWeakness.accentColor}
               breakShield={enemyBreakShield}
               breakMaxShield={enemyWeakness.maxShield}
@@ -5950,7 +5992,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 activeGachaCompanion
                   ? {
                       id: activeGachaCompanion.id,
-                      nameVi: activeGachaCompanion.nameVi,
+                      nameVi:
+                        lang === 'en'
+                          ? activeGachaCompanion.titleEn
+                          : activeGachaCompanion.nameVi,
                       accentColor: activeGachaCompanion.accentColor,
                       perkLabelVi: activeGachaCompanion.perkLabelVi,
                       level: gachaCompanionLevel,
@@ -5967,7 +6012,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 !activeGachaCompanion && activeCompanion
                   ? {
                       id: activeCompanion.id,
-                      name: activeCompanion.stageNamesVi[companionStage - 1],
+                      name:
+                        lang === 'en'
+                          ? t(`town.legacyCompanion.${activeCompanion.id}`)
+                          : activeCompanion.stageNamesVi[companionStage - 1],
                       skillName: activeCompanion.activeSkillNameVi,
                       accentColor: activeCompanion.accentColor,
                       stage: companionStage,
@@ -5980,6 +6028,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               statusItems={compressedStatusItems}
               affixLogs={isTutorial ? [] : affixLogs}
               hotkeyHintsEnabled={hotkeyHintsEnabled}
+              enemyIntentType={enemyIntentType}
+              enemyIntentSummary={localizedIntentSummary}
+              expectedEnemyDamage={expectedEnemyDamage}
             />
           </section>
         ) : (
@@ -6138,9 +6189,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           {isTutorial && activeTutorialGuide && !outcome && (
             <div className="bg-[#1c2236] border border-amber-400/80 px-3 py-1.5 text-xs shrink-0">
               <span className="font-bold text-amber-300 mr-2">
-                {activeTutorialGuide.titleVi}:
+                {localizedTutorialTitle}:
               </span>
-              <span className="text-white">{activeTutorialGuide.instructionVi}</span>
+              <span className="text-white">{localizedTutorialDesc}</span>
             </div>
           )}
 
@@ -6151,7 +6202,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 <div className="space-y-1 min-w-0">
                   <div className="flex items-center gap-1.5 text-[11px] font-pixel text-amber-400">
                     <MessageSquare className="w-3.5 h-3.5 shrink-0" />
-                    <span>{bossIntro.speakerTitleVi} Tuyên Chiến:</span>
+                    <span>
+                      {bossIntro.speakerTitleVi} {t('battle.hud.bossChallengeLabel')}
+                    </span>
                   </div>
                   <p className="text-sm sm:text-base font-bold text-white leading-snug">
                     &ldquo;{bossIntro.quoteEn}&rdquo;
@@ -6164,7 +6217,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   className="pixel-btn px-2.5 py-1.5 bg-[#262e47] hover:bg-[#323d5e] border-[#4b5b87] text-sky-300 text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <Volume2 className="w-3.5 h-3.5" />
-                  <span>Nghe</span>
+                  <span>{t('battle.hud.listenBtn')}</span>
                 </button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -6191,7 +6244,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
           {/* === PHASE A: PLAYER ATTACK CHOICE === */}
           {bossIntroDone && phase === 'PLAYER_SELECT' && !outcome && (
-            <div className="flex-1 flex flex-col justify-end md:justify-start gap-2">
+            <div className="flex-1 flex flex-col justify-between md:justify-start gap-2">
               <div className="hidden md:flex items-center justify-between gap-2 border-b border-[#343e5c] pb-1.5 text-xs">
                 <div className="font-semibold text-white flex items-center gap-2">
                   <span>{t('battle.selectAttack')}</span>
@@ -6208,11 +6261,137 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       nextEnemyIntent === 'dodge' ? 'text-rose-400' : 'text-sky-400'
                     }
                   >
-                    {nextEnemyIntent === 'dodge'
-                      ? t('battle.intentHeavy', { sec: dodgeLimit })
-                      : t('battle.intentNormal', { sec: parryLimit })}
+                    {localizedIntentSummary}
                   </strong>
                 </div>
+              </div>
+
+              {/* Mobile Mid-Screen Battle Summary Card (fills empty mid space on 375x812 cleanly) */}
+              <div
+                data-testid="battle-mobile-summary-card"
+                className="md:hidden my-auto bg-[#121624] border border-[#343e5c] p-3 space-y-2.5 min-w-0"
+              >
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#262f4b]">
+                  <span className="font-pixel text-[11px] text-amber-300 truncate">
+                    {t('battle.hud.mobileSummaryTitle')}
+                  </span>
+                  <span className="text-[10px] font-mono-num text-slate-300 shrink-0">
+                    ATK {effectiveAtk} · DEF {stats.def}
+                  </span>
+                </div>
+
+                {/* Enemy Weakness + Next Intent */}
+                <div className="grid grid-cols-2 gap-2 text-[10px] min-w-0">
+                  <div className="p-2 bg-[#161c2e] border border-[#2c3654] space-y-0.5 min-w-0">
+                    <div className="text-[9px] text-slate-400 uppercase tracking-wide truncate">
+                      {t('battle.hud.weaknessLabel')}
+                    </div>
+                    <div
+                      className="font-bold flex items-center gap-1 min-w-0"
+                      style={{ color: enemyWeakness.accentColor }}
+                    >
+                      <span aria-hidden="true">{enemyWeakness.icon}</span>
+                      <span className="truncate">{localizedWeaknessLabel}</span>
+                      <span className="font-mono-num text-[9px] text-slate-300 shrink-0">
+                        {isEnemyBroken
+                          ? t('battle.hud.breakShort')
+                          : `${enemyBreakShield}/${enemyWeakness.maxShield}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`p-2 border space-y-0.5 min-w-0 ${
+                      nextEnemyIntent === 'dodge'
+                        ? 'bg-rose-950/35 border-rose-400/55'
+                        : 'bg-sky-950/30 border-sky-400/45'
+                    }`}
+                  >
+                    <div className="text-[9px] text-slate-300 uppercase tracking-wide truncate">
+                      {t('battle.hud.intentLabel')}
+                    </div>
+                    <div
+                      className={`font-bold truncate ${
+                        nextEnemyIntent === 'dodge' ? 'text-rose-300' : 'text-sky-300'
+                      }`}
+                    >
+                      {nextEnemyIntent === 'dodge' ? '💥 ' : '⚔️ '}
+                      {localizedIntentSummary}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stance + Compact Focus Bar (or Tutorial Guidance) */}
+                {!isTutorial ? (
+                  <div className="p-2 bg-[#161c2e] border border-[#2c3654] space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono-num">
+                      <span className="font-bold text-slate-100 truncate">
+                        {combatStance === 'guard'
+                          ? '🛡️ '
+                          : combatStance === 'assault'
+                            ? '⚔️ '
+                            : '✨ '}
+                        {t('battle.hud.stanceLabel')}: {currentStanceLabel}
+                      </span>
+                      <span
+                        className="font-bold shrink-0"
+                        style={{ color: FOCUS_ZONE_TOKENS[focusGauge.zone].textHex }}
+                      >
+                        {focusGauge.value}/100 · {focusGauge.damageMultiplier.toFixed(2)}×
+                      </span>
+                    </div>
+                    <div className="relative h-2.5 bg-[#0e1220] border border-[#343e5c] overflow-hidden flex">
+                      <div
+                        className="h-full w-[35%] opacity-80"
+                        style={{ backgroundColor: FOCUS_ZONE_TOKENS.neutral.barHex }}
+                      />
+                      <div
+                        className="h-full w-[40%] opacity-85"
+                        style={{ backgroundColor: FOCUS_ZONE_TOKENS.sweet.barHex }}
+                      />
+                      <div className="h-full w-[25%] lq-pattern-overheat" />
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-y-0 w-1 bg-white"
+                        style={{
+                          left: `calc(${Math.max(0, Math.min(98, focusGauge.value))}% - 2px)`,
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[9px] text-slate-400">
+                      <span className="truncate">{localizedHeroClassName}</span>
+                      <span className="text-sky-300 font-bold shrink-0">
+                        ★{t(`battle.tactical.skillShort.${focusGauge.highlightedSkill}`)}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-2.5 bg-[#161c2e] border border-amber-400/50 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-[10px]">
+                      <span className="font-pixel text-emerald-300 truncate">
+                        {activeTutorialGuide?.mode === 'player_heavy'
+                          ? t('battle.heavyStrike')
+                          : t('battle.normalStrike')}
+                      </span>
+                      <span className="px-1.5 py-0.5 bg-amber-500/20 border border-amber-400/60 text-amber-200 font-mono-num text-[9px] font-bold shrink-0">
+                        {t('battle.hud.tutorialStepProgress', {
+                          step: tutorialStepNum ?? 1,
+                          total: tutorialTotalSteps,
+                        })}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-200 leading-snug">
+                      {activeTutorialGuide?.mode === 'player_heavy'
+                        ? t('battle.heavyStrikeDesc')
+                        : t('battle.normalStrikeDesc')}
+                    </p>
+                    {localizedTutorialTip && (
+                      <p className="text-[10px] text-amber-200/90 leading-snug pt-1 border-t border-[#2c3654]">
+                        💡 {localizedTutorialTip}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Mobile One-Handed Thumb-Zone 2-Column Skill Grid (< md) — anchored to bottom 40% */}
@@ -6236,7 +6415,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     {renderGamepadBadge('A')}
                   </span>
                   <span className="text-[10px] font-mono-num text-slate-300">
-                    1.0× · 15%C
+                    1.0× · 15%{t('battle.hud.critShortCompact')}
                   </span>
                 </button>
 
@@ -6264,7 +6443,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                         companionPerks.heavyAndVoiceBonus +
                         bossRushEffects.heavyAndVoiceDmgBonus)
                     ).toFixed(2)}
-                    × · Crit
+                    × · {t('battle.hud.critShort')}
                   </span>
                 </button>
 
@@ -6407,7 +6586,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       {renderGamepadBadge('A')}
                     </span>
                     <span className="text-[11px] font-mono-num text-slate-300 shrink-0">
-                      1.0× · 15%C
+                      1.0× · 15%{t('battle.hud.critShortCompact')}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 line-clamp-2 leading-snug">
@@ -6445,7 +6624,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                           companionPerks.heavyAndVoiceBonus +
                           bossRushEffects.heavyAndVoiceDmgBonus)
                       ).toFixed(2)}
-                      × · Crit
+                      × · {t('battle.hud.critShort')}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 line-clamp-2 leading-snug">
@@ -6509,7 +6688,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   >
                     <span className="flex items-center gap-1.5 font-pixel text-xs text-amber-300 truncate">
                       <Mic className="w-3.5 h-3.5 shrink-0" />
-                      <span>TUYỆT KỸ NÓI</span>
+                      <span>{t('battle.hud.speakingUlt')}</span>
                     </span>
                     <span className="font-mono-num text-[11px] font-bold text-amber-200 shrink-0">
                       {ultimateCharge}%/100%
@@ -6542,7 +6721,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                     <span className="text-[10px] font-mono-num font-bold text-amber-300 shrink-0">
                       {weaponCooldown > 0
                         ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
-                        : 'READY'}
+                        : t('battle.hud.readyTag')}
                     </span>
                   </button>
 
@@ -8440,9 +8619,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                       >
                         {nextPhaseAfterFeedback === 'ENEMY'
                           ? nextEnemyIntent === 'dodge'
-                            ? 'Đỡ Trọng Kích địch!'
-                            : 'Kẻ địch phản công!'
-                          : 'Tới lượt bạn'}
+                            ? t('battle.hud.continueDodge')
+                            : t('battle.hud.continueCounter')
+                          : t('battle.hud.continuePlayerTurn')}
                       </button>
                     </div>
                   </div>
@@ -8546,9 +8725,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               >
                 {nextPhaseAfterFeedback === 'ENEMY'
                   ? nextEnemyIntent === 'dodge'
-                    ? 'Đỡ Trọng Kích địch!'
-                    : 'Kẻ địch phản công!'
-                  : 'Tới lượt bạn'}
+                    ? t('battle.hud.continueDodge')
+                    : t('battle.hud.continueCounter')
+                  : t('battle.hud.continuePlayerTurn')}
               </button>
             </div>
           </div>
@@ -8557,9 +8736,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         {hotkeyHintsEnabled && (
           <div className="hidden md:flex items-center justify-between pt-1.5 mt-auto border-t border-[#2c3654] text-[10px] font-mono-num text-slate-500 shrink-0">
             <span>
-              [Q] Thường · [W] Trọng Kích{!isTutorial ? ' · [E] Chú Ngữ · [C] Vũ Khí' : ''} · [Tab] Thế · [F] Mana · [R] Nộ · [H] Gợi Ý · [1–4]
+              {t('battle.hud.hotkeysLeft', {
+                extra: !isTutorial ? t('battle.hud.hotkeysExtra') : '',
+              })}
             </span>
-            <span>[Space] Audio · [Enter] Tiếp tục</span>
+            <span>{t('battle.hud.hotkeysRight')}</span>
           </div>
         )}
         </section>

@@ -108,7 +108,7 @@ export const WORKBENCH_CATALOG: Readonly<Record<WorkbenchId, WorkbenchDef>> = {
     pillarDescVi: 'Chiến dịch 108 ải, Tháp, Boss Rush & Mê Cung.',
     pillarDescEn: '108-stage campaign, Tower, Boss Rush & Labyrinth.',
     icon: '⚔️',
-    accentColor: '#fb7185',
+    accentColor: '#FDA4AF',
     borderClass: 'border-rose-400/70 hover:border-rose-300',
     tabs: [
       {
@@ -171,7 +171,7 @@ export const WORKBENCH_CATALOG: Readonly<Record<WorkbenchId, WorkbenchDef>> = {
     pillarDescVi: 'Hiệp sĩ, Gacha 300 món, Lò Rèn & Linh Thú.',
     pillarDescEn: 'Hero build, 300-item Gacha, Forge & Companions.',
     icon: '🛡️',
-    accentColor: '#f59e0b',
+    accentColor: '#FBBF24',
     borderClass: 'border-amber-400/70 hover:border-amber-300',
     tabs: [
       {
@@ -297,8 +297,8 @@ export const WORKBENCH_CATALOG: Readonly<Record<WorkbenchId, WorkbenchDef>> = {
     pillarDescVi: 'Đấu trường Lớp Học, 1v1 Realtime, PvP & Bang Hội.',
     pillarDescEn: 'Classroom Live, 1v1 Realtime, PvP & Study Guilds.',
     icon: '🏟️',
-    accentColor: '#818cf8',
-    borderClass: 'border-indigo-400/70 hover:border-indigo-300',
+    accentColor: '#60A5FA',
+    borderClass: 'border-blue-400/70 hover:border-blue-300',
     tabs: [
       {
         id: 'classroom',

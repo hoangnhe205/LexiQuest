@@ -33,7 +33,8 @@
   --lq-focus-overheat-text: #FB7185;
 
   /* Typography lai đa hệ chữ (Google Fonts unicode-range + Offline CJK fallback) */
-  --lq-font-display-stack: 'DotGothic16', 'Be Vietnam Pro', 'Noto Sans JP', 'Noto Sans SC', 'Yu Gothic UI', 'Microsoft YaHei', sans-serif;
+  --lq-font-display-stack: 'Chakra Petch', 'Be Vietnam Pro', 'Noto Sans JP', 'Noto Sans SC', 'Yu Gothic UI', 'Microsoft YaHei', sans-serif;
+  --lq-font-pixel-ja-stack: 'DotGothic16', 'Noto Sans JP', 'Yu Gothic UI', sans-serif;
   --lq-font-body-stack: 'Be Vietnam Pro', 'Noto Sans JP', 'Noto Sans SC', 'Hiragino Sans', 'Yu Gothic UI', 'PingFang SC', 'Microsoft YaHei', system-ui, -apple-system, sans-serif;
 
   /* Tỉ lệ cỡ chữ (không scale root html rem để giữ ngân sách 720px & 375px) */
@@ -50,7 +51,17 @@ body {
  * ============================================================================ */
 .lq-font-display {
   font-family: var(--lq-font-display-stack);
+  font-weight: 700;
   letter-spacing: 0.02em;
+}
+
+.lq-font-display:lang(ja),
+.font-pixel:lang(ja),
+[lang="ja"] .lq-font-display,
+[lang="ja"] .font-pixel,
+.lq-font-pixel-ascii {
+  font-family: var(--lq-font-pixel-ja-stack);
+  font-weight: 400;
 }
 
 .lq-font-body {
@@ -219,10 +230,12 @@ html[data-high-contrast="true"] .text-slate-300 {
  * ============================================================================ */
 html[data-high-legibility="true"] {
   --lq-font-display-stack: var(--lq-font-body-stack);
+  --lq-font-pixel-ja-stack: var(--lq-font-body-stack);
 }
 
 html[data-high-legibility="true"] .lq-font-display,
-html[data-high-legibility="true"] .font-pixel {
+html[data-high-legibility="true"] .font-pixel,
+html[data-high-legibility="true"] .lq-font-pixel-ascii {
   font-family: var(--lq-font-body-stack) !important;
   font-weight: 700;
   letter-spacing: 0.01em;

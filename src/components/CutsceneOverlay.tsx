@@ -92,6 +92,32 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
     cutscene?.isEnding && (currentFrame?.isCredits || isLastFrame)
   );
 
+  // Khóa cuộn body/html trong suốt thời gian phát cutscene để tránh tràn dọc trên Desktop & Mobile
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtmlOverflow = html.style.overflow;
+    const prevHtmlHeight = html.style.height;
+    const prevBodyOverflow = body.style.overflow;
+    const prevBodyHeight = body.style.height;
+    const prevBodyOverscroll = body.style.overscrollBehavior;
+
+    html.style.overflow = 'hidden';
+    html.style.height = '100dvh';
+    body.style.overflow = 'hidden';
+    body.style.height = '100dvh';
+    body.style.overscrollBehavior = 'none';
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      html.style.height = prevHtmlHeight;
+      body.style.overflow = prevBodyOverflow;
+      body.style.height = prevBodyHeight;
+      body.style.overscrollBehavior = prevBodyOverscroll;
+    };
+  }, []);
+
   // Reset khi đổi sang cảnh phim khác
   useEffect(() => {
     setFrameIndex(0);
@@ -210,11 +236,12 @@ export const CutsceneOverlay: React.FC<CutsceneOverlayProps> = ({
 
   return (
     <div
+      data-testid="cutscene-overlay"
       role="dialog"
       aria-modal="true"
       aria-label={`Cảnh phim: ${effectiveTitleVi}`}
       onClick={handleAdvance}
-      className={`fixed inset-0 z-50 h-screen w-screen bg-[#0b0e17] flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
+      className={`fixed inset-0 z-50 h-dvh w-full bg-[#0b0e17] flex flex-col justify-between overflow-hidden select-none cursor-pointer ${
         shakeActive ? 'animate-screen-shake-heavy' : ''
       }`}
     >

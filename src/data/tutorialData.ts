@@ -23,7 +23,7 @@ export const TUTORIAL_ENCOUNTER: EncounterNode = {
     {
       stepNumber: 1,
       mode: 'player_normal',
-      titleVi: 'Bước 1/4 · Đòn Đánh Thường (Normal Attack)',
+      titleVi: 'Bước 1/4 · Đánh Thường',
       instructionVi:
         'Chọn nút "Đánh Thường" để ra đòn bằng câu hỏi tiêu chuẩn. Sát thương ổn định và tỉ lệ chính xác cao.',
       tipVi: 'Mẹo: Dùng Đánh Thường để thăm dò, giữ chuỗi đúng và hồi máu nội tại.',
@@ -39,7 +39,7 @@ export const TUTORIAL_ENCOUNTER: EncounterNode = {
     {
       stepNumber: 3,
       mode: 'player_heavy',
-      titleVi: 'Bước 3/4 · Đòn Trọng Kích (Heavy Attack)',
+      titleVi: 'Bước 3/4 · Trọng Kích',
       instructionVi:
         'Chọn nút "Trọng Kích"! Câu hỏi điều kiện sẽ khó hơn, nhưng bù lại gây sát thương lớn (1.75x) và tăng mạnh tỉ lệ Chí Mạng.',
       tipVi: 'Mẹo: Đòn Trọng Kích giúp rút máu Quái Tinh Anh và Boss cực nhanh.',

@@ -1012,11 +1012,25 @@ function AppShell() {
     setActiveLanguagePackId(packId);
   }, []);
 
-  // Fetch Guild metadata on mount / syncCode change
+  // Fetch Guild metadata only when online, past Landing, and linked to Cloud/Guild (avoids raw 502 on Render cold-start / guest sessions)
   useEffect(() => {
-    const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
-    fetch(resolveApiUrl(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`))
-      .then((res) => (res.ok ? res.json() : null))
+    if (!isOnline || stack.root === 'landing') return;
+    const rawSyncCode = hero.cloudSyncCode ? hero.cloudSyncCode.trim().toUpperCase() : '';
+    const hasCloudSyncCode = /^[A-Z0-9]{6}$/.test(rawSyncCode);
+    if (!hasCloudSyncCode && !hero.guildId) return;
+
+    const controller = new AbortController();
+    const syncCode = hasCloudSyncCode
+      ? rawSyncCode
+      : getOrCreateCommunitySyncCode(hero.cloudSyncCode);
+
+    fetch(resolveApiUrl(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`), {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        const ct = res.headers.get('content-type') || '';
+        return res.ok && ct.includes('application/json') ? res.json() : null;
+      })
       .then((data) => {
         if (!data || data.supabaseConfigured === false) return;
         const g = data.guild;
@@ -1040,11 +1054,15 @@ function AppShell() {
         });
       })
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hero.cloudSyncCode]);
 
-  // Sync Web Loot captured words count
+    return () => {
+      controller.abort();
+    };
+  }, [hero.cloudSyncCode, hero.guildId, isOnline, stack.root]);
+
+  // Sync Web Loot captured words count (skip while on Landing or offline to avoid cold-start noise)
   useEffect(() => {
+    if (!isOnline || stack.root === 'landing') return;
     const rawCode =
       hero.cloudSyncCode ||
       (() => {
@@ -1058,7 +1076,10 @@ function AppShell() {
     if (!/^[A-Z0-9]{6}$/.test(cleanCode)) return;
 
     let cancelled = false;
-    fetch(apiUrl(`/api/captured-words/${encodeURIComponent(cleanCode)}`))
+    const controller = new AbortController();
+    fetch(apiUrl(`/api/captured-words/${encodeURIComponent(cleanCode)}`), {
+      signal: controller.signal,
+    })
       .then((res) => {
         const ct = res.headers.get('content-type') || '';
         return res.ok && ct.includes('application/json') ? res.json() : null;
@@ -1094,8 +1115,9 @@ function AppShell() {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
-  }, [hero.cloudSyncCode, stack.root]);
+  }, [hero.cloudSyncCode, isOnline, stack.root]);
 
   // Preserve deep-link URL query parameters: ?classroom=XXXXXX, ?dungeon=, ?challenge=, ?guild=
   useEffect(() => {
@@ -3036,35 +3058,37 @@ function AppShell() {
   if (stack.root === 'landing') {
     return (
       <>
-        <TitleScreen
-          hasProgress={hasSavedProgress}
-          tutorialCompleted={hero.tutorialCompleted}
-          heroLevel={hero.level}
-          clearedCount={new Set(hero.clearedNodeIds).size}
-          totalStages={ENCOUNTERS.length}
-          canInstallPwa={canInstallPwa}
-          onInstallPwa={() => {
-            playClick();
-            void handleInstallPwa();
-          }}
-          onStartTutorial={() => {
-            playClick();
-            triggerCutsceneOnce('opening', () =>
-              launchEncounterDirectly(TUTORIAL_ENCOUNTER)
-            );
-          }}
-          onStartMap={() => {
-            playClick();
-            setRoot('town');
-            triggerCutsceneOnce('opening');
-          }}
-          onResetAndStart={handleResetSave}
-          onOpenClassroom={() => {
-            playClick();
-            setRoot('town', false);
-            openWorkbench('hall', { tab: 'classroom' });
-          }}
-        />
+        <div className={activeCutsceneDef ? 'h-dvh overflow-hidden' : undefined}>
+          <TitleScreen
+            hasProgress={hasSavedProgress}
+            tutorialCompleted={hero.tutorialCompleted}
+            heroLevel={hero.level}
+            clearedCount={new Set(hero.clearedNodeIds).size}
+            totalStages={ENCOUNTERS.length}
+            canInstallPwa={canInstallPwa}
+            onInstallPwa={() => {
+              playClick();
+              void handleInstallPwa();
+            }}
+            onStartTutorial={() => {
+              playClick();
+              triggerCutsceneOnce('opening', () =>
+                launchEncounterDirectly(TUTORIAL_ENCOUNTER)
+              );
+            }}
+            onStartMap={() => {
+              playClick();
+              setRoot('town');
+              triggerCutsceneOnce('opening');
+            }}
+            onResetAndStart={handleResetSave}
+            onOpenClassroom={() => {
+              playClick();
+              setRoot('town', false);
+              openWorkbench('hall', { tab: 'classroom' });
+            }}
+          />
+        </div>
         {activeCutsceneDef && (
           <CutsceneOverlay
             key={activeCutsceneDef.id}
@@ -3077,11 +3101,13 @@ function AppShell() {
   }
 
   const isBattleRoot = stack.root === 'battle' && Boolean(activeEncounter);
+  const hasActiveCutscene = Boolean(activeCutsceneDef || activeCustomCutscene);
+  const lockViewport = isBattleRoot || hasActiveCutscene;
 
   return (
     <div
       className={
-        isBattleRoot
+        lockViewport
           ? 'h-dvh w-full bg-[#121624] text-slate-100 flex flex-col overflow-hidden'
           : 'min-h-screen bg-[#121624] text-slate-100 flex flex-col overflow-x-clip'
       }
@@ -3092,7 +3118,7 @@ function AppShell() {
         data-testid="layer-root"
         data-root-inert={rootInert ? 'true' : 'false'}
         className={
-          isBattleRoot
+          lockViewport
             ? 'flex flex-col flex-1 min-h-0 h-full overflow-hidden'
             : 'flex flex-col flex-1 min-h-screen'
         }
@@ -3156,7 +3182,7 @@ function AppShell() {
           className={
             isBattleRoot
               ? 'flex-1 min-h-0 overflow-hidden'
-              : `flex-1 ${stack.root === 'town' ? 'pb-20 md:pb-8' : 'pb-6'}`
+              : `flex-1 ${stack.root === 'town' ? 'pb-20 md:pb-3' : 'pb-6'}`
           }
         >
           {stack.root === 'town' && (
@@ -3164,6 +3190,7 @@ function AppShell() {
               hero={hero}
               isOnline={isOnline}
               activeLanguageBadge={activeLanguageBadge}
+              parallelElo={parallelElo}
               dailyLoopState={dailyLoopState}
               notifications={notifications}
               capturedWordsCount={capturedWordsPendingCount}

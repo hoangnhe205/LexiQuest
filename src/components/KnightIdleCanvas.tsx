@@ -18,6 +18,7 @@ export interface KnightIdleCanvasProps {
   width?: number;
   height?: number;
   className?: string;
+  ariaLabel?: string;
 }
 
 const LOGICAL_W = 64;
@@ -32,6 +33,7 @@ export const KnightIdleCanvas: React.FC<KnightIdleCanvasProps> = ({
   width = 64,
   height = 64,
   className = '',
+  ariaLabel = 'Hiệp Sĩ Pixel 4 lớp',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadout = useMemo(() => resolveKnightVisualLoadout(hero), [hero]);
@@ -92,7 +94,7 @@ export const KnightIdleCanvas: React.FC<KnightIdleCanvasProps> = ({
       ref={canvasRef}
       width={LOGICAL_W}
       height={LOGICAL_H}
-      aria-label="Hiệp Sĩ Pixel 4 lớp"
+      aria-label={ariaLabel}
       className={`block ${className}`}
       style={{
         width: `${width}px`,

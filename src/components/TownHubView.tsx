@@ -6,28 +6,45 @@ import {
 import {
   Brain,
   Flame,
-  Globe2,
+  Heart,
+  Shield,
   Swords,
   Ticket,
+  Trophy,
   WifiOff,
   X,
 } from 'lucide-react';
+import { CHAPTERS, COMPANION_CATALOG } from '../data/gameData';
 import type { HeroSaveState } from '../types/game';
 import { useI18n } from '../contexts/I18nContext';
 import { getHeroClassSpec } from '../utils/tacticalBuild';
-import { getEquippedTitle } from '../utils/companionsAndAchievements';
+import {
+  COMPANIONS,
+  countGoldMasteryWords,
+  getCompanionStage,
+  getEquippedTitle,
+} from '../utils/companionsAndAchievements';
 import { getNextRecommendedAction } from '../utils/onboardingFocus';
 import {
   DAILY_LOOP_MILESTONES,
   type DailyLoopState,
 } from '../utils/dailyLoopEngine';
 import type { NotificationDisciplineResult } from '../utils/notificationDiscipline';
+import {
+  CHALLENGE_TIERS,
+  createInitialParallelElo,
+  type ParallelEloState,
+} from '../utils/parallelElo';
+import { computeHeroStats } from '../utils/stats';
 import type { WorkbenchId } from '../utils/screenStack';
 import {
   MAIN_WORKBENCH_IDS,
   WORKBENCH_CATALOG,
 } from '../utils/workbenchCatalog';
 import { playClick } from '../utils/sfx8bit';
+import { CompanionSprite } from './CompanionSprite';
+import { KnightIdleCanvas } from './KnightIdleCanvas';
+import { GachaCompanionSprite } from './PixelSprites';
 import { SpatialFocusItem } from './ui/SpatialFocusItem';
 import { useOptionalInputModality } from '../context/SpatialNavProvider';
 
@@ -35,6 +52,7 @@ export interface TownHubViewProps {
   hero: HeroSaveState;
   isOnline?: boolean;
   activeLanguageBadge?: string;
+  parallelElo?: ParallelEloState;
   dailyLoopState: DailyLoopState;
   notifications: NotificationDisciplineResult;
   capturedWordsCount?: number;
@@ -60,6 +78,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   hero,
   isOnline = true,
   activeLanguageBadge = 'EN',
+  parallelElo,
   dailyLoopState,
   notifications,
   capturedWordsCount = 0,
@@ -86,6 +105,26 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   const recommendedAction = getNextRecommendedAction(hero);
   const clearedCount = new Set(hero.clearedNodeIds).size;
   const summonTickets = hero.summonTickets ?? 0;
+  const heroStats = computeHeroStats(hero);
+  const effectiveElo = parallelElo ?? createInitialParallelElo();
+  const activeTierConfig = CHALLENGE_TIERS[effectiveElo.selectedTier];
+  const currentChapter =
+    clearedCount < 36
+      ? CHAPTERS[0]
+      : clearedCount < 72
+        ? CHAPTERS[1]
+        : CHAPTERS[2];
+  const campaignPct = Math.min(100, Math.round((clearedCount / 108) * 100));
+  const equippedGachaCompanion = hero.equippedCompanion
+    ? COMPANION_CATALOG.find((c) => c.id === hero.equippedCompanion) ?? null
+    : null;
+  const legacyCompanion =
+    !equippedGachaCompanion && hero.companionId && hero.companionId in COMPANIONS
+      ? COMPANIONS[hero.companionId]
+      : null;
+  const legacyCompanionStage = legacyCompanion
+    ? getCompanionStage(countGoldMasteryWords(hero))
+    : 1;
 
   const progressPct = notifications.dailyRing.progress;
   const ringRadius = 20;
@@ -110,10 +149,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       <div
         ref={townRef}
         data-testid="town-hub-view"
-        className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 overflow-x-clip"
+        className="max-w-7xl mx-auto px-3 sm:px-6 py-3 sm:py-3.5 space-y-3 sm:space-y-3.5 overflow-x-clip"
       >
       {/* Compact Hero Status Strip */}
-      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="lq-font-display font-pixel text-base sm:text-xl text-amber-400">
@@ -123,7 +162,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               className="px-2 py-0.5 text-[10px] font-bold bg-[#181e30] border"
               style={{ color: activeClass.accentColor, borderColor: `${activeClass.accentColor}80` }}
             >
-              {activeClass.icon} {activeClass.nameVi} · Lv.{hero.level}
+              {activeClass.icon} {lang === 'en' ? activeClass.titleEn : activeClass.nameVi} · Lv.{hero.level}
             </span>
             {equippedTitle && (
               <span
@@ -149,10 +188,6 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               {hero.telemetry.currentStreak}d
             </span>
           )}
-          <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#172236] border border-cyan-400/60 text-cyan-200 font-bold">
-            <Globe2 className="w-3.5 h-3.5" aria-hidden="true" />
-            {activeLanguageBadge}
-          </span>
           {capturedWordsCount > 0 && onOpenCapturedWords && (
             <button
               type="button"
@@ -175,6 +210,173 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </div>
       </header>
 
+      {/* Compact RPG Town Hero Banner */}
+      <section
+        data-testid="town-hero-banner"
+        aria-label={t('town.heroBannerAria')}
+        className="relative overflow-hidden lq-panel-9slice p-3 sm:p-4"
+      >
+        <img
+          src={currentChapter.backdropUrl}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full object-cover pixel-art opacity-45 pointer-events-none select-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-r from-[#0b0f1d]/95 via-[#121624]/82 to-[#0f1629]/92 pointer-events-none"
+        />
+
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          {/* Left cluster: Hero Avatar + Companion */}
+          <div className="flex items-center gap-2.5 shrink-0 min-w-0">
+            <div className="w-16 h-16 sm:w-[72px] sm:h-[72px] bg-[#0d1322]/90 border-2 border-amber-400/65 flex items-center justify-center shrink-0 overflow-hidden">
+              <KnightIdleCanvas
+                hero={hero}
+                width={64}
+                height={64}
+                ariaLabel={
+                  lang === 'en'
+                    ? 'Town Hero Avatar'
+                    : 'Ảnh đại diện Chiến Binh Thị Trấn'
+                }
+              />
+            </div>
+
+            <button
+              type="button"
+              data-testid="town-hero-companion-btn"
+              onClick={() => {
+                playClick();
+                onOpenWorkbench('armory', {
+                  tab: 'companions',
+                  returnFocusKey: 'town-hero-companion-btn',
+                });
+              }}
+              className="flex items-center gap-2 px-2.5 py-2 bg-[#0d1322]/85 hover:bg-[#18223a]/95 border border-[#3a4a73] hover:border-amber-400/70 cursor-pointer transition-colors min-w-0 max-w-[180px]"
+            >
+              {equippedGachaCompanion ? (
+                <GachaCompanionSprite
+                  companionId={equippedGachaCompanion.id}
+                  size={36}
+                />
+              ) : legacyCompanion ? (
+                <CompanionSprite
+                  companionId={legacyCompanion.id}
+                  stage={legacyCompanionStage}
+                  size={36}
+                />
+              ) : (
+                <span className="opacity-65 shrink-0">
+                  <CompanionSprite companionId="rune_owl" stage={1} size={34} />
+                </span>
+              )}
+              <div className="min-w-0 text-left">
+                <div className="text-[9px] uppercase tracking-wider text-slate-400 leading-none mb-1">
+                  {t('town.heroCompanionLabel')}
+                </div>
+                <div className="text-[11px] font-bold text-slate-100 truncate">
+                  {equippedGachaCompanion
+                    ? lang === 'en'
+                      ? equippedGachaCompanion.titleEn
+                      : equippedGachaCompanion.nameVi
+                    : legacyCompanion
+                      ? lang === 'en'
+                        ? t(`town.legacyCompanion.${legacyCompanion.id}`)
+                        : legacyCompanion.stageNamesVi[legacyCompanionStage - 1]
+                      : t('town.heroCompanionEmpty')}
+                </div>
+              </div>
+            </button>
+          </div>
+
+          {/* Center cluster: Active Chapter, Stats & Objective */}
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <span
+                className="px-2 py-0.5 text-[10px] font-bold bg-[#0d1322]/90 border truncate max-w-full"
+                style={{
+                  color: currentChapter.accentColor,
+                  borderColor: `${currentChapter.accentColor}80`,
+                }}
+              >
+                {lang === 'en' ? currentChapter.nameEn : currentChapter.nameVi} · {currentChapter.cefrLevel}
+              </span>
+              <span className="inline-flex items-center gap-2 text-[10px] font-mono-num text-slate-200">
+                <span className="inline-flex items-center gap-0.5 text-rose-300">
+                  <Swords className="w-3 h-3" aria-hidden="true" />
+                  {heroStats.atk}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-emerald-300">
+                  <Heart className="w-3 h-3" aria-hidden="true" />
+                  {heroStats.maxHp}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-sky-300">
+                  <Shield className="w-3 h-3" aria-hidden="true" />
+                  {heroStats.def}
+                </span>
+              </span>
+            </div>
+
+            <div className="text-xs text-slate-100 truncate">
+              <span className="text-amber-300 font-bold mr-1">
+                {t('town.heroObjectiveLabel')}:
+              </span>
+              <span>
+                {lang === 'en'
+                  ? recommendedAction.titleEn
+                  : recommendedAction.titleVi}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] text-slate-300 font-mono-num shrink-0">
+                {t('town.heroCampaignProgress')}
+              </span>
+              <div className="flex-1 h-1.5 bg-[#0b0f19] border border-[#2f3a5c] overflow-hidden min-w-[60px]">
+                <div
+                  className="h-full bg-gradient-to-r from-amber-500 to-emerald-400 transition-all duration-300"
+                  style={{ width: `${campaignPct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-mono-num font-bold text-amber-200 shrink-0">
+                {clearedCount}/108
+              </span>
+            </div>
+          </div>
+
+          {/* Right cluster: Parallel Elo Challenge Tier */}
+          <button
+            type="button"
+            data-testid="town-hero-elo-btn"
+            onClick={() => {
+              playClick();
+              onOpenWorkbench('armory', {
+                tab: 'hero',
+                returnFocusKey: 'town-hero-elo-btn',
+              });
+            }}
+            className="shrink-0 flex md:flex-col items-center md:items-end justify-between gap-1.5 px-3 py-2 bg-[#0d1322]/90 hover:bg-[#17223a]/95 border border-sky-400/55 hover:border-sky-300 text-left md:text-right cursor-pointer transition-colors"
+          >
+            <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-slate-300">
+              <Trophy className="w-3.5 h-3.5 text-amber-300 shrink-0" aria-hidden="true" />
+              <span>{t('town.heroEloLabel')}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm sm:text-base font-mono-num font-bold text-sky-300 leading-none">
+                {effectiveElo.effectiveRating}
+              </span>
+              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#162038] border border-amber-400/60 text-amber-200 whitespace-nowrap">
+                {lang === 'en' ? activeTierConfig.labelEn : activeTierConfig.labelVi} ·{' '}
+                {activeTierConfig.bonusPct > 0
+                  ? `+${activeTierConfig.bonusPct}%`
+                  : `${activeTierConfig.rewardMultiplier.toFixed(1)}×`}
+              </span>
+            </div>
+          </button>
+        </div>
+      </section>
+
       {/* Priority Action Strip: 1-Click Fight + 1-Click FSRS Review + Amber Daily Progress (0..100) */}
       <section
         aria-label={t('town.priorityStripAria')}
@@ -194,7 +396,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               playClick();
               onContinueCampaign();
             }}
-            className="lq-panel-9slice-gold p-4 text-left bg-gradient-to-br from-amber-500/25 via-[#1f2438] to-[#151a2c] hover:brightness-110 flex flex-col justify-between gap-2 cursor-pointer transition-all"
+            className="lq-panel-9slice-gold p-3 sm:p-3.5 text-left bg-gradient-to-br from-amber-500/25 via-[#1f2438] to-[#151a2c] hover:brightness-110 flex flex-col justify-between gap-1.5 cursor-pointer transition-all"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-pixel text-xs sm:text-sm text-amber-300 inline-flex items-center gap-2">
@@ -208,6 +410,14 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
             <p className="text-xs text-slate-300">
               {t('town.continueBattleDesc', { pack: activeLanguageBadge })}
             </p>
+            {recommendedAction.id === 'campaign_next' &&
+              recommendedAction.showInTownBanner && (
+                <p className="text-[11px] text-amber-200/90 truncate pt-1 border-t border-amber-400/25">
+                  {lang === 'en'
+                    ? recommendedAction.descriptionEn
+                    : recommendedAction.descriptionVi}
+                </p>
+              )}
           </SpatialFocusItem>
 
           <SpatialFocusItem
@@ -222,7 +432,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
               playClick();
               onOpenMemoryHub();
             }}
-            className="pixel-panel p-4 text-left bg-gradient-to-br from-teal-500/20 via-[#152433] to-[#121828] border-2 border-teal-400/80 hover:border-teal-200 flex flex-col justify-between gap-2 cursor-pointer transition-colors"
+            className="pixel-panel p-3 sm:p-3.5 text-left bg-gradient-to-br from-teal-500/20 via-[#152433] to-[#121828] border-2 border-teal-400/80 hover:border-teal-200 flex flex-col justify-between gap-1.5 cursor-pointer transition-colors"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-pixel text-xs sm:text-sm text-teal-200 inline-flex items-center gap-2">
@@ -255,7 +465,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         {/* Tier-2 Single Amber Daily Ring & 0..100 Bar */}
         <div
           data-testid="town-daily-loop-bar"
-          className="lg:col-span-5 pixel-panel p-3.5 sm:p-4 bg-[#161c2e] border-2 border-amber-400/70 flex flex-col justify-between gap-2.5"
+          className="lg:col-span-5 pixel-panel p-3 bg-[#161c2e] border-2 border-amber-400/70 flex flex-col justify-between gap-2"
         >
           <div className="flex items-center gap-3">
             <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
@@ -330,11 +540,13 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </div>
       </section>
 
-      {/* Optional First-3-Minute Guidance Strip */}
-      {recommendedAction.showInTownBanner && !dismissedNextStep && (
+      {/* Optional First-3-Minute Guidance Strip (only for non-campaign actions to avoid duplicate CTA) */}
+      {recommendedAction.showInTownBanner &&
+        recommendedAction.id !== 'campaign_next' &&
+        !dismissedNextStep && (
         <section
           aria-label={t('town.nextStepLabel')}
-          className={`pixel-panel px-3.5 py-2.5 border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${recommendedAction.accentClass}`}
+          className={`pixel-panel px-3 py-2 border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${recommendedAction.accentClass}`}
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="text-lg shrink-0" aria-hidden="true">
@@ -373,12 +585,15 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       )}
 
       {/* 5 Town Pillars Grid (Diegetic Hub) */}
-      <section aria-label={t('town.pillarsAria')} className="space-y-3">
+      <section aria-label={t('town.pillarsAria')} className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h2 className="lq-font-display font-pixel text-xs sm:text-sm text-slate-200">
             {t('town.pillarsTitle')}
           </h2>
-          <span className="text-[11px] text-slate-400 font-mono-num">
+          <span
+            data-testid="town-pillars-hint"
+            className="hidden md:inline text-[11px] text-slate-400 font-mono-num"
+          >
             {inputCtx?.modality === 'gamepad'
               ? `[D-Pad] · [${inputCtx.getGlyph('CONFIRM')}] · [${inputCtx.getGlyph('QUICK_TRAVEL')}]`
               : t('town.pillarsHint')}
@@ -422,7 +637,7 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
                 data-focus-key={`town-pillar-${wbId}`}
                 onClick={openPillar}
                 onActivate={openPillar}
-                className={`relative lq-panel-9slice p-4 text-left flex flex-col justify-between gap-3 min-h-[122px] hover:bg-[#232b44] cursor-pointer transition-colors ${def.borderClass}`}
+                className={`relative lq-panel-9slice p-3.5 text-left flex flex-col justify-between gap-2.5 min-h-[124px] hover:bg-[#232b44] cursor-pointer transition-colors ${def.borderClass}`}
               >
                 {/* Strict max 1 notification signal per pillar */}
                 <div className="flex items-start justify-between gap-2">

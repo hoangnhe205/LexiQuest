@@ -293,4 +293,24 @@ describe('Đợt 21: Camera Động, Nền Parallax 4 Lớp & Hệ Thống Nạp
     expect(resolveCameraEventForStageAction('enemy_boss_skill')).toBe('boss_skill');
     expect(resolveCameraEventForStageAction('enemy_parried')).toBe('parry');
   });
+
+  it('14. meadow_night vẽ trăng khuyết trong suốt, không còn ô vuông halo xám quanh mặt trăng', () => {
+    const { ctx, fillRectCalls } = createMockCanvas2dContext();
+    const rendered = renderParallaxBackground(ctx, {
+      theme: 'meadow_night',
+      width: 400,
+      height: 176,
+      groundY: 165,
+      cameraX: 0,
+      cameraZoom: 1,
+      timeSec: 0,
+      reducedMotion: true,
+    });
+    expect(rendered).toBe(true);
+    // Không có hình chữ nhật/vuông halo đặc >= 24x24 trong vùng bầu trời phía trên
+    const squareSkyBoxes = fillRectCalls.filter(
+      ([_x, y, rw, rh]) => y >= 0 && y < 70 && rw >= 24 && rh >= 24 && rw === rh
+    );
+    expect(squareSkyBoxes).toEqual([]);
+  });
 });

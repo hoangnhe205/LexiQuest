@@ -30,6 +30,7 @@ import {
   type StorageLike,
 } from '../desktopRuntime';
 import { validateDistIndexHtml } from '../../../scripts/smoke-test-helpers.mjs';
+import { MAIN_WORKBENCH_IDS, WORKBENCH_CATALOG } from '../workbenchCatalog';
 
 function createMemoryStorage(initial: Record<string, string> = {}): StorageLike {
   const map = new Map<string, string>(Object.entries(initial));
@@ -324,5 +325,22 @@ describe('XAG Accessibility Preferences & Save Bundle Sync (Wave 42)', () => {
       const res = validateDistIndexHtml(html, { maxScriptTags: 7 });
       expect(res.stats.scriptCount).toBeLessThan(8);
     }
+  });
+
+  it('16. Town Hub pillar titles pass WCAG AA (>= 4.5:1) and Atlas/Armory >= 5.5:1 on #1C2236', () => {
+    for (const id of MAIN_WORKBENCH_IDS) {
+      const color = WORKBENCH_CATALOG[id].accentColor;
+      const ratio = getContrastRatio(color, SURFACE_TOKENS.surface2);
+      expect(ratio, `${id} pillar accentColor (${color}) on ${SURFACE_TOKENS.surface2}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(
+      getContrastRatio(WORKBENCH_CATALOG.atlas.accentColor, SURFACE_TOKENS.surface2)
+    ).toBeGreaterThanOrEqual(5.5);
+    expect(
+      getContrastRatio(WORKBENCH_CATALOG.armory.accentColor, SURFACE_TOKENS.surface2)
+    ).toBeGreaterThanOrEqual(5.5);
+    expect(
+      getContrastRatio(WORKBENCH_CATALOG.hall.accentColor, SURFACE_TOKENS.surface2)
+    ).toBeGreaterThanOrEqual(5.5);
   });
 });

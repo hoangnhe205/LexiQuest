@@ -59,6 +59,9 @@ export interface BattleRightWingProps {
   statusItems: BattleStatusBadgeItem[];
   affixLogs: string[];
   hotkeyHintsEnabled: boolean;
+  enemyIntentType?: 'parry' | 'dodge';
+  enemyIntentSummary?: string;
+  expectedEnemyDamage?: number;
 }
 
 const MAX_VISIBLE_STATUS = 4;
@@ -88,6 +91,9 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
   statusItems,
   affixLogs,
   hotkeyHintsEnabled,
+  enemyIntentType = 'parry',
+  enemyIntentSummary,
+  expectedEnemyDamage,
 }) => {
   const { t } = useI18n();
   const inertRef = useInertRef<HTMLElement>(dimmed);
@@ -138,7 +144,7 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
         <div className="text-[10px] font-mono-num text-slate-200 flex items-center justify-between">
           <span>HP {enemyHp}/{enemyMaxHp}</span>
           <span className="font-bold" style={{ color: weaknessColor }}>
-            {weaknessIcon} {isEnemyBroken ? 'BRK!' : `${breakShield}/${breakMaxShield}`}
+            {weaknessIcon} {isEnemyBroken ? t('battle.hud.breakShort') : `${breakShield}/${breakMaxShield}`}
           </span>
         </div>
         <div className="h-2.5 bg-[#1c2236] border border-[#343e5c] overflow-hidden">
@@ -152,7 +158,7 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
         {!compact && (
           <div className="text-[9px] text-slate-400 truncate">
             {isEnemyBroken
-              ? '⚡ BREAK! 1.5× DMG'
+              ? t('battle.hud.breakActive')
               : `${t('battle.hud.weaknessLabel')}: ${weaknessLabel}`}
           </div>
         )}
@@ -279,7 +285,49 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
             </div>
           )}
         </div>
-      ) : null}
+      ) : (
+        <div
+          data-testid="battle-right-intent-card"
+          className={`bg-[#121624]/92 border p-2 space-y-1.5 ${
+            enemyIntentType === 'dodge'
+              ? 'border-rose-400/65'
+              : 'border-sky-400/55'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1 text-[9px] font-mono-num">
+            <span className="font-pixel text-slate-300 truncate">
+              {t('battle.hud.intentLabel')}
+            </span>
+            {expectedEnemyDamage !== undefined && (
+              <span
+                className={`font-bold shrink-0 ${
+                  enemyIntentType === 'dodge' ? 'text-rose-300' : 'text-sky-300'
+                }`}
+              >
+                ~{expectedEnemyDamage} {t('battle.hud.dmgShort')}
+              </span>
+            )}
+          </div>
+          <div
+            className={`text-[10px] font-bold leading-snug line-clamp-2 ${
+              enemyIntentType === 'dodge' ? 'text-rose-300' : 'text-sky-300'
+            }`}
+          >
+            {enemyIntentType === 'dodge' ? '💥 ' : '⚔️ '}
+            {enemyIntentSummary ?? ''}
+          </div>
+          {!compact && (
+            <div className="pt-1 border-t border-[#262f4b] space-y-0.5">
+              <div className="text-[9px] font-semibold text-slate-300 truncate">
+                🐾 {t('battle.hud.companionEmptyTitle')}
+              </div>
+              <p className="text-[9px] text-slate-400 leading-snug line-clamp-2">
+                {t('battle.hud.companionEmptyHint')}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 3. Compressed Status & Mechanical Affixes Strip (max 4 icons + overflow +N) */}
       <div className="bg-[#121624]/92 border border-[#343e5c] p-2 space-y-1.5">
@@ -315,7 +363,7 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
                   className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 border text-[10px] font-mono-num font-bold cursor-help ${item.toneClass}`}
                 >
                   <span aria-hidden="true">{item.icon}</span>
-                  {item.turns !== undefined && <span>{item.turns}l</span>}
+                  {item.turns !== undefined && <span>{item.turns}{t('battle.hud.turnUnitShort')}</span>}
                 </span>
               </SmartTooltip>
             ))}
@@ -330,7 +378,7 @@ export const BattleRightWing: React.FC<BattleRightWingProps> = ({
                       <li key={item.id} className="space-y-0.5">
                         <div className="font-bold text-amber-300">
                           {item.icon} {item.label}
-                          {item.turns !== undefined ? ` (${item.turns}l)` : ''}
+                          {item.turns !== undefined ? ` (${item.turns}${t('battle.hud.turnUnitShort')})` : ''}
                         </div>
                         <div className="text-slate-300 text-[10px]">{item.description}</div>
                       </li>

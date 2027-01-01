@@ -86,7 +86,7 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
             : '');
         break;
       case 'ink_corruptor':
-        phase2ShortLabel = `🖋️ ${bossPhase2Rule.inkBlurTurns}l`;
+        phase2ShortLabel = `🖋️ ${bossPhase2Rule.inkBlurTurns}${t('battle.hud.turnUnitShort')}`;
         phase2DetailLabel =
           t('battle.tactical.phase2InkCorruptor', {
             turns: bossPhase2Rule.inkBlurTurns,
@@ -98,7 +98,7 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
           ? '✨ OK'
           : bossPhase2Rule.cursedBomb?.exploded
             ? '💥 BOOM'
-            : `💀 ${bossPhase2Rule.cursedBomb?.fuseTurns ?? 0}l`;
+            : `💀 ${bossPhase2Rule.cursedBomb?.fuseTurns ?? 0}${t('battle.hud.turnUnitShort')}`;
         phase2DetailLabel = bossPhase2Rule.cursedBomb?.purified
           ? t('battle.tactical.phase2MemoryPurified')
           : bossPhase2Rule.cursedBomb?.exploded
@@ -142,7 +142,7 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
           aria-live="polite"
           className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 lq-panel-9slice-danger text-amber-200 lq-font-display font-pixel text-[10px] sm:text-xs shadow-[0_0_20px_rgba(244,63,94,0.75)] whitespace-nowrap"
         >
-          ▲ BOSS CUỒNG NỘ — PHASE 2!
+          {t('battle.hud.bossEnrageBanner')}
         </div>
       )}
 
@@ -157,7 +157,7 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
               : 'bg-[#121624]/88 border-sky-400/75 text-sky-200'
           }`}
         >
-          {enemyIntentType === 'dodge' ? '💥' : '⚔️'} ~{expectedEnemyDamage} ST · {enemyDefenseSec}s
+          {enemyIntentType === 'dodge' ? '💥' : '⚔️'} ~{expectedEnemyDamage} {t('battle.hud.dmgShort')} · {enemyDefenseSec}s
         </div>
 
         {/* Skill Locks Row + Countdown + Unparryable Tag */}
@@ -195,7 +195,7 @@ export const SpatialArenaOverlays: React.FC<SpatialArenaOverlaysProps> = ({
                     );
                   })}
                   <span className="ml-1 text-[9px] font-mono-num font-bold text-amber-300">
-                    {skillLocks.turnsUntilCast}l
+                    {skillLocks.turnsUntilCast}{t('battle.hud.turnUnitShort')}
                   </span>
                 </div>
                 {skillLocks.telegraphType === 'unparryable' && (

@@ -114,9 +114,15 @@ test.describe('LexiQuest Responsive & Overlap Layout Guard (Wave 42)', () => {
     const overflow = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       innerWidth: window.innerWidth,
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
     }));
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
+    expect(overflow.scrollHeight).toBeLessThanOrEqual(overflow.innerHeight);
 
+    await expect(page.getByTestId('town-hero-banner')).toBeVisible();
+    await expect(page.getByTestId('topbar-lang-pill')).toBeVisible();
+    await expect(page.getByTestId('town-hub-view').locator('svg.lucide-globe-2, svg.lucide-globe')).toHaveCount(0);
     await expect(page.getByTestId('topbar-menu-toggle')).toHaveCount(0);
 
     await page.getByTestId('town-pillar-armory').click();
@@ -182,6 +188,20 @@ test.describe('LexiQuest Responsive & Overlap Layout Guard (Wave 42)', () => {
     };
 
     await assertBattleDesktopMetricsAndOverlaps();
+
+    // Vietnamese HUD synchronization checks (zero mixed EN-VI strings)
+    const headerText = await page.getByTestId('battle-header-bar').innerText();
+    const rightWingText = await page.getByTestId('battle-right-wing').innerText();
+    const trayText = await page.getByTestId('battle-command-tray').innerText();
+    expect(headerText).toContain('Rút lui');
+    expect(headerText).not.toContain('Retreat');
+    expect(rightWingText).toContain('Điểm yếu');
+    expect(rightWingText).not.toContain('Weakness');
+    expect(rightWingText).not.toContain('No active effects');
+    expect(trayText).toContain('Chọn Đòn Tấn Công');
+    expect(trayText).not.toContain('Choose Your Attack');
+    expect(trayText).toContain('Đánh Thường');
+    expect(trayText).not.toContain('Normal Attack');
 
     await page.getByTestId('battle-normal-attack').click();
     await expect(page.getByTestId('battle-challenge-box')).toBeVisible();
@@ -260,6 +280,7 @@ test.describe('LexiQuest Responsive & Overlap Layout Guard (Wave 42)', () => {
       innerWidth: window.innerWidth,
     }));
     expect(townOverflow.scrollWidth).toBeLessThanOrEqual(townOverflow.innerWidth);
+    await expect(page.getByTestId('town-pillars-hint')).toBeHidden();
 
     for (const id of ['town', 'atlas', 'academy', 'armory', 'hall']) {
       const navBox = await page.getByTestId(`mobile-nav-${id}`).boundingBox();
@@ -280,6 +301,7 @@ test.describe('LexiQuest Responsive & Overlap Layout Guard (Wave 42)', () => {
 
     const attackBtn = page.getByTestId('battle-normal-attack-mobile');
     await expect(attackBtn).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('battle-mobile-summary-card')).toBeVisible();
     const attackBox = await attackBtn.boundingBox();
     expect(attackBox).not.toBeNull();
     expect(attackBox!.width).toBeGreaterThanOrEqual(44);
@@ -347,6 +369,47 @@ test.describe('LexiQuest Responsive & Overlap Layout Guard (Wave 42)', () => {
       innerWidth: window.innerWidth,
     }));
     expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('6. Cutscene mở đầu khóa chặt 100dvh, 0px cuộn dọc trên Desktop 1280×720 & Mobile 375×812', async ({
+    page,
+    pageErrors,
+    seedGame,
+  }) => {
+    await seedGame({
+      tutorialCompleted: false,
+      seenCutscenes: [],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: [],
+    });
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+    await page.getByTestId('landing-enter-map').click();
+    const cutscene = page.getByTestId('cutscene-overlay');
+    await expect(cutscene).toBeVisible({ timeout: 10000 });
+
+    const desktopMetrics = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(desktopMetrics.scrollHeight).toBeLessThanOrEqual(desktopMetrics.innerHeight);
+    expect(desktopMetrics.scrollWidth).toBeLessThanOrEqual(desktopMetrics.innerWidth);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(150);
+    const mobileMetrics = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      innerHeight: window.innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(mobileMetrics.scrollHeight).toBeLessThanOrEqual(mobileMetrics.innerHeight);
+    expect(mobileMetrics.scrollWidth).toBeLessThanOrEqual(mobileMetrics.innerWidth);
 
     expect(pageErrors).toEqual([]);
   });

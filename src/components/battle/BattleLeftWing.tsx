@@ -43,6 +43,9 @@ export interface BattleLeftWingProps {
   onToggleLiveMana: () => void;
   hotkeyHintsEnabled: boolean;
   gamepadConnected: boolean;
+  tutorialStepNumber?: number;
+  tutorialTotalSteps?: number;
+  tutorialTip?: string;
 }
 
 export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
@@ -77,6 +80,9 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
   onToggleLiveMana,
   hotkeyHintsEnabled,
   gamepadConnected,
+  tutorialStepNumber,
+  tutorialTotalSteps,
+  tutorialTip,
 }) => {
   const { t } = useI18n();
   const inertRef = useInertRef<HTMLElement>(dimmed);
@@ -180,7 +186,7 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
               ) : (
                 <Mic className="w-2.5 h-2.5" aria-hidden="true" />
               )}
-              {!compact && <span>{noMicMode ? 'OFF' : 'MIC'}</span>}
+              {!compact && <span>{noMicMode ? t('battle.hud.micOffShort') : 'MIC'}</span>}
             </button>
           </div>
 
@@ -200,14 +206,14 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
               </span>
               {focusGauge.zone === 'sweet'
                 ? compact
-                  ? 'Sweet'
+                  ? t('battle.tactical.zoneSweetShort')
                   : t('battle.tactical.zoneSweet')
                 : focusGauge.zone === 'overheat'
                   ? compact
-                    ? 'Hot'
+                    ? t('battle.tactical.zoneOverheatShort')
                     : t('battle.tactical.zoneOverheat')
                   : compact
-                    ? 'Norm'
+                    ? t('battle.tactical.zoneNeutralShort')
                     : t('battle.tactical.zoneNeutral')}{' '}
               {focusGauge.damageMultiplier.toFixed(2)}×
             </span>
@@ -387,6 +393,61 @@ export const BattleLeftWing: React.FC<BattleLeftWingProps> = ({
             </button>
           </div>
         </div>
+      )}
+
+      {/* Tutorial Mode Balanced Wing Cards (fills left gap cleanly without duplicating battle-focus-gauge) */}
+      {isTutorial && (
+        <>
+          <div
+            data-testid="battle-left-tutorial-tip"
+            className="bg-[#121624]/92 border border-amber-400/55 p-2 space-y-1 min-h-0"
+          >
+            <div className="flex items-center justify-between gap-1 text-[10px]">
+              <span className="font-pixel text-amber-300 truncate">
+                {t('battle.hud.tutorialTacticTitle')}
+              </span>
+              {tutorialStepNumber && tutorialTotalSteps && (
+                <span className="px-1 py-0.5 bg-amber-500/20 border border-amber-400/60 text-amber-200 font-mono-num text-[9px] font-bold shrink-0">
+                  {tutorialStepNumber}/{tutorialTotalSteps}
+                </span>
+              )}
+            </div>
+            {!compact && tutorialTip && (
+              <p className="text-[10px] text-slate-300 leading-snug line-clamp-3">
+                {tutorialTip}
+              </p>
+            )}
+          </div>
+
+          <div className="bg-[#121624]/92 border border-[#343e5c] p-2 space-y-1.5">
+            <div className="flex items-center justify-between gap-1 text-[9px] font-mono-num">
+              <span className="text-sky-300 font-bold truncate">
+                {t('battle.hud.stanceLabel')}: {t('battle.tactical.stanceGuard')}
+              </span>
+              <span className="text-slate-400 shrink-0">50/100</span>
+            </div>
+            <div className="relative h-2 bg-[#1c2236] border border-[#343e5c] overflow-hidden flex opacity-85">
+              <div
+                className="h-full w-[35%]"
+                style={{ backgroundColor: FOCUS_ZONE_TOKENS.neutral.barHex }}
+              />
+              <div
+                className="h-full w-[40%]"
+                style={{ backgroundColor: FOCUS_ZONE_TOKENS.sweet.barHex }}
+              />
+              <div className="h-full w-[25%] lq-pattern-overheat" />
+              <div
+                aria-hidden="true"
+                className="absolute inset-y-0 left-[50%] w-0.5 bg-white"
+              />
+            </div>
+            {!compact && (
+              <p className="text-[9px] text-slate-400 leading-snug line-clamp-2">
+                {t('battle.hud.tutorialNextGoal')}
+              </p>
+            )}
+          </div>
+        </>
       )}
     </aside>
   );

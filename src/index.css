@@ -21,6 +21,7 @@
 
   .font-pixel {
     font-family: var(--lq-font-display-stack);
+    font-weight: 600;
   }
 
   .font-mono-num {
