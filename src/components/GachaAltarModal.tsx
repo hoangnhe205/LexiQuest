@@ -72,6 +72,7 @@ import {
   MAX_COMPANION_LEVEL,
 } from '../utils/companionEvolution';
 import { GachaCompanionSprite, GearPixelIcon } from './PixelSprites';
+import { getItemAffix, type AffixOverrideStore } from '../utils/mechanicalAffixes';
 import {
   getWeaponTypeElementLabelVi,
   isCrownOfLexiconiaItem,
@@ -89,6 +90,7 @@ interface GachaAltarModalProps {
   initialTab?: GachaAltarTab;
   onApplyGachaState: (nextState: HeroSaveState) => void;
   onEquipCompanion: (companionId: CompanionId | null) => void;
+  affixOverrides?: AffixOverrideStore;
   onClose: () => void;
 }
 
@@ -180,6 +182,7 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
   initialTab = 'summon',
   onApplyGachaState,
   onEquipCompanion,
+  affixOverrides,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<GachaAltarTab>(initialTab);
@@ -910,6 +913,21 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                             <div className="text-[10px] text-slate-400 leading-tight line-clamp-2">
                               {item.subtitleVi}
                             </div>
+                            {item.gear && (() => {
+                              const mechAffix = getItemAffix(item.gear, affixOverrides);
+                              return mechAffix ? (
+                                <div
+                                  title={mechAffix.shortDescVi}
+                                  className="text-[9px] font-bold px-1.5 py-0.5 bg-[#121624] border inline-block"
+                                  style={{
+                                    color: mechAffix.accentColor,
+                                    borderColor: `${mechAffix.accentColor}80`,
+                                  }}
+                                >
+                                  {mechAffix.icon} {mechAffix.nameVi}
+                                </div>
+                              ) : null;
+                            })()}
                           </div>
 
                           <div className="text-[10px] text-center text-slate-400 border-t border-white/10 pt-1.5 space-y-1">
@@ -1323,6 +1341,22 @@ export const GachaAltarModal: React.FC<GachaAltarModalProps> = ({
                           {item.perkLabelVi}
                         </div>
                       )}
+                      {isUnlocked && (() => {
+                        const mechAffix = getItemAffix(item, affixOverrides);
+                        return mechAffix ? (
+                          <div
+                            title={mechAffix.shortDescVi}
+                            className="text-[9px] font-bold px-1.5 py-0.5 bg-[#121624] border inline-flex items-center gap-1"
+                            style={{
+                              color: mechAffix.accentColor,
+                              borderColor: `${mechAffix.accentColor}80`,
+                            }}
+                          >
+                            <span>{mechAffix.icon}</span>
+                            <span className="truncate">{mechAffix.nameVi}</span>
+                          </div>
+                        ) : null;
+                      })()}
 
                       {(item.slot === 'weapon' ||
                         isCrownOfLexiconiaItem(item)) && (

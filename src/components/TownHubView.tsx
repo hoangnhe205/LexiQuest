@@ -107,6 +107,17 @@ import {
   normalizeStoryProgress,
 } from '../utils/storyEngine';
 import { getNextRecommendedAction } from '../utils/onboardingFocus';
+import {
+  DAILY_LOOP_MILESTONES,
+  type DailyLoopState,
+} from '../utils/dailyLoopEngine';
+import {
+  CHALLENGE_TIERS,
+  getRecommendedChallengeTier,
+  type ChallengeTierId,
+  type ParallelEloState,
+} from '../utils/parallelElo';
+import type { FsrsMemorySummary } from '../utils/fsrsMemoryHub';
 
 const HeroEquipmentPreviewCanvas = lazy(() =>
   import('./HeroEquipmentPreviewCanvas')
@@ -163,6 +174,13 @@ interface TownHubViewProps {
   onContinueCampaign?: () => void;
   onHuntShadowMimic?: () => void;
   isOnline?: boolean;
+  dailyLoopState?: DailyLoopState;
+  onClaimDailyLoopMilestone?: (threshold: 30 | 65 | 100) => void;
+  parallelElo?: ParallelEloState;
+  onSelectChallengeTier?: (tier: ChallengeTierId) => void;
+  fsrsSummary?: FsrsMemorySummary;
+  onOpenMemoryHub?: () => void;
+  onOpenFluencyBlitz?: () => void;
 }
 
 function getLocalArenaRating(): number {
@@ -227,6 +245,13 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   onContinueCampaign,
   onHuntShadowMimic,
   isOnline = true,
+  dailyLoopState,
+  onClaimDailyLoopMilestone,
+  parallelElo,
+  onSelectChallengeTier,
+  fsrsSummary,
+  onOpenMemoryHub,
+  onOpenFluencyBlitz,
 }) => {
   const { lang, t } = useI18n();
   const [classTempleOpen, setClassTempleOpen] = useState(false);
@@ -565,6 +590,211 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         </section>
       )}
 
+      {/* Wave 36: Unified Daily Progress Bar (15-20 min) + Parallel Elo + Clarity Buff + 4 Groups Nav */}
+      {(dailyLoopState || parallelElo || onOpenMemoryHub || onOpenFluencyBlitz) && (
+        <section className="space-y-3">
+          {/* Row 1: Daily Progress Bar (0..100) & 3 Chests */}
+          {dailyLoopState && (
+            <div
+              data-testid="town-daily-loop-bar"
+              className="pixel-panel p-3.5 sm:p-4 bg-gradient-to-r from-[#141a2c] via-[#1b2238] to-[#141a2c] border-2 border-amber-400/75 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-pixel text-xs sm:text-sm text-amber-300">
+                    {t('dailyLoop.title')}
+                  </span>
+                  <span className="text-[11px] font-mono-num text-slate-300">
+                    {t('dailyLoop.subtitle', { points: dailyLoopState.points })}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {DAILY_LOOP_MILESTONES.map((m) => {
+                    const claimed = dailyLoopState.claimedMilestones.includes(m.threshold);
+                    const canClaim = !claimed && dailyLoopState.points >= m.threshold;
+                    return (
+                      <button
+                        key={m.threshold}
+                        type="button"
+                        data-testid={`daily-loop-chest-${m.threshold}`}
+                        disabled={!canClaim}
+                        onClick={() => onClaimDailyLoopMilestone?.(m.threshold)}
+                        title={`${lang === 'en' ? m.labelEn : m.labelVi}: +${m.gold}V, +${m.shards} Mảnh${m.summonTickets > 0 ? `, +${m.summonTickets} Vé` : ''}`}
+                        className={`px-2.5 py-1 border text-[10px] sm:text-[11px] font-mono-num font-bold transition-colors ${
+                          claimed
+                            ? 'bg-emerald-950/70 border-emerald-400/70 text-emerald-300 cursor-default'
+                            : canClaim
+                              ? 'bg-amber-500 border-amber-200 text-[#121624] animate-pulse cursor-pointer hover:bg-amber-400'
+                              : 'bg-[#121624] border-[#343e5c] text-slate-400 cursor-not-allowed'
+                        }`}
+                      >
+                        🎁 {m.threshold}đ ·{' '}
+                        {claimed
+                          ? t('dailyLoop.chestClaimed')
+                          : canClaim
+                            ? t('dailyLoop.chestClaim')
+                            : t('dailyLoop.chestLocked', { threshold: m.threshold })}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="h-3 bg-[#121624] border border-[#343e5c] overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-sky-400 via-emerald-400 to-amber-400 transition-all duration-300"
+                  style={{ width: `${Math.min(100, Math.max(0, dailyLoopState.points))}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Row 2: Parallel Elo + Transparent Challenge Tier + Clarity Buff + Quick Fight */}
+          <div
+            data-testid="town-elo-strip"
+            className="pixel-panel p-3 sm:p-4 bg-[#151a2b] border border-[#343e5c] flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              {parallelElo && (
+                <>
+                  <span className="px-2.5 py-1 text-xs font-mono-num font-bold bg-[#121624] border border-violet-400/70 text-violet-200">
+                    {t('elo.label')}: {parallelElo.effectiveRating}
+                  </span>
+                  <span className="text-[10px] text-slate-400">
+                    ({t('elo.recommended', {
+                      tier: t(`elo.tier.${getRecommendedChallengeTier(parallelElo.effectiveRating)}`),
+                    })} · {t('elo.transparentNote')})
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(['standard', 'focused', 'master'] as ChallengeTierId[]).map((tierId) => {
+                      const active = parallelElo.selectedTier === tierId;
+                      return (
+                        <button
+                          key={tierId}
+                          type="button"
+                          onClick={() => onSelectChallengeTier?.(tierId)}
+                          title={lang === 'en' ? CHALLENGE_TIERS[tierId].descEn : CHALLENGE_TIERS[tierId].descVi}
+                          className={`px-2 py-1 text-[10px] font-bold border cursor-pointer ${
+                            active
+                              ? 'bg-violet-500 border-violet-200 text-white'
+                              : 'bg-[#121624] border-[#343e5c] text-slate-300 hover:border-violet-400/70'
+                          }`}
+                        >
+                          {t(`elo.tier.${tierId}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+              {fsrsSummary && (
+                <span
+                  data-testid="town-clarity-buff-badge"
+                  title={t('town.clarityBuffHint')}
+                  className="px-2.5 py-1 text-[11px] font-mono-num font-bold bg-amber-950/70 border border-amber-400/75 text-amber-200"
+                >
+                  ✨ {t('town.clarityBuff', { count: fsrsSummary.clarityBuffCharges })}
+                </span>
+              )}
+            </div>
+
+            {onContinueCampaign && (
+              <button
+                type="button"
+                data-testid="town-quick-fight-btn"
+                onClick={onContinueCampaign}
+                className="pixel-btn px-4 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer shrink-0"
+              >
+                {t('town.quickFightBtn')}
+              </button>
+            )}
+          </div>
+
+          {/* Row 3: 4 Purposeful Group Jump Pills + Featured FSRS-6 & Fluency Blitz Cards */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
+            <a
+              href="#town-group-combat"
+              className="px-3 py-2 bg-[#1a1524] border border-rose-400/50 hover:border-rose-300 text-rose-200 font-bold text-center truncate"
+            >
+              {t('town.group.combat')}
+            </a>
+            <a
+              href="#town-group-skills"
+              className="px-3 py-2 bg-[#12202a] border border-cyan-400/50 hover:border-cyan-300 text-cyan-200 font-bold text-center truncate"
+            >
+              {t('town.group.skills')}
+            </a>
+            <a
+              href="#town-group-hero"
+              className="px-3 py-2 bg-[#1e1a28] border border-amber-400/50 hover:border-amber-300 text-amber-200 font-bold text-center truncate"
+            >
+              {t('town.group.hero')}
+            </a>
+            <a
+              href="#town-group-community"
+              className="px-3 py-2 bg-[#141d2e] border border-sky-400/50 hover:border-sky-300 text-sky-200 font-bold text-center truncate"
+            >
+              {t('town.group.community')}
+            </a>
+          </div>
+
+          {(onOpenMemoryHub || onOpenFluencyBlitz) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {onOpenMemoryHub && (
+                <button
+                  type="button"
+                  data-testid="town-open-memory-hub"
+                  onClick={onOpenMemoryHub}
+                  className="pixel-panel p-4 text-left flex flex-col justify-between gap-2.5 border-2 border-cyan-400/75 hover:border-cyan-300 bg-gradient-to-br from-[#101e2b] via-[#152436] to-[#121624] cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-pixel text-xs sm:text-sm text-cyan-300">
+                      {t('town.memoryHub.title')}
+                    </h2>
+                    {fsrsSummary && (
+                      <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/70 text-amber-200">
+                        {fsrsSummary.bountyCount} Bounty · {fsrsSummary.darkSeedCount}🌱
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {t('town.memoryHub.desc')}
+                  </p>
+                  <div className="text-xs font-mono-num font-bold text-cyan-300">
+                    {t('town.memoryHub.cta')}
+                  </div>
+                </button>
+              )}
+
+              {onOpenFluencyBlitz && (
+                <button
+                  type="button"
+                  data-testid="town-open-fluency-blitz"
+                  onClick={onOpenFluencyBlitz}
+                  className="pixel-panel p-4 text-left flex flex-col justify-between gap-2.5 border-2 border-emerald-400/75 hover:border-emerald-300 bg-gradient-to-br from-[#11241d] via-[#152c24] to-[#121624] cursor-pointer"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="font-pixel text-xs sm:text-sm text-emerald-300">
+                      {t('town.fluencyBlitz.title')}
+                    </h2>
+                    {fsrsSummary && (
+                      <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-emerald-400/70 text-emerald-200">
+                        {fsrsSummary.fluencyCount} S≥14d
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    {t('town.fluencyBlitz.desc')}
+                  </p>
+                  <div className="text-xs font-mono-num font-bold text-emerald-300">
+                    {t('town.fluencyBlitz.cta')}
+                  </div>
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Mốc 2: Quảng Trường Học Giả — NPC Thủ Hộ Đạo Sư Aldric */}
       {!isOnline && offlineNotice && (
         <div
@@ -590,6 +820,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       {renderDistrictGuardianStrip(2)}
 
       {/* Đền Chức Nghiệp (Class Specialization) & Active Set Bonuses */}
+      <div id="town-group-hero" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 border-b-2 border-amber-400/40 pb-1.5">
+        <span className="font-pixel text-xs sm:text-sm text-amber-300">{t('town.group.hero')}</span>
+        <span className="text-[11px] text-slate-400">{t('town.group.heroDesc')}</span>
+      </div>
       <section
         data-testid="town-hero-equipment-preview"
         className="pixel-panel p-4 sm:p-5 border-sky-400/75 bg-gradient-to-r from-[#121624] via-[#1c2236] to-[#121624] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
@@ -797,6 +1031,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       </section>
 
       {/* Mốc 2 EdTech Chuyên Sâu: Phòng Luyện Shadowing AI & Thợ Săn Lỗi Ngữ Pháp */}
+      <div id="town-group-skills" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 border-b-2 border-cyan-400/40 pb-1.5">
+        <span className="font-pixel text-xs sm:text-sm text-cyan-300">{t('town.group.skills')}</span>
+        <span className="text-[11px] text-slate-400">{t('town.group.skillsDesc')}</span>
+      </div>
       {(onOpenShadowingCoach || onOpenScrollDebugger) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {onOpenShadowingCoach && (
@@ -1005,6 +1243,10 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
 
       {/* Mốc 3: Thành Quách Viễn Chinh — NPC Thủ Hộ Tổng Chỉ Huy Valerius */}
       {renderDistrictGuardianStrip(3)}
+      <div id="town-group-combat" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 border-b-2 border-rose-400/40 pb-1.5">
+        <span className="font-pixel text-xs sm:text-sm text-rose-300">{t('town.group.combat')}</span>
+        <span className="text-[11px] text-slate-400">{t('town.group.combatDesc')}</span>
+      </div>
 
       {/* Featured Banner: Sát Hạch Thăng Hạng CEFR & Chứng Chỉ PNG */}
       {onOpenCefrExam && (
@@ -1857,6 +2099,12 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
       )}
 
       {/* Đợt 31: Đấu Trường Lớp Học (Classroom Arena) */}
+      {onOpenClassroom && (
+        <div id="town-group-community" className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2 border-b-2 border-sky-400/40 pb-1.5">
+          <span className="font-pixel text-xs sm:text-sm text-sky-300">{t('town.group.community')}</span>
+          <span className="text-[11px] text-slate-400">{t('town.group.communityDesc')}</span>
+        </div>
+      )}
       {onOpenClassroom && (
         <button
           type="button"

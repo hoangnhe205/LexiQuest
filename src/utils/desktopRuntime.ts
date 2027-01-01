@@ -389,6 +389,35 @@ export function parseAndValidateHeroSaveBundle(
     }
   }
 
+  const optionalWave36ObjectKeys = [
+    'lexiquest_fsrs_memory_v1',
+    'lexiquest_parallel_elo_v1',
+    'lexiquest_affix_overrides_v1',
+    'lexiquest_daily_loop_v1',
+  ] as const;
+  for (const w36Key of optionalWave36ObjectKeys) {
+    if (w36Key in normalizedPayload) {
+      try {
+        const parsedKey: unknown = JSON.parse(normalizedPayload[w36Key]);
+        if (
+          !parsedKey ||
+          typeof parsedKey !== 'object' ||
+          Array.isArray(parsedKey)
+        ) {
+          return {
+            ok: false,
+            error: `Dữ liệu phụ (${w36Key}) bị hỏng hoặc sai cấu trúc.`,
+          };
+        }
+      } catch {
+        return {
+          ok: false,
+          error: `Dữ liệu phụ (${w36Key}) không phải JSON hợp lệ.`,
+        };
+      }
+    }
+  }
+
   const exportedAt =
     typeof obj.exportedAt === 'string' && obj.exportedAt.trim()
       ? obj.exportedAt

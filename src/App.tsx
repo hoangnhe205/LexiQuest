@@ -135,6 +135,12 @@ const LexiPassModal = lazy(() =>
 const MemoryLibraryModal = lazy(() =>
   import('./components/MemoryLibraryModal').then((m) => ({ default: m.MemoryLibraryModal }))
 );
+const MemoryHubModal = lazy(() =>
+  import('./components/MemoryHubModal').then((m) => ({ default: m.MemoryHubModal }))
+);
+const FluencyBlitzModal = lazy(() =>
+  import('./components/FluencyBlitzModal').then((m) => ({ default: m.FluencyBlitzModal }))
+);
 const MasteryConstellationModal = lazy(() =>
   import('./components/MasteryConstellationModal').then((m) => ({
     default: m.MasteryConstellationModal,
@@ -236,6 +242,42 @@ import {
 } from './types/game';
 import type { DocDungeonKeyTerm } from './utils/docDungeon';
 import type { CapturedWebWordItem } from './components/CapturedWordsModal';
+import type { FluencyBlitzSummary } from './components/FluencyBlitzModal';
+import {
+  buildBountyHuntEncounter,
+  consumeClarityBuffCharge,
+  crystallizeDarkSeeds,
+  getFsrsMemorySummary,
+  harvestDarkSeed,
+  ingestExternalConcepts,
+  loadFsrsMemoryStore,
+  recordConceptReview,
+  saveFsrsMemoryStore,
+  type ConceptLanguage,
+  type ConceptSource,
+  type FsrsMemoryStore,
+} from './utils/fsrsMemoryHub';
+import {
+  loadParallelEloState,
+  saveParallelEloState,
+  setSelectedChallengeTier,
+  updateParallelElo,
+  type ChallengeTierId,
+  type ParallelEloState,
+} from './utils/parallelElo';
+import {
+  loadAffixOverrideStore,
+  saveAffixOverrideStore,
+  type AffixOverrideStore,
+} from './utils/mechanicalAffixes';
+import {
+  claimDailyLoopMilestone,
+  loadDailyLoopState,
+  recordDailyLoopActivity,
+  recordFsrsReviewTick,
+  saveDailyLoopState,
+  type DailyLoopState,
+} from './utils/dailyLoopEngine';
 import type { BattleMistakeRecord } from './utils/postBattleCoach';
 import {
   getActiveLanguagePackId,
@@ -1042,6 +1084,21 @@ export default function App() {
   const [guildModalOpen, setGuildModalOpen] = useState(false);
   const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
+  const [memoryHubOpen, setMemoryHubOpen] = useState(false);
+  const [fluencyBlitzOpen, setFluencyBlitzOpen] = useState(false);
+  const [fsrsStore, setFsrsStore] = useState<FsrsMemoryStore>(() =>
+    loadFsrsMemoryStore()
+  );
+  const [parallelElo, setParallelElo] = useState<ParallelEloState>(() =>
+    loadParallelEloState()
+  );
+  const [dailyLoopState, setDailyLoopState] = useState<DailyLoopState>(() =>
+    loadDailyLoopState()
+  );
+  const [affixOverrides, setAffixOverrides] = useState<AffixOverrideStore>(() =>
+    loadAffixOverrideStore()
+  );
+  const [activeBattleClarityBuff, setActiveBattleClarityBuff] = useState(false);
   const [communityStoryModalOpen, setCommunityStoryModalOpen] = useState(false);
   const [activeCustomCutscene, setActiveCustomCutscene] = useState<{
     cutscene: CutsceneDefinition;
@@ -1151,6 +1208,21 @@ export default function App() {
       .then((data) => {
         if (cancelled || !data || !Array.isArray(data.words)) return;
         setCapturedWordsList(data.words as CapturedWebWordItem[]);
+        setFsrsStore((prev) => {
+          const res = ingestExternalConcepts(
+            prev,
+            (data.words as CapturedWebWordItem[]).map((w) => ({
+              word: w.word,
+              meaningVi: w.meaningHint || w.word,
+              exampleEn: w.contextSentence || undefined,
+              language: 'en',
+              source: 'extension',
+            })),
+            'extension'
+          );
+          if (res.addedCount > 0) saveFsrsMemoryStore(res.nextStore);
+          return res.addedCount > 0 ? res.nextStore : prev;
+        });
         setCapturedWordsPendingCount(
           typeof data.pendingCount === 'number'
             ? data.pendingCount
@@ -1467,6 +1539,10 @@ export default function App() {
     );
     setCustomClearedIds(loadCustomCleared());
     setActiveLanguagePackId(getActiveLanguagePackId());
+    setFsrsStore(loadFsrsMemoryStore());
+    setParallelElo(loadParallelEloState());
+    setDailyLoopState(loadDailyLoopState());
+    setAffixOverrides(loadAffixOverrideStore());
 
     const mixer = loadAudioMixerSettings();
     setAudioMuted(mixer.muted);
@@ -1646,6 +1722,10 @@ export default function App() {
         setGlobalRaidModalOpen(false);
       } else if (worldBossModalOpen) {
         setWorldBossModalOpen(false);
+      } else if (fluencyBlitzOpen) {
+        setFluencyBlitzOpen(false);
+      } else if (memoryHubOpen) {
+        setMemoryHubOpen(false);
       } else if (roleplayDuelModalOpen) {
         setRoleplayDuelModalOpen(false);
       } else if (storyVNModalOpen) {
@@ -1706,6 +1786,8 @@ export default function App() {
     globalRaidModalOpen,
     worldBossModalOpen,
     roleplayDuelModalOpen,
+    memoryHubOpen,
+    fluencyBlitzOpen,
     storyVNModalOpen,
     roleplayTavernModalOpen,
     tavernModalOpen,
@@ -2190,6 +2272,23 @@ export default function App() {
   const handleAbandonLabyrinthRun = () => {
     const run = hero.activeLabyrinthRun;
     if (!run) return;
+    if (hero.cursedQueue.length > 0) {
+      setFsrsStore((prev) => {
+        const res = crystallizeDarkSeeds(
+          prev,
+          hero.cursedQueue.slice(0, 5).map((c) => ({
+            word: c.word,
+            meaningVi: c.meaningVi,
+            language: 'en',
+            source: 'maze',
+          }))
+        );
+        if (res.crystallizedIds.length > 0) {
+          saveFsrsMemoryStore(res.nextStore);
+        }
+        return res.nextStore;
+      });
+    }
     const todayKey = getLocalDateKey();
     const rewards = calculateLabyrinthMetaRewards(
       run,
@@ -2366,6 +2465,11 @@ export default function App() {
 
   const handleCompleteRoleplayDuel = (payload: RoleplayDuelCompletionPayload) => {
     setHasSavedProgress(true);
+    setDailyLoopState((prev) => {
+      const res = recordDailyLoopActivity(prev, 'ai_or_extension');
+      saveDailyLoopState(res.nextState);
+      return res.nextState;
+    });
     setHero((prev) => {
       let nextLevel = prev.level;
       let nextXp = prev.xp + payload.xpGained;
@@ -2750,6 +2854,16 @@ export default function App() {
 
   const launchEncounterDirectly = (encounter: EncounterNode) => {
     playClick();
+    if (encounter.kind !== 'tutorial') {
+      const clarityRes = consumeClarityBuffCharge(fsrsStore);
+      setActiveBattleClarityBuff(clarityRes.consumed);
+      if (clarityRes.consumed) {
+        setFsrsStore(clarityRes.nextStore);
+        saveFsrsMemoryStore(clarityRes.nextStore);
+      }
+    } else {
+      setActiveBattleClarityBuff(false);
+    }
     setBossRushRun(null);
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
@@ -2819,6 +2933,101 @@ export default function App() {
 
   const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
     handleBattleComplete(payload);
+    // Wave 36: Feed turn outcomes into FSRS-6 Memory Hub, Parallel Elo & Unified Daily Loop
+    if (payload.encounter.kind !== 'tutorial' && payload.turnResults.length > 0) {
+      const conceptLang: ConceptLanguage =
+        payload.encounter.languagePackMeta?.targetLang === 'ja'
+          ? 'ja'
+          : payload.encounter.languagePackMeta?.targetLang === 'zh'
+            ? 'zh'
+            : 'en';
+      const conceptSource: ConceptSource = payload.encounter.id.startsWith('labyrinth_')
+        ? 'maze'
+        : payload.encounter.languagePackMeta
+          ? 'language_pack'
+          : 'campaign';
+
+      let nextFsrs = fsrsStore;
+      let nextElo = parallelElo;
+      const missedForSeeds: Array<{
+        word: string;
+        meaningVi: string;
+        exampleEn?: string;
+        language: ConceptLanguage;
+        source: ConceptSource;
+      }> = [];
+
+      for (const turn of payload.turnResults) {
+        const word = turn.challenge.focusWord?.trim();
+        if (!word) continue;
+        const responseMs = turn.responseMs ?? 5000;
+        const rev = recordConceptReview(
+          nextFsrs,
+          {
+            word,
+            meaningVi: turn.challenge.focusMeaningVi || word,
+            exampleEn: turn.challenge.exampleEn || undefined,
+            phonetic: turn.challenge.focusPhonetic || undefined,
+            language: conceptLang,
+            source: conceptSource,
+          },
+          {
+            isCorrect: turn.correct,
+            responseMs,
+            skillType: turn.challenge.skill,
+            usedHint: Boolean(turn.usedHint),
+          }
+        );
+        nextFsrs = rev.nextStore;
+        if (!turn.correct) {
+          missedForSeeds.push({
+            word,
+            meaningVi: turn.challenge.focusMeaningVi || word,
+            exampleEn: turn.challenge.exampleEn || undefined,
+            language: conceptLang,
+            source: conceptSource,
+          });
+        }
+        const levelDiff = Math.max(
+          750,
+          Math.min(1800, 900 + (payload.encounter.recommendedLevel || 1) * 45)
+        );
+        nextElo = updateParallelElo(nextElo, {
+          questionDifficulty: levelDiff,
+          isCorrect: turn.correct,
+          responseMs,
+        });
+      }
+
+      if (!payload.victory && missedForSeeds.length > 0) {
+        const seedRes = crystallizeDarkSeeds(nextFsrs, missedForSeeds);
+        nextFsrs = seedRes.nextStore;
+      }
+
+      setFsrsStore(nextFsrs);
+      saveFsrsMemoryStore(nextFsrs);
+      setParallelElo(nextElo);
+      saveParallelEloState(nextElo);
+
+      setDailyLoopState((prev) => {
+        let cur = prev;
+        const tickRes = recordFsrsReviewTick(cur, payload.turnResults.length);
+        cur = tickRes.nextState;
+        if (payload.victory) {
+          const isEndgame =
+            payload.encounter.kind === 'boss' ||
+            payload.encounter.id.startsWith('labyrinth_') ||
+            payload.encounter.id.startsWith('boss_rush_') ||
+            payload.encounter.id.startsWith('world_boss_');
+          cur = recordDailyLoopActivity(
+            cur,
+            isEndgame ? 'endgame_clear' : 'battle_win'
+          ).nextState;
+        }
+        saveDailyLoopState(cur);
+        return cur;
+      });
+    }
     if (payload.encounter.languagePackMeta) {
       const answeredItemIds: string[] = [];
       const correctItemIds: string[] = [];
@@ -3590,6 +3799,37 @@ export default function App() {
                 playClick();
                 handleHuntShadowMimic();
               }}
+              dailyLoopState={dailyLoopState}
+              onClaimDailyLoopMilestone={(threshold) => {
+                const res = claimDailyLoopMilestone(dailyLoopState, threshold);
+                if (!res.ok || !res.reward) return;
+                setDailyLoopState(res.nextState);
+                saveDailyLoopState(res.nextState);
+                playVictory();
+                setHero((prev) => ({
+                  ...prev,
+                  gold: prev.gold + res.reward!.gold,
+                  runeShards: prev.runeShards + res.reward!.shards,
+                  summonTickets:
+                    (prev.summonTickets ?? 0) + res.reward!.summonTickets,
+                }));
+              }}
+              parallelElo={parallelElo}
+              onSelectChallengeTier={(tier: ChallengeTierId) => {
+                playClick();
+                const next = setSelectedChallengeTier(parallelElo, tier);
+                setParallelElo(next);
+                saveParallelEloState(next);
+              }}
+              fsrsSummary={getFsrsMemorySummary(fsrsStore)}
+              onOpenMemoryHub={() => {
+                playClick();
+                setMemoryHubOpen(true);
+              }}
+              onOpenFluencyBlitz={() => {
+                playClick();
+                setFluencyBlitzOpen(true);
+              }}
             />
           </Suspense>
         )}
@@ -3826,6 +4066,12 @@ export default function App() {
             fastBattleMode={Boolean(hero.fastBattleMode)}
             showHotkeyHints={hero.showHotkeyHints ?? true}
             onToggleFastBattleMode={handleToggleFastBattleMode}
+            clarityBuffActive={activeBattleClarityBuff}
+            activeChallengeTier={parallelElo.selectedTier}
+            cursedMemoryWords={getFsrsMemorySummary(fsrsStore).darkSeedConcepts.map(
+              (c) => c.word
+            )}
+            affixOverrides={affixOverrides}
           />
         )}
 
@@ -3843,6 +4089,11 @@ export default function App() {
               onUpdateGearItem={handleUpdateGearItem}
               onUpdateGems={handleUpdateGems}
               onSpendForgeResources={handleSpendForgeResources}
+              affixOverrides={affixOverrides}
+              onAffixOverridesChange={(nextStore) => {
+                setAffixOverrides(nextStore);
+                saveAffixOverrideStore(nextStore);
+              }}
             />
           </Suspense>
         )}
@@ -4297,12 +4548,32 @@ export default function App() {
                 };
                 return recordLexiPassProgress(updated, 'skill_practice', 1);
               });
+              setDailyLoopState((prev) => {
+                const res = recordDailyLoopActivity(prev, 'ai_or_extension');
+                saveDailyLoopState(res.nextState);
+                return res.nextState;
+              });
             }}
             onCountsUpdated={(pending, mastered, updatedWords) => {
               setCapturedWordsPendingCount(pending);
               setCapturedWordsMasteredCount(mastered);
               if (updatedWords) {
                 setCapturedWordsList(updatedWords);
+                setFsrsStore((prev) => {
+                  const res = ingestExternalConcepts(
+                    prev,
+                    updatedWords.map((w) => ({
+                      word: w.word,
+                      meaningVi: w.meaningHint || w.word,
+                      exampleEn: w.contextSentence || undefined,
+                      language: 'en',
+                      source: 'extension',
+                    })),
+                    'extension'
+                  );
+                  if (res.addedCount > 0) saveFsrsMemoryStore(res.nextStore);
+                  return res.addedCount > 0 ? res.nextStore : prev;
+                });
               }
             }}
             onClose={() => setCapturedWordsModalOpen(false)}
@@ -4727,7 +4998,58 @@ export default function App() {
             initialTab={gachaModalTab}
             onApplyGachaState={(nextState) => setHero(nextState)}
             onEquipCompanion={handleEquipGachaCompanion}
+            affixOverrides={affixOverrides}
             onClose={() => setGachaModalOpen(false)}
+          />
+        )}
+
+        {memoryHubOpen && (
+          <MemoryHubModal
+            store={fsrsStore}
+            onHarvestDarkSeed={(conceptId, isCorrect) => {
+              const res = harvestDarkSeed(fsrsStore, conceptId, isCorrect);
+              setFsrsStore(res.nextStore);
+              saveFsrsMemoryStore(res.nextStore);
+              if (isCorrect) {
+                setDailyLoopState((prev) => {
+                  const tick = recordFsrsReviewTick(prev, 1);
+                  saveDailyLoopState(tick.nextState);
+                  return tick.nextState;
+                });
+              }
+            }}
+            onStartBountyHunt={() => {
+              setMemoryHubOpen(false);
+              const bountyEnc = buildBountyHuntEncounter(fsrsStore, hero.level);
+              startEncounter(bountyEnc);
+            }}
+            onOpenFluencyBlitz={() => {
+              setMemoryHubOpen(false);
+              setFluencyBlitzOpen(true);
+            }}
+            onClose={() => setMemoryHubOpen(false)}
+          />
+        )}
+
+        {fluencyBlitzOpen && (
+          <FluencyBlitzModal
+            fluencyConcepts={getFsrsMemorySummary(fsrsStore).fluencyConcepts}
+            isGamepadConnected={gamepadConnected}
+            onCompleteSession={(summary: FluencyBlitzSummary) => {
+              setDailyLoopState((prev) => {
+                const res = recordDailyLoopActivity(prev, 'fluency_blitz');
+                saveDailyLoopState(res.nextState);
+                return res.nextState;
+              });
+              const bonusGold = Math.max(15, summary.correctCount * 4);
+              const bonusXp = Math.max(20, summary.correctCount * 5);
+              setHero((prev) => ({
+                ...prev,
+                gold: prev.gold + bonusGold,
+                xp: prev.xp + bonusXp,
+              }));
+            }}
+            onClose={() => setFluencyBlitzOpen(false)}
           />
         )}
 

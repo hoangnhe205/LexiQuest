@@ -53,6 +53,7 @@ import { playClick } from '../utils/sfx8bit';
 import { GearPixelIcon, PixelImage } from './PixelSprites';
 import { AFFIX_META, GEM_META, type GemItem } from '../types/forge';
 import { ForgePanel } from './ForgePanel';
+import { getItemAffix, type AffixOverrideStore } from '../utils/mechanicalAffixes';
 import { getWeaponTypeElementLabelVi } from '../utils/weaponVfxCatalog';
 import { HeroEquipmentPreviewCanvas } from './HeroEquipmentPreviewCanvas';
 
@@ -72,6 +73,8 @@ interface CampForgeViewProps {
   onUpdateGearItem: (updated: GearItem) => void;
   onUpdateGems: (nextGems: GemItem[]) => void;
   onSpendForgeResources: (goldCost: number, shardCost: number) => void;
+  affixOverrides?: AffixOverrideStore;
+  onAffixOverridesChange?: (nextStore: AffixOverrideStore) => void;
 }
 
 const DEFAULT_LOADOUT_PRESETS = [
@@ -151,6 +154,8 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
   onUpdateGearItem,
   onUpdateGems,
   onSpendForgeResources,
+  affixOverrides,
+  onAffixOverridesChange,
 }) => {
   const [activeTab, setActiveTab] = useState<'gear' | 'reforge' | 'skills'>('gear');
   const [slotFilter, setSlotFilter] = useState<'all' | GearSlot>('all');
@@ -362,6 +367,8 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
           onUpdateEquipment={onUpdateGearItem}
           onUpdateGems={onUpdateGems}
           onSpendResources={onSpendForgeResources}
+          affixOverrides={affixOverrides}
+          onAffixOverridesChange={onAffixOverridesChange}
         />
       </div>
 
@@ -800,6 +807,22 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                               <div className="text-xs text-slate-300 leading-relaxed">
                                 {item.perkLabelVi}
                               </div>
+                              {(() => {
+                                const mechAffix = getItemAffix(item, affixOverrides);
+                                return mechAffix ? (
+                                  <div
+                                    title={mechAffix.shortDescVi}
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border mt-1"
+                                    style={{
+                                      color: mechAffix.accentColor,
+                                      borderColor: `${mechAffix.accentColor}80`,
+                                    }}
+                                  >
+                                    <span>{mechAffix.icon}</span>
+                                    <span>{mechAffix.nameVi}</span>
+                                  </div>
+                                ) : null;
+                              })()}
                             </>
                           ) : (
                             <div className="text-xs text-slate-400">Chưa trang bị</div>
@@ -1119,6 +1142,22 @@ export const CampForgeView: React.FC<CampForgeViewProps> = ({
                             <div className="text-xs text-slate-300 leading-relaxed">
                               {item.perkLabelVi}
                             </div>
+                            {(() => {
+                              const mechAffix = getItemAffix(item, affixOverrides);
+                              return mechAffix ? (
+                                <div
+                                  title={mechAffix.shortDescVi}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-bold bg-[#1c2236] border"
+                                  style={{
+                                    color: mechAffix.accentColor,
+                                    borderColor: `${mechAffix.accentColor}80`,
+                                  }}
+                                >
+                                  <span>{mechAffix.icon}</span>
+                                  <span>{mechAffix.nameVi}: {mechAffix.shortDescVi}</span>
+                                </div>
+                              ) : null;
+                            })()}
 
                             {statTokens.length > 0 && (
                               <div className="text-xs font-mono-num text-slate-300">

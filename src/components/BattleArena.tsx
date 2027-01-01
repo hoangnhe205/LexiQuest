@@ -140,6 +140,14 @@ import {
 } from '../utils/tacticalCombatEngine';
 import { getEquippedCompanionPerks } from '../utils/gachaSystem';
 import {
+  computeActiveAffixBonuses,
+  type AffixOverrideStore,
+} from '../utils/mechanicalAffixes';
+import {
+  CHALLENGE_TIERS,
+  type ChallengeTierId,
+} from '../utils/parallelElo';
+import {
   calculateDailyDungeonScore,
   formatClearTimeMs,
 } from '../utils/dailyDungeonClient';
@@ -204,6 +212,8 @@ export interface BattleTurnRecord {
   actionType: 'normal_attack' | 'heavy_attack' | 'parry' | 'dodge';
   writingEval?: WritingEvalResult;
   writtenSentence?: string;
+  responseMs?: number;
+  usedHint?: boolean;
 }
 
 export interface BattleCompletionPayload {
@@ -290,6 +300,10 @@ interface BattleArenaProps {
   showHotkeyHints?: boolean;
   onToggleFastBattleMode?: () => void;
   isGamepadConnected?: boolean;
+  clarityBuffActive?: boolean;
+  activeChallengeTier?: ChallengeTierId;
+  cursedMemoryWords?: string[];
+  affixOverrides?: AffixOverrideStore;
 }
 
 interface FloatingBanner {
@@ -340,6 +354,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   showHotkeyHints,
   onToggleFastBattleMode,
   isGamepadConnected: isGamepadConnectedProp = false,
+  clarityBuffActive = false,
+  activeChallengeTier = 'standard',
+  cursedMemoryWords,
+  affixOverrides,
 }) => {
   const { lang, t } = useI18n();
   const activeStudyMode =
@@ -553,8 +571,51 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   const [combatStance, setCombatStance] = useState<CombatStance>('guard');
   const [stanceSwitchedThisTurn, setStanceSwitchedThisTurn] = useState(false);
   const [flowStanceUnlocked, setFlowStanceUnlocked] = useState(false);
-  const [liveMana, setLiveMana] = useState<number>(isTutorial ? 0 : 1);
+  const [liveMana, setLiveMana] = useState<number>(() =>
+    isTutorial ? 0 : gainLiveMana(1, clarityBuffActive ? 1 : 0)
+  );
   const [liveManaArmed, setLiveManaArmed] = useState(false);
+  const [affixLogs, setAffixLogs] = useState<string[]>(() =>
+    !isTutorial && clarityBuffActive
+      ? ['✨ Bùa Khai Thông: +1 Live Mana đầu trận!']
+      : []
+  );
+  const [enemyBurnTurns, setEnemyBurnTurns] = useState(0);
+  const challengeStartMsRef = useRef<number>(Date.now());
+  const equippedGearList = useMemo(
+    () => Object.values(stats.equippedItems),
+    [stats.equippedItems]
+  );
+  const pushAffixLogs = (logs: string[]) => {
+    if (!logs.length) return;
+    setAffixLogs((prev) => [...logs, ...prev].slice(0, 3));
+  };
+  const applyFocusAdvanceWithAffix = (
+    usedSkill: TacticalSkill,
+    isCorrect: boolean,
+    tookDamage: boolean
+  ) => {
+    const nextFg = advanceFocusGauge(focusGauge, {
+      usedSkill,
+      isCorrect,
+      tookDamage,
+      noMicMode,
+      skillPool: encounterSkillPool,
+    });
+    setFocusGauge(nextFg);
+    if (focusGauge.zone !== 'sweet' && nextFg.zone === 'sweet') {
+      const affixRes = computeActiveAffixBonuses(
+        equippedGearList,
+        { type: 'focus_entered_sweet', heroMaxHp: effectiveMaxHp },
+        affixOverrides
+      );
+      if (affixRes.shieldHp > 0) {
+        setHeroShield((prev) => prev + affixRes.shieldHp);
+        emitFloatingText('hero', `+${affixRes.shieldHp} SHIELD`, 'shield');
+        pushAffixLogs(affixRes.triggeredLogs);
+      }
+    }
+  };
   const hasSkillLocks =
     !isTutorial &&
     (isBoss || encounter.kind === 'elite' || isBossRush || isLanguagePackBattle);
@@ -1245,9 +1306,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const archetype = getBossPhase2Archetype(
           `${encounter.sprite}_${encounter.id}`
         );
-        const recentWords = battleMistakes
-          .map((m) => m.focusWord)
-          .filter((w) => Boolean(w && w.trim().length > 0));
+        const recentWords = [
+          ...(cursedMemoryWords ?? []),
+          ...battleMistakes.map((m) => m.focusWord),
+        ].filter((w) => Boolean(w && w.trim().length > 0));
         const fallbackWord =
           encounter.normalPool[0]?.focusWord ||
           encounter.heavyPool[0]?.focusWord ||
@@ -1335,6 +1397,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           : 'FLOW!',
       targetStance === 'flow' ? 'crit' : 'shield'
     );
+    if (targetStance === 'flow') {
+      const flowAffix = computeActiveAffixBonuses(
+        equippedGearList,
+        { type: 'flow_activated', heroMaxHp: effectiveMaxHp },
+        affixOverrides
+      );
+      if (flowAffix.healHp > 0) {
+        setHeroHp((hp) => Math.min(effectiveMaxHp, hp + flowAffix.healHp));
+      }
+      if (flowAffix.rageBonus > 0) {
+        setUltimateCharge((u) => Math.min(100, u + flowAffix.rageBonus));
+      }
+      if (flowAffix.triggeredLogs.length > 0) {
+        pushAffixLogs(flowAffix.triggeredLogs);
+        pushBanner('hero', flowAffix.triggeredLogs[0], 'heal');
+      }
+    }
     const cut = recordTimeEaterBeatIfActive();
     if (cut && phase === 'PLAYER_SELECT') {
       startEnemyDefensePhase(nextEnemyIntent);
@@ -1655,16 +1734,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       let matchedSkillLock = false;
 
       if (!isTutorial) {
-        setFocusGauge((prev) =>
-          advanceFocusGauge(prev, {
-            usedSkill: 'speaking',
-            isCorrect: true,
-            tookDamage: false,
-            noMicMode,
-            skillPool: encounterSkillPool,
-          })
-        );
-        setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnapshot.extraLiveMana));
+        applyFocusAdvanceWithAffix('speaking', true, false);
+        let manaGain = 1 + stanceSnapshot.extraLiveMana;
 
         if (skillLocks && skillLocks.locksRemaining > 0) {
           const lockRes = resolveSkillLockHit(skillLocks, {
@@ -1674,6 +1745,17 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           setSkillLocks(lockRes.nextState);
           lockDmgMult = lockRes.liveManaBonusMultiplier;
           matchedSkillLock = lockRes.matchedLock;
+          if (lockRes.locksBrokenCount > 0) {
+            const lockAffix = computeActiveAffixBonuses(
+              equippedGearList,
+              { type: 'skill_lock_broken', locksBrokenCount: lockRes.locksBrokenCount },
+              affixOverrides
+            );
+            if (lockAffix.extraLiveMana > 0) {
+              manaGain += lockAffix.extraLiveMana;
+              pushAffixLogs(lockAffix.triggeredLogs);
+            }
+          }
           if (lockRes.brokenAll) {
             lockBrokeAll = true;
             setFlowStanceUnlocked(true);
@@ -1681,6 +1763,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
           }
         }
+        setLiveMana((prev) => gainLiveMana(prev, manaGain));
 
         if (bossPhase2Rule?.active && bossPhase2Rule.archetype === 'register_warden') {
           const wardenRes = resolveRegisterWardenHit(bossPhase2Rule, {
@@ -2042,18 +2125,39 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       hero.guildBuffPercent && hero.guildBuffPercent > 0
         ? hero.guildBuffPercent / 100
         : 0;
+    const fsrsBountyMult = encounter.fsrsMonsterTier === 'bounty' ? 1.5 : 1.0;
+    const eloTierMult =
+      CHALLENGE_TIERS[activeChallengeTier]?.rewardMultiplier ?? 1.0;
+    const rewardAffixes = computeActiveAffixBonuses(
+      equippedGearList,
+      {
+        type: 'battle_reward',
+        isBountyMonster: encounter.fsrsMonsterTier === 'bounty',
+        challengeTier: activeChallengeTier,
+      },
+      affixOverrides
+    );
+    if (victory && rewardAffixes.triggeredLogs.length > 0) {
+      pushAffixLogs(rewardAffixes.triggeredLogs);
+    }
+
     const goldMult =
-      1 +
-      stats.perks.extraGoldPercent +
-      companionPerks.extraGoldPercent +
-      companionGoldBonusPct +
-      guildBuffRatio +
-      (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0);
+      (1 +
+        stats.perks.extraGoldPercent +
+        companionPerks.extraGoldPercent +
+        companionGoldBonusPct +
+        guildBuffRatio +
+        rewardAffixes.extraGoldPct +
+        (encounter.kind === 'shadow_mimic' ? stats.perks.purifyGoldBonus : 0)) *
+      eloTierMult;
     const xpMult =
-      1 +
-      stats.perks.extraXpPercent +
-      guildBuffRatio +
-      (victory ? companionPerks.extraXpPercent : 0);
+      (1 +
+        stats.perks.extraXpPercent +
+        guildBuffRatio +
+        rewardAffixes.extraXpPct +
+        (victory ? companionPerks.extraXpPercent : 0)) *
+      fsrsBountyMult *
+      eloTierMult;
     const baseXp = victory
       ? encounter.rewardXp
       : Math.round(encounter.rewardXp * 0.45);
@@ -2070,7 +2174,11 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       !isBossRush &&
       !isLabyrinth &&
       !(isDailyDungeon && dailyAlreadyRewarded)
-        ? encounter.rewardShards
+        ? Math.round(
+            encounter.rewardShards *
+              fsrsBountyMult *
+              (1 + rewardAffixes.extraShardsPct)
+          )
         : 0;
     const clearTimeMs = Math.max(0, Date.now() - battleStartMsRef.current);
     const maxCombo = maxComboRef.current;
@@ -2202,6 +2310,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
+    challengeStartMsRef.current = Date.now();
     setActiveChallenge(picked);
     setPhase('PLAYER_CHALLENGE');
   };
@@ -2686,6 +2795,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       lastTickSecRef.current = parryLimit;
     }
 
+    challengeStartMsRef.current = Date.now();
     setPhase('ENEMY_DEFENSE');
   };
 
@@ -2714,6 +2824,21 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let lockBrokeAll = false;
     let matchedSkillLock = false;
 
+    const attackAffixBonus =
+      params.correct && !isTutorial
+        ? computeActiveAffixBonuses(
+            equippedGearList,
+            {
+              type: 'attack_calc',
+              stance: combatStance,
+              enemyHpRatio: enemyHp / Math.max(1, encounter.maxHp),
+              comboStreak: comboStreak + 1,
+              consumedLiveMana: consumedMana,
+            },
+            affixOverrides
+          )
+        : null;
+
     const baseCritChance =
       (isHeavy ? 0.45 : 0.15) +
       (dodgeCritBuff ? 0.15 : 0) +
@@ -2721,7 +2846,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       stats.perks.critRateBonus +
       companionPerks.critBonus +
       bossRushEffects.critRateBonus +
-      (labMods?.critRateBonus ?? 0);
+      (labMods?.critRateBonus ?? 0) +
+      (attackAffixBonus?.critRateBonus ?? 0);
     const rolledCrit =
       params.correct &&
       (params.forceCrit || Math.random() < Math.min(0.95, baseCritChance));
@@ -2732,20 +2858,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let extraHeadlineNotes = '';
     let tacticalBonusNote = params.bonusNote;
     let nextPhaseAfterAttack: 'ENEMY' | 'PLAYER' = 'ENEMY';
+    let liveManaGainAmount = 1 + stanceSnapshot.extraLiveMana;
+
+    if (attackAffixBonus && attackAffixBonus.triggeredLogs.length > 0) {
+      pushAffixLogs(attackAffixBonus.triggeredLogs);
+      extraHeadlineNotes += ` · ${attackAffixBonus.triggeredLogs.join(' · ')}`;
+    }
 
     if (!isTutorial) {
-      setFocusGauge((prev) =>
-        advanceFocusGauge(prev, {
-          usedSkill: activeChallenge.skill,
-          isCorrect: params.correct,
-          tookDamage: !params.correct && params.baseMultiplier <= 0,
-          noMicMode,
-          skillPool: encounterSkillPool,
-        })
+      applyFocusAdvanceWithAffix(
+        activeChallenge.skill,
+        params.correct,
+        !params.correct && params.baseMultiplier <= 0
       );
-      if (params.correct) {
-        setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnapshot.extraLiveMana));
-      }
     }
 
     if (params.baseMultiplier > 0) {
@@ -2810,6 +2935,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           setSkillLocks(lockRes.nextState);
           lockDmgMult = lockRes.liveManaBonusMultiplier;
           matchedSkillLock = lockRes.matchedLock;
+          if (lockRes.locksBrokenCount > 0) {
+            const lockAffix = computeActiveAffixBonuses(
+              equippedGearList,
+              { type: 'skill_lock_broken', locksBrokenCount: lockRes.locksBrokenCount },
+              affixOverrides
+            );
+            if (lockAffix.extraLiveMana > 0) {
+              liveManaGainAmount += lockAffix.extraLiveMana;
+              pushAffixLogs(lockAffix.triggeredLogs);
+              extraHeadlineNotes += ` · ${lockAffix.triggeredLogs[0]}`;
+            }
+          }
           if (consumedMana > 0) {
             extraHeadlineNotes += ` · ✨ Live Mana +${Math.round(consumedMana * 15)}%`;
           }
@@ -2857,7 +2994,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         : focusSnapshot.damageMultiplier *
           stanceSnapshot.damageOut *
           lockDmgMult *
-          wardenDmgMult;
+          wardenDmgMult *
+          (attackAffixBonus?.damageMultiplier ?? 1.0);
 
       let dmg = Math.max(
         10,
@@ -2916,6 +3054,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             'crit'
           );
           extraHeadlineNotes += ` · ✨ Thanh tẩy Bom (-${purifyRes.reflectDamage})`;
+          const purifyAffix = computeActiveAffixBonuses(
+            equippedGearList,
+            { type: 'purify_cursed', heroMaxHp: effectiveMaxHp },
+            affixOverrides
+          );
+          if (purifyAffix.shieldHp > 0) {
+            setHeroShield((prev) => prev + purifyAffix.shieldHp);
+            pushAffixLogs(purifyAffix.triggeredLogs);
+            extraHeadlineNotes += ` · ${purifyAffix.triggeredLogs[0]}`;
+          }
         }
       }
       nextEnemyHp =
@@ -3078,6 +3226,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
     }
 
+    if (!isTutorial && params.correct) {
+      setLiveMana((prev) => gainLiveMana(prev, liveManaGainAmount));
+    }
+
     const updatedHistory: BattleTurnRecord[] = [
       ...turnResults,
       {
@@ -3086,6 +3238,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         actionType: isHeavy ? 'heavy_attack' : 'normal_attack',
         writingEval: params.writingEval,
         writtenSentence: params.writtenSentence,
+        responseMs: Math.max(200, Date.now() - challengeStartMsRef.current),
+        usedHint: turnHintUsed,
       },
     ];
     setTurnResults(updatedHistory);
@@ -3248,14 +3402,10 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     let defenseBonusNote: string | undefined;
 
     if (!isTutorial) {
-      setFocusGauge((prev) =>
-        advanceFocusGauge(prev, {
-          usedSkill: activeChallenge.skill,
-          isCorrect: success,
-          tookDamage: !success || isUnparryableNow,
-          noMicMode,
-          skillPool: encounterSkillPool,
-        })
+      applyFocusAdvanceWithAffix(
+        activeChallenge.skill,
+        success,
+        !success || isUnparryableNow
       );
       if (success) {
         setLiveMana((prev) => gainLiveMana(prev, 1 + stanceSnap.extraLiveMana));
@@ -3334,6 +3484,18 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         const scholarStreakMult =
           1 + computeScholarStreakDamageBonus(heroClassSpec.id, nextStreak);
         const breakRes = evaluateSkillBreakHit(activeChallenge.skill);
+        const guardRiposteAffix = !isTutorial
+          ? computeActiveAffixBonuses(
+              equippedGearList,
+              { type: 'guard_parry', stance: combatStance },
+              affixOverrides
+            )
+          : null;
+        if (guardRiposteAffix && guardRiposteAffix.burnTurns > 0) {
+          setEnemyBurnTurns((prev) => Math.max(prev, guardRiposteAffix.burnTurns));
+          pushAffixLogs(guardRiposteAffix.triggeredLogs);
+          defenseExtraNote += ` · ${guardRiposteAffix.triggeredLogs[0]}`;
+        }
         const counterDmg = Math.max(
           12,
           Math.round(
@@ -3342,7 +3504,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
               (1 + stats.perks.listeningDmgBonus) *
               (1 +
                 towerAug.parryCounterBonus +
-                heroClassSpec.passives.parryCounterBonus) *
+                heroClassSpec.passives.parryCounterBonus +
+                (guardRiposteAffix?.riposteDamageBonus ?? 0)) *
               scholarStreakMult *
               breakRes.breakDmgMult
           )
@@ -3506,6 +3669,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
         challenge: activeChallenge,
         correct: success,
         actionType: isDodge ? 'dodge' : 'parry',
+        responseMs: Math.max(200, Date.now() - challengeStartMsRef.current),
+        usedHint: turnHintUsed,
       },
     ];
     setTurnResults(updatedHistory);
@@ -4093,6 +4258,19 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setRoundNumber(nextRound);
       setStanceSwitchedThisTurn(false);
       setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
+
+      if (!isTutorial && enemyBurnTurns > 0 && enemyHp > 0) {
+        const burnDmg = Math.max(6, Math.round(effectiveAtk * 0.2));
+        const burnedHp = Math.max(0, enemyHp - burnDmg);
+        setEnemyHp(burnedHp);
+        setEnemyBurnTurns((t) => Math.max(0, t - 1));
+        emitFloatingText('enemy', `BURN -${burnDmg}`, 'crit');
+        pushBanner('enemy', `🔥 ĐỐT CHÁY: -${burnDmg} HP`, 'hit');
+        if (burnedHp <= 0) {
+          setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(600));
+          return;
+        }
+      }
 
       if (!isTutorial && skillLocks) {
         const tickRes = tickBossSkillLockCountdown(skillLocks);
@@ -4869,6 +5047,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </div>
               )}
             </div>
+            {(encounter.fsrsMonsterTier === 'bounty' ||
+              activeChallengeTier !== 'standard' ||
+              enemyBurnTurns > 0) && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                {encounter.fsrsMonsterTier === 'bounty' && (
+                  <span
+                    data-testid="battle-bounty-badge"
+                    className="px-2 py-0.5 bg-amber-950/90 border border-amber-400 text-amber-200"
+                  >
+                    {t('battle.bountyBadge')}
+                  </span>
+                )}
+                {activeChallengeTier !== 'standard' && (
+                  <span className="px-2 py-0.5 bg-violet-950/85 border border-violet-400 text-violet-200">
+                    {t(`elo.tier.${activeChallengeTier}`)}
+                  </span>
+                )}
+                {enemyBurnTurns > 0 && (
+                  <span className="px-2 py-0.5 bg-orange-950/90 border border-orange-400 text-orange-200">
+                    🔥 Đốt ({enemyBurnTurns}l)
+                  </span>
+                )}
+              </div>
+            )}
             {(isSlimeBoss || isChronosBoss || isDragonBoss || bossEnraged) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                 {bossEnraged && (
@@ -5163,6 +5365,23 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
 
       {/* ZONE 2: Tactical Combat Command & Challenge Deck */}
       <section className="pixel-panel p-4 sm:p-6 space-y-4 sm:space-y-5 safe-bottom-pad">
+        {/* Wave 36: Compact Mechanical Affix Activation Log */}
+        {!isTutorial && affixLogs.length > 0 && !outcome && (
+          <div
+            data-testid="battle-affix-logs"
+            className="flex flex-wrap items-center gap-1.5 px-2.5 py-1.5 bg-amber-950/35 border border-amber-400/50 text-[10px] sm:text-[11px] text-amber-200"
+          >
+            {affixLogs.map((log, i) => (
+              <span
+                key={`${log}-${i}`}
+                className="px-1.5 py-0.5 bg-[#121624] border border-amber-400/40 font-semibold"
+              >
+                {log}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Wave 35: Compact Tactical Strip (Focus Overdrive · Live Mana · 3 Stances) */}
         {bossIntroDone && !isTutorial && !outcome && (
           <div className="bg-[#121624] border border-[#343e5c] px-3 py-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-[11px]">

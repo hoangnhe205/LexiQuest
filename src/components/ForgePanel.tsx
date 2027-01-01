@@ -30,6 +30,14 @@ import {
   rollReforgedAffixes,
 } from '../utils/forgeSystem';
 import {
+  calculateAffixRerollCost,
+  getItemAffix,
+  getItemAffixRerollCount,
+  isEligibleForMechanicalAffix,
+  rerollItemAffix,
+  type AffixOverrideStore,
+} from '../utils/mechanicalAffixes';
+import {
   playClick,
   playForgeSuccess,
   playGemSocket,
@@ -46,6 +54,8 @@ interface ForgePanelProps<T extends ForgeableEquipment> {
   onUpdateEquipment: (updated: T) => void;
   onUpdateGems: (nextGems: GemItem[]) => void;
   onSpendResources: (goldCost: number, shardCost: number) => void;
+  affixOverrides?: AffixOverrideStore;
+  onAffixOverridesChange?: (nextStore: AffixOverrideStore) => void;
   onClose?: () => void;
 }
 
@@ -113,6 +123,8 @@ export function ForgePanel<T extends ForgeableEquipment>({
   onUpdateEquipment,
   onUpdateGems,
   onSpendResources,
+  affixOverrides,
+  onAffixOverridesChange,
   onClose,
 }: ForgePanelProps<T>) {
   const discountGold = (rawGold: number) =>
@@ -126,7 +138,7 @@ export function ForgePanel<T extends ForgeableEquipment>({
     [equipments]
   );
   const [selectedId, setSelectedId] = useState<string>(normalizedList[0]?.id ?? '');
-  const [activeTab, setActiveTab] = useState<'reforge' | 'socket'>('reforge');
+  const [activeTab, setActiveTab] = useState<'reforge' | 'socket' | 'mechanical'>('reforge');
   const [pendingAffixes, setPendingAffixes] = useState<EquipmentAffix[] | null>(null);
   const [selectedSocketIdx, setSelectedSocketIdx] = useState<number>(0);
   const [notice, setNotice] = useState<string>('');
@@ -312,6 +324,40 @@ export function ForgePanel<T extends ForgeableEquipment>({
     setNotice(`Ghép thành công 1 viên ${GEM_META[type].name} Cấp ${tier + 1}!`);
   };
 
+  const activeMechanicalAffix = getItemAffix(activeItem, affixOverrides);
+  const mechanicalEligible = isEligibleForMechanicalAffix(activeItem.rarity);
+  const mechanicalRerollCount = getItemAffixRerollCount(activeItem.id, affixOverrides);
+  const mechanicalRerollCost = discountGold(
+    calculateAffixRerollCost(mechanicalRerollCount)
+  );
+  const canRerollMechanical =
+    mechanicalEligible &&
+    Boolean(onAffixOverridesChange) &&
+    gold >= mechanicalRerollCost;
+
+  const handleRerollMechanicalAffix = () => {
+    if (!mechanicalEligible) {
+      setNotice('Chỉ trang bị từ Bậc 3 trở lên mới có Ấn Cơ Chế.');
+      return;
+    }
+    if (!affixOverrides || !onAffixOverridesChange) return;
+    if (gold < mechanicalRerollCost) {
+      setNotice(`Cần ${mechanicalRerollCost} Vàng để tẩy Ấn Cơ Chế.`);
+      return;
+    }
+    const res = rerollItemAffix(affixOverrides, activeItem);
+    if (!res.ok || !res.nextAffix) {
+      setNotice(res.error ?? 'Không thể tẩy Ấn Cơ Chế.');
+      return;
+    }
+    onSpendResources(mechanicalRerollCost, 0);
+    onAffixOverridesChange(res.nextStore);
+    playForgeSuccess();
+    setNotice(
+      `🔥 Đã tẩy Ấn Cơ Chế: ${res.previousAffix?.nameVi ?? '—'} → ${res.nextAffix.icon} ${res.nextAffix.nameVi} (${res.nextAffix.shortDescVi})`
+    );
+  };
+
   return (
     <section
       className={`pixel-panel p-3.5 sm:p-5 space-y-4 sm:space-y-5 text-slate-100 ${
@@ -448,21 +494,21 @@ export function ForgePanel<T extends ForgeableEquipment>({
       <div
         role="tablist"
         aria-label="Chức năng Lò Rèn"
-        className="grid grid-cols-2 gap-2.5 bg-[#121624] border-2 border-[#343e5c] p-1.5"
+        className="grid grid-cols-3 gap-2 bg-[#121624] border-2 border-[#343e5c] p-1.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'reforge'}
           onClick={() => setActiveTab('reforge')}
-          className={`pixel-btn min-h-[44px] px-3 py-2 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${FOCUS_RING} ${
+          className={`pixel-btn min-h-[44px] px-2 sm:px-3 py-2 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${FOCUS_RING} ${
             activeTab === 'reforge'
               ? 'bg-amber-500 text-[#121624]'
               : 'bg-[#1c2236] border-[#343e5c] text-slate-200 hover:text-white'
           }`}
         >
           <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span className="sm:hidden truncate">1. Tẩy Dòng</span>
+          <span className="sm:hidden truncate">1. Dòng</span>
           <span className="hidden sm:inline truncate">1. Tẩy Dòng Phụ</span>
         </button>
         <button
@@ -470,14 +516,14 @@ export function ForgePanel<T extends ForgeableEquipment>({
           role="tab"
           aria-selected={activeTab === 'socket'}
           onClick={() => setActiveTab('socket')}
-          className={`pixel-btn min-h-[44px] px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${FOCUS_RING} ${
+          className={`pixel-btn min-h-[44px] px-2 sm:px-3 py-2 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${FOCUS_RING} ${
             activeTab === 'socket'
               ? 'bg-cyan-500 text-[#121624]'
               : 'bg-[#1c2236] border-[#343e5c] text-slate-200 hover:text-white'
           }`}
         >
           <Gem className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span className="sm:hidden truncate">2. Khảm Ngọc</span>
+          <span className="sm:hidden truncate">2. Ngọc</span>
           <span className="hidden sm:inline truncate">2. Khảm & Ghép</span>
           <span
             className={`px-1.5 py-0.5 text-[11px] font-mono-num shrink-0 ${
@@ -488,6 +534,22 @@ export function ForgePanel<T extends ForgeableEquipment>({
           >
             {gems.length}
           </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          data-testid="forge-tab-mechanical"
+          aria-selected={activeTab === 'mechanical'}
+          onClick={() => setActiveTab('mechanical')}
+          className={`pixel-btn min-h-[44px] px-2 sm:px-3 py-2 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation ${FOCUS_RING} ${
+            activeTab === 'mechanical'
+              ? 'bg-orange-500 text-[#121624]'
+              : 'bg-[#1c2236] border-[#343e5c] text-slate-200 hover:text-white'
+          }`}
+        >
+          <Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span className="sm:hidden truncate">3. 🔥 Ấn</span>
+          <span className="hidden sm:inline truncate">3. 🔥 Tẩy Ấn Cơ Chế</span>
         </button>
       </div>
 
@@ -898,6 +960,69 @@ export function ForgePanel<T extends ForgeableEquipment>({
               </div>
             )}
           </div>
+        </div>
+      )}
+      {/* TAB 3: TẨY ẤN CƠ CHẾ (HARD GOLD SINK) */}
+      {activeTab === 'mechanical' && (
+        <div
+          data-testid="forge-mechanical-panel"
+          className="bg-[#121624] border-2 border-orange-500/60 p-4 sm:p-5 space-y-4"
+        >
+          <div className="space-y-1">
+            <h3 className="font-pixel text-xs sm:text-sm text-orange-300">
+              🔥 Tẩy Ấn Cơ Chế · {activeItem.nameVi ?? activeItem.name}
+            </h3>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Ấn Cơ Chế tương tác trực tiếp với Thanh Nhịp Tập Trung, Khóa Chiêu, 3 Thế Đứng, Quái Hào Quang FSRS và Parallel Elo. Chi phí Vàng tăng lũy tiến sau mỗi lần tẩy trên cùng món đồ.
+            </p>
+          </div>
+
+          {!mechanicalEligible || !activeMechanicalAffix ? (
+            <div className="p-4 bg-[#181e30] border border-[#343e5c] text-xs sm:text-sm text-slate-300">
+              Chỉ trang bị từ <strong>Bậc 3 trở lên</strong> (Cao Cấp / Sử Thi / Huyền Thoại) mới sở hữu Ấn Cơ Chế. Hãy chọn món bậc cao hơn ở thanh trang bị phía trên!
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div
+                className="p-4 bg-[#181e30] border-2 space-y-1.5"
+                style={{ borderColor: activeMechanicalAffix.accentColor }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className="font-bold text-sm sm:text-base"
+                    style={{ color: activeMechanicalAffix.accentColor }}
+                  >
+                    {activeMechanicalAffix.icon} {activeMechanicalAffix.nameVi}
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num uppercase font-bold bg-[#121624] border border-[#343e5c] text-slate-300">
+                    {activeMechanicalAffix.group} · Đã tẩy {mechanicalRerollCount} lần
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+                  {activeMechanicalAffix.shortDescVi}
+                </p>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                <div className="text-xs sm:text-sm font-mono-num font-bold text-amber-300 flex items-center gap-1.5">
+                  <Coins className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                  <span>
+                    Chi phí tẩy kế tiếp: {mechanicalRerollCost.toLocaleString()} Vàng
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="forge-reroll-affix-btn"
+                  disabled={!canRerollMechanical}
+                  onClick={handleRerollMechanicalAffix}
+                  className={`pixel-btn min-h-[44px] px-5 py-2.5 bg-orange-500 hover:bg-orange-400 text-[#121624] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${FOCUS_RING}`}
+                >
+                  <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>🔥 Tẩy Ấn Cơ Chế ({mechanicalRerollCost.toLocaleString()}V)</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -462,6 +462,7 @@ export interface EncounterNode {
   customDeckDifficulty?: CustomDungeonDifficulty;
   sharedDungeonCode?: string;
   languagePackMeta?: LanguagePackEncounterMeta;
+  fsrsMonsterTier?: 'bounty' | 'cursed' | 'fluency' | 'stable';
 }
 
 export interface ChapterDefinition {
