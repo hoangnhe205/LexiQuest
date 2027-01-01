@@ -5,18 +5,24 @@ import { buildShowcaseHeroSave } from './showcaseSeed.mjs';
 
 const SCREENSHOTS_DIR = path.resolve(process.cwd(), 'docs/screenshots');
 
-async function openTopBarMenuItem(page: Page, itemId: string): Promise<void> {
-  const menuItem = page.getByTestId(`topbar-menu-${itemId}`);
-  const toggle = page.getByTestId('topbar-menu-toggle');
-  if (!(await menuItem.isVisible().catch(() => false))) {
-    await toggle.hover();
-    await page.waitForTimeout(100);
-    if (!(await menuItem.isVisible().catch(() => false))) {
-      await toggle.click();
+async function openWorkbench(
+  page: Page,
+  wbId: 'atlas' | 'armory' | 'academy' | 'hall' | 'chronicle',
+  tabId?: string
+): Promise<void> {
+  const closeBtn = page.getByTestId('workbench-close-btn');
+  const targetWb = page.getByTestId(`workbench-${wbId}`);
+  if (!(await targetWb.isVisible().catch(() => false))) {
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(150);
     }
+    await page.getByTestId(`town-pillar-${wbId}`).click();
+    await expect(targetWb).toBeVisible({ timeout: 15000 });
   }
-  await expect(menuItem).toBeVisible();
-  await menuItem.click();
+  if (tabId) {
+    await targetWb.getByTestId(`workbench-tab-${tabId}`).click();
+  }
 }
 
 test('Chụp 4 ảnh Showcase v2.0 vào docs/screenshots/', async ({ page }) => {
@@ -77,7 +83,7 @@ test('Chụp 4 ảnh Showcase v2.0 vào docs/screenshots/', async ({ page }) => 
   }
 
   // 1. v2-equipment-preview.png (Trang Bị & Hiệp Sĩ trên Canvas)
-  await openTopBarMenuItem(page, 'forge');
+  await openWorkbench(page, 'armory', 'forge');
   const equipCanvas = page
     .locator('canvas[aria-label*="Hiệp Sĩ"], canvas[aria-label*="Knight"]')
     .first();
@@ -89,7 +95,7 @@ test('Chụp 4 ảnh Showcase v2.0 vào docs/screenshots/', async ({ page }) => 
   });
 
   // 2. v2-analytics-radar.png (Bản Đồ Năng Lực Radar + Heatmap 12 tuần)
-  await openTopBarMenuItem(page, 'analytics_view');
+  await openWorkbench(page, 'academy', 'analytics');
   const radarSvg = page.getByTestId('analytics-radar-svg');
   await expect(radarSvg).toBeVisible({ timeout: 15000 });
   await radarSvg.scrollIntoViewIfNeeded();
@@ -99,10 +105,7 @@ test('Chụp 4 ảnh Showcase v2.0 vào docs/screenshots/', async ({ page }) => 
   });
 
   // 3. v2-story-vn.png (Biên Niên Sử Visual Novel)
-  await openTopBarMenuItem(page, 'town');
-  const storyOpenBtn = page.getByTestId('town-open-story-chronicles');
-  await expect(storyOpenBtn).toBeVisible({ timeout: 15000 });
-  await storyOpenBtn.click();
+  await openWorkbench(page, 'chronicle', 'story');
 
   const storyDialog = page.getByRole('dialog');
   await expect(storyDialog).toBeVisible();
@@ -115,13 +118,9 @@ test('Chụp 4 ảnh Showcase v2.0 vào docs/screenshots/', async ({ page }) => 
     path: path.join(SCREENSHOTS_DIR, 'v2-story-vn.png'),
   });
 
-  // Đóng StoryVNModal
-  await storyDialog.getByRole('button', { name: /Đóng|Close/i }).click();
-  await expect(storyDialog).toBeHidden();
-
   // 4. v2-roleplay-duel.png (AI Đấu Khẩu Nhập Vai)
-  const duelOpenBtn = page.getByTestId('town-open-roleplay-duel');
-  await duelOpenBtn.scrollIntoViewIfNeeded();
+  await openWorkbench(page, 'academy', 'ai_studio');
+  const duelOpenBtn = page.getByTestId('academy-open-roleplay-duel');
   await duelOpenBtn.click();
 
   const duelDialog = page.getByRole('dialog');

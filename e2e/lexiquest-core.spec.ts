@@ -127,7 +127,7 @@ async function dismissOverlays(page: Page): Promise<void> {
     }
 
     const closeCeremony = page.getByRole('button', {
-      name: /Bắt Đầu Khám Phá|Tiếp tục|Đóng/i,
+      name: /^(Bắt Đầu Khám Phá|Tiếp tục|Đóng)$/i,
     });
     if (await closeCeremony.first().isVisible().catch(() => false)) {
       await closeCeremony.first().click();
@@ -139,18 +139,31 @@ async function dismissOverlays(page: Page): Promise<void> {
   }
 }
 
-async function openTopBarMenuItem(page: Page, itemId: string): Promise<void> {
-  const menuItem = page.getByTestId(`topbar-menu-${itemId}`);
-  const toggle = page.getByTestId('topbar-menu-toggle');
-  if (!(await menuItem.isVisible().catch(() => false))) {
-    await toggle.hover();
-    await page.waitForTimeout(100);
-    if (!(await menuItem.isVisible().catch(() => false))) {
-      await toggle.click();
+async function openWorkbench(
+  page: Page,
+  wbId: 'atlas' | 'armory' | 'academy' | 'hall' | 'chronicle',
+  tabId?: string
+): Promise<void> {
+  const wb = page.getByTestId(`workbench-${wbId}`);
+  if (!(await wb.isVisible().catch(() => false))) {
+    await page.getByTestId(`town-pillar-${wbId}`).click();
+    await expect(wb).toBeVisible({ timeout: 15000 });
+  }
+  if (tabId) {
+    await wb.getByTestId(`workbench-tab-${tabId}`).click();
+  }
+}
+
+async function closeAllOverlays(page: Page): Promise<void> {
+  for (let i = 0; i < 3; i += 1) {
+    const closeBtn = page.getByTestId('workbench-close-btn');
+    if (await closeBtn.isVisible().catch(() => false)) {
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(120);
+    } else {
+      break;
     }
   }
-  await expect(menuItem).toBeVisible();
-  await menuItem.click();
 }
 
 test.describe('LexiQuest v2.0 Core E2E', () => {
@@ -201,7 +214,7 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     await page.getByTestId('landing-enter-map').click();
     await dismissOverlays(page);
 
-    await page.getByTestId('topbar-quick-battle').click();
+    await page.getByTestId('town-quick-fight-btn').click();
     await dismissOverlays(page);
 
     const canvas = page.getByTestId('battle-stage-canvas');
@@ -243,8 +256,8 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     await page.getByTestId('landing-enter-map').click();
     await dismissOverlays(page);
 
-    // Mở Trang Bị & Lò Rèn, xác nhận Canvas ngoại trang Hiệp Sĩ hiển thị
-    await openTopBarMenuItem(page, 'forge');
+    // Mở Hiệp Sĩ & Kho Đồ -> tab Lò Rèn, xác nhận Canvas ngoại trang Hiệp Sĩ hiển thị
+    await openWorkbench(page, 'armory', 'forge');
     const equipCanvas = page
       .locator('canvas[aria-label*="Hiệp Sĩ"], canvas[aria-label*="Knight"]')
       .first();
@@ -254,11 +267,9 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     expect(equipBox!.width).toBeGreaterThanOrEqual(60);
     expect(equipBox!.height).toBeGreaterThanOrEqual(60);
 
-    // Vào Thị Trấn -> mở Biên Niên Sử Visual Novel
-    await openTopBarMenuItem(page, 'town');
-    const storyBtn = page.getByTestId('town-open-story-chronicles');
-    await expect(storyBtn).toBeVisible({ timeout: 15000 });
-    await storyBtn.click();
+    // Đóng Armory -> Mở Đài Biên Niên Sử -> Visual Novel
+    await closeAllOverlays(page);
+    await openWorkbench(page, 'chronicle', 'story');
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -312,7 +323,7 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     await page.getByTestId('landing-enter-map').click();
     await dismissOverlays(page);
 
-    await openTopBarMenuItem(page, 'analytics_view');
+    await openWorkbench(page, 'academy', 'analytics');
 
     const radarSvg = page.getByTestId('analytics-radar-svg');
     await expect(radarSvg).toBeVisible({ timeout: 15000 });
@@ -355,24 +366,25 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     await page.getByTestId('landing-enter-map').click();
     await dismissOverlays(page);
 
-    // 1) Mở Thị Trấn -> kiểm tra badge số lượng Từ Bắt Trên Web & mở CapturedWordsModal
-    await openTopBarMenuItem(page, 'town');
+    // 1) Xác nhận badge số lượng Từ Bắt Trên Web ở Thị Trấn & mở CapturedWordsModal trong Học Viện -> FSRS-6
     const webLootBtn = page.getByTestId('town-open-captured-words');
     await expect(webLootBtn).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId('town-captured-words-badge')).toContainText(
       '1'
     );
     await webLootBtn.click();
+    await expect(page.getByTestId('workbench-academy')).toBeVisible({ timeout: 15000 });
+    await page.getByTestId('academy-memory-subtab-webloot').click();
 
     const webLootDialog = page.getByRole('dialog');
     await expect(webLootDialog).toBeVisible();
     await expect(
       webLootDialog.getByTestId('captured-word-card-resilient')
     ).toBeVisible();
-    await page.keyboard.press('Escape');
+    await closeAllOverlays(page);
 
     // 2) Vào trận -> trả lời sai để xuất hiện nút "🤖 Giải thích Tại sao?"
-    await page.getByTestId('topbar-quick-battle').click();
+    await page.getByTestId('town-quick-fight-btn').click();
     await dismissOverlays(page);
 
     await page.getByTestId('battle-normal-attack').click();
@@ -420,14 +432,21 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
       seenUnlockMilestones: [1],
       clearedNodeIds: ['meadow-stage-1'],
     });
+    await page.addInitScript(() => {
+      window.localStorage.setItem('lexiquest_active_pack_v1', 'ja-jlpt');
+    });
     await page.goto('/');
 
     await page.getByTestId('landing-enter-map').click();
     await dismissOverlays(page);
-    await openTopBarMenuItem(page, 'town');
+    await openWorkbench(page, 'academy', 'skills');
+
+    // Contextual filter check: JA pack hides EN-only Scroll Debugger & shows JA Tone Blade / Celestial Brush
+    await expect(page.getByTestId('skill-tool-scroll_debugger')).toHaveCount(0);
+    await expect(page.getByTestId('skill-tool-morpheme_forge')).toHaveCount(0);
 
     // Open Tone Blade modal -> pick a Minimal Pair
-    const toneBtn = page.getByTestId('town-open-tone-blade');
+    const toneBtn = page.getByTestId('skill-tool-tone_blade');
     await expect(toneBtn).toBeVisible({ timeout: 15000 });
     await toneBtn.click();
     const toneModal = page.getByTestId('tone-blade-modal');
@@ -437,7 +456,7 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
     await page.keyboard.press('Escape');
 
     // Open Celestial Brush modal (lazy-loads hanzi-writer)
-    const brushBtn = page.getByTestId('town-open-celestial-brush');
+    const brushBtn = page.getByTestId('skill-tool-celestial_brush');
     await expect(brushBtn).toBeVisible();
     await brushBtn.click();
     const brushModal = page.getByTestId('celestial-brush-modal');
@@ -455,7 +474,82 @@ test.describe('LexiQuest v2.0 Core E2E', () => {
       overflowCheck.innerWidth + 8
     );
 
+    await closeAllOverlays(page);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('7. Đợt 39: Gỡ TopBar Hover Menu, Screen Stack + inert, Quick Travel Ctrl+K & Mobile Bottom Nav', async ({
+    page,
+    pageErrors,
+    setupApiAndLang,
+  }) => {
+    await setupApiAndLang({
+      tutorialCompleted: true,
+      seenCutscenes: ['enter_meadow'],
+      seenUnlockMilestones: [1],
+      clearedNodeIds: ['meadow-stage-1'],
+    });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto('/');
+
+    await page.getByTestId('landing-enter-map').click();
+    await dismissOverlays(page);
+
+    // 1) No hover menu toggle remains on TopBar
+    await expect(page.getByTestId('topbar-menu-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('topbar-root')).toBeVisible();
+
+    // 2) Open Workbench in 1 click -> root layer becomes inert
+    await page.getByTestId('town-pillar-atlas').click();
+    const atlasWb = page.getByTestId('workbench-atlas');
+    await expect(atlasWb).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('layer-root')).toHaveAttribute('data-root-inert', 'true');
+    await expect(page.getByTestId('layer-root')).toHaveAttribute('inert', '');
+
+    // Switch tab cleanly inside Workbench
+    await atlasWb.getByTestId('workbench-tab-labyrinth').click();
+    await expect(atlasWb.getByTestId('workbench-tab-labyrinth')).toHaveAttribute('aria-selected', 'true');
+
+    // Escape closes Workbench cleanly and removes inert
     await page.keyboard.press('Escape');
+    await expect(atlasWb).toBeHidden();
+    await expect(page.getByTestId('layer-root')).toHaveAttribute('data-root-inert', 'false');
+
+    // 3) Quick Travel via Ctrl+K + accent-insensitive Vietnamese search
+    await page.keyboard.press('Control+k');
+    const quickDrawer = page.getByTestId('quick-travel-drawer');
+    await expect(quickDrawer).toBeVisible();
+    await page.getByTestId('quick-travel-search').fill('lo ren');
+    await quickDrawer.getByTestId('quick-travel-item-armory-forge').click();
+    await expect(page.getByTestId('workbench-armory')).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId('workbench-tab-forge')).toHaveAttribute('aria-selected', 'true');
+    await page.keyboard.press('Escape');
+
+    // Desktop zero horizontal overflow
+    const desktopOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(desktopOverflow.scrollWidth).toBeLessThanOrEqual(desktopOverflow.innerWidth);
+
+    // 4) Mobile 375x812: zero overflow & 5 MobileBottomNav buttons >= 44x44px
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(200);
+    const mobileNav = page.getByTestId('mobile-bottom-nav');
+    await expect(mobileNav).toBeVisible();
+    for (const id of ['town', 'atlas', 'academy', 'armory', 'hall']) {
+      const box = await page.getByTestId(`mobile-nav-${id}`).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+    }
+
+    const mobileOverflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }));
+    expect(mobileOverflow.scrollWidth).toBeLessThanOrEqual(mobileOverflow.innerWidth);
+
     expect(pageErrors).toEqual([]);
   });
 });

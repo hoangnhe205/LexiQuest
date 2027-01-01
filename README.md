@@ -208,6 +208,16 @@ Truy cập ứng dụng tại `http://localhost:3000`.
 
 ---
 
+## 🧭 Unified 5-Workbench UI Architecture & Quick-Travel Navigation (Đợt 39)
+
+LexiQuest v2.0 tái cấu trúc xương sống điều hướng thành **3 lớp Screen Stack + `inert` (`src/utils/screenStack.ts`, `src/context/ScreenStackContext.tsx`)**:
+
+* **Thanh Đỉnh Tối Giản (`TopBar.tsx`)**: Loại bỏ hoàn toàn hover menu cũ; hiển thị 1 hàng gọn (`h-12` Desktop / `h-10` Mobile) gồm nút về Thị Trấn + `Lv`, 3 tài nguyên cốt lõi (`Vàng · Mảnh · Cuộn`), viên thuốc gói ngôn ngữ (`EN / JA / ZH`), nút **Nhảy Nhanh (`Ctrl+K` / `M`)** và nút **Hệ Thống**.
+* **Thị Trấn 5 Trụ Cột (`TownHubView.tsx`) & Mobile Bottom Nav (`MobileBottomNav.tsx`)**: Dải hành động ưu tiên 1 cú bấm (**Tiếp Tục Chiến Đấu** + **Ôn FSRS Đến Hạn** + **Vòng Tiến Độ Ngày 0–100**), lưới 5 công trình đại diện cho đúng 5 Workbench (`Adventure Atlas · Hero & Armory · Scholar Academy · Guild & Arena Hall · Chronicle & Codex`) + 1 `System Quick Drawer` (đúng **6 ranh giới `React.lazy()`**).
+* **Lọc Ngữ Cảnh Ngôn Ngữ Đích & Kỷ Luật Thông Báo 3 Tầng**: `workbenchCatalog.ts` tự ẩn công cụ Nhật/Trung khi học `EN` và ngược lại khi học `JA/ZH`; `notificationDiscipline.ts` giới hạn tối đa **1 chấm đỏ khẩn cấp (`#FB7185`)** theo ưu tiên `unfinished_maze > room_invite > save_or_pwa_alert`.
+
+---
+
 ## 🧪 Kiểm Thử & Chất Lượng Mã Nguồn
 
 Dự án tích hợp hệ thống kiểm thử đơn vị bằng **Vitest**, kiểm thử Smoke chống màn hình đen, bộ kiểm thử trình duyệt thực tế **Playwright E2E (Chromium)** cùng **Postman Collections** trong `src/postman/`:

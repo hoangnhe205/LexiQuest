@@ -745,3 +745,44 @@
     opacity: 0 !important;
   }
 }
+
+/* ============================================================================
+ * Đợt 39: Workbench Inline Modal Host (prevents double fixed overlays)
+ * ============================================================================ */
+.workbench-modal-host > .fixed.inset-0 {
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  display: block !important;
+  overflow: visible !important;
+}
+
+.workbench-modal-host > .fixed.inset-0 > div {
+  max-width: 100% !important;
+  max-height: none !important;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.workbench-modal-host > div > .fixed.inset-0 {
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  background: transparent !important;
+  backdrop-filter: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  display: block !important;
+  overflow: visible !important;
+}
+
+.workbench-modal-host {
+  min-width: 0;
+  overflow-x: hidden;
+}

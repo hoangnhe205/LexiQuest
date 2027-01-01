@@ -2,29 +2,39 @@
  * @license
  * SPDX-License-Identifier: Apache-2.0
  */
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Gamepad2, Lock, Sparkles, WifiOff, X } from 'lucide-react';
 import { BattleArena, type BattleCompletionPayload } from './components/BattleArena';
 import { BattleTransitionOverlay } from './components/BattleTransitionOverlay';
 import { CutsceneOverlay } from './components/CutsceneOverlay';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { PixelModalLoader } from './components/PixelModalLoader';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import { QuickTravelDrawer } from './components/QuickTravelDrawer';
 import { TitleScreen } from './components/TitleScreen';
 import { TopBar } from './components/TopBar';
-import { WorldMapView } from './components/WorldMapView';
+import { TownHubView } from './components/TownHubView';
+import { AreaUnlockCeremonyModal } from './components/AreaUnlockCeremonyModal';
+import { EndingChoiceModal } from './components/EndingChoiceModal';
+import { TowerEventModal, type TowerEventResolution } from './components/TowerEventModal';
 import type { BossRushRunSummary } from './components/BossRushModal';
-import type { GachaAltarTab } from './components/GachaAltarModal';
+import type { CapturedWebWordItem } from './components/CapturedWordsModal';
+import type { ClozeSolvedPayload } from './components/ClozeDeductionModal';
+import type { FluencyBlitzSummary } from './components/FluencyBlitzModal';
 import type { LabyrinthRunSummary } from './components/LabyrinthModal';
 import type { QuickBlitzRequest } from './components/LexiconView';
 import type { RealtimeMatchRewardPayload } from './components/RealtimeRoomModal';
-import type { RoleplayCompletionPayload } from './components/RoleplayTavernModal';
 import type { RoleplayDuelCompletionPayload } from './components/RoleplayDuelModal';
+import type { RoleplayCompletionPayload } from './components/RoleplayTavernModal';
 import type { ScrollDebugCompletionPayload } from './components/ScrollDebuggerModal';
 import type { ShadowingCompletionPayload } from './components/ShadowingCoachModal';
 import type { StudyGuildSyncPayload } from './components/StudyGuildModal';
-import type { TowerEventResolution } from './components/TowerEventModal';
-import { createGem, ensureForgeFields } from './utils/forgeSystem';
-import { GEM_META, type GemItem, type GemType } from './types/forge';
+import type { PracticeReviewPayload } from './components/workbenches/ScholarAcademyWorkbench';
+import {
+  ScreenStackProvider,
+  useInertRef,
+  useScreenStack,
+} from './context/ScreenStackContext';
 import {
   useBattleRewards,
   type BattleDiaryDropResult,
@@ -33,200 +43,38 @@ import { useForgeActions } from './hooks/useForgeActions';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { usePwaInstall } from './hooks/usePwaInstall';
 
-const AchievementsModal = lazy(() =>
-  import('./components/AchievementsModal').then((m) => ({ default: m.AchievementsModal }))
-);
-const AnalyticsView = lazy(() =>
-  import('./components/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
-);
-const AreaUnlockCeremonyModal = lazy(() =>
-  import('./components/AreaUnlockCeremonyModal').then((m) => ({
-    default: m.AreaUnlockCeremonyModal,
+// Wave 39: Strictly 6 React.lazy() boundaries (5 Workbenches + 1 System Quick Drawer)
+const AdventureAtlasWorkbench = lazy(() =>
+  import('./components/workbenches/AdventureAtlasWorkbench').then((m) => ({
+    default: m.AdventureAtlasWorkbench,
   }))
 );
-const AudioPodcastModal = lazy(() =>
-  import('./components/AudioPodcastModal').then((m) => ({ default: m.AudioPodcastModal }))
-);
-const BossRushModal = lazy(() =>
-  import('./components/BossRushModal').then((m) => ({ default: m.BossRushModal }))
-);
-const CampForgeView = lazy(() =>
-  import('./components/CampForgeView').then((m) => ({ default: m.CampForgeView }))
-);
-const CefrExamModal = lazy(() =>
-  import('./components/CefrExamModal').then((m) => ({ default: m.CefrExamModal }))
-);
-const CapturedWordsModal = lazy(() =>
-  import('./components/CapturedWordsModal').then((m) => ({
-    default: m.CapturedWordsModal,
+const HeroArmoryWorkbench = lazy(() =>
+  import('./components/workbenches/HeroArmoryWorkbench').then((m) => ({
+    default: m.HeroArmoryWorkbench,
   }))
 );
-const ClassSelectModal = lazy(() =>
-  import('./components/ClassSelectModal').then((m) => ({ default: m.ClassSelectModal }))
-);
-const ClassroomArenaModal = lazy(() =>
-  import('./components/ClassroomArenaModal').then((m) => ({
-    default: m.ClassroomArenaModal,
+const ScholarAcademyWorkbench = lazy(() =>
+  import('./components/workbenches/ScholarAcademyWorkbench').then((m) => ({
+    default: m.ScholarAcademyWorkbench,
   }))
 );
-const CloudSaveModal = lazy(() =>
-  import('./components/CloudSaveModal').then((m) => ({ default: m.CloudSaveModal }))
-);
-const CompanionModal = lazy(() =>
-  import('./components/CompanionModal').then((m) => ({ default: m.CompanionModal }))
-);
-const CommunityStoryModal = lazy(() =>
-  import('./components/CommunityStoryModal').then((m) => ({
-    default: m.CommunityStoryModal,
+const GuildArenaWorkbench = lazy(() =>
+  import('./components/workbenches/GuildArenaWorkbench').then((m) => ({
+    default: m.GuildArenaWorkbench,
   }))
 );
-const CustomDungeonModal = lazy(() =>
-  import('./components/CustomDungeonModal').then((m) => ({ default: m.CustomDungeonModal }))
-);
-const DocDungeonModal = lazy(() =>
-  import('./components/DocDungeonModal').then((m) => ({ default: m.DocDungeonModal }))
-);
-const DailyDungeonView = lazy(() =>
-  import('./components/DailyDungeonView').then((m) => ({ default: m.DailyDungeonView }))
-);
-const DailyQuestsModal = lazy(() =>
-  import('./components/DailyQuestsModal').then((m) => ({ default: m.DailyQuestsModal }))
-);
-const EndingChoiceModal = lazy(() =>
-  import('./components/EndingChoiceModal').then((m) => ({ default: m.EndingChoiceModal }))
-);
-const EndlessTowerModal = lazy(() =>
-  import('./components/EndlessTowerModal').then((m) => ({ default: m.EndlessTowerModal }))
-);
-const GachaAltarModal = lazy(() =>
-  import('./components/GachaAltarModal').then((m) => ({ default: m.GachaAltarModal }))
-);
-const GhostArenaModal = lazy(() =>
-  import('./components/GhostArenaModal').then((m) => ({ default: m.GhostArenaModal }))
-);
-const GlobalRaidModal = lazy(() =>
-  import('./components/GlobalRaidModal').then((m) => ({ default: m.GlobalRaidModal }))
-);
-const GoalTrackModal = lazy(() =>
-  import('./components/GoalTrackModal').then((m) => ({ default: m.GoalTrackModal }))
-);
-const GuildModal = lazy(() =>
-  import('./components/GuildModal').then((m) => ({ default: m.GuildModal }))
-);
-const LabyrinthModal = lazy(() =>
-  import('./components/LabyrinthModal').then((m) => ({ default: m.LabyrinthModal }))
-);
-const LanguagePackModal = lazy(() =>
-  import('./components/LanguagePackModal').then((m) => ({
-    default: m.LanguagePackModal,
+const ChronicleCodexWorkbench = lazy(() =>
+  import('./components/workbenches/ChronicleCodexWorkbench').then((m) => ({
+    default: m.ChronicleCodexWorkbench,
   }))
 );
-const LearningAnalyticsModal = lazy(() =>
-  import('./components/LearningAnalyticsModal').then((m) => ({
-    default: m.LearningAnalyticsModal,
+const SystemQuickDrawer = lazy(() =>
+  import('./components/workbenches/SystemQuickDrawer').then((m) => ({
+    default: m.SystemQuickDrawer,
   }))
 );
-const LexiconView = lazy(() =>
-  import('./components/LexiconView').then((m) => ({ default: m.LexiconView }))
-);
-const LexiPassModal = lazy(() =>
-  import('./components/LexiPassModal').then((m) => ({ default: m.LexiPassModal }))
-);
-const MemoryLibraryModal = lazy(() =>
-  import('./components/MemoryLibraryModal').then((m) => ({ default: m.MemoryLibraryModal }))
-);
-const MemoryHubModal = lazy(() =>
-  import('./components/MemoryHubModal').then((m) => ({ default: m.MemoryHubModal }))
-);
-const FluencyBlitzModal = lazy(() =>
-  import('./components/FluencyBlitzModal').then((m) => ({ default: m.FluencyBlitzModal }))
-);
-const ClozeDeductionModal = lazy(() =>
-  import('./components/ClozeDeductionModal').then((m) => ({
-    default: m.ClozeDeductionModal,
-  }))
-);
-const LanguageWeaponLabModal = lazy(() =>
-  import('./components/LanguageWeaponLabModal').then((m) => ({
-    default: m.LanguageWeaponLabModal,
-  }))
-);
-const ToneBladeModal = lazy(() =>
-  import('./components/ToneBladeModal').then((m) => ({
-    default: m.ToneBladeModal,
-  }))
-);
-const CelestialBrushModal = lazy(() =>
-  import('./components/CelestialBrushModal').then((m) => ({
-    default: m.CelestialBrushModal,
-  }))
-);
-const MasteryConstellationModal = lazy(() =>
-  import('./components/MasteryConstellationModal').then((m) => ({
-    default: m.MasteryConstellationModal,
-  }))
-);
-const PvpArenaModal = lazy(() =>
-  import('./components/PvpArenaModal').then((m) => ({ default: m.PvpArenaModal }))
-);
-const RealtimeRoomModal = lazy(() =>
-  import('./components/RealtimeRoomModal').then((m) => ({ default: m.RealtimeRoomModal }))
-);
-const RoleplayTavernModal = lazy(() =>
-  import('./components/RoleplayTavernModal').then((m) => ({
-    default: m.RoleplayTavernModal,
-  }))
-);
-const RoleplayDuelModal = lazy(() =>
-  import('./components/RoleplayDuelModal').then((m) => ({
-    default: m.RoleplayDuelModal,
-  }))
-);
-const ScholarEstateModal = lazy(() =>
-  import('./components/ScholarEstateModal').then((m) => ({
-    default: m.ScholarEstateModal,
-  }))
-);
-const ScrollDebuggerModal = lazy(() =>
-  import('./components/ScrollDebuggerModal').then((m) => ({
-    default: m.ScrollDebuggerModal,
-  }))
-);
-const ShadowingCoachModal = lazy(() =>
-  import('./components/ShadowingCoachModal').then((m) => ({
-    default: m.ShadowingCoachModal,
-  }))
-);
-const SpriteStudioModal = lazy(() =>
-  import('./components/SpriteStudioModal').then((m) => ({
-    default: m.SpriteStudioModal,
-  }))
-);
-const StoryVNModal = lazy(() =>
-  import('./components/StoryVNModal').then((m) => ({
-    default: m.StoryVNModal,
-  }))
-);
-const StudyGuildModal = lazy(() =>
-  import('./components/StudyGuildModal').then((m) => ({ default: m.StudyGuildModal }))
-);
-const TavernModal = lazy(() =>
-  import('./components/TavernModal').then((m) => ({ default: m.TavernModal }))
-);
-const TowerEventModal = lazy(() =>
-  import('./components/TowerEventModal').then((m) => ({ default: m.TowerEventModal }))
-);
-const TownHubView = lazy(() =>
-  import('./components/TownHubView').then((m) => ({ default: m.TownHubView }))
-);
-const WorldBossModal = lazy(() =>
-  import('./components/WorldBossModal').then((m) => ({ default: m.WorldBossModal }))
-);
-const AudioControlsModal = lazy(() =>
-  import('./components/AudioControlsModal').then((m) => ({
-    default: m.AudioControlsModal,
-  }))
-);
+
 import {
   getChapterEnterCutsceneId,
   getCutsceneById,
@@ -251,7 +99,6 @@ import {
   type EncounterNode,
   type EndingId,
   type GachaRarity,
-  type GameView,
   type GoalTrackId,
   type HeroSaveState,
   type LabyrinthNode,
@@ -260,9 +107,9 @@ import {
   type StoryProgressState,
   type TacticalHeroClassId,
 } from './types/game';
+import { GEM_META, type GemItem, type GemType } from './types/forge';
+import { ensureForgeFields, createGem } from './utils/forgeSystem';
 import type { DocDungeonKeyTerm } from './utils/docDungeon';
-import type { CapturedWebWordItem } from './components/CapturedWordsModal';
-import type { FluencyBlitzSummary } from './components/FluencyBlitzModal';
 import {
   buildBountyHuntEncounter,
   consumeClarityBuffCharge,
@@ -304,6 +151,7 @@ import {
   getActiveLanguagePackId,
   listAllLanguagePackManifests,
   savePackProgress,
+  setActiveLanguagePackId as persistActiveLanguagePackId,
 } from './utils/languagePacks';
 import {
   buildLabyrinthEncounter,
@@ -343,7 +191,6 @@ import {
 } from './utils/featureUnlocks';
 import { isTypingTarget } from './utils/battleHotkeys';
 import {
-  ACHIEVEMENTS_CATALOG,
   claimAchievementReward,
   claimAllAchievementRewards,
   evaluateAchievements,
@@ -371,17 +218,12 @@ import {
   recordLearningActivity,
   type WeaknessTargetAction,
 } from './utils/learningAnalytics';
-import {
-  computeMasteryConstellation,
-  type ConstellationRecommendedAction,
-} from './utils/masteryConstellation';
+import type { ConstellationRecommendedAction } from './utils/masteryConstellation';
 import {
   AVATAR_FRAME_CATALOG,
   countClaimableLexiPassItems,
-  getLexiPassTier,
   normalizeLexiPassState,
   recordLexiPassProgress,
-  syncLexiPassPeriod,
 } from './utils/lexiPass';
 import {
   countScholarEstateAlerts,
@@ -429,12 +271,13 @@ import {
   buildShadowMimicEncounter,
   canUnlockSkill,
   computeHeroStats,
-  getAvailableSkillPoints,
 } from './utils/stats';
+import { normalizeHeroClassId } from './utils/tacticalBuild';
+import { computeNotificationDiscipline } from './utils/notificationDiscipline';
 import {
-  getHeroClassSpec,
-  normalizeHeroClassId,
-} from './utils/tacticalBuild';
+  resolveActiveTargetLang,
+  type QuickTravelEntry,
+} from './utils/workbenchCatalog';
 
 const STORAGE_KEY = 'lexiquest_save_v2';
 const CUSTOM_CLEARED_KEY = 'lexiquest_custom_cleared_v1';
@@ -956,21 +799,29 @@ function loadCustomCleared(): string[] {
   }
 }
 
-export default function App() {
+function AppShell() {
   const { lang, setLang, t } = useI18n();
   const isOnline = useOnlineStatus();
+  const {
+    state: stack,
+    rootInert,
+    workbenchInert,
+    setRoot,
+    openWorkbench,
+    switchWorkbenchTab,
+    closeWorkbench,
+    openSubSheet,
+    closeSubSheet,
+  } = useScreenStack();
+
   const [offlineBannerDismissed, setOfflineBannerDismissed] = useState(false);
-  const [audioControlsOpen, setAudioControlsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(() =>
     isFullscreenActive()
-  );
-  const [audioMuted, setAudioMuted] = useState<boolean>(
-    () => loadAudioMixerSettings().muted
   );
   const [gamepadConnected, setGamepadConnected] = useState(false);
   const [gamepadName, setGamepadName] = useState<string | null>(null);
   const [gamepadToast, setGamepadToast] = useState<string | null>(null);
-  const initial = loadHeroState();
+  const initial = useMemo(() => loadHeroState(), []);
   const [sfxMuted, setSfxMutedState] = useState<boolean>(() => isSfxMuted());
   const [bgmEnabledState, setBgmEnabledState] = useState<boolean>(() =>
     bgm8bit.isEnabled()
@@ -1002,6 +853,7 @@ export default function App() {
       prev.uiLanguage === lang ? prev : { ...prev, uiLanguage: lang }
     );
   }, [lang, setLang, initial.hero.uiLanguage]);
+
   const { canInstall: canInstallPwa, promptInstall: handleInstallPwa } = usePwaInstall();
   const [gemDropToast, setGemDropToast] = useState<string | null>(null);
   const [lockedFeatureToast, setLockedFeatureToast] = useState<string | null>(null);
@@ -1021,100 +873,66 @@ export default function App() {
         initial.hero.xp > 0 ||
         initial.hero.tutorialCompleted)
   );
-  const [view, setView] = useState<GameView>('TITLE');
   const [selectedChapter, setSelectedChapter] = useState<ChapterId>('meadow');
   const [activeEncounter, setActiveEncounter] = useState<EncounterNode | null>(null);
   const [towerStartHp, setTowerStartHp] = useState<number | undefined>(undefined);
   const [battleSessionKey, setBattleSessionKey] = useState(0);
   const [battleTransitionKey, setBattleTransitionKey] = useState(0);
-  const prevViewForTransitionRef = useRef<GameView>('TITLE');
+  const prevRootRef = useRef(stack.root);
   const prevBattleSessionRef = useRef<number>(0);
 
-  // Kích hoạt chuyển cảnh Diamond Wipe khi vào trận mới (từ Bản đồ/Thị trấn/Mê cung/Tháp) hoặc rời trận
+  // Diamond Wipe battle transition
   useEffect(() => {
-    const prevView = prevViewForTransitionRef.current;
+    const prevRoot = prevRootRef.current;
     const prevSession = prevBattleSessionRef.current;
     const enteringNewBattle =
-      view === 'BATTLE' &&
-      (prevView !== 'BATTLE' || battleSessionKey !== prevSession);
-    const leavingBattle = prevView === 'BATTLE' && view !== 'BATTLE';
+      stack.root === 'battle' &&
+      (prevRoot !== 'battle' || battleSessionKey !== prevSession);
+    const leavingBattle = prevRoot === 'battle' && stack.root !== 'battle';
 
     if (enteringNewBattle || leavingBattle) {
       setBattleTransitionKey((k) => k + 1);
     }
 
-    prevViewForTransitionRef.current = view;
+    prevRootRef.current = stack.root;
     prevBattleSessionRef.current = battleSessionKey;
-  }, [view, battleSessionKey]);
-  const [showClassModal, setShowClassModal] = useState(false);
-  const [cloudModalOpen, setCloudModalOpen] = useState(false);
-  const [spriteStudioOpen, setSpriteStudioOpen] = useState(false);
-  const [dailyModalOpen, setDailyModalOpen] = useState(false);
-  const [towerModalOpen, setTowerModalOpen] = useState(false);
+  }, [stack.root, battleSessionKey]);
+
   const [pendingTowerEvent, setPendingTowerEvent] = useState<{
     nextFloor: number;
     carriedHp: number;
     maxHp: number;
     event: TowerMysteryEvent;
   } | null>(null);
-  const [customDungeonModalOpen, setCustomDungeonModalOpen] = useState(false);
-  const [docDungeonModalOpen, setDocDungeonModalOpen] = useState(false);
-  const [capturedWordsModalOpen, setCapturedWordsModalOpen] = useState(false);
   const [capturedWordsList, setCapturedWordsList] = useState<
     CapturedWebWordItem[]
   >([]);
   const [capturedWordsPendingCount, setCapturedWordsPendingCount] = useState(0);
   const [capturedWordsMasteredCount, setCapturedWordsMasteredCount] = useState(0);
-  const [tavernModalOpen, setTavernModalOpen] = useState(false);
-  const [roleplayTavernModalOpen, setRoleplayTavernModalOpen] = useState(false);
-  const [roleplayDuelModalOpen, setRoleplayDuelModalOpen] = useState(false);
-  const [storyVNModalOpen, setStoryVNModalOpen] = useState(false);
-  const [worldBossModalOpen, setWorldBossModalOpen] = useState(false);
-  const [globalRaidModalOpen, setGlobalRaidModalOpen] = useState(false);
-  const [ghostArenaModalOpen, setGhostArenaModalOpen] = useState(false);
-  const [pvpArenaModalOpen, setPvpArenaModalOpen] = useState(false);
-  const [realtimeRoomModalOpen, setRealtimeRoomModalOpen] = useState(false);
-  const [classroomModalOpen, setClassroomModalOpen] = useState(false);
-  const [languagePackModalOpen, setLanguagePackModalOpen] = useState(false);
   const [activeLanguagePackId, setActiveLanguagePackId] = useState<string>(() =>
     getActiveLanguagePackId()
   );
-  const activeLanguageBadge = (() => {
-    const manifest = listAllLanguagePackManifests().find(
-      (m) => m.id === activeLanguagePackId
-    );
+
+  const allPackManifests = useMemo(() => listAllLanguagePackManifests(), [activeLanguagePackId]);
+  const activeLanguageBadge = useMemo(() => {
+    const manifest = allPackManifests.find((m) => m.id === activeLanguagePackId);
     return manifest?.badge ?? 'EN';
-  })();
-  const [incomingClassroomCode, setIncomingClassroomCode] = useState<
-    string | null
-  >(null);
-  const [studyGuildModalOpen, setStudyGuildModalOpen] = useState(false);
-  const [companionModalOpen, setCompanionModalOpen] = useState(false);
-  const [achievementsModalOpen, setAchievementsModalOpen] = useState(false);
-  const [audioPodcastModalOpen, setAudioPodcastModalOpen] = useState(false);
-  const [shadowingCoachOpen, setShadowingCoachOpen] = useState(false);
-  const [scrollDebuggerOpen, setScrollDebuggerOpen] = useState(false);
-  const [masteryConstellationOpen, setMasteryConstellationOpen] = useState(false);
-  const [lexiPassModalOpen, setLexiPassModalOpen] = useState(false);
-  const [scholarEstateModalOpen, setScholarEstateModalOpen] = useState(false);
-  const [cefrExamModalOpen, setCefrExamModalOpen] = useState(false);
+  }, [allPackManifests, activeLanguagePackId]);
+  const activeTargetLang = useMemo(
+    () => resolveActiveTargetLang(activeLanguagePackId, allPackManifests),
+    [activeLanguagePackId, allPackManifests]
+  );
+
+  const [incomingClassroomCode, setIncomingClassroomCode] = useState<string | null>(null);
+  const [incomingChallengeCode, setIncomingChallengeCode] = useState<string | null>(null);
+  const [incomingGuildCode, setIncomingGuildCode] = useState<string | null>(null);
+  const [pendingSharedDungeonCode, setPendingSharedDungeonCode] = useState<string | null>(null);
+
   const [achievementToastQueue, setAchievementToastQueue] = useState<
     Achievement25Definition[]
   >([]);
   const achievementsInitializedRef = useRef(false);
-  const [guildModalOpen, setGuildModalOpen] = useState(false);
-  const [learningAnalyticsOpen, setLearningAnalyticsOpen] = useState(false);
-  const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
-  const [memoryHubOpen, setMemoryHubOpen] = useState(false);
-  const [fluencyBlitzOpen, setFluencyBlitzOpen] = useState(false);
-  const [clozeDeductionOpen, setClozeDeductionOpen] = useState(false);
-  const [languageWeaponLabOpen, setLanguageWeaponLabOpen] = useState(false);
-  const [toneBladeOpen, setToneBladeOpen] = useState(false);
-  const [celestialBrushOpen, setCelestialBrushOpen] = useState(false);
-  const [labyrinthClozeContext, setLabyrinthClozeContext] = useState<{
-    encounterId: string;
-    onSolved: () => void;
-  } | null>(null);
+
   const [clozeClearedIds, setClozeClearedIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('lexiquest_cloze_cleared_v1');
@@ -1138,15 +956,10 @@ export default function App() {
     loadAffixOverrideStore()
   );
   const [activeBattleClarityBuff, setActiveBattleClarityBuff] = useState(false);
-  const [communityStoryModalOpen, setCommunityStoryModalOpen] = useState(false);
   const [activeCustomCutscene, setActiveCustomCutscene] = useState<{
     cutscene: CutsceneDefinition;
     onAfterClose?: () => void;
   } | null>(null);
-  const [gachaModalOpen, setGachaModalOpen] = useState(false);
-  const [gachaModalTab, setGachaModalTab] = useState<GachaAltarTab>('summon');
-  const [goalTrackModalOpen, setGoalTrackModalOpen] = useState(false);
-  const [bossRushModalOpen, setBossRushModalOpen] = useState(false);
   const [bossRushRun, setBossRushRun] = useState<{
     bossIndex: number;
     encounters: EncounterNode[];
@@ -1155,7 +968,6 @@ export default function App() {
   } | null>(null);
   const [bossRushSummary, setBossRushSummary] =
     useState<BossRushRunSummary | null>(null);
-  const [labyrinthModalOpen, setLabyrinthModalOpen] = useState(false);
   const [labyrinthSummary, setLabyrinthSummary] =
     useState<LabyrinthRunSummary | null>(null);
   const [activeLabyrinthBattle, setActiveLabyrinthBattle] = useState<{
@@ -1170,30 +982,25 @@ export default function App() {
   const seenCutscenesRef = useRef<Set<CutsceneId>>(
     new Set(initial.hero.seenCutscenes ?? [])
   );
-  const [quickBlitzRequest, setQuickBlitzRequest] = useState<QuickBlitzRequest | null>(
-    null
-  );
-  const [incomingChallengeCode, setIncomingChallengeCode] = useState<string | null>(
-    null
-  );
-  const [incomingGuildCode, setIncomingGuildCode] = useState<string | null>(null);
-  const [pendingSharedDungeonCode, setPendingSharedDungeonCode] = useState<
-    string | null
-  >(null);
+  const [quickBlitzRequest, setQuickBlitzRequest] = useState<QuickBlitzRequest | null>(null);
   const [worldBossPlayerName, setWorldBossPlayerName] = useState(() =>
     getSavedPlayerName()
   );
-  const [lastWorldBossNotice, setLastWorldBossNotice] = useState<string | null>(
-    null
-  );
-  const [lastDailyDungeonNotice, setLastDailyDungeonNotice] = useState<
-    string | null
-  >(null);
+  const [lastWorldBossNotice, setLastWorldBossNotice] = useState<string | null>(null);
+  const [lastDailyDungeonNotice, setLastDailyDungeonNotice] = useState<string | null>(null);
   const [customClearedIds, setCustomClearedIds] = useState<string[]>(() =>
     loadCustomCleared()
   );
 
-  // Tự động đọc link chia sẻ ?challenge=XXXXXX hoặc ?guild=XXXXXX
+  // Sync Escape guard for mandatory narrative overlays
+  const rootInertRef = useInertRef<HTMLDivElement>(rootInert);
+
+  const handleSelectActivePackId = useCallback((packId: string) => {
+    persistActiveLanguagePackId(packId);
+    setActiveLanguagePackId(packId);
+  }, []);
+
+  // Fetch Guild metadata on mount / syncCode change
   useEffect(() => {
     const syncCode = getOrCreateCommunitySyncCode(hero.cloudSyncCode);
     fetch(resolveApiUrl(`/api/guilds/me?syncCode=${encodeURIComponent(syncCode)}`))
@@ -1224,7 +1031,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hero.cloudSyncCode]);
 
-  // Đồng bộ số lượng Từ Bắt Trên Web (Web Loot) đang chờ diệt cho chấm thông báo ở Thị Trấn
+  // Sync Web Loot captured words count
   useEffect(() => {
     const rawCode =
       hero.cloudSyncCode ||
@@ -1276,8 +1083,9 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [hero.cloudSyncCode, view]);
+  }, [hero.cloudSyncCode, stack.root]);
 
+  // Preserve deep-link URL query parameters: ?classroom=XXXXXX, ?dungeon=, ?challenge=, ?guild=
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const chCode = params.get('challenge')?.trim().toUpperCase();
@@ -1291,8 +1099,8 @@ export default function App() {
 
     if (classroomCode && /^[1-9]\d{5}$/.test(classroomCode)) {
       setIncomingClassroomCode(classroomCode);
-      setView((prev) => (prev === 'TITLE' ? 'TOWN' : prev));
-      setClassroomModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('hall', { tab: 'classroom' });
       params.delete('classroom');
       const remainingCls = params.toString();
       window.history.replaceState(
@@ -1304,41 +1112,45 @@ export default function App() {
       );
     } else if (dCode && /^[A-HJ-NP-Z2-9]{6}$/.test(dCode)) {
       setPendingSharedDungeonCode(dCode);
-      setView((prev) => (prev === 'TITLE' ? 'MAP' : prev));
-      setDocDungeonModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('atlas', { tab: 'campaign' });
+      openSubSheet('doc_dungeon');
       params.delete('dungeon');
       const remaining = params.toString();
-      const cleanUrl = remaining
-        ? `${window.location.pathname}?${remaining}`
-        : window.location.pathname;
-      window.history.replaceState({}, '', cleanUrl);
+      window.history.replaceState(
+        {},
+        '',
+        remaining
+          ? `${window.location.pathname}?${remaining}`
+          : window.location.pathname
+      );
     } else if (chCode && chCode.length === 6) {
       setIncomingChallengeCode(chCode);
-      setView('TOWN');
-      setGhostArenaModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('hall', { tab: 'pvp' });
+      openSubSheet('ghost_arena');
       window.history.replaceState({}, '', window.location.pathname);
     } else if (gCode && gCode.length === 6) {
       setIncomingGuildCode(gCode);
-      setView('TOWN');
-      setGuildModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('hall', { tab: 'guild_raid' });
+      openSubSheet('legacy_guild');
       window.history.replaceState({}, '', window.location.pathname);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const currentBgmTheme: Bgm8BitTheme =
-    view === 'BATTLE' && activeEncounter
+    stack.root === 'battle' && activeEncounter
       ? activeEncounter.kind === 'boss' ||
         activeEncounter.id.startsWith('tower_floor_') ||
         activeEncounter.id.startsWith('boss_rush_') ||
         activeEncounter.id.startsWith('world_boss_')
         ? 'boss'
         : activeEncounter.chapterId
-      : view === 'TOWN' || view === 'FORGE' || view === 'LEXICON' || view === 'ANALYTICS'
+      : stack.root === 'town'
         ? 'town'
         : selectedChapter;
-
-  const isBgmEnabled = bgmEnabledState;
-  const currentBgmVolume = bgmVolumeState;
 
   useEffect(() => {
     return bgm8bit.subscribe((state) => {
@@ -1348,16 +1160,16 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (view !== 'BATTLE') {
+    if (stack.root !== 'battle') {
       bgm8bit.setUrgentMode(false);
       bgm8bit.setBgmIntensity('normal');
     }
-    if (view === 'TITLE') {
+    if (stack.root === 'landing') {
       bgm8bit.stop();
       return;
     }
     bgm8bit.playTheme(currentBgmTheme);
-  }, [currentBgmTheme, isBgmEnabled, currentBgmVolume, view]);
+  }, [currentBgmTheme, bgmEnabledState, bgmVolumeState, stack.root]);
 
   useEffect(() => {
     return () => {
@@ -1370,40 +1182,10 @@ export default function App() {
   const handleToggleHaptics = () => {
     setHero((prev) => {
       const next = !(prev.hapticsEnabled ?? true);
-      if (next) {
-        triggerHaptic('tap', true);
-      }
+      if (next) triggerHaptic('tap', true);
       return { ...prev, hapticsEnabled: next };
     });
     playClick();
-  };
-
-  const handleToggleBgm = () => {
-    const nextEnabled = bgm8bit.toggleEnabled();
-    setBgmEnabledState(nextEnabled);
-    setHero((prev) => ({ ...prev, bgmEnabled: nextEnabled }));
-    if (nextEnabled && view !== 'TITLE') {
-      bgm8bit.playTheme(currentBgmTheme);
-    }
-    playClick();
-  };
-
-  const handleChangeBgmVolume = (val: number) => {
-    const clamped = bgm8bit.setVolume(val);
-    const shouldEnable = clamped > 0;
-    bgm8bit.setEnabled(shouldEnable);
-    setBgmVolumeState(clamped);
-    setBgmEnabledState(shouldEnable);
-    updateAudioMixerSettings({ bgmVolume: clamped, muted: false });
-    setHero((prev) => ({
-      ...prev,
-      bgmEnabled: shouldEnable,
-      bgmVolume: clamped,
-    }));
-    if (shouldEnable && view !== 'TITLE') {
-      bgm8bit.unlockAudio();
-      bgm8bit.playTheme(currentBgmTheme);
-    }
   };
 
   const handleSaveCefrResult = (result: CefrExamResult) => {
@@ -1476,7 +1258,6 @@ export default function App() {
           nextCategoryFixes[cat] = (nextCategoryFixes[cat] ?? 0) + count;
         }
       }
-
       const updated: HeroSaveState = {
         ...prev,
         gold: prev.gold + payload.goldGained,
@@ -1528,9 +1309,7 @@ export default function App() {
     setSfxMutedState(nextMuted);
     updateAudioMixerSettings({ sfxVolume: nextMuted ? 0 : 0.8 });
     setHero((prev) => ({ ...prev, soundEnabled: !nextMuted }));
-    if (!nextMuted) {
-      playClick();
-    }
+    if (!nextMuted) playClick();
   };
 
   useEffect(() => {
@@ -1550,15 +1329,11 @@ export default function App() {
   }, [customClearedIds]);
 
   useEffect(() => {
-    if (isOnline) {
-      setOfflineBannerDismissed(false);
-    }
+    if (isOnline) setOfflineBannerDismissed(false);
   }, [isOnline]);
 
   useEffect(() => {
-    return subscribeAudioMixer((next) => {
-      setAudioMuted(next.muted);
-    });
+    return subscribeAudioMixer(() => {});
   }, []);
 
   const handleToggleFullscreen = useCallback(() => {
@@ -1582,9 +1357,6 @@ export default function App() {
     setParallelElo(loadParallelEloState());
     setDailyLoopState(loadDailyLoopState());
     setAffixOverrides(loadAffixOverrideStore());
-
-    const mixer = loadAudioMixerSettings();
-    setAudioMuted(mixer.muted);
     setSfxMutedState(isSfxMuted());
     setBgmEnabledState(bgm8bit.isEnabled());
     setBgmVolumeState(bgm8bit.getVolume());
@@ -1599,6 +1371,7 @@ export default function App() {
     }
   }, [setLang]);
 
+  // Global keyboard shortcuts: F11 (fullscreen), Ctrl+K / Cmd+K & M (Quick Travel)
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') {
       return;
@@ -1610,6 +1383,45 @@ export default function App() {
       if (event.key === 'F11') {
         event.preventDefault();
         handleToggleFullscreen();
+        return;
+      }
+
+      if (
+        stack.root === 'town' &&
+        !activeCutscene &&
+        !activeCustomCutscene &&
+        !endingChoiceOpen &&
+        !pendingTowerEvent
+      ) {
+        const isCmdK =
+          (event.ctrlKey || event.metaKey) &&
+          event.key.toLowerCase() === 'k';
+        if (isCmdK) {
+          event.preventDefault();
+          if (stack.subSheet?.id === 'quick_travel') {
+            closeSubSheet();
+          } else {
+            openSubSheet('quick_travel', {
+              returnFocusKey: 'topbar-quick-travel-btn',
+            });
+          }
+          return;
+        }
+
+        if (
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
+          event.key.toLowerCase() === 'm' &&
+          !isTypingTarget(event.target)
+        ) {
+          event.preventDefault();
+          if (stack.subSheet?.id !== 'quick_travel') {
+            openSubSheet('quick_travel', {
+              returnFocusKey: 'topbar-quick-travel-btn',
+            });
+          }
+        }
       }
     };
     document.addEventListener('fullscreenchange', handleFullscreenChange);
@@ -1617,13 +1429,20 @@ export default function App() {
     window.addEventListener('keydown', handleGlobalKeyDown);
     return () => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
-      document.removeEventListener(
-        'webkitfullscreenchange',
-        handleFullscreenChange
-      );
+      document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
       window.removeEventListener('keydown', handleGlobalKeyDown);
     };
-  }, [handleToggleFullscreen]);
+  }, [
+    handleToggleFullscreen,
+    stack.root,
+    stack.subSheet?.id,
+    activeCutscene,
+    activeCustomCutscene,
+    endingChoiceOpen,
+    pendingTowerEvent,
+    openSubSheet,
+    closeSubSheet,
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1708,142 +1527,10 @@ export default function App() {
 
   const handleToggleFastBattleMode = () => {
     playClick();
-    setHero((prev) => ({
-      ...prev,
-      fastBattleMode: !prev.fastBattleMode,
-    }));
+    setHero((prev) => ({ ...prev, fastBattleMode: !prev.fastBattleMode }));
   };
 
-  // Phím Escape đóng các modal thông thường (trừ cutscene/chọn kết cục/lễ mở khóa bắt buộc)
-  useEffect(() => {
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (isTypingTarget(e.target)) return;
-      if (activeCutscene || activeCustomCutscene || endingChoiceOpen || pendingTowerEvent) return;
-
-      if (replayUnlockMilestoneId !== null) {
-        setReplayUnlockMilestoneId(null);
-      } else if (communityStoryModalOpen) {
-        setCommunityStoryModalOpen(false);
-      } else if (lexiPassModalOpen) {
-        setLexiPassModalOpen(false);
-      } else if (scholarEstateModalOpen) {
-        setScholarEstateModalOpen(false);
-      } else if (gachaModalOpen) {
-        setGachaModalOpen(false);
-      } else if (memoryLibraryOpen) {
-        setMemoryLibraryOpen(false);
-      } else if (learningAnalyticsOpen) {
-        setLearningAnalyticsOpen(false);
-      } else if (cefrExamModalOpen) {
-        setCefrExamModalOpen(false);
-      } else if (audioPodcastModalOpen) {
-        setAudioPodcastModalOpen(false);
-      } else if (achievementsModalOpen) {
-        setAchievementsModalOpen(false);
-      } else if (companionModalOpen) {
-        setCompanionModalOpen(false);
-      } else if (guildModalOpen) {
-        setGuildModalOpen(false);
-      } else if (ghostArenaModalOpen) {
-        setGhostArenaModalOpen(false);
-      } else if (studyGuildModalOpen) {
-        setStudyGuildModalOpen(false);
-      } else if (classroomModalOpen) {
-        setClassroomModalOpen(false);
-      } else if (languagePackModalOpen) {
-        setLanguagePackModalOpen(false);
-      } else if (realtimeRoomModalOpen) {
-        setRealtimeRoomModalOpen(false);
-      } else if (pvpArenaModalOpen) {
-        setPvpArenaModalOpen(false);
-      } else if (globalRaidModalOpen) {
-        setGlobalRaidModalOpen(false);
-      } else if (worldBossModalOpen) {
-        setWorldBossModalOpen(false);
-      } else if (fluencyBlitzOpen) {
-        setFluencyBlitzOpen(false);
-      } else if (memoryHubOpen) {
-        setMemoryHubOpen(false);
-      } else if (roleplayDuelModalOpen) {
-        setRoleplayDuelModalOpen(false);
-      } else if (storyVNModalOpen) {
-        setStoryVNModalOpen(false);
-      } else if (roleplayTavernModalOpen) {
-        setRoleplayTavernModalOpen(false);
-      } else if (tavernModalOpen) {
-        setTavernModalOpen(false);
-      } else if (docDungeonModalOpen) {
-        setDocDungeonModalOpen(false);
-      } else if (capturedWordsModalOpen) {
-        setCapturedWordsModalOpen(false);
-      } else if (customDungeonModalOpen) {
-        setCustomDungeonModalOpen(false);
-      } else if (towerModalOpen) {
-        setTowerModalOpen(false);
-      } else if (dailyModalOpen) {
-        setDailyModalOpen(false);
-      } else if (labyrinthModalOpen) {
-        setLabyrinthModalOpen(false);
-        setLabyrinthSummary(null);
-      } else if (bossRushModalOpen) {
-        setBossRushModalOpen(false);
-        setBossRushSummary(null);
-      } else if (goalTrackModalOpen) {
-        setGoalTrackModalOpen(false);
-      } else if (cloudModalOpen) {
-        setCloudModalOpen(false);
-      } else if (showClassModal && hero.heroClass) {
-        setShowClassModal(false);
-      }
-    };
-    window.addEventListener('keydown', handleEsc);
-    return () => window.removeEventListener('keydown', handleEsc);
-  }, [
-    activeCutscene,
-    activeCustomCutscene,
-    endingChoiceOpen,
-    pendingTowerEvent,
-    replayUnlockMilestoneId,
-    communityStoryModalOpen,
-    lexiPassModalOpen,
-    scholarEstateModalOpen,
-    gachaModalOpen,
-    memoryLibraryOpen,
-    learningAnalyticsOpen,
-    cefrExamModalOpen,
-    audioPodcastModalOpen,
-    achievementsModalOpen,
-    companionModalOpen,
-    guildModalOpen,
-    ghostArenaModalOpen,
-    studyGuildModalOpen,
-    realtimeRoomModalOpen,
-    classroomModalOpen,
-    languagePackModalOpen,
-    pvpArenaModalOpen,
-    globalRaidModalOpen,
-    worldBossModalOpen,
-    roleplayDuelModalOpen,
-    memoryHubOpen,
-    fluencyBlitzOpen,
-    storyVNModalOpen,
-    roleplayTavernModalOpen,
-    tavernModalOpen,
-    docDungeonModalOpen,
-    capturedWordsModalOpen,
-    customDungeonModalOpen,
-    towerModalOpen,
-    dailyModalOpen,
-    labyrinthModalOpen,
-    bossRushModalOpen,
-    goalTrackModalOpen,
-    cloudModalOpen,
-    showClassModal,
-    hero.heroClass,
-  ]);
-
-  // Tự động quét 25 Thành Tựu khi trạng thái người chơi thay đổi
+  // Auto-evaluate 25 Achievements
   useEffect(() => {
     const evalResult = evaluateAchievements(hero);
     if (evalResult.newlyUnlockedIds.length === 0) {
@@ -1864,10 +1551,7 @@ export default function App() {
       if (merged.length === (prev.unlockedAchievementIds ?? []).length) {
         return prev;
       }
-      return {
-        ...prev,
-        unlockedAchievementIds: merged,
-      };
+      return { ...prev, unlockedAchievementIds: merged };
     });
 
     if (!isFirstSync) {
@@ -1908,11 +1592,9 @@ export default function App() {
     setLastBattleTicketReward(null);
     setLastBattleDiaryDrop(null);
     setTowerStartHp(undefined);
-    const towerNode = buildTowerEncounter(floor, ENCOUNTERS);
-    setActiveEncounter(towerNode);
+    setActiveEncounter(buildTowerEncounter(floor, ENCOUNTERS));
     setBattleSessionKey((k) => k + 1);
-    setTowerModalOpen(false);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleAdvanceTowerFloor = (
@@ -1939,7 +1621,7 @@ export default function App() {
         event: rollTowerMysteryEvent(clearedFloor, nextAugments),
       });
       setActiveEncounter(null);
-      setView('TOWN');
+      setRoot('town');
       return;
     }
 
@@ -1947,10 +1629,9 @@ export default function App() {
     setLastBattleTicketReward(null);
     setLastBattleDiaryDrop(null);
     setTowerStartHp(carriedHp);
-    const towerNode = buildTowerEncounter(nextFloor, ENCOUNTERS);
-    setActiveEncounter(towerNode);
+    setActiveEncounter(buildTowerEncounter(nextFloor, ENCOUNTERS));
     setBattleSessionKey((k) => k + 1);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleCompleteTowerEvent = (res: TowerEventResolution) => {
@@ -1969,17 +1650,15 @@ export default function App() {
     setLastBattleTicketReward(null);
     setLastBattleDiaryDrop(null);
     setTowerStartHp(res.finalHp);
-    const towerNode = buildTowerEncounter(res.nextFloor, ENCOUNTERS);
-    setActiveEncounter(towerNode);
+    setActiveEncounter(buildTowerEncounter(res.nextFloor, ENCOUNTERS));
     setBattleSessionKey((k) => k + 1);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleStartBossRush = () => {
     sfx.heavyCharge(hero.soundEnabled);
     const encounters = buildBossRushEncounters(ENCOUNTERS);
     setBossRushSummary(null);
-    setBossRushModalOpen(false);
     setBossRushRun({
       bossIndex: 0,
       encounters,
@@ -1992,7 +1671,7 @@ export default function App() {
     setTowerStartHp(undefined);
     setActiveEncounter(encounters[0]);
     setBattleSessionKey((k) => k + 1);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleAdvanceBossRush = (
@@ -2003,16 +1682,13 @@ export default function App() {
     if (!bossRushRun) return;
     sfx.augmentPick(hero.soundEnabled);
     const nextIndex = bossRushRun.bossIndex + 1;
-    const nextAugments = [...bossRushRun.pickedAugmentIds, pickedAugmentId];
-    const nextTurns = bossRushRun.totalTurns + turnsUsed;
     const nextBoss = bossRushRun.encounters[nextIndex];
     if (!nextBoss) return;
-
     setBossRushRun({
       ...bossRushRun,
       bossIndex: nextIndex,
-      pickedAugmentIds: nextAugments,
-      totalTurns: nextTurns,
+      pickedAugmentIds: [...bossRushRun.pickedAugmentIds, pickedAugmentId],
+      totalTurns: bossRushRun.totalTurns + turnsUsed,
     });
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
@@ -2020,7 +1696,7 @@ export default function App() {
     setTowerStartHp(carriedHp);
     setActiveEncounter(nextBoss);
     setBattleSessionKey((k) => k + 1);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleFinishBossRush = (
@@ -2031,44 +1707,37 @@ export default function App() {
     const todayKey = getLocalDateKey();
     const totalTurns = (bossRushRun?.totalTurns ?? 0) + turnsUsed;
     const pickedAugmentIds = bossRushRun?.pickedAugmentIds ?? [];
-    const alreadyClaimedFullToday = hero.bossRushLastRewardDate === todayKey;
     const rewards = calculateBossRushRewards({
       bossesDefeated: bossesCleared,
-      alreadyClaimedFullToday,
+      alreadyClaimedFullToday: hero.bossRushLastRewardDate === todayKey,
     });
     const isFullClear = victory && bossesCleared >= 3;
-    const prevBestTurns = hero.bossRushBestTurns ?? null;
     const isNewBestTurns =
-      isFullClear && (prevBestTurns === null || totalTurns < prevBestTurns);
+      isFullClear &&
+      (hero.bossRushBestTurns === null ||
+        hero.bossRushBestTurns === undefined ||
+        totalTurns < hero.bossRushBestTurns);
 
-    if (isFullClear) {
-      playLevelUp();
-    } else {
-      playClick();
-    }
+    if (isFullClear) playLevelUp();
+    else playClick();
 
-    setHero((prev) => {
-      const nextBestClears = isFullClear
+    setHero((prev) => ({
+      ...prev,
+      gold: prev.gold + rewards.gold,
+      runeShards: prev.runeShards + rewards.runeShards,
+      summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
+      bossRushBestClears: isFullClear
         ? (prev.bossRushBestClears ?? 0) + 1
-        : prev.bossRushBestClears ?? 0;
-      const nextBestTurns = isFullClear
+        : prev.bossRushBestClears ?? 0,
+      bossRushBestTurns: isFullClear
         ? prev.bossRushBestTurns
           ? Math.min(prev.bossRushBestTurns, totalTurns)
           : totalTurns
-        : prev.bossRushBestTurns ?? null;
-
-      return {
-        ...prev,
-        gold: prev.gold + rewards.gold,
-        runeShards: prev.runeShards + rewards.runeShards,
-        summonTickets: (prev.summonTickets ?? 0) + rewards.summonTickets,
-        bossRushBestClears: nextBestClears,
-        bossRushBestTurns: nextBestTurns,
-        bossRushLastRewardDate: isFullClear
-          ? todayKey
-          : prev.bossRushLastRewardDate ?? null,
-      };
-    });
+        : prev.bossRushBestTurns ?? null,
+      bossRushLastRewardDate: isFullClear
+        ? todayKey
+        : prev.bossRushLastRewardDate ?? null,
+    }));
 
     setBossRushRun(null);
     setActiveEncounter(null);
@@ -2081,8 +1750,8 @@ export default function App() {
       rewards,
       isNewBestTurns,
     });
-    setView('TOWN');
-    setBossRushModalOpen(true);
+    setRoot('town', false);
+    openWorkbench('atlas', { tab: 'boss_rush' });
   };
 
   const handleStartNewLabyrinthRun = () => {
@@ -2121,10 +1790,7 @@ export default function App() {
       encounterSeed,
       ENCOUNTERS
     );
-    setHero((prev) => ({
-      ...prev,
-      activeLabyrinthRun: runWithCurrentNode,
-    }));
+    setHero((prev) => ({ ...prev, activeLabyrinthRun: runWithCurrentNode }));
     setBossRushRun(null);
     setLastBattleGemDrop(null);
     setLastBattleTicketReward(null);
@@ -2137,8 +1803,7 @@ export default function App() {
     setTowerStartHp(runWithCurrentNode.currentHp);
     setActiveEncounter(labEncounter);
     setBattleSessionKey((k) => k + 1);
-    setLabyrinthModalOpen(false);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleFinishLabyrinthBattle = (result: {
@@ -2153,13 +1818,12 @@ export default function App() {
     setTowerStartHp(undefined);
 
     if (!run || !battleInfo) {
-      setView('TOWN');
-      setLabyrinthModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('atlas', { tab: 'labyrinth' });
       return;
     }
 
     const todayKey = getLocalDateKey();
-
     if (!result.victory) {
       const rewards = calculateLabyrinthMetaRewards(
         run,
@@ -2180,21 +1844,15 @@ export default function App() {
         relicsCount: run.relics.length,
         cursesCount: run.curses.length,
       });
-      setView('TOWN');
-      setLabyrinthModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('atlas', { tab: 'labyrinth' });
       return;
     }
 
     const mods = computeLabyrinthModifiers(run);
     const effectiveMaxHp = getEffectiveLabyrinthMaxHp(run);
-    const postBattleHeal = Math.round(
-      effectiveMaxHp * mods.postBattleHealPercent
-    );
-    const goldEarned = calculateLabyrinthRoomGold(
-      run.floor,
-      battleInfo.nodeType,
-      run
-    );
+    const postBattleHeal = Math.round(effectiveMaxHp * mods.postBattleHealPercent);
+    const goldEarned = calculateLabyrinthRoomGold(run.floor, battleInfo.nodeType, run);
 
     const completedRun = markLabyrinthNodeCompleted(
       {
@@ -2209,7 +1867,6 @@ export default function App() {
       battleInfo.nodeId
     );
 
-    // Phá đảo Boss Tầng 3 -> Tổng kết & Thưởng Meta lớn
     if (battleInfo.nodeType === 'boss' && run.floor === 3) {
       const rewards = calculateLabyrinthMetaRewards(
         completedRun,
@@ -2241,12 +1898,11 @@ export default function App() {
         relicsCount: completedRun.relics.length,
         cursesCount: completedRun.curses.length,
       });
-      setView('TOWN');
-      setLabyrinthModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('atlas', { tab: 'labyrinth' });
       return;
     }
 
-    // Hạ Boss Tầng 1 hoặc 2 -> Lên tầng kế, hồi thêm 25% HP & mở chọn 3 Di Vật thưởng
     if (battleInfo.nodeType === 'boss' && run.floor < 3) {
       const nextFloor = (run.floor + 1) as 2 | 3;
       const floorHeal = Math.round(effectiveMaxHp * 0.25);
@@ -2276,36 +1932,25 @@ export default function App() {
           1
         );
       });
-      setView('TOWN');
-      setLabyrinthModalOpen(true);
+      setRoot('town', false);
+      openWorkbench('atlas', { tab: 'labyrinth' });
       return;
     }
 
-    // Thắng Combat / Elite -> Mở 3 thẻ Di Vật thưởng
     const rewardRelics = rollRelicChoices(
       completedRun,
       3,
-      completedRun.seed +
-        completedRun.floor * 419 +
-        completedRun.clearedRoomsCount * 67
+      completedRun.seed + completedRun.floor * 419 + completedRun.clearedRoomsCount * 67
     ).map((r) => r.id);
-
     setHero((prev) => {
       const updated: HeroSaveState = {
         ...prev,
-        activeLabyrinthRun: {
-          ...completedRun,
-          pendingRewardRelicIds: rewardRelics,
-        },
+        activeLabyrinthRun: { ...completedRun, pendingRewardRelicIds: rewardRelics },
       };
-      return recordLexiPassProgress(
-        grantBattleArcaneDew(updated, 1),
-        'battle_win',
-        1
-      );
+      return recordLexiPassProgress(grantBattleArcaneDew(updated, 1), 'battle_win', 1);
     });
-    setView('TOWN');
-    setLabyrinthModalOpen(true);
+    setRoot('town', false);
+    openWorkbench('atlas', { tab: 'labyrinth' });
   };
 
   const handleAbandonLabyrinthRun = () => {
@@ -2322,9 +1967,7 @@ export default function App() {
             source: 'maze',
           }))
         );
-        if (res.crystallizedIds.length > 0) {
-          saveFsrsMemoryStore(res.nextStore);
-        }
+        if (res.crystallizedIds.length > 0) saveFsrsMemoryStore(res.nextStore);
         return res.nextStore;
       });
     }
@@ -2364,11 +2007,7 @@ export default function App() {
       if (!prev.goalTrack) return prev;
       const res = claimGoalTrackDailyReward(prev.goalTrack, getLocalDateKey());
       if (!res.claimed) return prev;
-      return {
-        ...prev,
-        gold: prev.gold + res.goldReward,
-        goalTrack: res.nextState,
-      };
+      return { ...prev, gold: prev.gold + res.goldReward, goalTrack: res.nextState };
     });
   };
 
@@ -2394,11 +2033,9 @@ export default function App() {
     setLastBattleTicketReward(null);
     setLastBattleDiaryDrop(null);
     setTowerStartHp(undefined);
-    const bossNode = buildWorldBossEncounter(ENCOUNTERS);
-    setActiveEncounter(bossNode);
+    setActiveEncounter(buildWorldBossEncounter(ENCOUNTERS));
     setBattleSessionKey((k) => k + 1);
-    setWorldBossModalOpen(false);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const handleArenaReward = (gold: number, xp: number) => {
@@ -2410,7 +2047,6 @@ export default function App() {
         xp
       ).catch(() => {});
     }
-
     setHero((prev) => {
       let nextLevel = prev.level;
       let nextXp = prev.xp + xp;
@@ -2422,16 +2058,8 @@ export default function App() {
         nextXpToNext = Math.round(nextXpToNext * 1.35);
         leveledUp = true;
       }
-      if (leveledUp) {
-        playLevelUp();
-      }
-      return {
-        ...prev,
-        level: nextLevel,
-        xp: nextXp,
-        xpToNext: nextXpToNext,
-        gold: prev.gold + gold,
-      };
+      if (leveledUp) playLevelUp();
+      return { ...prev, level: nextLevel, xp: nextXp, xpToNext: nextXpToNext, gold: prev.gold + gold };
     });
   };
 
@@ -2450,10 +2078,7 @@ export default function App() {
         ...prev,
         gold: prev.gold + tier.rewardGold,
         runeShards: prev.runeShards + tier.rewardShards,
-        guildChestClaims: {
-          ...prevClaims,
-          [weekKey]: [...weekList, tier.id],
-        },
+        guildChestClaims: { ...prevClaims, [weekKey]: [...weekList, tier.id] },
       };
     });
   };
@@ -2518,13 +2143,11 @@ export default function App() {
         nextLevel += 1;
         nextXpToNext = Math.round(nextXpToNext * 1.35);
       }
-
       const prevCleared = prev.clearedRoleplayScenarioIds ?? [];
       const nextCleared =
         payload.averageScore >= 55 && !prevCleared.includes(payload.scenarioId)
           ? [...prevCleared, payload.scenarioId]
           : prevCleared;
-
       const updated: HeroSaveState = {
         ...prev,
         level: nextLevel,
@@ -2609,10 +2232,7 @@ export default function App() {
         gold: prev.gold + quest.rewardGold,
         runeShards: prev.runeShards + quest.rewardShards,
         hintScrolls: prev.hintScrolls + quest.rewardScrolls,
-        dailyState: {
-          ...daily,
-          claimedIds: [...daily.claimedIds, quest.id],
-        },
+        dailyState: { ...daily, claimedIds: [...daily.claimedIds, quest.id] },
       };
     });
   };
@@ -2624,16 +2244,11 @@ export default function App() {
       const daily = ensureDailyState(prev);
       const nextSrs = calculateNextSrs(entry.srs, rating);
       const isCorrect = rating !== 'again';
-      const rewardGold = isCorrect ? 5 : 0;
-      const rewardXp = rating === 'good' || rating === 'easy' ? 8 : 0;
       return {
         ...prev,
-        gold: prev.gold + rewardGold,
-        xp: prev.xp + rewardXp,
-        dailyState: {
-          ...daily,
-          srsReviewedToday: daily.srsReviewedToday + 1,
-        },
+        gold: prev.gold + (isCorrect ? 5 : 0),
+        xp: prev.xp + (rating === 'good' || rating === 'easy' ? 8 : 0),
+        dailyState: { ...daily, srsReviewedToday: daily.srsReviewedToday + 1 },
         learningActivity: recordDailyLearningActivity(prev.learningActivity, {
           wordsStudied: 1,
           correctCount: isCorrect ? 1 : 0,
@@ -2664,12 +2279,8 @@ export default function App() {
       prevBlitz && prevBlitz.dateKey === todayKey
         ? Math.max(0, prevBlitz.rewardedRunsToday)
         : 0;
-
     const canReceiveFullReward =
-      payload.completedFullRun &&
-      payload.correctCount > 0 &&
-      runsToday < DAILY_LIMIT;
-
+      payload.completedFullRun && payload.correctCount > 0 && runsToday < DAILY_LIMIT;
     const comboGoldBonus =
       payload.maxCombo >= 8 ? 15 : payload.maxCombo >= 5 ? 8 : 0;
     const goldGained = canReceiveFullReward
@@ -2688,15 +2299,12 @@ export default function App() {
     const gemTypes: GemType[] = ['ruby', 'emerald', 'sapphire', 'topaz'];
     let droppedGem: GemItem | null = null;
     let droppedGemLabelVi: string | null = null;
-
     if (canReceiveFullReward && payload.maxCombo >= 8 && Math.random() < 0.35) {
       const pickedType = gemTypes[Math.floor(Math.random() * gemTypes.length)];
       droppedGem = createGem(pickedType, 1);
       droppedGemLabelVi = `${GEM_META[pickedType].name} Cấp 1`;
     }
-
     const nextRunsToday = canReceiveFullReward ? runsToday + 1 : runsToday;
-
     if (droppedGem && droppedGemLabelVi) {
       playGemSocket();
       setGemDropToast(`Thưởng Flashcard Blitz: ${droppedGemLabelVi}!`);
@@ -2719,38 +2327,30 @@ export default function App() {
           lastSeenAt: now,
         };
       }
-
       const currentBlitz = prev.blitzState;
       const baseRuns =
         currentBlitz && currentBlitz.dateKey === todayKey
           ? Math.max(0, currentBlitz.rewardedRunsToday)
           : 0;
-
-      const nextLearningActivity = recordDailyLearningActivity(
-        prev.learningActivity,
-        {
-          wordsStudied: payload.wordResults.length,
-          correctCount: payload.correctCount,
-          wrongCount: payload.wrongCount,
-          sessionsCount: payload.wordResults.length > 0 ? 1 : 0,
-        },
-        todayKey
-      );
-
       return {
         ...prev,
         gold: prev.gold + goldGained,
         runeShards: prev.runeShards + shardsGained,
-        gems: droppedGem
-          ? [...(prev.gems ?? []), droppedGem]
-          : prev.gems ?? [],
+        gems: droppedGem ? [...(prev.gems ?? []), droppedGem] : prev.gems ?? [],
         lexicon: nextLexicon,
-        learningActivity: nextLearningActivity,
+        learningActivity: recordDailyLearningActivity(
+          prev.learningActivity,
+          {
+            wordsStudied: payload.wordResults.length,
+            correctCount: payload.correctCount,
+            wrongCount: payload.wrongCount,
+            sessionsCount: payload.wordResults.length > 0 ? 1 : 0,
+          },
+          todayKey
+        ),
         goalTrack: recordGoalTrackActivity(
           prev.goalTrack,
-          {
-            reviewOrAiDungeonCount: payload.wordResults.length > 0 ? 1 : 0,
-          },
+          { reviewOrAiDungeonCount: payload.wordResults.length > 0 ? 1 : 0 },
           todayKey
         ),
         blitzState: {
@@ -2758,10 +2358,7 @@ export default function App() {
           rewardedRunsToday: canReceiveFullReward
             ? Math.min(DAILY_LIMIT, baseRuns + 1)
             : baseRuns,
-          bestCorrect: Math.max(
-            currentBlitz?.bestCorrect ?? 0,
-            payload.correctCount
-          ),
+          bestCorrect: Math.max(currentBlitz?.bestCorrect ?? 0, payload.correctCount),
           bestCombo: Math.max(currentBlitz?.bestCombo ?? 0, payload.maxCombo),
         },
       };
@@ -2782,38 +2379,25 @@ export default function App() {
       if (!canUnlockSkill(prev, skillId)) return prev;
       sfx.skillUnlock(prev.soundEnabled);
       const current = prev.unlockedSkills?.[skillId] ?? 0;
-      return {
-        ...prev,
-        unlockedSkills: {
-          ...(prev.unlockedSkills ?? {}),
-          [skillId]: current + 1,
-        },
-      };
+      return { ...prev, unlockedSkills: { ...(prev.unlockedSkills ?? {}), [skillId]: current + 1 } };
     });
   };
 
   const handleResetSkills = () => {
     playClick();
-    setHero((prev) => ({
-      ...prev,
-      unlockedSkills: {},
-    }));
+    setHero((prev) => ({ ...prev, unlockedSkills: {} }));
   };
 
   const handleSelectClass = (classId: TacticalHeroClassId) => {
     playLevelUp();
     setHero((prev) => ({ ...prev, heroClass: normalizeHeroClassId(classId) }));
-    setShowClassModal(false);
   };
 
   useEffect(() => {
     seenCutscenesRef.current = new Set(hero.seenCutscenes ?? []);
   }, [hero.seenCutscenes]);
 
-  const triggerCutsceneOnce = (
-    id: CutsceneId,
-    onAfterClose?: () => void
-  ): boolean => {
+  const triggerCutsceneOnce = (id: CutsceneId, onAfterClose?: () => void): boolean => {
     if (seenCutscenesRef.current.has(id)) {
       onAfterClose?.();
       return false;
@@ -2846,50 +2430,15 @@ export default function App() {
   };
 
   const handlePlayCommunityStory = (story: CommunityStoryRecord) => {
-    const alreadyCleared = (hero.clearedCommunityStoryIds ?? []).includes(
-      story.id
-    );
+    const alreadyCleared = (hero.clearedCommunityStoryIds ?? []).includes(story.id);
     const customCutscene = buildCommunityStoryCutscene(story);
     const storyEncounter = buildCommunityStoryEncounter(story, alreadyCleared);
-    setCommunityStoryModalOpen(false);
+    closeSubSheet();
     setActiveCustomCutscene({
       cutscene: customCutscene,
       onAfterClose: () => launchEncounterDirectly(storyEncounter),
     });
   };
-
-  // Tự động phát cảnh mở đầu chương trên World Map khi mới vào hoặc vừa mở khóa chương mới
-  useEffect(() => {
-    if (view !== 'MAP' || activeCutscene) return;
-
-    if (!seenCutscenesRef.current.has('opening')) {
-      triggerCutsceneOnce('opening');
-      return;
-    }
-
-    if (
-      hero.clearedNodeIds.includes('clockwork-stage-36') &&
-      !seenCutscenesRef.current.has('enter_citadel')
-    ) {
-      setSelectedChapter('citadel');
-      triggerCutsceneOnce('enter_citadel');
-      return;
-    }
-
-    if (
-      hero.clearedNodeIds.includes('meadow-stage-36') &&
-      !seenCutscenesRef.current.has('enter_clockwork')
-    ) {
-      setSelectedChapter('clockwork');
-      triggerCutsceneOnce('enter_clockwork');
-      return;
-    }
-
-    const enterId = getChapterEnterCutsceneId(selectedChapter);
-    if (!seenCutscenesRef.current.has(enterId)) {
-      triggerCutsceneOnce(enterId);
-    }
-  }, [view, selectedChapter, activeCutscene, hero.clearedNodeIds]);
 
   const launchEncounterDirectly = (encounter: EncounterNode) => {
     playClick();
@@ -2910,16 +2459,14 @@ export default function App() {
     setTowerStartHp(undefined);
     setActiveEncounter(encounter);
     setBattleSessionKey((k) => k + 1);
-    setView('BATTLE');
+    setRoot('battle');
   };
 
   const startEncounter = (encounter: EncounterNode) => {
     const preBossId = getPreBossCutsceneId(encounter.id);
     if (preBossId && !seenCutscenesRef.current.has(preBossId)) {
       playClick();
-      triggerCutsceneOnce(preBossId, () => {
-        launchEncounterDirectly(encounter);
-      });
+      triggerCutsceneOnce(preBossId, () => launchEncounterDirectly(encounter));
       return;
     }
     launchEncounterDirectly(encounter);
@@ -2930,27 +2477,22 @@ export default function App() {
       startEncounter(TUTORIAL_ENCOUNTER);
       return;
     }
-
     const shadow = buildShadowMimicEncounter(hero.cursedQueue);
     if (shadow) {
       startEncounter(shadow);
       return;
     }
-
     const nextUnlockedUncleared = ENCOUNTERS.find((node) => {
       const unlocked =
         !node.unlockRequirementId ||
         hero.clearedNodeIds.includes(node.unlockRequirementId);
-      const cleared = hero.clearedNodeIds.includes(node.id);
-      return unlocked && !cleared;
+      return unlocked && !hero.clearedNodeIds.includes(node.id);
     });
-
     if (nextUnlockedUncleared) {
       setSelectedChapter(nextUnlockedUncleared.chapterId);
       startEncounter(nextUnlockedUncleared);
       return;
     }
-
     const fallback =
       ENCOUNTERS.find((n) => n.chapterId === selectedChapter) ?? ENCOUNTERS[0];
     startEncounter(fallback);
@@ -2972,7 +2514,6 @@ export default function App() {
 
   const handleBattleCompleteWithCutscene = (payload: BattleCompletionPayload) => {
     handleBattleComplete(payload);
-    // Wave 36: Feed turn outcomes into FSRS-6 Memory Hub, Parallel Elo & Unified Daily Loop
     if (payload.encounter.kind !== 'tutorial' && payload.turnResults.length > 0) {
       const conceptLang: ConceptLanguage =
         payload.encounter.languagePackMeta?.targetLang === 'ja'
@@ -3039,8 +2580,7 @@ export default function App() {
       }
 
       if (!payload.victory && missedForSeeds.length > 0) {
-        const seedRes = crystallizeDarkSeeds(nextFsrs, missedForSeeds);
-        nextFsrs = seedRes.nextStore;
+        nextFsrs = crystallizeDarkSeeds(nextFsrs, missedForSeeds).nextStore;
       }
 
       setFsrsStore(nextFsrs);
@@ -3049,9 +2589,7 @@ export default function App() {
       saveParallelEloState(nextElo);
 
       setDailyLoopState((prev) => {
-        let cur = prev;
-        const tickRes = recordFsrsReviewTick(cur, payload.turnResults.length);
-        cur = tickRes.nextState;
+        let cur = recordFsrsReviewTick(prev, payload.turnResults.length).nextState;
         if (payload.victory) {
           const isEndgame =
             payload.encounter.kind === 'boss' ||
@@ -3067,6 +2605,7 @@ export default function App() {
         return cur;
       });
     }
+
     if (payload.encounter.languagePackMeta) {
       const answeredItemIds: string[] = [];
       const correctItemIds: string[] = [];
@@ -3083,6 +2622,7 @@ export default function App() {
         correctItemIds,
       });
     }
+
     if (payload.victory && payload.encounter.sharedDungeonCode) {
       const totalTurns = Math.max(1, payload.turnResults.length);
       const correctTurns = payload.turnResults.filter((t) => t.correct).length;
@@ -3108,15 +2648,14 @@ export default function App() {
         }
       ).catch(() => {});
     }
+
     if (payload.victory) {
       if (payload.encounter.id === 'citadel-stage-36') {
         setEndingChoiceOpen(true);
         return;
       }
       const postBossId = getPostBossCutsceneId(payload.encounter.id);
-      if (postBossId) {
-        triggerCutsceneOnce(postBossId);
-      }
+      if (postBossId) triggerCutsceneOnce(postBossId);
     }
   };
 
@@ -3124,22 +2663,16 @@ export default function App() {
     const meta = ENDING_CHOICES[endingId];
     setEndingChoiceOpen(false);
     seenCutscenesRef.current.add(meta.cutsceneId);
-    setHero((prev) => {
-      const prevEndings = prev.unlockedEndings ?? [];
-      const nextEndings = prevEndings.includes(endingId)
-        ? prevEndings
-        : [...prevEndings, endingId];
-      const prevSeen = prev.seenCutscenes ?? [];
-      const nextSeen = prevSeen.includes(meta.cutsceneId)
-        ? prevSeen
-        : [...prevSeen, meta.cutsceneId];
-      return {
-        ...prev,
-        unlockedEndings: nextEndings,
-        activeTitle: meta.heroTitleVi,
-        seenCutscenes: nextSeen,
-      };
-    });
+    setHero((prev) => ({
+      ...prev,
+      unlockedEndings: (prev.unlockedEndings ?? []).includes(endingId)
+        ? prev.unlockedEndings
+        : [...(prev.unlockedEndings ?? []), endingId],
+      activeTitle: meta.heroTitleVi,
+      seenCutscenes: (prev.seenCutscenes ?? []).includes(meta.cutsceneId)
+        ? prev.seenCutscenes
+        : [...(prev.seenCutscenes ?? []), meta.cutsceneId],
+    }));
     setActiveCutscene({ id: meta.cutsceneId });
   };
 
@@ -3170,74 +2703,57 @@ export default function App() {
     setBossRushSummary(null);
     setActiveLabyrinthBattle(null);
     setLabyrinthSummary(null);
-    setView('MAP');
+    setRoot('town');
     triggerCutsceneOnce('opening');
   };
 
   const handleHuntShadowMimic = () => {
     const shadow = buildShadowMimicEncounter(hero.cursedQueue);
-    if (shadow) {
-      startEncounter(shadow);
-    }
+    if (shadow) startEncounter(shadow);
   };
 
   const handlePatchWeaknessAction = (action: WeaknessTargetAction) => {
     playClick();
     if (action === 'roleplay') {
-      setRoleplayDuelModalOpen(true);
+      openWorkbench('academy', { tab: 'ai_studio' });
+      openSubSheet('roleplay_duel');
       return;
     }
     if (action === 'academic_reading') {
-      setDocDungeonModalOpen(true);
+      openWorkbench('academy', { tab: 'ai_studio' });
+      openSubSheet('doc_dungeon');
       return;
     }
     if (action === 'cursed_review') {
       if (hero.cursedQueue.length > 0) {
         handleHuntShadowMimic();
       } else {
-        setView('LEXICON');
+        openWorkbench('academy', { tab: 'memory' });
       }
       return;
     }
-
     const wantSkill = action === 'battle_listening' ? 'listening' : 'writing';
     const matchingChallenges: EncounterNode['normalPool'] = [];
     const fallbackDefense: EncounterNode['parryPool'] = [];
     for (const enc of ENCOUNTERS) {
       for (const ch of [...enc.normalPool, ...enc.heavyPool]) {
-        if (ch.skill === wantSkill) {
-          matchingChallenges.push(ch);
-        }
+        if (ch.skill === wantSkill) matchingChallenges.push(ch);
       }
       for (const ch of [...enc.parryPool, ...enc.dodgePool]) {
-        if (ch.skill !== 'writing') {
-          fallbackDefense.push(ch);
-        }
+        if (ch.skill !== 'writing') fallbackDefense.push(ch);
       }
     }
-
     const pickedPool = matchingChallenges.slice(0, 6);
     if (pickedPool.length === 0) {
-      setView('MAP');
+      openWorkbench('atlas', { tab: 'campaign' });
       return;
     }
-
-    const defensePool =
-      wantSkill === 'listening'
-        ? pickedPool
-        : fallbackDefense.slice(0, 4);
-
-    const targetedEncounter: EncounterNode = {
+    const defensePool = wantSkill === 'listening' ? pickedPool : fallbackDefense.slice(0, 4);
+    startEncounter({
       id: `patch_weakness_${wantSkill}_${Date.now()}`,
       chapterId: 'clockwork',
-      nameVi:
-        wantSkill === 'listening'
-          ? 'Luyện Phản Xạ Nghe (Vá Lỗ Hổng)'
-          : 'Luyện Trọng Kích Viết (Vá Lỗ Hổng)',
-      subtitleEn:
-        wantSkill === 'listening'
-          ? 'Targeted Listening Drill'
-          : 'Targeted AI Writing Drill',
+      nameVi: wantSkill === 'listening' ? 'Luyện Phản Xạ Nghe (Vá Lỗ Hổng)' : 'Luyện Trọng Kích Viết (Vá Lỗ Hổng)',
+      subtitleEn: wantSkill === 'listening' ? 'Targeted Listening Drill' : 'Targeted AI Writing Drill',
       kind: 'elite',
       sprite: wantSkill === 'listening' ? 'clock_owl' : 'ink_knight',
       cefrLevel: 'B1',
@@ -3256,15 +2772,215 @@ export default function App() {
       dodgePool: defensePool.length > 0 ? defensePool : pickedPool,
       parryTimeSec: 16,
       dodgeTimeSec: 12,
-    };
-    startEncounter(targetedEncounter);
+    });
   };
 
-  const activeCutsceneDef = activeCutscene
-    ? getCutsceneById(activeCutscene.id)
+  const handleRecordPracticeReview = (payload: PracticeReviewPayload) => {
+    const res = recordConceptReview(
+      fsrsStore,
+      {
+        word: payload.word,
+        meaningVi: payload.meaningVi,
+        meaningEn: payload.meaningEn,
+        exampleEn: payload.exampleEn,
+        phonetic: payload.phonetic,
+        language: payload.language,
+        source: payload.source,
+      },
+      {
+        isCorrect: payload.isCorrect,
+        responseMs: payload.responseMs ?? 4000,
+        skillType: payload.source,
+        usedHint: payload.usedHint ?? false,
+      }
+    );
+    setFsrsStore(res.nextStore);
+    saveFsrsMemoryStore(res.nextStore);
+    if (payload.isCorrect) {
+      setDailyLoopState((prev) => {
+        const tick = recordFsrsReviewTick(prev, 1);
+        saveDailyLoopState(tick.nextState);
+        return tick.nextState;
+      });
+    }
+  };
+
+  const handleClozeSolved = (payload: ClozeSolvedPayload, onLabSolved?: () => void) => {
+    setHero((prev) => ({
+      ...prev,
+      gold: prev.gold + payload.goldEarned,
+      xp: prev.xp + payload.xpEarned,
+    }));
+    setClozeClearedIds((prev) => {
+      if (prev.includes(payload.encounter.id)) return prev;
+      const next = [...prev, payload.encounter.id];
+      try {
+        localStorage.setItem('lexiquest_cloze_cleared_v1', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+    let nextStore = fsrsStore;
+    for (const slot of payload.encounter.slots) {
+      nextStore = recordConceptReview(
+        nextStore,
+        {
+          conceptId: slot.conceptId,
+          word: slot.answer,
+          meaningVi: slot.meaningVi,
+          meaningEn: slot.meaningEn,
+          phonetic: slot.readingHint,
+          language: payload.encounter.language,
+          source: 'cloze_deduction',
+        },
+        {
+          isCorrect: true,
+          responseMs: payload.firstTry ? 3800 : 7500,
+          skillType: 'cloze_deduction',
+          usedHint: !payload.firstTry,
+        }
+      ).nextStore;
+    }
+    setFsrsStore(nextStore);
+    saveFsrsMemoryStore(nextStore);
+    setDailyLoopState((prev) => {
+      const ticked = recordFsrsReviewTick(prev, 3).nextState;
+      const boosted =
+        payload.bonusDailyPoints > 0
+          ? addBonusDailyLoopPoints(ticked, payload.bonusDailyPoints).nextState
+          : ticked;
+      saveDailyLoopState(boosted);
+      return boosted;
+    });
+    onLabSolved?.();
+  };
+
+  const handleSaveDocKeyTerms = (terms: DocDungeonKeyTerm[], sourceTitleVi: string): number => {
+    const validTerms = terms.filter((term) => term.word.trim().length > 0);
+    const now = Date.now();
+    setHero((prev) => {
+      const nextLexicon = { ...prev.lexicon };
+      for (const term of validTerms) {
+        const key = term.word.trim().toLowerCase();
+        const existing = nextLexicon[key];
+        nextLexicon[key] = {
+          word: term.word.trim(),
+          phonetic: term.ipa || existing?.phonetic || '',
+          meaningVi: term.meaningVi.trim(),
+          exampleEn: term.contextEn.trim(),
+          chapterId: existing?.chapterId ?? 'clockwork',
+          monsterSourceVi: sourceTitleVi || 'Hầm Ngục Tài Liệu',
+          correctCount: existing?.correctCount ?? 0,
+          wrongCount: existing?.wrongCount ?? 0,
+          lastSeenAt: now,
+          srs: existing?.srs,
+        };
+      }
+      return { ...prev, lexicon: nextLexicon };
+    });
+    return validTerms.length;
+  };
+
+  const handleMasteryRecommendedAction = (action: ConstellationRecommendedAction) => {
+    switch (action) {
+      case 'flashcard':
+        openWorkbench('academy', { tab: 'memory' });
+        return;
+      case 'podcast':
+        openWorkbench('academy', { tab: 'ai_studio' });
+        openSubSheet('audio_podcast');
+        return;
+      case 'shadowing':
+        openWorkbench('academy', { tab: 'ai_studio' });
+        openSubSheet('shadowing_coach');
+        return;
+      case 'scroll_debugger':
+        openWorkbench('academy', { tab: 'skills' });
+        openSubSheet('scroll_debugger');
+        return;
+      case 'roleplay':
+        openWorkbench('academy', { tab: 'ai_studio' });
+        openSubSheet('roleplay_tavern');
+        return;
+      case 'cefr_exam':
+        openWorkbench('academy', { tab: 'analytics' });
+        openSubSheet('cefr_exam');
+        return;
+    }
+  };
+
+  const handleQuickTravelSelect = (entry: QuickTravelEntry) => {
+    openWorkbench(entry.workbenchId, { tab: entry.tab });
+    if (entry.subSheetId) {
+      openSubSheet(entry.subSheetId);
+    }
+  };
+
+  const activeCutsceneDef = activeCutscene ? getCutsceneById(activeCutscene.id) : null;
+  const fsrsSummary = useMemo(() => getFsrsMemorySummary(fsrsStore), [fsrsStore]);
+  const claimableDailyCount = useMemo(() => countClaimableDailyQuests(hero), [hero]);
+  const achievementEval = useMemo(() => evaluateAchievements(hero), [hero]);
+  const claimableAchCount = achievementEval.claimableIds.length;
+  const claimableGoalTrackCount = useMemo(() => countClaimableGoalTrackRewards(hero), [hero]);
+  const lexiPassAlerts = useMemo(() => countClaimableLexiPassItems(hero).total, [hero]);
+  const scholarEstateAlerts = useMemo(() => countScholarEstateAlerts(hero).total, [hero]);
+  const featureUnlocks = useMemo(() => getFeatureUnlockMap(hero), [hero]);
+  const pendingUnlockMilestones = useMemo(() => getPendingUnlockMilestones(hero), [hero]);
+
+  const notifications = useMemo(
+    () =>
+      computeNotificationDiscipline({
+        dueCount: fsrsSummary.bountyCount + hero.cursedQueue.length,
+        darkSeedCount: fsrsSummary.darkSeedCount,
+        srsGardenReadyCount: scholarEstateAlerts,
+        dailyLoopPoints: dailyLoopState.points,
+        claimableDailyQuests: claimableDailyCount,
+        claimableAchievements: claimableAchCount,
+        claimableGoalTrackRewards: claimableGoalTrackCount,
+        lexiPassAlerts,
+        hasUnfinishedMaze: Boolean(hero.activeLabyrinthRun),
+        hasRoomInvite: Boolean(incomingClassroomCode),
+        hasSaveOrPwaAlert: Boolean(canInstallPwa || !isOnline),
+      }),
+    [
+      fsrsSummary.bountyCount,
+      fsrsSummary.darkSeedCount,
+      hero.cursedQueue.length,
+      hero.activeLabyrinthRun,
+      scholarEstateAlerts,
+      dailyLoopState.points,
+      claimableDailyCount,
+      claimableAchCount,
+      claimableGoalTrackCount,
+      lexiPassAlerts,
+      incomingClassroomCode,
+      canInstallPwa,
+      isOnline,
+    ]
+  );
+
+  const isUnlockCeremonyReplay = replayUnlockMilestoneId !== null;
+  const activeUnlockCeremonyId: UnlockMilestoneId | null =
+    replayUnlockMilestoneId ??
+    (stack.root === 'town' &&
+    !stack.activeWorkbench &&
+    !activeCutsceneDef &&
+    !endingChoiceOpen &&
+    !pendingTowerEvent &&
+    pendingUnlockMilestones.length > 0
+      ? pendingUnlockMilestones[0]
+      : null);
+  const activeUnlockCeremonyDef = activeUnlockCeremonyId
+    ? getUnlockMilestoneById(activeUnlockCeremonyId)
     : null;
 
-  if (view === 'TITLE') {
+  const defaultPlayerName = getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`;
+  const activeWb = stack.activeWorkbench;
+  const activeSubId = stack.subSheet?.id ?? null;
+
+  // Landing view (Layer 1)
+  if (stack.root === 'landing') {
     return (
       <>
         <TitleScreen
@@ -3286,29 +3002,16 @@ export default function App() {
           }}
           onStartMap={() => {
             playClick();
-            setView('MAP');
+            setRoot('town');
             triggerCutsceneOnce('opening');
           }}
           onResetAndStart={handleResetSave}
           onOpenClassroom={() => {
             playClick();
-            setClassroomModalOpen(true);
+            setRoot('town', false);
+            openWorkbench('hall', { tab: 'classroom' });
           }}
         />
-        {classroomModalOpen && (
-          <Suspense fallback={<PixelModalLoader />}>
-            <ClassroomArenaModal
-              initialRoomCode={incomingClassroomCode}
-              defaultPlayerName={getSavedPlayerName() || ''}
-              defaultKnightClass={normalizeHeroClassId(hero.heroClass)}
-              defaultSyncCode={hero.cloudSyncCode ?? null}
-              onClose={() => {
-                setClassroomModalOpen(false);
-                setIncomingClassroomCode(null);
-              }}
-            />
-          </Suspense>
-        )}
         {activeCutsceneDef && (
           <CutsceneOverlay
             key={activeCutsceneDef.id}
@@ -3320,525 +3023,78 @@ export default function App() {
     );
   }
 
-  const availableSkillPts = getAvailableSkillPoints(hero);
-  const claimableDailyCount = countClaimableDailyQuests(hero);
-  const achievementEval = evaluateAchievements(hero);
-  const unlockedAchCount = achievementEval.unlockedIds.length;
-  const claimableAchCount = achievementEval.claimableIds.length;
-  const claimableGoalTrackCount = countClaimableGoalTrackRewards(hero);
-  const lexiPassSynced = syncLexiPassPeriod(hero.lexiPass);
-  const lexiPassTier = getLexiPassTier(lexiPassSynced.xp);
-  const lexiPassAlerts = countClaimableLexiPassItems(hero).total;
-  const scholarEstateAlerts = countScholarEstateAlerts(hero).total;
-  const featureUnlocks = getFeatureUnlockMap(hero);
-  const masterySnapshot = computeMasteryConstellation(hero);
-  const clearedGrammarScrollsCount = new Set(
-    hero.grammarDebugStats?.clearedScrollIds ?? []
-  ).size;
-
-  const handleMasteryRecommendedAction = (
-    action: ConstellationRecommendedAction
-  ) => {
-    switch (action) {
-      case 'flashcard':
-        setView('LEXICON');
-        return;
-      case 'podcast':
-        if (!featureUnlocks.podcast.unlocked) {
-          handleLockedFeatureClick(featureUnlocks.podcast);
-          return;
-        }
-        setAudioPodcastModalOpen(true);
-        return;
-      case 'shadowing':
-        if (!featureUnlocks.shadowing_coach.unlocked) {
-          handleLockedFeatureClick(featureUnlocks.shadowing_coach);
-          return;
-        }
-        setShadowingCoachOpen(true);
-        return;
-      case 'scroll_debugger':
-        if (!featureUnlocks.scroll_debugger.unlocked) {
-          handleLockedFeatureClick(featureUnlocks.scroll_debugger);
-          return;
-        }
-        setScrollDebuggerOpen(true);
-        return;
-      case 'roleplay':
-        if (!featureUnlocks.roleplay.unlocked) {
-          handleLockedFeatureClick(featureUnlocks.roleplay);
-          return;
-        }
-        setRoleplayTavernModalOpen(true);
-        return;
-      case 'cefr_exam':
-        if (!featureUnlocks.cefr_exam.unlocked) {
-          handleLockedFeatureClick(featureUnlocks.cefr_exam);
-          return;
-        }
-        setCefrExamModalOpen(true);
-        return;
-    }
-  };
-  const pendingUnlockMilestones = getPendingUnlockMilestones(hero);
-  const isUnlockCeremonyReplay = replayUnlockMilestoneId !== null;
-  const activeUnlockCeremonyId: UnlockMilestoneId | null =
-    replayUnlockMilestoneId ??
-    ((view === 'MAP' || view === 'TOWN') &&
-    !activeCutsceneDef &&
-    !endingChoiceOpen &&
-    !pendingTowerEvent &&
-    pendingUnlockMilestones.length > 0
-      ? pendingUnlockMilestones[0]
-      : null);
-  const activeUnlockCeremonyDef = activeUnlockCeremonyId
-    ? getUnlockMilestoneById(activeUnlockCeremonyId)
-    : null;
-
   return (
-    <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col">
-      <TopBar
-        activeView={view}
-        onNavigate={(next) => {
-          playClick();
-          setView(next);
-        }}
-        onQuickBattle={handleQuickBattle}
-        onOpenCustomDungeon={() => {
-          playClick();
-          setCustomDungeonModalOpen(true);
-        }}
-        onOpenDocDungeon={() => {
-          playClick();
-          setDocDungeonModalOpen(true);
-        }}
-        onOpenTower={() => {
-          playClick();
-          setTowerModalOpen(true);
-        }}
-        onOpenLabyrinth={() => {
-          playClick();
-          setLabyrinthSummary(null);
-          setLabyrinthModalOpen(true);
-        }}
-        hasActiveLabyrinthRun={Boolean(hero.activeLabyrinthRun)}
-        onOpenBossRush={() => {
-          playClick();
-          setBossRushSummary(null);
-          setBossRushModalOpen(true);
-        }}
-        onOpenPvpArena={() => {
-          playClick();
-          setPvpArenaModalOpen(true);
-        }}
-        onOpenRealtimeRoom={() => {
-          playClick();
-          setRealtimeRoomModalOpen(true);
-        }}
-        onOpenGlobalRaid={() => {
-          playClick();
-          setGlobalRaidModalOpen(true);
-        }}
-        onOpenStudyGuild={() => {
-          playClick();
-          setStudyGuildModalOpen(true);
-        }}
-        guildBuffPercent={hero.guildBuffPercent ?? 0}
-        pvpRating={hero.pvpRating ?? 1000}
-        onOpenGachaAltar={() => {
-          playClick();
-          setGachaModalTab('summon');
-          setGachaModalOpen(true);
-        }}
-        onOpenEncyclopedia={() => {
-          playClick();
-          setGachaModalTab('encyclopedia');
-          setGachaModalOpen(true);
-        }}
-        discoveredItemsCount={
-          normalizeDiscoveredItemIds(hero.discoveredItemIds, hero.inventory).length
-        }
-        summonTickets={hero.summonTickets ?? 0}
-        onOpenLearningAnalytics={() => {
-          playClick();
-          setLearningAnalyticsOpen(true);
-        }}
-        onOpenAudioPodcast={() => {
-          playClick();
-          setAudioPodcastModalOpen(true);
-        }}
-        onOpenShadowingCoach={() => {
-          playClick();
-          setShadowingCoachOpen(true);
-        }}
-        onOpenScrollDebugger={() => {
-          playClick();
-          setScrollDebuggerOpen(true);
-        }}
-        clearedGrammarScrollsCount={clearedGrammarScrollsCount}
-        onOpenMasteryConstellation={() => {
-          playClick();
-          setMasteryConstellationOpen(true);
-        }}
-        overallMasteryScore={masterySnapshot.overallMastery}
-        onOpenCefrExam={() => {
-          playClick();
-          setCefrExamModalOpen(true);
-        }}
-        onOpenLanguagePacks={() => {
-          playClick();
-          setLanguagePackModalOpen(true);
-        }}
-        activeLanguageBadge={activeLanguageBadge}
-        latestCefrLevel={hero.cefrExamHistory?.[0]?.cefrLevel ?? null}
-        onOpenRoleplayTavern={() => {
-          playClick();
-          setRoleplayTavernModalOpen(true);
-        }}
-        clearedRoleplayCount={
-          new Set(hero.clearedRoleplayScenarioIds ?? []).size
-        }
-        onOpenAchievements={() => {
-          playClick();
-          setAchievementsModalOpen(true);
-        }}
-        unlockedAchievementsCount={unlockedAchCount}
-        totalAchievementsCount={ACHIEVEMENTS_CATALOG.length}
-        claimableAchievements={claimableAchCount}
-        onOpenLexiPass={() => {
-          playClick();
-          setLexiPassModalOpen(true);
-        }}
-        lexiPassTier={lexiPassTier}
-        lexiPassAlerts={lexiPassAlerts}
-        onOpenScholarEstate={() => {
-          playClick();
-          setScholarEstateModalOpen(true);
-        }}
-        scholarEstateAlerts={scholarEstateAlerts}
-        onOpenCommunityStories={() => {
-          playClick();
-          setCommunityStoryModalOpen(true);
-        }}
-        clearedCommunityStoriesCount={
-          new Set(hero.clearedCommunityStoryIds ?? []).size
-        }
-        onOpenCloudSync={() => {
-          playClick();
-          setCloudModalOpen(true);
-        }}
-        isGuestMode={!hero.cloudSyncCode}
-        streakCount={hero.telemetry.currentStreak}
-        claimableQuests={claimableDailyCount}
-        townAlerts={
-          claimableAchCount +
-          claimableGoalTrackCount +
-          lexiPassAlerts +
-          scholarEstateAlerts
-        }
-        onOpenDailyQuests={() => {
-          playClick();
-          setDailyModalOpen(true);
-        }}
-        sfxMuted={sfxMuted}
-        onToggleSfxMute={handleToggleSfxMute}
-        bgmEnabled={isBgmEnabled}
-        onToggleBgm={handleToggleBgm}
-        bgmVolume={currentBgmVolume}
-        onChangeBgmVolume={handleChangeBgmVolume}
-        hapticsEnabled={hero.hapticsEnabled ?? true}
-        onToggleHaptics={handleToggleHaptics}
-        onOpenSpriteStudio={() => {
-          playClick();
-          setSpriteStudioOpen(true);
-        }}
-        onOpenAudioControls={() => {
-          playClick();
-          setAudioControlsOpen(true);
-        }}
-        isGamepadConnected={gamepadConnected}
-        gamepadName={gamepadName}
-        audioMuted={audioMuted}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={handleToggleFullscreen}
-        canInstallPwa={canInstallPwa}
-        onInstallPwa={() => {
-          playClick();
-          void handleInstallPwa();
-        }}
-        featureUnlocks={featureUnlocks}
-        onLockedFeatureClick={handleLockedFeatureClick}
-      />
+    <div className="min-h-screen bg-[#121624] text-slate-100 flex flex-col overflow-x-clip">
+      {/* Layer 1: Base Root Surface (becomes native `inert` when any Workbench or QuickTravel is open) */}
+      <div
+        ref={rootInertRef}
+        data-testid="layer-root"
+        data-root-inert={rootInert ? 'true' : 'false'}
+        className="flex flex-col flex-1 min-h-screen"
+      >
+        <TopBar
+          heroLevel={hero.level}
+          gold={hero.gold}
+          runeShards={hero.runeShards}
+          hintScrolls={hero.hintScrolls}
+          activeLanguageBadge={activeLanguageBadge}
+          notifications={notifications}
+          onGoTown={() => {
+            setRoot('town');
+          }}
+          onOpenLanguageDrawer={() =>
+            openWorkbench('system', { tab: 'language', returnFocusKey: 'topbar-lang-pill' })
+          }
+          onOpenQuickTravel={() =>
+            openSubSheet('quick_travel', { returnFocusKey: 'topbar-quick-travel-btn' })
+          }
+          onOpenSystemDrawer={() =>
+            openWorkbench('system', {
+              tab: notifications.urgentDotByWorkbench.system ? 'cloud_save' : 'audio_input',
+              returnFocusKey: 'topbar-system-btn',
+            })
+          }
+        />
 
-      {!isOnline && !offlineBannerDismissed && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="offline-mode-banner"
-          className="bg-amber-950/90 border-b border-amber-400/75 text-amber-100 px-3 sm:px-6 py-2"
-        >
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
-            <div className="flex items-center gap-2 min-w-0">
-              <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-              <div className="truncate sm:whitespace-normal">
-                <strong className="font-pixel text-[11px] text-amber-300 mr-2">
-                  {t('offline.bannerTitle')}
-                </strong>
-                <span className="text-amber-100/90">{t('offline.bannerDesc')}</span>
+        {!isOnline && !offlineBannerDismissed && (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="offline-mode-banner"
+            className="bg-amber-950/90 border-b border-amber-400/75 text-amber-100 px-3 sm:px-6 py-2"
+          >
+            <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2 min-w-0">
+                <WifiOff className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+                <div className="truncate sm:whitespace-normal">
+                  <strong className="font-pixel text-[11px] text-amber-300 mr-2">
+                    {t('offline.bannerTitle')}
+                  </strong>
+                  <span className="text-amber-100/90">{t('offline.bannerDesc')}</span>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setOfflineBannerDismissed(true)}
+                aria-label={t('offline.dismissAria')}
+                className="p-1 text-amber-300 hover:text-white cursor-pointer shrink-0"
+              >
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setOfflineBannerDismissed(true)}
-              aria-label={t('offline.dismissAria')}
-              className="p-1 text-amber-300 hover:text-white cursor-pointer shrink-0"
-            >
-              <X className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
           </div>
-        </div>
-      )}
-
-      <main className="flex-1 pb-16">
-        {view === 'MAP' && (
-          <WorldMapView
-            hero={hero}
-            selectedChapter={selectedChapter}
-            onSelectChapter={(ch) => {
-              playClick();
-              setSelectedChapter(ch);
-              triggerCutsceneOnce(getChapterEnterCutsceneId(ch));
-            }}
-            onStartEncounter={startEncounter}
-            onToggleSound={handleToggleSfxMute}
-            onNavigateForge={() => {
-              if (!featureUnlocks.forge.unlocked) {
-                handleLockedFeatureClick(featureUnlocks.forge);
-                return;
-              }
-              playClick();
-              setView('FORGE');
-            }}
-            onOpenDailyDungeon={() => {
-              if (!featureUnlocks.daily_dungeon.unlocked) {
-                handleLockedFeatureClick(featureUnlocks.daily_dungeon);
-                return;
-              }
-              playClick();
-              setView('DAILY_DUNGEON');
-            }}
-            onOpenCustomDungeon={() => {
-              if (!featureUnlocks.custom_dungeon.unlocked) {
-                handleLockedFeatureClick(featureUnlocks.custom_dungeon);
-                return;
-              }
-              playClick();
-              setCustomDungeonModalOpen(true);
-            }}
-          />
         )}
 
-        {view === 'DAILY_DUNGEON' && (
-          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Hầm Ngục Ngày..." />}>
-            <DailyDungeonView
-              hero={hero}
-              lastNotice={lastDailyDungeonNotice}
-              onClearNotice={() => setLastDailyDungeonNotice(null)}
-              onStartDailyDungeon={(encounter) => {
-                setLastDailyDungeonNotice(null);
-                startEncounter(encounter);
-              }}
-            />
-          </Suspense>
-        )}
-
-        {view === 'TOWN' && (
-          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang vào Thị Trấn..." />}>
+        <main className={`flex-1 ${stack.root === 'town' ? 'pb-20 md:pb-8' : 'pb-6'}`}>
+          {stack.root === 'town' && (
             <TownHubView
               hero={hero}
               isOnline={isOnline}
-              claimableQuests={claimableDailyCount}
-              claimableAchievements={claimableAchCount}
-              claimableGoalTrackRewards={claimableGoalTrackCount}
-              lexiPassAlerts={lexiPassAlerts}
-              scholarEstateAlerts={scholarEstateAlerts}
-              onOpenLexiPass={() => {
-                playClick();
-                setLexiPassModalOpen(true);
-              }}
-              onOpenScholarEstate={() => {
-                playClick();
-                setScholarEstateModalOpen(true);
-              }}
-              onOpenWorldBoss={() => {
-                sfx.click(hero.soundEnabled);
-                setGlobalRaidModalOpen(true);
-              }}
-              onOpenGhostArena={() => {
-                sfx.click(hero.soundEnabled);
-                setPvpArenaModalOpen(true);
-              }}
-              onOpenTower={() => {
-                sfx.click(hero.soundEnabled);
-                setTowerModalOpen(true);
-              }}
-              onOpenCustomDungeon={() => {
-                sfx.click(hero.soundEnabled);
-                setCustomDungeonModalOpen(true);
-              }}
-              onOpenDocDungeon={() => {
-                playClick();
-                setDocDungeonModalOpen(true);
-              }}
-              onOpenCapturedWords={() => {
-                playClick();
-                setCapturedWordsModalOpen(true);
-              }}
-              capturedWordsCount={capturedWordsPendingCount}
-              capturedWordsMasteredCount={capturedWordsMasteredCount}
-              onOpenTavern={() => {
-                sfx.click(hero.soundEnabled);
-                setTavernModalOpen(true);
-              }}
-              onOpenRoleplayTavern={() => {
-                playClick();
-                setRoleplayTavernModalOpen(true);
-              }}
-              onOpenRoleplayDuel={() => {
-                playClick();
-                setRoleplayDuelModalOpen(true);
-              }}
-              onOpenStoryChronicles={() => {
-                playClick();
-                setStoryVNModalOpen(true);
-              }}
-              onOpenDailyQuests={() => {
-                sfx.click(hero.soundEnabled);
-                setDailyModalOpen(true);
-              }}
-              onOpenCloudSync={() => {
-                sfx.click(hero.soundEnabled);
-                setCloudModalOpen(true);
-              }}
-              onOpenCompanion={() => {
-                sfx.click(hero.soundEnabled);
-                setCompanionModalOpen(true);
-              }}
-              onOpenAchievements={() => {
-                sfx.click(hero.soundEnabled);
-                setAchievementsModalOpen(true);
-              }}
-              onOpenAudioPodcast={() => {
-                playClick();
-                setAudioPodcastModalOpen(true);
-              }}
-              onOpenShadowingCoach={() => {
-                playClick();
-                setShadowingCoachOpen(true);
-              }}
-              onOpenScrollDebugger={() => {
-                playClick();
-                setScrollDebuggerOpen(true);
-              }}
-              onOpenMasteryConstellation={() => {
-                playClick();
-                setMasteryConstellationOpen(true);
-              }}
-              onOpenGuild={() => {
-                sfx.click(hero.soundEnabled);
-                setStudyGuildModalOpen(true);
-              }}
-              onOpenRealtimeRoom={() => {
-                playClick();
-                setRealtimeRoomModalOpen(true);
-              }}
-              onOpenClassroom={() => {
-                playClick();
-                setClassroomModalOpen(true);
-              }}
-              onOpenLanguagePacks={() => {
-                playClick();
-                setLanguagePackModalOpen(true);
-              }}
               activeLanguageBadge={activeLanguageBadge}
-              onOpenDailyDungeon={() => {
-                sfx.click(hero.soundEnabled);
-                setView('DAILY_DUNGEON');
-              }}
-              onOpenMemoryLibrary={() => {
-                playClick();
-                setMemoryLibraryOpen(true);
-              }}
-              onOpenCommunityStories={() => {
-                playClick();
-                setCommunityStoryModalOpen(true);
-              }}
-              onOpenGachaAltar={() => {
-                playClick();
-                setGachaModalTab('summon');
-                setGachaModalOpen(true);
-              }}
-              onOpenGoalTrack={() => {
-                playClick();
-                setGoalTrackModalOpen(true);
-              }}
-              onOpenBossRush={() => {
-                playClick();
-                setBossRushSummary(null);
-                setBossRushModalOpen(true);
-              }}
-              onOpenLabyrinth={() => {
-                playClick();
-                setLabyrinthSummary(null);
-                setLabyrinthModalOpen(true);
-              }}
-              onOpenCefrExam={() => {
-                playClick();
-                setCefrExamModalOpen(true);
-              }}
-              onStartAcademicArena={(cat) => {
-                playClick();
-                void import('./utils/academicMode').then(
-                  ({ buildAcademicArenaEncounter }) => {
-                    startEncounter(buildAcademicArenaEncounter(cat, lang));
-                  }
-                );
-              }}
-              onChangeStudyMode={(mode) => {
-                playClick();
-                setHero((prev) => ({ ...prev, studyMode: mode }));
-              }}
-              onSelectPreferredAura={handleSelectPreferredAura}
-              onSelectHeroClass={handleSelectClass}
-              onLockedFeatureClick={handleLockedFeatureClick}
-              onReplayUnlockCeremony={(milestoneId) => {
-                playClick();
-                setReplayUnlockMilestoneId(milestoneId);
-              }}
-              onContinueCampaign={() => {
-                playClick();
-                if (!hero.tutorialCompleted) {
-                  startEncounter(TUTORIAL_ENCOUNTER);
-                  return;
-                }
-                const nextNode = ENCOUNTERS.find((node) => {
-                  const unlocked =
-                    !node.unlockRequirementId ||
-                    hero.clearedNodeIds.includes(node.unlockRequirementId);
-                  return unlocked && !hero.clearedNodeIds.includes(node.id);
-                });
-                if (nextNode) {
-                  setSelectedChapter(nextNode.chapterId);
-                  startEncounter(nextNode);
-                  return;
-                }
-                setView('MAP');
-              }}
-              onHuntShadowMimic={() => {
-                playClick();
-                handleHuntShadowMimic();
-              }}
               dailyLoopState={dailyLoopState}
+              notifications={notifications}
+              capturedWordsCount={capturedWordsPendingCount}
+              clarityBuffCharges={fsrsSummary.clarityBuffCharges}
               onClaimDailyLoopMilestone={(threshold) => {
                 const res = claimDailyLoopMilestone(dailyLoopState, threshold);
                 if (!res.ok || !res.reward) return;
@@ -3849,309 +3105,415 @@ export default function App() {
                   ...prev,
                   gold: prev.gold + res.reward!.gold,
                   runeShards: prev.runeShards + res.reward!.shards,
-                  summonTickets:
-                    (prev.summonTickets ?? 0) + res.reward!.summonTickets,
+                  summonTickets: (prev.summonTickets ?? 0) + res.reward!.summonTickets,
                 }));
               }}
-              parallelElo={parallelElo}
-              onSelectChallengeTier={(tier: ChallengeTierId) => {
-                playClick();
-                const next = setSelectedChallengeTier(parallelElo, tier);
-                setParallelElo(next);
-                saveParallelEloState(next);
+              onContinueCampaign={handleQuickBattle}
+              onOpenMemoryHub={() =>
+                openWorkbench('academy', {
+                  tab: 'memory',
+                  returnFocusKey: 'town-open-memory-hub',
+                })
+              }
+              onOpenCapturedWords={() => {
+                openWorkbench('academy', { tab: 'memory' });
               }}
-              fsrsSummary={getFsrsMemorySummary(fsrsStore)}
-              onOpenMemoryHub={() => {
-                playClick();
-                setMemoryHubOpen(true);
-              }}
-              onOpenFluencyBlitz={() => {
-                playClick();
-                setFluencyBlitzOpen(true);
-              }}
-              clozeClearedCount={clozeClearedIds.length}
-              onOpenClozeDeduction={() => {
-                playClick();
-                setLabyrinthClozeContext(null);
-                setClozeDeductionOpen(true);
-              }}
-              onOpenLanguageWeaponLab={() => {
-                playClick();
-                setLanguageWeaponLabOpen(true);
-              }}
-              onOpenToneBlade={() => {
-                playClick();
-                setToneBladeOpen(true);
-              }}
-              onOpenCelestialBrush={() => {
-                playClick();
-                setCelestialBrushOpen(true);
-              }}
+              onOpenWorkbench={(id, opts) => openWorkbench(id, opts)}
+              onHuntShadowMimic={handleHuntShadowMimic}
             />
-          </Suspense>
-        )}
+          )}
 
-        {view === 'BATTLE' && activeEncounter && (
-          <BattleArena
-            key={battleSessionKey}
-            hero={hero}
-            encounter={activeEncounter}
-            isGamepadConnected={gamepadConnected}
-            activeTowerAugments={hero.towerRunAugments ?? []}
-            bossRushContext={
-              bossRushRun && activeEncounter.id.startsWith('boss_rush_')
-                ? {
-                    bossNumber: bossRushRun.bossIndex + 1,
-                    totalBosses: bossRushRun.encounters.length,
-                    activeAugmentIds: bossRushRun.pickedAugmentIds,
-                  }
-                : undefined
-            }
-            labyrinthContext={
-              activeLabyrinthBattle &&
-              hero.activeLabyrinthRun &&
-              activeEncounter.id.startsWith('labyrinth_')
-                ? {
-                    floor: activeLabyrinthBattle.floor,
-                    nodeType: activeLabyrinthBattle.nodeType,
-                    modifiers: computeLabyrinthModifiers(hero.activeLabyrinthRun),
-                  }
-                : undefined
-            }
-            initialHeroHp={towerStartHp}
-            droppedGem={lastBattleGemDrop}
-            summonTicketReward={lastBattleTicketReward}
-            droppedDiary={lastBattleDiaryDrop}
-            onComplete={handleBattleCompleteWithCutscene}
-            onAdvanceTowerFloor={handleAdvanceTowerFloor}
-            onAdvanceBossRush={handleAdvanceBossRush}
-            onFinishBossRush={handleFinishBossRush}
-            onFinishLabyrinthBattle={handleFinishLabyrinthBattle}
-            onEquipItemImmediately={handleEquipItem}
-            onSaveWordToLexicon={(entry) => {
-              const wordKey = entry.word.toLowerCase();
-              setHero((prev) => {
-                const existing = prev.lexicon[wordKey];
-                return {
-                  ...prev,
-                  lexicon: {
-                    ...prev.lexicon,
-                    [wordKey]: {
-                      word: entry.word,
-                      phonetic: entry.phonetic || existing?.phonetic || '',
-                      meaningVi: entry.meaningVi,
-                      exampleEn: entry.exampleEn,
-                      chapterId: entry.chapterId,
-                      monsterSourceVi: entry.monsterSourceVi,
-                      correctCount: existing?.correctCount ?? 0,
-                      wrongCount: existing?.wrongCount ?? 0,
-                      lastSeenAt: Date.now(),
-                      srs: existing?.srs,
-                    },
-                  },
-                };
-              });
-            }}
-            onSpendGold={(amount) =>
-              setHero((prev) => ({
-                ...prev,
-                gold: Math.max(0, prev.gold - amount),
-              }))
-            }
-            onConsumeHintScroll={() =>
-              setHero((prev) => ({
-                ...prev,
-                hintScrolls: Math.max(0, prev.hintScrolls - 1),
-              }))
-            }
-            onPurifyCursedWord={(cursedWordId) =>
-              setHero((prev) => ({
-                ...prev,
-                cursedQueue: prev.cursedQueue.filter((c) => c.id !== cursedWordId),
-                telemetry: {
-                  ...prev.telemetry,
-                  purifiedCount: prev.telemetry.purifiedCount + 1,
-                },
-              }))
-            }
-            onAddCursedWords={(mistakes: BattleMistakeRecord[]) => {
-              const snapshotKeys = new Set(
-                hero.cursedQueue.map((c) => c.word.trim().toLowerCase())
-              );
-              const expectedAdded = mistakes.filter((m) => {
-                const w = m.focusWord.trim().toLowerCase();
-                if (!w || snapshotKeys.has(w)) return false;
-                snapshotKeys.add(w);
-                return true;
-              }).length;
-
-              const now = Date.now();
-              setHero((prev) => {
-                const existingKeys = new Set(
-                  prev.cursedQueue.map((c) => c.word.trim().toLowerCase())
-                );
-                const newItems: CursedWord[] = [];
-                for (let idx = 0; idx < mistakes.length; idx++) {
-                  const m = mistakes[idx];
-                  const word = m.focusWord.trim();
-                  if (!word) continue;
-                  const key = word.toLowerCase();
-                  if (existingKeys.has(key)) continue;
-                  existingKeys.add(key);
-                  const meaningVi =
-                    m.meaningVi?.trim() || m.correctAnswer.trim() || word;
-                  const exampleEn =
-                    m.exampleEn?.trim() ||
-                    `Review "${word}" carefully in context.`;
-                  newItems.push({
-                    id: `cursed-coach-${key}-${now}-${idx}`,
-                    word,
-                    meaningVi,
-                    chapterId: activeEncounter.chapterId,
-                    addedAt: now,
-                    challenge: {
-                      id: `coach-ch-${now}-${idx}`,
-                      skill: 'reading',
-                      focusWord: word,
-                      focusMeaningVi: meaningVi,
-                      exampleEn,
-                      passage: exampleEn,
-                      clueSubstring: word,
-                      question:
-                        m.prompt ||
-                        `Chọn đáp án đúng cho từ khóa "${word}" (${meaningVi}):`,
-                      options: [
-                        m.correctAnswer || meaningVi,
-                        m.userAnswer && m.userAnswer !== m.correctAnswer
-                          ? m.userAnswer
-                          : 'Phương án gây nhiễu A',
-                        'Phương án gây nhiễu B',
-                        'Phương án gây nhiễu C',
-                      ],
-                      correctIndex: 0,
-                      explanationVi: `Đáp án chuẩn là "${m.correctAnswer || meaningVi}".`,
-                    },
-                  });
-                }
-                if (newItems.length === 0) return prev;
-                return {
-                  ...prev,
-                  cursedQueue: [...prev.cursedQueue, ...newItems].slice(-18),
-                };
-              });
-              return expectedAdded;
-            }}
-            onUpdateBattleTelemetry={(delta) =>
-              setHero((prev) => ({
-                ...prev,
-                goalTrack:
-                  (delta.speakingTotal ?? 0) > 0
-                    ? recordGoalTrackActivity(prev.goalTrack, {
-                        writingOrVoiceCount: delta.speakingTotal ?? 0,
-                      })
-                    : prev.goalTrack,
-                telemetry: {
-                  ...prev.telemetry,
-                  speaking: {
-                    correct:
-                      (prev.telemetry.speaking?.correct ?? 0) +
-                      (delta.speakingCorrect ?? 0),
-                    total:
-                      (prev.telemetry.speaking?.total ?? 0) +
-                      (delta.speakingTotal ?? 0),
-                  },
-                  syntaxBreaks:
-                    (prev.telemetry.syntaxBreaks ?? 0) +
-                    (delta.syntaxBreaks ?? 0),
-                },
-              }))
-            }
-            onRetreat={() => {
-              sfx.click(hero.soundEnabled);
-              if (activeLabyrinthBattle && activeEncounter.id.startsWith('labyrinth_')) {
+          {stack.root === 'battle' && activeEncounter && (
+            <BattleArena
+              key={battleSessionKey}
+              hero={hero}
+              encounter={activeEncounter}
+              isGamepadConnected={gamepadConnected}
+              activeTowerAugments={hero.towerRunAugments ?? []}
+              bossRushContext={
+                bossRushRun && activeEncounter.id.startsWith('boss_rush_')
+                  ? {
+                      bossNumber: bossRushRun.bossIndex + 1,
+                      totalBosses: bossRushRun.encounters.length,
+                      activeAugmentIds: bossRushRun.pickedAugmentIds,
+                    }
+                  : undefined
+              }
+              labyrinthContext={
+                activeLabyrinthBattle &&
+                hero.activeLabyrinthRun &&
+                activeEncounter.id.startsWith('labyrinth_')
+                  ? {
+                      floor: activeLabyrinthBattle.floor,
+                      nodeType: activeLabyrinthBattle.nodeType,
+                      modifiers: computeLabyrinthModifiers(hero.activeLabyrinthRun),
+                    }
+                  : undefined
+              }
+              initialHeroHp={towerStartHp}
+              droppedGem={lastBattleGemDrop}
+              summonTicketReward={lastBattleTicketReward}
+              droppedDiary={lastBattleDiaryDrop}
+              onComplete={handleBattleCompleteWithCutscene}
+              onAdvanceTowerFloor={handleAdvanceTowerFloor}
+              onAdvanceBossRush={handleAdvanceBossRush}
+              onFinishBossRush={handleFinishBossRush}
+              onFinishLabyrinthBattle={handleFinishLabyrinthBattle}
+              onEquipItemImmediately={handleEquipItem}
+              onSaveWordToLexicon={(entry) => {
+                const wordKey = entry.word.toLowerCase();
                 setHero((prev) => {
-                  const run = prev.activeLabyrinthRun;
-                  if (!run) return prev;
-                  const floorMap = run.floors[run.floor];
-                  const lastCompletedOnFloor = [...run.visitedNodeIds]
-                    .reverse()
-                    .find((id) => floorMap?.nodes.some((n) => n.id === id));
+                  const existing = prev.lexicon[wordKey];
                   return {
                     ...prev,
-                    activeLabyrinthRun: {
-                      ...run,
-                      currentNodeId: lastCompletedOnFloor ?? null,
-                      currentNodeCompleted: true,
+                    lexicon: {
+                      ...prev.lexicon,
+                      [wordKey]: {
+                        word: entry.word,
+                        phonetic: entry.phonetic || existing?.phonetic || '',
+                        meaningVi: entry.meaningVi,
+                        exampleEn: entry.exampleEn,
+                        chapterId: entry.chapterId,
+                        monsterSourceVi: entry.monsterSourceVi,
+                        correctCount: existing?.correctCount ?? 0,
+                        wrongCount: existing?.wrongCount ?? 0,
+                        lastSeenAt: Date.now(),
+                        srs: existing?.srs,
+                      },
                     },
                   };
                 });
-                setActiveLabyrinthBattle(null);
-                setActiveEncounter(null);
-                setTowerStartHp(undefined);
-                setView('TOWN');
-                setLabyrinthModalOpen(true);
-                return;
+              }}
+              onSpendGold={(amount) =>
+                setHero((prev) => ({ ...prev, gold: Math.max(0, prev.gold - amount) }))
               }
-              if (activeEncounter.id.startsWith('boss_rush_')) {
-                setBossRushRun(null);
-                setActiveEncounter(null);
-                setTowerStartHp(undefined);
-                setView('TOWN');
-                setBossRushModalOpen(true);
-                return;
+              onConsumeHintScroll={() =>
+                setHero((prev) => ({
+                  ...prev,
+                  hintScrolls: Math.max(0, prev.hintScrolls - 1),
+                }))
               }
-              if (activeEncounter.id.startsWith('daily_dungeon_')) {
-                setView('DAILY_DUNGEON');
-                return;
+              onPurifyCursedWord={(cursedWordId) =>
+                setHero((prev) => ({
+                  ...prev,
+                  cursedQueue: prev.cursedQueue.filter((c) => c.id !== cursedWordId),
+                  telemetry: {
+                    ...prev.telemetry,
+                    purifiedCount: prev.telemetry.purifiedCount + 1,
+                  },
+                }))
               }
-              if (activeEncounter.id.startsWith('community_story_')) {
-                setView('TOWN');
-                setCommunityStoryModalOpen(true);
-                return;
+              onAddCursedWords={(mistakes: BattleMistakeRecord[]) => {
+                const snapshotKeys = new Set(
+                  hero.cursedQueue.map((c) => c.word.trim().toLowerCase())
+                );
+                const expectedAdded = mistakes.filter((m) => {
+                  const w = m.focusWord.trim().toLowerCase();
+                  if (!w || snapshotKeys.has(w)) return false;
+                  snapshotKeys.add(w);
+                  return true;
+                }).length;
+
+                const now = Date.now();
+                setHero((prev) => {
+                  const existingKeys = new Set(
+                    prev.cursedQueue.map((c) => c.word.trim().toLowerCase())
+                  );
+                  const newItems: CursedWord[] = [];
+                  for (let idx = 0; idx < mistakes.length; idx++) {
+                    const m = mistakes[idx];
+                    const word = m.focusWord.trim();
+                    if (!word) continue;
+                    const key = word.toLowerCase();
+                    if (existingKeys.has(key)) continue;
+                    existingKeys.add(key);
+                    const meaningVi =
+                      m.meaningVi?.trim() || m.correctAnswer.trim() || word;
+                    const exampleEn =
+                      m.exampleEn?.trim() || `Review "${word}" carefully in context.`;
+                    newItems.push({
+                      id: `cursed-coach-${key}-${now}-${idx}`,
+                      word,
+                      meaningVi,
+                      chapterId: activeEncounter.chapterId,
+                      addedAt: now,
+                      challenge: {
+                        id: `coach-ch-${now}-${idx}`,
+                        skill: 'reading',
+                        focusWord: word,
+                        focusMeaningVi: meaningVi,
+                        exampleEn,
+                        passage: exampleEn,
+                        clueSubstring: word,
+                        question:
+                          m.prompt ||
+                          `Chọn đáp án đúng cho từ khóa "${word}" (${meaningVi}):`,
+                        options: [
+                          m.correctAnswer || meaningVi,
+                          m.userAnswer && m.userAnswer !== m.correctAnswer
+                            ? m.userAnswer
+                            : 'Phương án gây nhiễu A',
+                          'Phương án gây nhiễu B',
+                          'Phương án gây nhiễu C',
+                        ],
+                        correctIndex: 0,
+                        explanationVi: `Đáp án chuẩn là "${m.correctAnswer || meaningVi}".`,
+                      },
+                    });
+                  }
+                  if (newItems.length === 0) return prev;
+                  return {
+                    ...prev,
+                    cursedQueue: [...prev.cursedQueue, ...newItems].slice(-18),
+                  };
+                });
+                return expectedAdded;
+              }}
+              onUpdateBattleTelemetry={(delta) =>
+                setHero((prev) => ({
+                  ...prev,
+                  goalTrack:
+                    (delta.speakingTotal ?? 0) > 0
+                      ? recordGoalTrackActivity(prev.goalTrack, {
+                          writingOrVoiceCount: delta.speakingTotal ?? 0,
+                        })
+                      : prev.goalTrack,
+                  telemetry: {
+                    ...prev.telemetry,
+                    speaking: {
+                      correct:
+                        (prev.telemetry.speaking?.correct ?? 0) +
+                        (delta.speakingCorrect ?? 0),
+                      total:
+                        (prev.telemetry.speaking?.total ?? 0) +
+                        (delta.speakingTotal ?? 0),
+                    },
+                    syntaxBreaks:
+                      (prev.telemetry.syntaxBreaks ?? 0) + (delta.syntaxBreaks ?? 0),
+                  },
+                }))
               }
-              if (activeEncounter.id.startsWith('langpack_')) {
-                setView('TOWN');
-                setLanguagePackModalOpen(true);
-                return;
-              }
-              if (activeEncounter.id.startsWith('world_boss_')) {
-                setWorldBossModalOpen(true);
-              }
-              setView('MAP');
+              onRetreat={() => {
+                sfx.click(hero.soundEnabled);
+                if (activeLabyrinthBattle && activeEncounter.id.startsWith('labyrinth_')) {
+                  setHero((prev) => {
+                    const run = prev.activeLabyrinthRun;
+                    if (!run) return prev;
+                    const floorMap = run.floors[run.floor];
+                    const lastCompletedOnFloor = [...run.visitedNodeIds]
+                      .reverse()
+                      .find((id) => floorMap?.nodes.some((n) => n.id === id));
+                    return {
+                      ...prev,
+                      activeLabyrinthRun: {
+                        ...run,
+                        currentNodeId: lastCompletedOnFloor ?? null,
+                        currentNodeCompleted: true,
+                      },
+                    };
+                  });
+                  setActiveLabyrinthBattle(null);
+                  setActiveEncounter(null);
+                  setTowerStartHp(undefined);
+                  setRoot('town', false);
+                  openWorkbench('atlas', { tab: 'labyrinth' });
+                  return;
+                }
+                if (activeEncounter.id.startsWith('boss_rush_')) {
+                  setBossRushRun(null);
+                  setActiveEncounter(null);
+                  setTowerStartHp(undefined);
+                  setRoot('town', false);
+                  openWorkbench('atlas', { tab: 'boss_rush' });
+                  return;
+                }
+                if (activeEncounter.id.startsWith('daily_dungeon_')) {
+                  setRoot('town', false);
+                  openWorkbench('atlas', { tab: 'daily_tower' });
+                  return;
+                }
+                if (activeEncounter.id.startsWith('community_story_')) {
+                  setRoot('town', false);
+                  openWorkbench('chronicle', { tab: 'story' });
+                  openSubSheet('community_stories');
+                  return;
+                }
+                if (activeEncounter.id.startsWith('langpack_')) {
+                  setRoot('town', false);
+                  openWorkbench('system', { tab: 'language' });
+                  return;
+                }
+                if (activeEncounter.id.startsWith('world_boss_')) {
+                  setRoot('town', false);
+                  openWorkbench('hall', { tab: 'guild_raid' });
+                  openSubSheet('world_boss');
+                  return;
+                }
+                setRoot('town');
+              }}
+              onReplay={() => startEncounter(activeEncounter)}
+              fastBattleMode={Boolean(hero.fastBattleMode)}
+              showHotkeyHints={hero.showHotkeyHints ?? true}
+              onToggleFastBattleMode={handleToggleFastBattleMode}
+              clarityBuffActive={activeBattleClarityBuff}
+              activeChallengeTier={parallelElo.selectedTier}
+              cursedMemoryWords={fsrsSummary.darkSeedConcepts.map((c) => c.word)}
+              affixOverrides={affixOverrides}
+              fsrsStore={fsrsStore}
+              onRecordLanguageWeaponReview={handleRecordPracticeReview}
+            />
+          )}
+        </main>
+
+        {/* Thumb-zone Mobile Bottom Nav (only on Town, hidden in Battle) */}
+        {stack.root === 'town' && (
+          <MobileBottomNav
+            activeWorkbenchId={activeWb?.id ?? null}
+            notifications={notifications}
+            onSelectTown={() => setRoot('town')}
+            onOpenWorkbench={(id) => openWorkbench(id)}
+          />
+        )}
+      </div>
+
+      {/* Layer 2: Strictly 6 Lazy-Loaded Unified Workbenches */}
+      <Suspense fallback={<PixelModalLoader />}>
+        {activeWb?.id === 'atlas' && (
+          <AdventureAtlasWorkbench
+            activeTab={activeWb.tab}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
+            subSheetId={activeSubId === 'quick_travel' ? null : activeSubId}
+            onOpenSubSheet={(id) => openSubSheet(id)}
+            onCloseSubSheet={closeSubSheet}
+            hero={hero}
+            selectedChapter={selectedChapter}
+            onSelectChapter={(ch) => {
+              playClick();
+              setSelectedChapter(ch);
+              triggerCutsceneOnce(getChapterEnterCutsceneId(ch));
             }}
-            onReplay={() => startEncounter(activeEncounter)}
-            fastBattleMode={Boolean(hero.fastBattleMode)}
-            showHotkeyHints={hero.showHotkeyHints ?? true}
-            onToggleFastBattleMode={handleToggleFastBattleMode}
-            clarityBuffActive={activeBattleClarityBuff}
-            activeChallengeTier={parallelElo.selectedTier}
-            cursedMemoryWords={getFsrsMemorySummary(fsrsStore).darkSeedConcepts.map(
-              (c) => c.word
-            )}
-            affixOverrides={affixOverrides}
-            fsrsStore={fsrsStore}
-            onRecordLanguageWeaponReview={(payload) => {
-              const res = recordConceptReview(
-                fsrsStore,
-                {
-                  word: payload.word,
-                  meaningVi: payload.meaningVi,
-                  meaningEn: payload.meaningEn,
-                  exampleEn: payload.exampleEn,
-                  phonetic: payload.phonetic,
-                  language: payload.language,
-                  source: payload.source,
-                },
-                {
-                  isCorrect: payload.isCorrect,
-                  responseMs: payload.responseMs ?? 4000,
-                  skillType: payload.source,
-                  usedHint: payload.usedHint ?? false,
+            onStartEncounter={startEncounter}
+            onToggleSound={handleToggleSfxMute}
+            onOpenForge={() => openWorkbench('armory', { tab: 'forge' })}
+            lastDailyDungeonNotice={lastDailyDungeonNotice}
+            onClearDailyDungeonNotice={() => setLastDailyDungeonNotice(null)}
+            onStartTowerFloor={handleStartTowerFloor}
+            bossRushSummary={bossRushSummary}
+            onStartBossRush={handleStartBossRush}
+            onClearBossRushSummary={() => setBossRushSummary(null)}
+            labyrinthSummary={labyrinthSummary}
+            onStartNewLabyrinthRun={handleStartNewLabyrinthRun}
+            onUpdateLabyrinthRun={handleUpdateLabyrinthRun}
+            onEnterLabyrinthCombat={handleEnterLabyrinthCombat}
+            onAbandonLabyrinthRun={handleAbandonLabyrinthRun}
+            onClearLabyrinthSummary={() => setLabyrinthSummary(null)}
+            hasActiveLabyrinthRun={Boolean(hero.activeLabyrinthRun)}
+            customClearedIds={customClearedIds}
+            hasCompletedStory={hasCompletedMainStory(hero)}
+            defaultAuthorName={defaultPlayerName}
+            onLikeCommunityDungeon={(dungeonId) =>
+              setHero((prev) =>
+                (prev.likedCommunityDungeonIds ?? []).includes(dungeonId)
+                  ? prev
+                  : {
+                      ...prev,
+                      likedCommunityDungeonIds: [
+                        ...(prev.likedCommunityDungeonIds ?? []),
+                        dungeonId,
+                      ],
+                    }
+              )
+            }
+            pendingSharedDungeonCode={pendingSharedDungeonCode}
+            onClearSharedDungeonCode={() => setPendingSharedDungeonCode(null)}
+            onSaveDocKeyTerms={handleSaveDocKeyTerms}
+            onClaimDailyQuest={handleClaimDailyQuest}
+            onStartAcademicArena={(cat) => {
+              void import('./utils/academicMode').then(
+                ({ buildAcademicArenaEncounter }) => {
+                  startEncounter(buildAcademicArenaEncounter(cat, lang));
                 }
               );
+            }}
+            affixOverrides={affixOverrides}
+            clozeClearedIds={clozeClearedIds}
+            onClozeSolved={handleClozeSolved}
+            urgentTabId={
+              notifications.urgentDot.targetWorkbench === 'atlas'
+                ? notifications.urgentDot.targetTab
+                : null
+            }
+          />
+        )}
+
+        {activeWb?.id === 'armory' && (
+          <HeroArmoryWorkbench
+            activeTab={activeWb.tab}
+            tabParams={activeWb.params}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
+            subSheetId={activeSubId === 'quick_travel' ? null : activeSubId}
+            onOpenSubSheet={(id) => openSubSheet(id)}
+            onCloseSubSheet={closeSubSheet}
+            hero={hero}
+            onUpdateHero={setHero}
+            onSelectHeroClass={handleSelectClass}
+            onSelectPreferredAura={handleSelectPreferredAura}
+            onChangeStudyMode={(mode) => {
+              playClick();
+              setHero((prev) => ({ ...prev, studyMode: mode }));
+            }}
+            parallelElo={parallelElo}
+            onSelectChallengeTier={(tier: ChallengeTierId) => {
+              const next = setSelectedChallengeTier(parallelElo, tier);
+              setParallelElo(next);
+              saveParallelEloState(next);
+            }}
+            onEquipItem={handleEquipItem}
+            onUpgradeItem={handleUpgradeItem}
+            onCraftBlueprint={handleCraftBlueprint}
+            onUnlockSkill={handleUnlockSkill}
+            onResetSkills={handleResetSkills}
+            onSaveGearLoadout={handleSaveGearLoadout}
+            onApplyGearLoadout={handleApplyGearLoadout}
+            onUpdateGearItem={handleUpdateGearItem}
+            onUpdateGems={handleUpdateGems}
+            onSpendForgeResources={handleSpendForgeResources}
+            affixOverrides={affixOverrides}
+            onAffixOverridesChange={(nextStore) => {
+              setAffixOverrides(nextStore);
+              saveAffixOverrideStore(nextStore);
+            }}
+            onSelectCompanion={handleSelectCompanion}
+            onEquipGachaCompanion={handleEquipGachaCompanion}
+            onTavernPurchaseOrReward={handleTavernPurchaseOrReward}
+          />
+        )}
+
+        {activeWb?.id === 'academy' && (
+          <ScholarAcademyWorkbench
+            activeTab={activeWb.tab}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
+            subSheetId={activeSubId === 'quick_travel' ? null : activeSubId}
+            onOpenSubSheet={(id) => openSubSheet(id)}
+            onCloseSubSheet={closeSubSheet}
+            onOpenLanguagePacks={() => openWorkbench('system', { tab: 'language' })}
+            activeTargetLang={activeTargetLang}
+            activeLanguageBadge={activeLanguageBadge}
+            hero={hero}
+            onUpdateHero={setHero}
+            onOpenGachaFromEstate={() => openWorkbench('armory', { tab: 'gacha' })}
+            fsrsStore={fsrsStore}
+            onHarvestDarkSeed={(conceptId, isCorrect) => {
+              const res = harvestDarkSeed(fsrsStore, conceptId, isCorrect);
               setFsrsStore(res.nextStore);
               saveFsrsMemoryStore(res.nextStore);
-              if (payload.isCorrect) {
+              if (isCorrect) {
                 setDailyLoopState((prev) => {
                   const tick = recordFsrsReviewTick(prev, 1);
                   saveDailyLoopState(tick.nextState);
@@ -4159,365 +3521,57 @@ export default function App() {
                 });
               }
             }}
-          />
-        )}
-
-        {view === 'FORGE' && (
-          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Lò Rèn & Trang Bị..." />}>
-            <CampForgeView
-              hero={hero}
-              onEquip={handleEquipItem}
-              onUpgrade={handleUpgradeItem}
-              onCraft={handleCraftBlueprint}
-              onUnlockSkill={handleUnlockSkill}
-              onResetSkills={handleResetSkills}
-              onSaveLoadout={handleSaveGearLoadout}
-              onApplyLoadout={handleApplyGearLoadout}
-              onUpdateGearItem={handleUpdateGearItem}
-              onUpdateGems={handleUpdateGems}
-              onSpendForgeResources={handleSpendForgeResources}
-              affixOverrides={affixOverrides}
-              onAffixOverridesChange={(nextStore) => {
-                setAffixOverrides(nextStore);
-                saveAffixOverrideStore(nextStore);
-              }}
-            />
-          </Suspense>
-        )}
-
-        {view === 'LEXICON' && (
-          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Sổ Từ Vựng..." />}>
-            <LexiconView
-              hero={hero}
-              onHuntShadowMimic={handleHuntShadowMimic}
-              onReviewSrsWord={handleReviewSrsWord}
-              onCompleteBlitz={handleCompleteBlitz}
-              quickBlitzRequest={quickBlitzRequest}
-              onClearQuickBlitz={() => setQuickBlitzRequest(null)}
-            />
-          </Suspense>
-        )}
-
-        {view === 'ANALYTICS' && (
-          <Suspense fallback={<PixelModalLoader overlay={false} label="Đang mở Thống Kê..." />}>
-            <AnalyticsView
-              hero={hero}
-              onHuntShadowMimic={handleHuntShadowMimic}
-              onResetSave={handleResetSave}
-              onPatchWeaknessAction={handlePatchWeaknessAction}
-            />
-          </Suspense>
-        )}
-      </main>
-
-      {/* Floating Achievement Unlocked Pixel Toast (Top-Right, Non-blocking) */}
-      {activeAchievementToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-18 right-3 sm:right-4 z-[65] pointer-events-none max-w-xs sm:max-w-sm"
-        >
-          <div
-            className="pixel-panel bg-[#121624]/95 border-2 px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.75)] flex items-center gap-3 backdrop-blur-xs"
-            style={{ borderColor: activeAchievementToast.badgeColor }}
-          >
-            <div
-              className="w-10 h-10 bg-[#1c2236] border-2 flex items-center justify-center text-lg shrink-0"
-              style={{ borderColor: activeAchievementToast.badgeColor }}
-            >
-              <span aria-hidden="true">{activeAchievementToast.badgeIcon}</span>
-            </div>
-            <div className="min-w-0">
-              <div className="font-pixel text-[10px] uppercase tracking-wider text-amber-300">
-                Mở Khóa Thành Tựu!
-              </div>
-              <div className="text-xs sm:text-sm font-bold text-white truncate">
-                {activeAchievementToast.titleVi}
-              </div>
-              <div className="text-[11px] text-slate-300 truncate">
-                Mở bảng Thành Tựu để nhận thưởng &amp; ghim Huy Hiệu
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Floating Gem Drop Toast */}
-      {gemDropToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed ${activeAchievementToast ? 'top-38' : 'top-20'} right-4 z-[60] pointer-events-none flex items-center gap-2 rounded-xl border-2 border-cyan-400/80 bg-[#121624]/95 px-4 py-3 text-xs sm:text-sm font-bold text-cyan-200 shadow-2xl backdrop-blur`}
-        >
-          <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
-          <span>{gemDropToast}</span>
-        </div>
-      )}
-
-      {/* Floating Gamepad Connected / Disconnected Toast */}
-      {gamepadToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="gamepad-toast"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[64] pointer-events-none max-w-sm w-[calc(100%-2rem)]"
-        >
-          <div className="pixel-panel bg-[#121624]/95 border-2 border-emerald-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-emerald-100">
-            <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
-            <span className="truncate">{gamepadToast}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Floating Progressive Unlock Guidance Toast */}
-      {lockedFeatureToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-16 left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] pointer-events-none"
-        >
-          <div className="pixel-panel bg-[#121624]/95 border-2 border-amber-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-amber-100">
-            <Lock className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
-            <span>{lockedFeatureToast}</span>
-          </div>
-        </div>
-      )}
-
-      {/* Floating Class & Skill Points Shortcut (Bottom-Right) */}
-      {view === 'MAP' && hero.heroClass && (
-        <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2">
-          {availableSkillPts > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!featureUnlocks.forge.unlocked) {
-                  handleLockedFeatureClick(featureUnlocks.forge);
-                  return;
-                }
-                sfx.click(hero.soundEnabled);
-                setView('FORGE');
-              }}
-              className="rounded-full border border-emerald-400 bg-emerald-950/90 px-3 py-2 text-xs font-bold text-emerald-300 shadow-lg hover:bg-emerald-900 cursor-pointer"
-            >
-              +{availableSkillPts} Điểm Kỹ Năng
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              if (!featureUnlocks.classes.unlocked) {
-                handleLockedFeatureClick(featureUnlocks.classes);
-                return;
-              }
-              sfx.click(hero.soundEnabled);
-              setShowClassModal(true);
+            onStartBountyHunt={() => {
+              const bountyEnc = buildBountyHuntEncounter(fsrsStore, hero.level);
+              startEncounter(bountyEnc);
             }}
-            className="flex items-center gap-2 rounded-full border border-slate-600 bg-[#181d2f]/95 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur hover:border-amber-400 cursor-pointer"
-          >
-            <span>Chức nghiệp:</span>
-            {(() => {
-              const cls = getHeroClassSpec(hero.heroClass);
-              return (
-                <span style={{ color: cls.accentColor }}>
-                  {cls.icon} {cls.nameVi}
-                </span>
-              );
-            })()}
-          </button>
-        </div>
-      )}
-
-      <Suspense fallback={<PixelModalLoader />}>
-        {view === 'MAP' && !activeCutsceneDef && (!hero.heroClass || showClassModal) && (
-          <ClassSelectModal
-            currentClass={hero.heroClass}
-            onSelect={handleSelectClass}
-            onClose={hero.heroClass ? () => setShowClassModal(false) : undefined}
-          />
-        )}
-
-        {cloudModalOpen && (
-          <CloudSaveModal
-            hero={hero}
-            onSyncCodeUpdated={(syncCode, updatedAt) => {
-              setHero((prev) => {
-                const updated: HeroSaveState = {
-                  ...prev,
-                  cloudSyncCode: syncCode,
-                  cloudLastSyncedAt: updatedAt,
-                };
-                try {
-                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-                } catch {
-                  // ignore quota errors
-                }
-                return updated;
+            onRecordPracticeReview={handleRecordPracticeReview}
+            onCompleteFluencyBlitz={(summary: FluencyBlitzSummary) => {
+              setDailyLoopState((prev) => {
+                const res = recordDailyLoopActivity(prev, 'fluency_blitz');
+                saveDailyLoopState(res.nextState);
+                return res.nextState;
+              });
+              setHero((prev) => ({
+                ...prev,
+                gold: prev.gold + Math.max(15, summary.correctCount * 4),
+                xp: prev.xp + Math.max(20, summary.correctCount * 5),
+              }));
+            }}
+            isGamepadConnected={gamepadConnected}
+            affixOverrides={affixOverrides}
+            clozeClearedIds={clozeClearedIds}
+            onClozeSolved={(payload) => handleClozeSolved(payload)}
+            onCompleteScrollDebug={handleCompleteScrollDebug}
+            onSaveCefrResult={handleSaveCefrResult}
+            onSelectRecommendedChapter={(chId) => {
+              setSelectedChapter(chId);
+              openWorkbench('atlas', { tab: 'campaign' });
+            }}
+            onCompleteRoleplayDuel={handleCompleteRoleplayDuel}
+            onCompleteRoleplaySession={handleCompleteRoleplaySession}
+            onCompleteShadowingAnalysis={handleCompleteShadowingAnalysis}
+            onHuntShadowMimic={handleHuntShadowMimic}
+            onReviewSrsWord={handleReviewSrsWord}
+            onCompleteBlitz={handleCompleteBlitz}
+            quickBlitzRequest={quickBlitzRequest}
+            onClearQuickBlitz={() => setQuickBlitzRequest(null)}
+            onQuickReviewWeakWords={(wordKeys) => {
+              setQuickBlitzRequest({
+                id: Date.now(),
+                wordKeys,
+                titleVi: `Ôn Nhanh ${wordKeys.length} Từ Hay Sai`,
               });
             }}
-            onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
-              const merged = mergeGuestAndCloudHero(hero, {
-                ...rawHeroState,
-                cloudSyncCode: syncCode,
-                cloudLastSyncedAt: updatedAt,
-              });
-              const normalized = normalizeHeroState(merged);
-              try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-              } catch {
-                // ignore quota errors
-              }
-              setHero(normalized);
-              setHasSavedProgress(
-                normalized.clearedNodeIds.length > 0 ||
-                  normalized.xp > 0 ||
-                  normalized.tutorialCompleted
-              );
-              setCloudModalOpen(false);
-            }}
-            onClose={() => setCloudModalOpen(false)}
-          />
-        )}
-
-        {goalTrackModalOpen && (
-          <GoalTrackModal
-            hero={hero}
-            onSelectTrack={handleSelectGoalTrack}
-            onClaimDailyReward={handleClaimGoalTrackDaily}
-            onClaimMilestone={handleClaimGoalTrackMilestone}
-            onClose={() => setGoalTrackModalOpen(false)}
-          />
-        )}
-
-        {bossRushModalOpen && (
-          <BossRushModal
-            hero={hero}
-            summary={bossRushSummary}
-            onStartRun={handleStartBossRush}
-            onClearSummary={() => setBossRushSummary(null)}
-            onClose={() => {
-              setBossRushModalOpen(false);
-              setBossRushSummary(null);
-            }}
-          />
-        )}
-
-        {labyrinthModalOpen && (
-          <LabyrinthModal
-            hero={hero}
-            summary={labyrinthSummary}
-            onStartNewRun={handleStartNewLabyrinthRun}
-            onUpdateRun={handleUpdateLabyrinthRun}
-            onEnterCombatNode={handleEnterLabyrinthCombat}
-            onAbandonRun={handleAbandonLabyrinthRun}
-            onClearSummary={() => setLabyrinthSummary(null)}
-            onOpenLabyrinthCloze={(seed, onSolvedCallback) => {
-              const ids = [
-                'cloze-en-01',
-                'cloze-en-02',
-                'cloze-en-03',
-                'cloze-en-04',
-                'cloze-en-05',
-                'cloze-en-06',
-                'cloze-en-07',
-                'cloze-en-08',
-              ];
-              const pickedId = ids[Math.abs(Math.floor(seed)) % ids.length];
-              setLabyrinthClozeContext({
-                encounterId: pickedId,
-                onSolved: onSolvedCallback,
-              });
-              setClozeDeductionOpen(true);
-            }}
-            onClose={() => {
-              setLabyrinthModalOpen(false);
-              setLabyrinthSummary(null);
-            }}
-          />
-        )}
-
-        {dailyModalOpen && (
-          <DailyQuestsModal
-            hero={hero}
-            onClaimQuest={handleClaimDailyQuest}
-            onClose={() => setDailyModalOpen(false)}
-          />
-        )}
-
-        {towerModalOpen && (
-          <EndlessTowerModal
-            hero={hero}
-            onStartFloor={handleStartTowerFloor}
-            onClose={() => setTowerModalOpen(false)}
-          />
-        )}
-
-        {pendingTowerEvent && (
-          <TowerEventModal
-            hero={hero}
-            nextFloor={pendingTowerEvent.nextFloor}
-            currentHp={pendingTowerEvent.carriedHp}
-            maxHp={pendingTowerEvent.maxHp}
-            event={pendingTowerEvent.event}
-            onCompleteEvent={handleCompleteTowerEvent}
-          />
-        )}
-
-        {docDungeonModalOpen && (
-          <DocDungeonModal
-            initialShareCode={pendingSharedDungeonCode}
-            defaultAuthorName={getSavedPlayerName() || `Hero_Lv${hero.level}`}
-            onStartEncounter={startEncounter}
-            onSaveKeyTermsToLexicon={(
-              terms: DocDungeonKeyTerm[],
-              sourceTitleVi: string
-            ) => {
-              const validTerms = terms.filter((t) => t.word.trim().length > 0);
-              const now = Date.now();
-              setHero((prev) => {
-                const nextLexicon = { ...prev.lexicon };
-                for (const term of validTerms) {
-                  const key = term.word.trim().toLowerCase();
-                  const existing = nextLexicon[key];
-                  nextLexicon[key] = {
-                    word: term.word.trim(),
-                    phonetic: term.ipa || existing?.phonetic || '',
-                    meaningVi: term.meaningVi.trim(),
-                    exampleEn: term.contextEn.trim(),
-                    chapterId: existing?.chapterId ?? 'clockwork',
-                    monsterSourceVi: sourceTitleVi || 'Hầm Ngục Tài Liệu',
-                    correctCount: existing?.correctCount ?? 0,
-                    wrongCount: existing?.wrongCount ?? 0,
-                    lastSeenAt: now,
-                    srs: existing?.srs,
-                  };
-                }
-                return {
-                  ...prev,
-                  lexicon: nextLexicon,
-                };
-              });
-              return validTerms.length;
-            }}
-            onClose={() => {
-              setDocDungeonModalOpen(false);
-              setPendingSharedDungeonCode(null);
-            }}
-          />
-        )}
-
-        {capturedWordsModalOpen && (
-          <CapturedWordsModal
-            hero={hero}
-            initialWords={capturedWordsList}
-            initialMasteredCount={capturedWordsMasteredCount}
-            onSyncCodeChanged={(nextCode) => {
+            capturedWordsList={capturedWordsList}
+            capturedWordsPendingCount={capturedWordsPendingCount}
+            capturedWordsMasteredCount={capturedWordsMasteredCount}
+            onCapturedSyncCodeChanged={(nextCode) =>
               setHero((prev) =>
-                prev.cloudSyncCode === nextCode
-                  ? prev
-                  : { ...prev, cloudSyncCode: nextCode }
-              );
-            }}
-            onQueueWordToSrs={(item: CapturedWebWordItem) => {
+                prev.cloudSyncCode === nextCode ? prev : { ...prev, cloudSyncCode: nextCode }
+              )
+            }
+            onQueueCapturedWordToSrs={(item: CapturedWebWordItem) => {
               const cleanWord = item.word.trim();
               if (!cleanWord) return false;
               const wordKey = cleanWord.toLowerCase();
@@ -4525,12 +3579,10 @@ export default function App() {
                 (c) => c.word.trim().toLowerCase() === wordKey
               );
               const now = Date.now();
-              const meaningVi =
-                item.meaningHint.trim() || 'Từ vựng bắt từ Web';
+              const meaningVi = item.meaningHint.trim() || 'Từ vựng bắt từ Web';
               const contextEn =
                 item.contextSentence.trim() ||
                 `Review "${cleanWord}" from your web reading.`;
-
               setHero((prev) => {
                 const existingKeys = new Set(
                   prev.cursedQueue.map((c) => c.word.trim().toLowerCase())
@@ -4543,19 +3595,14 @@ export default function App() {
                     meaningVi,
                     exampleEn: contextEn,
                     chapterId: prev.lexicon[wordKey]?.chapterId ?? 'clockwork',
-                    monsterSourceVi:
-                      item.sourceTitle.trim() || 'Web Catcher Extension',
+                    monsterSourceVi: item.sourceTitle.trim() || 'Web Catcher Extension',
                     correctCount: prev.lexicon[wordKey]?.correctCount ?? 0,
                     wrongCount: prev.lexicon[wordKey]?.wrongCount ?? 0,
                     lastSeenAt: now,
                     srs: prev.lexicon[wordKey]?.srs,
                   },
                 };
-
-                if (existingKeys.has(wordKey)) {
-                  return { ...prev, lexicon: nextLexicon };
-                }
-
+                if (existingKeys.has(wordKey)) return { ...prev, lexicon: nextLexicon };
                 const cursedItem: CursedWord = {
                   id: `cursed-web-${wordKey}-${now}`,
                   word: cleanWord,
@@ -4571,35 +3618,26 @@ export default function App() {
                     passage: contextEn,
                     clueSubstring: cleanWord,
                     question: `Từ khóa "${cleanWord}" trong câu ngữ cảnh bắt từ web tương ứng với đáp án nào?`,
-                    options: [
-                      cleanWord,
-                      'resilient',
-                      'ephemeral',
-                      'pragmatic',
-                    ].map((opt, idx) =>
-                      idx > 0 && opt.toLowerCase() === wordKey
-                        ? 'coherent'
-                        : opt
+                    options: [cleanWord, 'resilient', 'ephemeral', 'pragmatic'].map(
+                      (opt, idx) =>
+                        idx > 0 && opt.toLowerCase() === wordKey ? 'coherent' : opt
                     ),
                     correctIndex: 0,
                     explanationVi: `Từ mục tiêu trong ngữ cảnh gốc là "${cleanWord}".`,
                   },
                 };
-
                 return {
                   ...prev,
                   lexicon: nextLexicon,
                   cursedQueue: [...prev.cursedQueue, cursedItem].slice(-18),
                 };
               });
-
               return !alreadyQueued;
             }}
-            onMasterWordReward={(item, reward) => {
+            onMasterCapturedWordReward={(item, reward) => {
               const cleanWord = item.word.trim();
               const wordKey = cleanWord.toLowerCase();
               const now = Date.now();
-
               setHero((prev) => {
                 let nextLevel = prev.level;
                 let nextXp = prev.xp + reward.xp;
@@ -4609,49 +3647,43 @@ export default function App() {
                   nextLevel += 1;
                   nextXpToNext = Math.round(nextXpToNext * 1.35);
                 }
-
                 const existingLex = prev.lexicon[wordKey];
-                const updated: HeroSaveState = {
-                  ...prev,
-                  level: nextLevel,
-                  xp: nextXp,
-                  xpToNext: nextXpToNext,
-                  gold: prev.gold + reward.gold,
-                  learningActivity: recordDailyLearningActivity(
-                    prev.learningActivity,
-                    {
+                return recordLexiPassProgress(
+                  {
+                    ...prev,
+                    level: nextLevel,
+                    xp: nextXp,
+                    xpToNext: nextXpToNext,
+                    gold: prev.gold + reward.gold,
+                    learningActivity: recordDailyLearningActivity(prev.learningActivity, {
                       wordsStudied: 1,
                       correctCount: 1,
                       wrongCount: 0,
                       sessionsCount: 1,
-                    }
-                  ),
-                  lexicon: {
-                    ...prev.lexicon,
-                    [wordKey]: {
-                      word: cleanWord,
-                      phonetic: existingLex?.phonetic ?? '',
-                      meaningVi:
-                        item.meaningHint.trim() ||
-                        existingLex?.meaningVi ||
-                        'Từ vựng bắt từ Web (Đã thuần hóa)',
-                      exampleEn:
-                        item.contextSentence.trim() ||
-                        existingLex?.exampleEn ||
-                        cleanWord,
-                      chapterId: existingLex?.chapterId ?? 'clockwork',
-                      monsterSourceVi:
-                        item.sourceTitle.trim() ||
-                        existingLex?.monsterSourceVi ||
-                        'Web Catcher Extension',
-                      correctCount: (existingLex?.correctCount ?? 0) + 1,
-                      wrongCount: existingLex?.wrongCount ?? 0,
-                      lastSeenAt: now,
-                      srs: existingLex?.srs,
+                    }),
+                    lexicon: {
+                      ...prev.lexicon,
+                      [wordKey]: {
+                        word: cleanWord,
+                        phonetic: existingLex?.phonetic ?? '',
+                        meaningVi:
+                          item.meaningHint.trim() ||
+                          existingLex?.meaningVi ||
+                          'Từ vựng bắt từ Web',
+                        exampleEn:
+                          item.contextSentence.trim() || existingLex?.exampleEn || cleanWord,
+                        chapterId: existingLex?.chapterId ?? 'clockwork',
+                        monsterSourceVi: item.sourceTitle.trim() || 'Web Catcher Extension',
+                        correctCount: (existingLex?.correctCount ?? 0) + 1,
+                        wrongCount: existingLex?.wrongCount ?? 0,
+                        lastSeenAt: now,
+                        srs: existingLex?.srs,
+                      },
                     },
                   },
-                };
-                return recordLexiPassProgress(updated, 'skill_practice', 1);
+                  'skill_practice',
+                  1
+                );
               });
               setDailyLoopState((prev) => {
                 const res = recordDailyLoopActivity(prev, 'ai_or_extension');
@@ -4659,7 +3691,7 @@ export default function App() {
                 return res.nextState;
               });
             }}
-            onCountsUpdated={(pending, mastered, updatedWords) => {
+            onCapturedCountsUpdated={(pending, mastered, updatedWords) => {
               setCapturedWordsPendingCount(pending);
               setCapturedWordsMasteredCount(mastered);
               if (updatedWords) {
@@ -4681,116 +3713,56 @@ export default function App() {
                 });
               }
             }}
-            onClose={() => setCapturedWordsModalOpen(false)}
-          />
-        )}
-
-        {customDungeonModalOpen && (
-          <CustomDungeonModal
-            clearedStageIds={customClearedIds}
+            onResetSave={handleResetSave}
+            onPatchWeaknessAction={handlePatchWeaknessAction}
+            onMasteryRecommendedAction={handleMasteryRecommendedAction}
+            customClearedIds={customClearedIds}
             hasCompletedStory={hasCompletedMainStory(hero)}
-            unwrittenIslandsCleared={hero.unwrittenIslandsCleared ?? 0}
-            defaultAuthorName={getSavedPlayerName() || `HiệpSĩ_Lv${hero.level}`}
-            likedCommunityDungeonIds={hero.likedCommunityDungeonIds ?? []}
-            onLikeCommunityDungeon={(dungeonId) => {
-              setHero((prev) => {
-                const prevLiked = prev.likedCommunityDungeonIds ?? [];
-                if (prevLiked.includes(dungeonId)) return prev;
-                return {
-                  ...prev,
-                  likedCommunityDungeonIds: [...prevLiked, dungeonId],
-                };
-              });
-            }}
+            defaultAuthorName={defaultPlayerName}
+            onLikeCommunityDungeon={(dungeonId) =>
+              setHero((prev) =>
+                (prev.likedCommunityDungeonIds ?? []).includes(dungeonId)
+                  ? prev
+                  : {
+                      ...prev,
+                      likedCommunityDungeonIds: [
+                        ...(prev.likedCommunityDungeonIds ?? []),
+                        dungeonId,
+                      ],
+                    }
+              )
+            }
             onStartEncounter={startEncounter}
-            onClose={() => setCustomDungeonModalOpen(false)}
+            pendingSharedDungeonCode={pendingSharedDungeonCode}
+            onClearSharedDungeonCode={() => setPendingSharedDungeonCode(null)}
+            onSaveDocKeyTerms={handleSaveDocKeyTerms}
           />
         )}
 
-        {tavernModalOpen && (
-          <TavernModal
+        {activeWb?.id === 'hall' && (
+          <GuildArenaWorkbench
+            activeTab={activeWb.tab}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
+            subSheetId={activeSubId === 'quick_travel' ? null : activeSubId}
+            onOpenSubSheet={(id) => openSubSheet(id)}
+            onCloseSubSheet={closeSubSheet}
+            isOnline={isOnline}
+            onJumpOfflineCampaign={() => openWorkbench('atlas', { tab: 'campaign' })}
+            onJumpOfflineMemory={() => openWorkbench('academy', { tab: 'memory' })}
             hero={hero}
-            onPurchaseOrReward={handleTavernPurchaseOrReward}
-            onClose={() => setTavernModalOpen(false)}
-          />
-        )}
-
-        {roleplayTavernModalOpen && (
-          <RoleplayTavernModal
-            hero={hero}
-            onCompleteSession={handleCompleteRoleplaySession}
-            onClose={() => setRoleplayTavernModalOpen(false)}
-          />
-        )}
-
-        {roleplayDuelModalOpen && (
-          <RoleplayDuelModal
-            hero={hero}
-            onCompleteDuel={handleCompleteRoleplayDuel}
-            onClose={() => setRoleplayDuelModalOpen(false)}
-          />
-        )}
-
-        {storyVNModalOpen && (
-          <StoryVNModal
-            hero={hero}
-            onUpdateStoryProgress={(nextProgress: StoryProgressState, bonusGold = 0) => {
-              setHero((prev) => ({
-                ...prev,
-                gold: prev.gold + Math.max(0, bonusGold),
-                storyProgress: nextProgress,
-              }));
-            }}
-            onClose={() => setStoryVNModalOpen(false)}
-          />
-        )}
-
-        {worldBossModalOpen && (
-          <WorldBossModal
-            hero={hero}
-            lastRaidNotice={lastWorldBossNotice}
+            defaultPlayerName={getSavedPlayerName() || ''}
+            incomingClassroomCode={incomingClassroomCode}
+            onClearClassroomCode={() => setIncomingClassroomCode(null)}
+            incomingChallengeCode={incomingChallengeCode}
+            onClearChallengeCode={() => setIncomingChallengeCode(null)}
+            incomingGuildCode={incomingGuildCode}
+            onClearGuildCode={() => setIncomingGuildCode(null)}
+            lastWorldBossNotice={lastWorldBossNotice}
             onStartWorldBossRaid={handleStartWorldBossRaid}
-            onClose={() => setWorldBossModalOpen(false)}
-          />
-        )}
-
-        {globalRaidModalOpen && (
-          <GlobalRaidModal
-            hero={hero}
-            onRaidDamageSubmitted={(weekKey, damageDealt) => {
-              setHero((prev) => {
-                const prevMap = prev.raidContributedWeeks ?? {};
-                const updated: HeroSaveState = {
-                  ...prev,
-                  raidContributedWeeks: {
-                    ...prevMap,
-                    [weekKey]: (prevMap[weekKey] ?? 0) + damageDealt,
-                  },
-                };
-                return recordLexiPassProgress(updated, 'raid_or_daily', 1);
-              });
-            }}
-            onClaimWeeklyChest={(weekKey) => {
-              setHero((prev) => {
-                const prevClaimed = prev.raidClaimedWeeks ?? [];
-                if (prevClaimed.includes(weekKey)) return prev;
-                return {
-                  ...prev,
-                  summonTickets: (prev.summonTickets ?? 0) + 2,
-                  gold: prev.gold + 250,
-                  runeShards: prev.runeShards + 10,
-                  raidClaimedWeeks: [...prevClaimed, weekKey],
-                };
-              });
-            }}
-            onClose={() => setGlobalRaidModalOpen(false)}
-          />
-        )}
-
-        {pvpArenaModalOpen && (
-          <PvpArenaModal
-            hero={hero}
-            onMatchComplete={({ won, newRating, goldReward, shardsReward }) => {
+            onArenaReward={handleArenaReward}
+            onPvpMatchComplete={({ won, newRating, goldReward, shardsReward }) =>
               setHero((prev) => {
                 const updated: HeroSaveState = {
                   ...prev,
@@ -4805,46 +3777,9 @@ export default function App() {
                   'battle_win',
                   1
                 );
-              });
-            }}
-            onClose={() => setPvpArenaModalOpen(false)}
-          />
-        )}
-
-        {classroomModalOpen && (
-          <ClassroomArenaModal
-            initialRoomCode={incomingClassroomCode}
-            defaultPlayerName={getSavedPlayerName() || ''}
-            defaultKnightClass={normalizeHeroClassId(hero.heroClass)}
-            defaultSyncCode={hero.cloudSyncCode ?? null}
-            onClose={() => {
-              setClassroomModalOpen(false);
-              setIncomingClassroomCode(null);
-            }}
-          />
-        )}
-
-        {languagePackModalOpen && (
-          <LanguagePackModal
-            activePackId={activeLanguagePackId}
-            onSelectActivePackId={setActiveLanguagePackId}
-            onStartPackBattle={(encounter, packId) => {
-              setActiveLanguagePackId(packId);
-              setLanguagePackModalOpen(false);
-              startEncounter(encounter);
-            }}
-            onOpenEnglishCampaign={() => {
-              setLanguagePackModalOpen(false);
-              setView('MAP');
-            }}
-            onClose={() => setLanguagePackModalOpen(false)}
-          />
-        )}
-
-        {realtimeRoomModalOpen && (
-          <RealtimeRoomModal
-            hero={hero}
-            onMatchComplete={(payload: RealtimeMatchRewardPayload) => {
+              })
+            }
+            onRealtimeMatchComplete={(payload: RealtimeMatchRewardPayload) =>
               setHero((prev) => {
                 const sameDate = prev.realtimeRewardDate === payload.dateKey;
                 const prevClaimed = sameDate
@@ -4865,56 +3800,46 @@ export default function App() {
                   'battle_win',
                   1
                 );
-              });
-            }}
-            onClose={() => setRealtimeRoomModalOpen(false)}
-          />
-        )}
-
-        {studyGuildModalOpen && (
-          <StudyGuildModal
-            hero={hero}
-            onGuildSync={(sync: StudyGuildSyncPayload) => {
+              })
+            }
+            onGuildSync={(sync: StudyGuildSyncPayload) =>
               setHero((prev) => ({
                 ...prev,
                 guildId: sync.guildId,
                 guildName: sync.guildName,
                 guildBuffPercent: sync.guildBuffPercent,
-              }));
-            }}
-            onDonateGuildItem={(itemId) => {
+              }))
+            }
+            onDonateGuildItem={(itemId) =>
               setHero((prev) => ({
                 ...prev,
                 inventory: prev.inventory.filter((g) => g.id !== itemId),
-              }));
-            }}
-            onBorrowGuildItem={(borrowed) => {
-              setHero((prev) => ({
-                ...prev,
-                borrowedGuildItem: borrowed,
-              }));
-            }}
-            onReturnGuildItem={() => {
-              setHero((prev) => ({
-                ...prev,
-                borrowedGuildItem: null,
-              }));
-            }}
-            onGuildRaidAttackSubmitted={(attackDate) => {
+              }))
+            }
+            onBorrowGuildItem={(borrowed) =>
+              setHero((prev) => ({ ...prev, borrowedGuildItem: borrowed }))
+            }
+            onReturnGuildItem={() =>
+              setHero((prev) => ({ ...prev, borrowedGuildItem: null }))
+            }
+            onGuildRaidAttackSubmitted={(attackDate) =>
               setHero((prev) => {
                 const sameDay = prev.guildRaidAttackDate === attackDate;
                 const prevUsed = sameDay
                   ? Math.max(0, prev.guildRaidAttacksToday ?? 0)
                   : 0;
-                const updated: HeroSaveState = {
-                  ...prev,
-                  guildRaidAttackDate: attackDate,
-                  guildRaidAttacksToday: prevUsed + 1,
-                };
-                return recordLexiPassProgress(updated, 'raid_or_daily', 1);
-              });
-            }}
-            onClaimGuildRaidChest={(weekKey) => {
+                return recordLexiPassProgress(
+                  {
+                    ...prev,
+                    guildRaidAttackDate: attackDate,
+                    guildRaidAttacksToday: prevUsed + 1,
+                  },
+                  'raid_or_daily',
+                  1
+                );
+              })
+            }
+            onClaimGuildRaidChest={(weekKey) =>
               setHero((prev) => {
                 const prevClaimed = prev.guildRaidClaimedWeeks ?? [];
                 if (prevClaimed.includes(weekKey)) return prev;
@@ -4923,427 +3848,154 @@ export default function App() {
                   gold: prev.gold + GUILD_RAID_CHEST_REWARD.gold,
                   runeShards: prev.runeShards + GUILD_RAID_CHEST_REWARD.runeShards,
                   summonTickets:
-                    (prev.summonTickets ?? 0) +
-                    GUILD_RAID_CHEST_REWARD.summonTickets,
+                    (prev.summonTickets ?? 0) + GUILD_RAID_CHEST_REWARD.summonTickets,
                   guildRaidClaimedWeeks: [...prevClaimed, weekKey],
                 };
-              });
-            }}
-            onClose={() => setStudyGuildModalOpen(false)}
-          />
-        )}
-
-        {ghostArenaModalOpen && (
-          <GhostArenaModal
-            hero={hero}
-            initialChallengeCode={incomingChallengeCode}
-            onClearInitialChallenge={() => setIncomingChallengeCode(null)}
-            onArenaReward={handleArenaReward}
-            onClose={() => setGhostArenaModalOpen(false)}
-          />
-        )}
-
-        {guildModalOpen && (
-          <GuildModal
-            hero={hero}
-            initialJoinCode={incomingGuildCode}
+              })
+            }
+            onRaidDamageSubmitted={(weekKey, damageDealt) =>
+              setHero((prev) =>
+                recordLexiPassProgress(
+                  {
+                    ...prev,
+                    raidContributedWeeks: {
+                      ...(prev.raidContributedWeeks ?? {}),
+                      [weekKey]: (prev.raidContributedWeeks?.[weekKey] ?? 0) + damageDealt,
+                    },
+                  },
+                  'raid_or_daily',
+                  1
+                )
+              )
+            }
+            onClaimGlobalRaidChest={(weekKey) =>
+              setHero((prev) => {
+                const prevClaimed = prev.raidClaimedWeeks ?? [];
+                if (prevClaimed.includes(weekKey)) return prev;
+                return {
+                  ...prev,
+                  summonTickets: (prev.summonTickets ?? 0) + 2,
+                  gold: prev.gold + 250,
+                  runeShards: prev.runeShards + 10,
+                  raidClaimedWeeks: [...prevClaimed, weekKey],
+                };
+              })
+            }
             onGuildChanged={handleGuildChanged}
             onClaimGuildChest={handleClaimGuildChest}
-            onClearInitialCode={() => setIncomingGuildCode(null)}
-            onClose={() => setGuildModalOpen(false)}
+            urgentTabId={
+              notifications.urgentDot.targetWorkbench === 'hall'
+                ? notifications.urgentDot.targetTab
+                : null
+            }
           />
         )}
 
-        {companionModalOpen && (
-          <CompanionModal
+        {activeWb?.id === 'chronicle' && (
+          <ChronicleCodexWorkbench
+            activeTab={activeWb.tab}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
+            subSheetId={activeSubId === 'quick_travel' ? null : activeSubId}
+            onOpenSubSheet={(id) => openSubSheet(id)}
+            onCloseSubSheet={closeSubSheet}
             hero={hero}
-            onSelectCompanion={handleSelectCompanion}
-            onClose={() => setCompanionModalOpen(false)}
-          />
-        )}
-
-        {achievementsModalOpen && (
-          <AchievementsModal
-            hero={hero}
+            onUpdateHero={setHero}
+            onUpdateStoryProgress={(nextProgress: StoryProgressState, bonusGold = 0) =>
+              setHero((prev) => ({
+                ...prev,
+                gold: prev.gold + Math.max(0, bonusGold),
+                storyProgress: nextProgress,
+              }))
+            }
+            onPlayCommunityStory={handlePlayCommunityStory}
+            onLikeCommunityStory={(storyId) =>
+              setHero((prev) =>
+                (prev.likedCommunityStoryIds ?? []).includes(storyId)
+                  ? prev
+                  : {
+                      ...prev,
+                      likedCommunityStoryIds: [
+                        ...(prev.likedCommunityStoryIds ?? []),
+                        storyId,
+                      ],
+                    }
+              )
+            }
+            onReplayCutscene={handleReplayCutscene}
             onClaimAchievement={handleClaimAchievement}
             onClaimAllAchievements={handleClaimAllAchievements}
             onToggleBadge={handleToggleBadge}
-            onClose={() => setAchievementsModalOpen(false)}
+            onSelectGoalTrack={handleSelectGoalTrack}
+            onClaimGoalTrackDaily={handleClaimGoalTrackDaily}
+            onClaimGoalTrackMilestone={handleClaimGoalTrackMilestone}
+            onClaimDailyQuest={handleClaimDailyQuest}
           />
         )}
 
-        {audioPodcastModalOpen && (
-          <AudioPodcastModal
+        {activeWb?.id === 'system' && (
+          <SystemQuickDrawer
+            activeTab={activeWb.tab}
+            onSelectTab={(tab) => switchWorkbenchTab(tab)}
+            onClose={closeWorkbench}
+            isInert={workbenchInert}
             hero={hero}
-            onClose={() => setAudioPodcastModalOpen(false)}
-          />
-        )}
-
-        {shadowingCoachOpen && (
-          <ShadowingCoachModal
-            hero={hero}
-            onCompleteAnalysis={handleCompleteShadowingAnalysis}
-            onClose={() => setShadowingCoachOpen(false)}
-          />
-        )}
-
-        {scrollDebuggerOpen && (
-          <ScrollDebuggerModal
-            hero={hero}
-            onCompleteScroll={handleCompleteScrollDebug}
-            onClose={() => setScrollDebuggerOpen(false)}
-          />
-        )}
-
-        {masteryConstellationOpen && (
-          <MasteryConstellationModal
-            hero={hero}
-            onTriggerRecommendedAction={handleMasteryRecommendedAction}
-            onClose={() => setMasteryConstellationOpen(false)}
-          />
-        )}
-
-        {lexiPassModalOpen && (
-          <LexiPassModal
-            hero={hero}
-            onUpdateHero={(nextHero) => setHero(nextHero)}
-            onClose={() => setLexiPassModalOpen(false)}
-          />
-        )}
-
-        {scholarEstateModalOpen && (
-          <ScholarEstateModal
-            hero={hero}
-            onUpdateHero={(nextHero) => setHero(nextHero)}
-            onOpenGachaAltar={() => {
-              setGachaModalTab('summon');
-              setGachaModalOpen(true);
+            activeLanguagePackId={activeLanguagePackId}
+            onSelectActiveLanguagePackId={handleSelectActivePackId}
+            onStartPackBattle={(encounter, packId) => {
+              handleSelectActivePackId(packId);
+              startEncounter(encounter);
             }}
-            onClose={() => setScholarEstateModalOpen(false)}
-          />
-        )}
-
-        {cefrExamModalOpen && (
-          <CefrExamModal
-            hero={hero}
-            onSaveResult={handleSaveCefrResult}
-            onSelectRecommendedChapter={(chId) => {
-              setSelectedChapter(chId);
-              setView('MAP');
+            onOpenEnglishCampaign={() => {
+              handleSelectActivePackId('en-cefr');
+              openWorkbench('atlas', { tab: 'campaign' });
             }}
-            onClose={() => setCefrExamModalOpen(false)}
-          />
-        )}
-
-        {learningAnalyticsOpen && (
-          <LearningAnalyticsModal
-            hero={hero}
-            onQuickReviewWeakWords={(wordKeys) => {
-              setLearningAnalyticsOpen(false);
-              setQuickBlitzRequest({
-                id: Date.now(),
-                wordKeys,
-                titleVi: `Ôn Nhanh ${wordKeys.length} Từ Hay Sai`,
-              });
-              setView('LEXICON');
-            }}
-            onClose={() => setLearningAnalyticsOpen(false)}
-          />
-        )}
-
-        {memoryLibraryOpen && (
-          <MemoryLibraryModal
-            seenCutscenes={hero.seenCutscenes ?? []}
-            collectedDiaryIds={hero.collectedDiaryIds ?? []}
-            unlockedEndings={hero.unlockedEndings ?? []}
-            clearedCommunityStoriesCount={
-              new Set(hero.clearedCommunityStoryIds ?? []).size
-            }
-            onWatchCutscene={handleReplayCutscene}
-            onOpenCommunityStories={() => {
-              if (!featureUnlocks.community_stories.unlocked) {
-                handleLockedFeatureClick(featureUnlocks.community_stories);
-                return;
-              }
-              setMemoryLibraryOpen(false);
-              setCommunityStoryModalOpen(true);
-            }}
-            onClose={() => setMemoryLibraryOpen(false)}
-          />
-        )}
-
-        {communityStoryModalOpen && (
-          <CommunityStoryModal
-            hero={hero}
-            onPlayStory={handlePlayCommunityStory}
-            onLikeStory={(storyId) => {
-              setHero((prev) => {
-                const prevLiked = prev.likedCommunityStoryIds ?? [];
-                if (prevLiked.includes(storyId)) return prev;
-                return {
-                  ...prev,
-                  likedCommunityStoryIds: [...prevLiked, storyId],
-                };
-              });
-            }}
-            onClose={() => setCommunityStoryModalOpen(false)}
-          />
-        )}
-
-        {endingChoiceOpen && (
-          <EndingChoiceModal
-            hero={hero}
-            onSelectEnding={handleSelectEnding}
-          />
-        )}
-
-        {gachaModalOpen && (
-          <GachaAltarModal
-            hero={hero}
-            initialTab={gachaModalTab}
-            onApplyGachaState={(nextState) => setHero(nextState)}
-            onEquipCompanion={handleEquipGachaCompanion}
-            affixOverrides={affixOverrides}
-            onClose={() => setGachaModalOpen(false)}
-          />
-        )}
-
-        {memoryHubOpen && (
-          <MemoryHubModal
-            store={fsrsStore}
-            onHarvestDarkSeed={(conceptId, isCorrect) => {
-              const res = harvestDarkSeed(fsrsStore, conceptId, isCorrect);
-              setFsrsStore(res.nextStore);
-              saveFsrsMemoryStore(res.nextStore);
-              if (isCorrect) {
-                setDailyLoopState((prev) => {
-                  const tick = recordFsrsReviewTick(prev, 1);
-                  saveDailyLoopState(tick.nextState);
-                  return tick.nextState;
-                });
-              }
-            }}
-            onStartBountyHunt={() => {
-              setMemoryHubOpen(false);
-              const bountyEnc = buildBountyHuntEncounter(fsrsStore, hero.level);
-              startEncounter(bountyEnc);
-            }}
-            onOpenFluencyBlitz={() => {
-              setMemoryHubOpen(false);
-              setFluencyBlitzOpen(true);
-            }}
-            onClose={() => setMemoryHubOpen(false)}
-          />
-        )}
-
-        {fluencyBlitzOpen && (
-          <FluencyBlitzModal
-            fluencyConcepts={getFsrsMemorySummary(fsrsStore).fluencyConcepts}
             isGamepadConnected={gamepadConnected}
-            onCompleteSession={(summary: FluencyBlitzSummary) => {
-              setDailyLoopState((prev) => {
-                const res = recordDailyLoopActivity(prev, 'fluency_blitz');
-                saveDailyLoopState(res.nextState);
-                return res.nextState;
-              });
-              const bonusGold = Math.max(15, summary.correctCount * 4);
-              const bonusXp = Math.max(20, summary.correctCount * 5);
-              setHero((prev) => ({
-                ...prev,
-                gold: prev.gold + bonusGold,
-                xp: prev.xp + bonusXp,
-              }));
-            }}
-            onClose={() => setFluencyBlitzOpen(false)}
-          />
-        )}
-
-        {clozeDeductionOpen && (
-          <ClozeDeductionModal
-            equippedItems={Object.values(computeHeroStats(hero).equippedItems)}
-            affixOverrides={affixOverrides}
-            clearedIds={clozeClearedIds}
-            initialEncounterId={labyrinthClozeContext?.encounterId}
-            singleEncounterMode={Boolean(labyrinthClozeContext)}
-            isLabyrinthEvent={Boolean(labyrinthClozeContext)}
-            onSolved={(payload) => {
-              setHero((prev) => ({
-                ...prev,
-                gold: prev.gold + payload.goldEarned,
-                xp: prev.xp + payload.xpEarned,
-              }));
-              setClozeClearedIds((prev) => {
-                if (prev.includes(payload.encounter.id)) return prev;
-                const next = [...prev, payload.encounter.id];
+            gamepadName={gamepadName}
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={handleToggleFullscreen}
+            onSaveRestored={handleSaveRestored}
+            onSyncCodeUpdated={(syncCode, updatedAt) =>
+              setHero((prev) => {
+                const updated: HeroSaveState = {
+                  ...prev,
+                  cloudSyncCode: syncCode,
+                  cloudLastSyncedAt: updatedAt,
+                };
                 try {
-                  localStorage.setItem(
-                    'lexiquest_cloze_cleared_v1',
-                    JSON.stringify(next)
-                  );
+                  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
                 } catch {
-                  // Ignore storage errors
+                  // ignore quota errors
                 }
-                return next;
+                return updated;
+              })
+            }
+            onApplyPulledHero={(rawHeroState, syncCode, updatedAt) => {
+              const merged = mergeGuestAndCloudHero(hero, {
+                ...rawHeroState,
+                cloudSyncCode: syncCode,
+                cloudLastSyncedAt: updatedAt,
               });
-              let nextStore = fsrsStore;
-              for (const slot of payload.encounter.slots) {
-                const res = recordConceptReview(
-                  nextStore,
-                  {
-                    conceptId: slot.conceptId,
-                    word: slot.answer,
-                    meaningVi: slot.meaningVi,
-                    meaningEn: slot.meaningEn,
-                    phonetic: slot.readingHint,
-                    language: payload.encounter.language,
-                    source: 'cloze_deduction',
-                  },
-                  {
-                    isCorrect: true,
-                    responseMs: payload.firstTry ? 3800 : 7500,
-                    skillType: 'cloze_deduction',
-                    usedHint: !payload.firstTry,
-                  }
-                );
-                nextStore = res.nextStore;
+              const normalized = normalizeHeroState(merged);
+              try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+              } catch {
+                // ignore quota errors
               }
-              setFsrsStore(nextStore);
-              saveFsrsMemoryStore(nextStore);
-              setDailyLoopState((prev) => {
-                const ticked = recordFsrsReviewTick(prev, 3).nextState;
-                const boosted =
-                  payload.bonusDailyPoints > 0
-                    ? addBonusDailyLoopPoints(ticked, payload.bonusDailyPoints)
-                        .nextState
-                    : ticked;
-                saveDailyLoopState(boosted);
-                return boosted;
-              });
-              if (labyrinthClozeContext) {
-                labyrinthClozeContext.onSolved();
-              }
-            }}
-            onClose={() => {
-              setClozeDeductionOpen(false);
-              setLabyrinthClozeContext(null);
-            }}
-          />
-        )}
-
-        {languageWeaponLabOpen && (
-          <LanguageWeaponLabModal
-            onRecordPracticeReview={(payload) => {
-              const res = recordConceptReview(
-                fsrsStore,
-                {
-                  word: payload.word,
-                  meaningVi: payload.meaningVi,
-                  meaningEn: payload.meaningEn,
-                  exampleEn: payload.exampleEn,
-                  phonetic: payload.phonetic,
-                  language: payload.language,
-                  source: payload.source,
-                },
-                {
-                  isCorrect: payload.isCorrect,
-                  responseMs: payload.responseMs ?? 4000,
-                  skillType: payload.source,
-                  usedHint: payload.usedHint ?? false,
-                }
+              setHero(normalized);
+              setHasSavedProgress(
+                normalized.clearedNodeIds.length > 0 ||
+                  normalized.xp > 0 ||
+                  normalized.tutorialCompleted
               );
-              setFsrsStore(res.nextStore);
-              saveFsrsMemoryStore(res.nextStore);
-              if (payload.isCorrect) {
-                setDailyLoopState((prev) => {
-                  const tick = recordFsrsReviewTick(prev, 1);
-                  saveDailyLoopState(tick.nextState);
-                  return tick.nextState;
-                });
-              }
+              closeWorkbench();
             }}
-            onClose={() => setLanguageWeaponLabOpen(false)}
-          />
-        )}
-
-        {toneBladeOpen && (
-          <ToneBladeModal
-            defaultLanguage="all"
-            defaultTab="minimal"
-            onRecordReview={(payload) => {
-              const res = recordConceptReview(
-                fsrsStore,
-                {
-                  word: payload.word,
-                  meaningVi: payload.meaningVi,
-                  meaningEn: payload.meaningEn,
-                  phonetic: payload.phonetic,
-                  language: payload.language,
-                  source: payload.source,
-                },
-                {
-                  isCorrect: payload.isCorrect,
-                  responseMs: payload.responseMs ?? 3800,
-                  skillType: payload.source,
-                  usedHint: payload.usedHint ?? false,
-                }
-              );
-              setFsrsStore(res.nextStore);
-              saveFsrsMemoryStore(res.nextStore);
-              if (payload.isCorrect) {
-                setDailyLoopState((prev) => {
-                  const tick = recordFsrsReviewTick(prev, 1);
-                  saveDailyLoopState(tick.nextState);
-                  return tick.nextState;
-                });
-              }
+            canInstallPwa={canInstallPwa}
+            onInstallPwa={() => {
+              playClick();
+              void handleInstallPwa();
             }}
-            onClose={() => setToneBladeOpen(false)}
-          />
-        )}
-
-        {celestialBrushOpen && (
-          <CelestialBrushModal
-            language="ja"
-            onRecordReview={(payload) => {
-              const res = recordConceptReview(
-                fsrsStore,
-                {
-                  word: payload.word,
-                  meaningVi: payload.meaningVi,
-                  meaningEn: payload.meaningEn,
-                  phonetic: payload.phonetic,
-                  language: payload.language,
-                  source: payload.source,
-                },
-                {
-                  isCorrect: payload.isCorrect,
-                  responseMs: payload.responseMs ?? 4500,
-                  skillType: payload.source,
-                  usedHint: payload.usedHint ?? false,
-                }
-              );
-              setFsrsStore(res.nextStore);
-              saveFsrsMemoryStore(res.nextStore);
-              if (payload.isCorrect) {
-                setDailyLoopState((prev) => {
-                  const tick = recordFsrsReviewTick(prev, 1);
-                  saveDailyLoopState(tick.nextState);
-                  return tick.nextState;
-                });
-              }
-            }}
-            onSwitchToFallback={() => {
-              setCelestialBrushOpen(false);
-              setToneBladeOpen(true);
-            }}
-            onClose={() => setCelestialBrushOpen(false)}
-          />
-        )}
-
-        {spriteStudioOpen && (
-          <SpriteStudioModal
-            graphicsMode={hero.graphicsMode ?? 'spritesheet'}
-            parallaxEnabled={hero.parallaxEnabled ?? true}
             onChangeGraphicsMode={(mode) => {
               playClick();
               setHero((prev) => ({ ...prev, graphicsMode: mode }));
@@ -5352,36 +4004,63 @@ export default function App() {
               playClick();
               setHero((prev) => ({ ...prev, parallaxEnabled: enabled }));
             }}
-            onClose={() => setSpriteStudioOpen(false)}
-          />
-        )}
-
-        {audioControlsOpen && (
-          <AudioControlsModal
-            isGamepadConnected={gamepadConnected}
-            gamepadName={gamepadName}
-            isFullscreen={isFullscreen}
-            onToggleFullscreen={handleToggleFullscreen}
-            onSaveRestored={handleSaveRestored}
-            onClose={() => setAudioControlsOpen(false)}
-          />
-        )}
-
-        {activeUnlockCeremonyDef && (
-          <AreaUnlockCeremonyModal
-            milestone={activeUnlockCeremonyDef}
-            queuePosition={1}
-            queueTotal={isUnlockCeremonyReplay ? 1 : pendingUnlockMilestones.length}
-            isReplay={isUnlockCeremonyReplay}
-            onAccept={() =>
-              handleAcceptUnlockCeremony(
-                activeUnlockCeremonyDef.id,
-                isUnlockCeremonyReplay
-              )
+            onToggleFastBattleMode={handleToggleFastBattleMode}
+            onToggleHotkeyHints={() => {
+              playClick();
+              setHero((prev) => ({
+                ...prev,
+                showHotkeyHints: !(prev.showHotkeyHints ?? true),
+              }));
+            }}
+            onToggleHaptics={handleToggleHaptics}
+            urgentTabId={
+              notifications.urgentDot.targetWorkbench === 'system'
+                ? notifications.urgentDot.targetTab
+                : null
             }
           />
         )}
       </Suspense>
+
+      {/* Layer 3: Global Quick Travel Drawer (Ctrl+K / M) */}
+      {activeSubId === 'quick_travel' && (
+        <QuickTravelDrawer
+          activeTargetLang={activeTargetLang}
+          onSelectEntry={handleQuickTravelSelect}
+          onClose={closeSubSheet}
+        />
+      )}
+
+      {/* Mandatory Narrative Overlays */}
+      {pendingTowerEvent && (
+        <TowerEventModal
+          hero={hero}
+          nextFloor={pendingTowerEvent.nextFloor}
+          currentHp={pendingTowerEvent.carriedHp}
+          maxHp={pendingTowerEvent.maxHp}
+          event={pendingTowerEvent.event}
+          onCompleteEvent={handleCompleteTowerEvent}
+        />
+      )}
+
+      {endingChoiceOpen && (
+        <EndingChoiceModal hero={hero} onSelectEnding={handleSelectEnding} />
+      )}
+
+      {activeUnlockCeremonyDef && (
+        <AreaUnlockCeremonyModal
+          milestone={activeUnlockCeremonyDef}
+          queuePosition={1}
+          queueTotal={isUnlockCeremonyReplay ? 1 : pendingUnlockMilestones.length}
+          isReplay={isUnlockCeremonyReplay}
+          onAccept={() =>
+            handleAcceptUnlockCeremony(
+              activeUnlockCeremonyDef.id,
+              isUnlockCeremonyReplay
+            )
+          }
+        />
+      )}
 
       {activeCutsceneDef && (
         <CutsceneOverlay
@@ -5400,6 +4079,73 @@ export default function App() {
         />
       )}
 
+      {/* Toasts */}
+      {activeAchievementToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-14 right-3 sm:right-4 z-[65] pointer-events-none max-w-xs sm:max-w-sm"
+        >
+          <div
+            className="pixel-panel bg-[#121624]/95 border-2 px-3.5 py-3 shadow-[0_8px_28px_rgba(0,0,0,0.75)] flex items-center gap-3 backdrop-blur-xs"
+            style={{ borderColor: activeAchievementToast.badgeColor }}
+          >
+            <div
+              className="w-10 h-10 bg-[#1c2236] border-2 flex items-center justify-center text-lg shrink-0"
+              style={{ borderColor: activeAchievementToast.badgeColor }}
+            >
+              <span aria-hidden="true">{activeAchievementToast.badgeIcon}</span>
+            </div>
+            <div className="min-w-0">
+              <div className="font-pixel text-[10px] uppercase tracking-wider text-amber-300">
+                Mở Khóa Thành Tựu!
+              </div>
+              <div className="text-xs sm:text-sm font-bold text-white truncate">
+                {activeAchievementToast.titleVi}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {gemDropToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed ${activeAchievementToast ? 'top-36' : 'top-14'} right-4 z-[60] pointer-events-none flex items-center gap-2 rounded-xl border-2 border-cyan-400/80 bg-[#121624]/95 px-4 py-3 text-xs sm:text-sm font-bold text-cyan-200 shadow-2xl backdrop-blur`}
+        >
+          <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
+          <span>{gemDropToast}</span>
+        </div>
+      )}
+
+      {gamepadToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="gamepad-toast"
+          className="fixed bottom-16 md:bottom-4 left-1/2 -translate-x-1/2 z-[64] pointer-events-none max-w-sm w-[calc(100%-2rem)]"
+        >
+          <div className="pixel-panel bg-[#121624]/95 border-2 border-emerald-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-emerald-100">
+            <Gamepad2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+            <span className="truncate">{gamepadToast}</span>
+          </div>
+        </div>
+      )}
+
+      {lockedFeatureToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-16 left-1/2 -translate-x-1/2 z-[62] max-w-md w-[calc(100%-2rem)] pointer-events-none"
+        >
+          <div className="pixel-panel bg-[#121624]/95 border-2 border-amber-400/85 px-4 py-2.5 shadow-[0_8px_28px_rgba(0,0,0,0.8)] flex items-center gap-2.5 text-xs sm:text-sm text-amber-100">
+            <Lock className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
+            <span>{lockedFeatureToast}</span>
+          </div>
+        </div>
+      )}
+
       <BattleTransitionOverlay
         triggerKey={battleTransitionKey}
         fastBattleMode={Boolean(hero.fastBattleMode)}
@@ -5407,5 +4153,13 @@ export default function App() {
       />
       <PwaUpdateBanner />
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ScreenStackProvider initialRoot="landing">
+      <AppShell />
+    </ScreenStackProvider>
   );
 }
