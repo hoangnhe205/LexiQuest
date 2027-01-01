@@ -77,7 +77,8 @@ export function useBattleHotkeys(options: UseBattleHotkeysOptions): void {
           action.type === 'COMPANION_ULTIMATE' ||
           action.type === 'USE_HINT' ||
           action.type === 'TOGGLE_LIVE_MANA' ||
-          action.type === 'CYCLE_STANCE'
+          action.type === 'CYCLE_STANCE' ||
+          action.type === 'LANGUAGE_WEAPON'
         ) {
           e.preventDefault();
         }

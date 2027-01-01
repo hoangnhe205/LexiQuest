@@ -67,6 +67,7 @@ interface LabyrinthModalProps {
   onEnterCombatNode: (runWithCurrentNode: LabyrinthRunState, node: LabyrinthNode) => void;
   onAbandonRun: () => void;
   onClearSummary: () => void;
+  onOpenLabyrinthCloze?: (seed: number, onSolved: () => void) => void;
   onClose: () => void;
 }
 
@@ -154,6 +155,7 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
   onEnterCombatNode,
   onAbandonRun,
   onClearSummary,
+  onOpenLabyrinthCloze,
   onClose,
 }) => {
   const run = hero.activeLabyrinthRun ?? null;
@@ -989,6 +991,46 @@ export const LabyrinthModal: React.FC<LabyrinthModalProps> = ({
                   </div>
 
                   <div className="space-y-2.5">
+                    {onOpenLabyrinthCloze && (
+                      <button
+                        type="button"
+                        data-testid="labyrinth-open-cloze-event"
+                        onClick={() => {
+                          playClick();
+                          const seed =
+                            run.seed + run.floor * 31 + run.clearedRoomsCount * 17;
+                          onOpenLabyrinthCloze(seed, () => {
+                            const healAmt = Math.max(
+                              1,
+                              Math.round(effectiveMaxHp * 0.15)
+                            );
+                            const updated: LabyrinthRunState = {
+                              ...run,
+                              currentHp: Math.min(
+                                effectiveMaxHp,
+                                run.currentHp + healAmt
+                              ),
+                              labyrinthGold: run.labyrinthGold + 35,
+                            };
+                            const completed = run.currentNodeId
+                              ? markLabyrinthNodeCompleted(updated, run.currentNodeId)
+                              : updated;
+                            setRoomFeedback(
+                              `🔍 Giải mã cổ thư thành công! +${healAmt} HP & +35 Vàng Mê Cung.`
+                            );
+                            onUpdateRun(completed);
+                          });
+                        }}
+                        className="w-full text-left p-3.5 bg-gradient-to-r from-[#1f2014] to-[#17232c] hover:border-amber-300 border-2 border-amber-400/80 transition-colors cursor-pointer space-y-1"
+                      >
+                        <div className="text-sm font-bold text-amber-300">
+                          🔍 Giải Mã Cổ Thư Mê Cung (Cloze Khóa Bộ Ba)
+                        </div>
+                        <div className="text-xs text-slate-200">
+                          Khóa đúng cả 3 ô trống để hồi +15% HP, nhận +35 Vàng Mê Cung &amp; vượt phòng Sự Kiện!
+                        </div>
+                      </button>
+                    )}
                     {activeEvent.choices.map((ch) => {
                       const needGold =
                         ch.goldDelta && ch.goldDelta < 0

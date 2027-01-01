@@ -144,6 +144,33 @@ import {
   type AffixOverrideStore,
 } from '../utils/mechanicalAffixes';
 import {
+  resolveScaffoldingVisibility,
+} from '../utils/clozeDeductionEngine';
+import {
+  normalizeConceptId,
+  type ConceptLanguage,
+  type ConceptSource,
+  type FsrsMemoryStore,
+} from '../utils/fsrsMemoryHub';
+import type {
+  CollocationChain,
+  MorphemeCard,
+  MorphemeRecipe,
+} from '../data/morphemeForgeData';
+import type { RadicalRecipe } from '../data/radicalFusionData';
+import {
+  dealMorphemeHand,
+  evaluateCollocationStep,
+  evaluateMorphemeCraft,
+} from '../utils/morphemeForgeEngine';
+import {
+  createDeconstructionTarget,
+  dealRadicalHand,
+  evaluateRadicalDeconstruction,
+  evaluateRadicalFusion,
+  type RadicalDeconstructionTarget,
+} from '../utils/radicalFusionEngine';
+import {
   CHALLENGE_TIERS,
   type ChallengeTierId,
 } from '../utils/parallelElo';
@@ -304,6 +331,19 @@ interface BattleArenaProps {
   activeChallengeTier?: ChallengeTierId;
   cursedMemoryWords?: string[];
   affixOverrides?: AffixOverrideStore;
+  fsrsStore?: FsrsMemoryStore;
+  onRecordLanguageWeaponReview?: (payload: {
+    word: string;
+    meaningVi: string;
+    meaningEn?: string;
+    exampleEn?: string;
+    phonetic?: string;
+    language: ConceptLanguage;
+    source: ConceptSource;
+    isCorrect: boolean;
+    usedHint?: boolean;
+    responseMs?: number;
+  }) => void;
 }
 
 interface FloatingBanner {
@@ -320,6 +360,7 @@ type CombatPhase =
   | 'SPEAKING_ULTIMATE'
   | 'VOICE_CHANT'
   | 'SYNTAX_WEAVER'
+  | 'LANGUAGE_WEAPON'
   | 'TURN_FEEDBACK';
 
 type ChallengeInputMode = 'standard' | 'scramble' | 'dictation';
@@ -358,6 +399,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
   activeChallengeTier = 'standard',
   cursedMemoryWords,
   affixOverrides,
+  fsrsStore,
+  onRecordLanguageWeaponReview,
 }) => {
   const { lang, t } = useI18n();
   const activeStudyMode =
@@ -581,6 +624,34 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       : []
   );
   const [enemyBurnTurns, setEnemyBurnTurns] = useState(0);
+  const [enemyBlindTurns, setEnemyBlindTurns] = useState(0);
+  const [telegraphRevealedTurns, setTelegraphRevealedTurns] = useState(0);
+  const [weaponCooldown, setWeaponCooldown] = useState(0);
+  const [weaponLoading, setWeaponLoading] = useState(false);
+  const [weaponModeTab, setWeaponModeTab] = useState<
+    'morpheme' | 'collocation' | 'fusion' | 'deconstruct'
+  >(() => (battleTargetLanguage === 'en' ? 'morpheme' : 'fusion'));
+  const [morphemeData, setMorphemeData] = useState<{
+    recipes: readonly MorphemeRecipe[];
+    chains: readonly CollocationChain[];
+    glossMap: Record<string, { vi: string; en: string }>;
+  } | null>(null);
+  const [radicalData, setRadicalData] = useState<{
+    recipes: readonly RadicalRecipe[];
+    meta: Record<string, { nameVi: string; nameEn: string }>;
+  } | null>(null);
+  const [weaponMorphHand, setWeaponMorphHand] = useState<MorphemeCard[]>([]);
+  const [weaponMorphSelected, setWeaponMorphSelected] = useState<string[]>([]);
+  const [weaponChainIdx, setWeaponChainIdx] = useState(0);
+  const [weaponChainStep, setWeaponChainStep] = useState(0);
+  const [weaponChainCombo, setWeaponChainCombo] = useState(0);
+  const [weaponRadHand, setWeaponRadHand] = useState<string[]>([]);
+  const [weaponRadSelected, setWeaponRadSelected] = useState<number[]>([]);
+  const [weaponDeconTarget, setWeaponDeconTarget] =
+    useState<RadicalDeconstructionTarget | null>(null);
+  const [weaponDeconSelected, setWeaponDeconSelected] = useState<number[]>([]);
+  const [weaponFocusIdx, setWeaponFocusIdx] = useState(0);
+  const [isScaffoldingPeeking, setIsScaffoldingPeeking] = useState(false);
   const challengeStartMsRef = useRef<number>(Date.now());
   const equippedGearList = useMemo(
     () => Object.values(stats.equippedItems),
@@ -2105,6 +2176,7 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     setPronunciationEval(null);
     setEliminatedOptions([]);
     setTurnHintUsed(false);
+    setIsScaffoldingPeeking(false);
     setLookupResult(null);
     setLookupError(null);
     setLastWrongExplainInput(null);
@@ -3569,6 +3641,13 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       }
 
       defenseExtraNote += maybeGrantScholarShield(nextStreak);
+    } else if (enemyBlindTurns > 0) {
+      setEnemyBlindTurns((b) => Math.max(0, b - 1));
+      playParry();
+      emitFloatingText('enemy', 'BLIND MISS!', 'parry');
+      pushBanner('hero', '✨ Địch bị Mù — Đòn đánh trượt (0 DMG)!', 'dodge');
+      defenseExtraNote += ' · ✨ Địch bị Mù nên đánh trượt (0 DMG)';
+      nextHeroHp = heroHp;
     } else {
       const rawEnemyAtk = isDodge ? effectiveEnemyAtk * 1.65 : effectiveEnemyAtk;
       const baseMitigated = Math.max(
@@ -4258,6 +4337,8 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       setRoundNumber(nextRound);
       setStanceSwitchedThisTurn(false);
       setVoiceChantCooldown((cd) => Math.max(0, cd - 1));
+      setWeaponCooldown((cd) => Math.max(0, cd - 1));
+      setTelegraphRevealedTurns((t) => Math.max(0, t - 1));
 
       if (!isTutorial && enemyBurnTurns > 0 && enemyHp > 0) {
         const burnDmg = Math.max(6, Math.round(effectiveAtk * 0.2));
@@ -4397,7 +4478,396 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
       activeChallenge.skill !== 'writing'
   );
 
-  // Phím tắt bàn phím PC (Đợt 12: 1–4, Space, Q/W/E/R/H + Enter/Space chuyển lượt)
+  // Intrinsic Language Weapon Handlers (Wave 37)
+  const isCjkWeaponMode =
+    battleTargetLanguage === 'ja' || battleTargetLanguage === 'zh';
+
+  const handleOpenLanguageWeapon = async () => {
+    if (
+      phase !== 'PLAYER_SELECT' ||
+      outcome ||
+      !bossIntroDone ||
+      isTutorial ||
+      weaponCooldown > 0
+    ) {
+      return;
+    }
+    playClick();
+    setWeaponLoading(true);
+    setWeaponFocusIdx(0);
+    setPhase('LANGUAGE_WEAPON');
+    try {
+      if (isCjkWeaponMode) {
+        const mod = radicalData
+          ? null
+          : await import('../data/radicalFusionData');
+        const loaded = radicalData ?? {
+          recipes: mod!.RADICAL_RECIPES,
+          meta: mod!.RADICAL_META,
+        };
+        if (!radicalData) setRadicalData(loaded);
+        const preferred = languagePackMeta?.levelTag;
+        const dealt = dealRadicalHand(loaded.recipes, preferred, 6, Math.random);
+        setWeaponRadHand(dealt.hand);
+        setWeaponRadSelected([]);
+        setWeaponDeconTarget(
+          createDeconstructionTarget(loaded.recipes, preferred, Math.random)
+        );
+        setWeaponDeconSelected([]);
+        setWeaponModeTab('fusion');
+      } else {
+        const mod = morphemeData
+          ? null
+          : await import('../data/morphemeForgeData');
+        const loaded = morphemeData ?? {
+          recipes: mod!.MORPHEME_RECIPES,
+          chains: mod!.COLLOCATION_CHAINS,
+          glossMap: mod!.MORPHEME_GLOSS_MAP,
+        };
+        if (!morphemeData) setMorphemeData(loaded);
+        const dealt = dealMorphemeHand(
+          loaded.recipes,
+          undefined,
+          6,
+          Math.random,
+          loaded.glossMap
+        );
+        setWeaponMorphHand(dealt.hand);
+        setWeaponMorphSelected([]);
+        setWeaponChainStep(0);
+        setWeaponChainCombo(0);
+        setWeaponModeTab('morpheme');
+      }
+    } finally {
+      setWeaponLoading(false);
+    }
+  };
+
+  const handleCraftMorphemeInBattle = () => {
+    if (!morphemeData || weaponMorphSelected.length < 2) return;
+    const chosen = weaponMorphSelected
+      .map((id) => weaponMorphHand.find((c) => c.id === id))
+      .filter((c): c is MorphemeCard => Boolean(c));
+    const res = evaluateMorphemeCraft(chosen, morphemeData.recipes);
+    setWeaponCooldown(1);
+
+    let nextEnemyHp = enemyHp;
+    let nextHeroHp = heroHp;
+    const logs: string[] = [];
+
+    if (res.matched && res.recipe && res.effectPayload) {
+      const affixBonus = computeActiveAffixBonuses(
+        equippedGearList,
+        { type: 'morpheme_craft', partCount: res.isThreePartBonus ? 3 : 2 },
+        affixOverrides
+      );
+      const effMult = affixBonus.damageMultiplier;
+      if (affixBonus.triggeredLogs.length > 0) {
+        logs.push(...affixBonus.triggeredLogs);
+        pushAffixLogs(affixBonus.triggeredLogs);
+      }
+
+      if (res.effectPayload.damage > 0) {
+        const scaledDmg = Math.max(
+          8,
+          Math.round(res.effectPayload.damage * (effectiveAtk / 24) * effMult)
+        );
+        nextEnemyHp = Math.max(0, enemyHp - scaledDmg);
+        setEnemyHp(nextEnemyHp);
+        logs.push(`-${scaledDmg} HP`);
+        emitFloatingText('enemy', `-${scaledDmg}`, res.isThreePartBonus ? 'crit' : 'damage');
+      }
+      if (res.effectPayload.shield > 0) {
+        const sh = Math.round(res.effectPayload.shield * effMult);
+        setHeroShield((s) => s + sh);
+        logs.push(`+Khiên ${sh}`);
+        emitFloatingText('hero', `+${sh} SHIELD`, 'shield');
+      }
+      if (res.effectPayload.heal > 0) {
+        const hl = Math.round(res.effectPayload.heal * effMult);
+        nextHeroHp = Math.min(effectiveMaxHp, heroHp + hl);
+        setHeroHp(nextHeroHp);
+        logs.push(`+${hl} HP`);
+        emitFloatingText('hero', `+${hl} HP`, 'heal');
+      }
+      if (res.effectPayload.burnTurns > 0) {
+        setEnemyBurnTurns((t) => Math.max(t, res.effectPayload!.burnTurns));
+        logs.push(`🔥 Đốt ${res.effectPayload.burnTurns}l`);
+      }
+      if (res.effectPayload.revealTelegraph) {
+        setTelegraphRevealedTurns(2);
+        logs.push('👁 Lộ telegraph 2l');
+      }
+      const manaGain = res.effectPayload.liveManaGain + affixBonus.extraLiveMana;
+      if (manaGain > 0) {
+        setLiveMana((m) => gainLiveMana(m, manaGain));
+        logs.push(`+${manaGain} Live Mana`);
+      }
+      if (res.lockBreaks > 0 && skillLocks && skillLocks.locksRemaining > 0) {
+        let cur = skillLocks;
+        let brokenAny = false;
+        for (let i = 0; i < res.lockBreaks; i += 1) {
+          const unbroken = cur.locks.find((l) => !l.broken);
+          if (!unbroken) break;
+          const r = resolveSkillLockHit(cur, { hitSkill: unbroken.skill, consumedLiveMana: 0 });
+          cur = r.nextState;
+          if (r.brokenAll) {
+            brokenAny = true;
+            setFlowStanceUnlocked(true);
+          }
+        }
+        setSkillLocks(cur);
+        logs.push(`🔓 Phá ${res.lockBreaks} Khóa`);
+        if (brokenAny) pushBanner('enemy', '⚡ NGẮT CHIÊU! MỞ THẾ DÒNG CHẢY!', 'crit');
+      }
+      setFocusGauge((fg) => ({
+        ...fg,
+        value: Math.max(0, Math.min(100, fg.value + res.focusShift)),
+      }));
+      if (res.isThreePartBonus) playCrit();
+      else playHit();
+      onRecordLanguageWeaponReview?.({
+        word: res.recipe.word,
+        meaningVi: res.recipe.meaningVi,
+        meaningEn: res.recipe.meaningEn,
+        exampleEn: res.recipe.exampleEn,
+        language: 'en',
+        source: 'morpheme_forge',
+        isCorrect: true,
+        responseMs: 3800,
+      });
+    } else {
+      const selfDmg = Math.max(2, Math.round(effectiveMaxHp * res.penaltyHpRatio));
+      nextHeroHp = Math.max(1, heroHp - selfDmg);
+      setHeroHp(nextHeroHp);
+      playDamage();
+      logs.push(`-${selfDmg} HP`);
+    }
+
+    setTurnFeedback({
+      correct: res.matched,
+      headline: lang === 'en' ? res.reasonEn : res.reasonVi,
+      detailVi: res.recipe
+        ? `${res.recipe.morphemeBreakdownVi} · ${res.recipe.meaningVi}`
+        : res.reasonVi,
+      bonusNote: logs.join(' · ') || undefined,
+    });
+    setNextPhaseAfterFeedback(res.matched ? 'ENEMY' : 'PLAYER');
+    setPhase('TURN_FEEDBACK');
+    if (nextEnemyHp <= 0) {
+      setTimeout(() => finalizeBattle(true, turnResults, nextHeroHp), delayMs(800));
+    }
+  };
+
+  const handleCollocationPickInBattle = (option: string) => {
+    if (!morphemeData) return;
+    const chain = morphemeData.chains[weaponChainIdx % morphemeData.chains.length];
+    const res = evaluateCollocationStep(chain, weaponChainStep, option, weaponChainCombo);
+    if (!res.isCorrect) {
+      playDamage();
+      setWeaponChainCombo(0);
+      setWeaponCooldown(1);
+      setTurnFeedback({
+        correct: false,
+        headline: lang === 'en' ? 'Collocation broken!' : 'Gãy Chuỗi Cụm Từ!',
+        detailVi: `"${option}" không khớp với cụm từ "${chain.steps[weaponChainStep].promptPrefix}".`,
+      });
+      setNextPhaseAfterFeedback('ENEMY');
+      setPhase('TURN_FEEDBACK');
+      return;
+    }
+    playHit();
+    setWeaponChainCombo(res.nextCombo);
+    if (res.completedChain) {
+      const dmg = Math.max(14, Math.round(effectiveAtk * res.comboMultiplier * 0.9));
+      const nextEnemyHp = Math.max(0, enemyHp - dmg);
+      setEnemyHp(nextEnemyHp);
+      setWeaponCooldown(1);
+      setWeaponChainIdx((i) => (i + 1) % morphemeData.chains.length);
+      playCrit();
+      onRecordLanguageWeaponReview?.({
+        word: chain.titleEn,
+        meaningVi: chain.titleVi,
+        meaningEn: chain.titleEn,
+        language: 'en',
+        source: 'morpheme_forge',
+        isCorrect: true,
+        responseMs: 3600,
+      });
+      setTurnFeedback({
+        correct: true,
+        headline: `🔗 Hoàn tất Chuỗi Cụm Từ (${res.comboMultiplier.toFixed(2)}×)! (-${dmg} HP)`,
+        detailVi: `${chain.titleVi}`,
+      });
+      setNextPhaseAfterFeedback('ENEMY');
+      setPhase('TURN_FEEDBACK');
+      if (nextEnemyHp <= 0) {
+        setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(800));
+      }
+    } else {
+      setWeaponChainStep(res.nextStepIndex);
+    }
+  };
+
+  const handleFuseRadicalsInBattle = () => {
+    if (!radicalData || weaponRadSelected.length < 2) return;
+    const chosen = weaponRadSelected.map((i) => weaponRadHand[i]).filter(Boolean);
+    const res = evaluateRadicalFusion(chosen, radicalData.recipes);
+    setWeaponCooldown(1);
+
+    let nextEnemyHp = enemyHp;
+    let nextHeroHp = heroHp;
+    const logs: string[] = [];
+
+    if (res.matched && res.recipe && res.effectPayload) {
+      const affixBonus = computeActiveAffixBonuses(
+        equippedGearList,
+        { type: 'radical_fusion', partCount: res.recipe.radicals.length },
+        affixOverrides
+      );
+      if (affixBonus.triggeredLogs.length > 0) {
+        logs.push(...affixBonus.triggeredLogs);
+        pushAffixLogs(affixBonus.triggeredLogs);
+      }
+
+      if (res.effectPayload.damage > 0) {
+        const dmg = Math.max(
+          10,
+          Math.round(res.effectPayload.damage * (effectiveAtk / 22))
+        );
+        nextEnemyHp = Math.max(0, enemyHp - dmg);
+        setEnemyHp(nextEnemyHp);
+        logs.push(`-${dmg} HP`);
+        emitFloatingText('enemy', `-${dmg}`, res.isThreePartBonus ? 'crit' : 'damage');
+      }
+      if (res.effectPayload.shieldPct > 0) {
+        const sh = Math.max(6, Math.round(effectiveMaxHp * res.effectPayload.shieldPct));
+        setHeroShield((s) => s + sh);
+        logs.push(`+Khiên ${sh}`);
+        emitFloatingText('hero', `+${sh} SHIELD`, 'shield');
+      }
+      if (res.effectPayload.healPct > 0) {
+        const hl = Math.max(6, Math.round(effectiveMaxHp * res.effectPayload.healPct));
+        nextHeroHp = Math.min(effectiveMaxHp, heroHp + hl);
+        setHeroHp(nextHeroHp);
+        logs.push(`+${hl} HP`);
+        emitFloatingText('hero', `+${hl} HP`, 'heal');
+      }
+      const totalBurn = Math.max(res.effectPayload.burnTurns, affixBonus.burnTurns);
+      if (totalBurn > 0) {
+        setEnemyBurnTurns((t) => Math.max(t, totalBurn));
+        logs.push(`🔥 Đốt ${totalBurn}l`);
+      }
+      if (res.effectPayload.blindTurns > 0) {
+        setEnemyBlindTurns((b) => Math.max(b, res.effectPayload!.blindTurns));
+        logs.push('👁 Mù địch 1l');
+      }
+      if (res.effectPayload.revealTelegraph) {
+        setTelegraphRevealedTurns(2);
+        logs.push('👁 Lộ telegraph');
+      }
+      if (res.effectPayload.lockBreaks > 0 && skillLocks && skillLocks.locksRemaining > 0) {
+        let cur = skillLocks;
+        for (let i = 0; i < res.effectPayload.lockBreaks; i += 1) {
+          const unbroken = cur.locks.find((l) => !l.broken);
+          if (!unbroken) break;
+          const r = resolveSkillLockHit(cur, { hitSkill: unbroken.skill, consumedLiveMana: 0 });
+          cur = r.nextState;
+          if (r.brokenAll) setFlowStanceUnlocked(true);
+        }
+        setSkillLocks(cur);
+        logs.push(`🔓 Phá ${res.effectPayload.lockBreaks} Khóa`);
+      }
+      if (res.isThreePartBonus) playCrit();
+      else playHit();
+      onRecordLanguageWeaponReview?.({
+        word: res.recipe.resultChar,
+        meaningVi: res.recipe.meaningVi,
+        meaningEn: res.recipe.meaningEn,
+        phonetic: `${res.recipe.jaReading} · ${res.recipe.zhPinyin}`,
+        language: battleTargetLanguage === 'zh' ? 'zh' : 'ja',
+        source: 'radical_fusion',
+        isCorrect: true,
+        responseMs: 3900,
+      });
+    } else {
+      playDamage();
+    }
+
+    setTurnFeedback({
+      correct: res.matched,
+      headline: lang === 'en' ? res.reasonEn : res.reasonVi,
+      detailVi: res.recipe
+        ? `${res.recipe.resultChar} (${res.recipe.jaReading} · ${res.recipe.zhPinyin}) — ${res.recipe.storyVi}`
+        : res.reasonVi,
+      bonusNote: logs.join(' · ') || undefined,
+    });
+    setNextPhaseAfterFeedback('ENEMY');
+    setPhase('TURN_FEEDBACK');
+    if (nextEnemyHp <= 0) {
+      setTimeout(() => finalizeBattle(true, turnResults, nextHeroHp), delayMs(800));
+    }
+  };
+
+  const handleDeconstructInBattle = () => {
+    if (!weaponDeconTarget) return;
+    const chosen = weaponDeconSelected
+      .map((i) => weaponDeconTarget.poolRadicals[i])
+      .filter(Boolean);
+    const res = evaluateRadicalDeconstruction(weaponDeconTarget.recipe, chosen);
+    setWeaponCooldown(1);
+
+    let nextEnemyHp = enemyHp;
+    const logs: string[] = [];
+    if (res.matched) {
+      const affixBonus = computeActiveAffixBonuses(
+        equippedGearList,
+        {
+          type: 'radical_fusion',
+          partCount: weaponDeconTarget.recipe.radicals.length,
+          isDeconstruction: true,
+        },
+        affixOverrides
+      );
+      if (affixBonus.burnTurns > 0) {
+        setEnemyBurnTurns((t) => Math.max(t, affixBonus.burnTurns));
+        logs.push(...affixBonus.triggeredLogs);
+        pushAffixLogs(affixBonus.triggeredLogs);
+      }
+      const dmg = Math.max(14, Math.round(effectiveAtk * (1 + res.damageBonusPct)));
+      nextEnemyHp = Math.max(0, enemyHp - dmg);
+      setEnemyHp(nextEnemyHp);
+      playCrit();
+      emitFloatingText('enemy', `BREAK -${dmg}`, 'crit');
+      logs.push(`-${dmg} HP`);
+      onRecordLanguageWeaponReview?.({
+        word: weaponDeconTarget.recipe.resultChar,
+        meaningVi: weaponDeconTarget.recipe.meaningVi,
+        meaningEn: weaponDeconTarget.recipe.meaningEn,
+        phonetic: `${weaponDeconTarget.recipe.jaReading} · ${weaponDeconTarget.recipe.zhPinyin}`,
+        language: battleTargetLanguage === 'zh' ? 'zh' : 'ja',
+        source: 'radical_fusion',
+        isCorrect: true,
+        responseMs: 3900,
+      });
+    } else {
+      playDamage();
+    }
+
+    setTurnFeedback({
+      correct: res.matched,
+      headline: lang === 'en' ? res.reasonEn : res.reasonVi,
+      detailVi: `${weaponDeconTarget.recipe.resultChar} = ${weaponDeconTarget.recipe.radicals.join(' + ')}`,
+      bonusNote: logs.join(' · ') || undefined,
+    });
+    setNextPhaseAfterFeedback(res.matched ? 'PLAYER' : 'ENEMY');
+    setPhase('TURN_FEEDBACK');
+    if (nextEnemyHp <= 0) {
+      setTimeout(() => finalizeBattle(true, turnResults, heroHp), delayMs(800));
+    }
+  };
+
+  // Phím tắt bàn phím PC (Đợt 12: 1–4, Space, Q/W/E/R/H/C + Enter/Space chuyển lượt)
   useBattleHotkeys({
     disabled:
       Boolean(outcome) ||
@@ -4480,11 +4950,37 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
           return false;
         }
         case 'USE_HINT': {
-          if (
-            (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') &&
-            canUseBattleHint
-          ) {
-            handleUseBattleHint();
+          if (phase === 'PLAYER_CHALLENGE' || phase === 'ENEMY_DEFENSE') {
+            if (
+              activeChallenge &&
+              !isScaffoldingPeeking &&
+              resolveScaffoldingVisibility(
+                normalizeConceptId(
+                  activeChallenge.focusWord || activeChallenge.nativeText || '',
+                  battleTargetLanguage === 'ja'
+                    ? 'ja'
+                    : battleTargetLanguage === 'zh'
+                      ? 'zh'
+                      : 'en'
+                ),
+                fsrsStore,
+                false
+              ).canPeek
+            ) {
+              setIsScaffoldingPeeking(true);
+              setTurnHintUsed(true);
+              return true;
+            }
+            if (canUseBattleHint) {
+              handleUseBattleHint();
+              return true;
+            }
+          }
+          return false;
+        }
+        case 'LANGUAGE_WEAPON': {
+          if (phase === 'PLAYER_SELECT' && !isTutorial && weaponCooldown === 0) {
+            void handleOpenLanguageWeapon();
             return true;
           }
           return false;
@@ -4536,9 +5032,61 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
     }
 
     if (action === 'TOGGLE_READING') {
-      if (activeChallenge?.readingHint) {
+      if (activeChallenge) {
         playClick();
-        setShowReadingHint((v) => !v);
+        setIsScaffoldingPeeking(true);
+        setTurnHintUsed(true);
+        if (activeChallenge.readingHint) {
+          setShowReadingHint((v) => !v);
+        }
+      }
+      return;
+    }
+
+    if (phase === 'LANGUAGE_WEAPON') {
+      if (action === 'CANCEL') {
+        playClick();
+        setPhase('PLAYER_SELECT');
+        return;
+      }
+      if (action === 'NAV_LEFT' || action === 'NAV_UP') {
+        setWeaponFocusIdx((i) => Math.max(0, i - 1));
+        return;
+      }
+      if (action === 'NAV_RIGHT' || action === 'NAV_DOWN') {
+        setWeaponFocusIdx((i) => Math.min(5, i + 1));
+        return;
+      }
+      if (action === 'OPTION_1') {
+        if (weaponModeTab === 'morpheme' && weaponMorphHand[weaponFocusIdx]) {
+          const id = weaponMorphHand[weaponFocusIdx].id;
+          setWeaponMorphSelected((prev) =>
+            prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 3 ? [...prev, id] : prev
+          );
+        } else if (weaponModeTab === 'fusion' && weaponRadHand[weaponFocusIdx]) {
+          setWeaponRadSelected((prev) =>
+            prev.includes(weaponFocusIdx)
+              ? prev.filter((x) => x !== weaponFocusIdx)
+              : prev.length < 3
+                ? [...prev, weaponFocusIdx]
+                : prev
+          );
+        } else if (weaponModeTab === 'deconstruct' && weaponDeconTarget?.poolRadicals[weaponFocusIdx]) {
+          setWeaponDeconSelected((prev) =>
+            prev.includes(weaponFocusIdx)
+              ? prev.filter((x) => x !== weaponFocusIdx)
+              : prev.length < 3
+                ? [...prev, weaponFocusIdx]
+                : prev
+          );
+        }
+        return;
+      }
+      if (action === 'OPTION_3') {
+        if (weaponModeTab === 'morpheme') handleCraftMorphemeInBattle();
+        else if (weaponModeTab === 'fusion') handleFuseRadicalsInBattle();
+        else if (weaponModeTab === 'deconstruct') handleDeconstructInBattle();
+        return;
       }
       return;
     }
@@ -5049,7 +5597,9 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
             </div>
             {(encounter.fsrsMonsterTier === 'bounty' ||
               activeChallengeTier !== 'standard' ||
-              enemyBurnTurns > 0) && (
+              enemyBurnTurns > 0 ||
+              enemyBlindTurns > 0 ||
+              telegraphRevealedTurns > 0) && (
               <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                 {encounter.fsrsMonsterTier === 'bounty' && (
                   <span
@@ -5067,6 +5617,16 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 {enemyBurnTurns > 0 && (
                   <span className="px-2 py-0.5 bg-orange-950/90 border border-orange-400 text-orange-200">
                     🔥 Đốt ({enemyBurnTurns}l)
+                  </span>
+                )}
+                {enemyBlindTurns > 0 && (
+                  <span className="px-2 py-0.5 bg-cyan-950/90 border border-cyan-400 text-cyan-200">
+                    👁 Mù ({enemyBlindTurns}l)
+                  </span>
+                )}
+                {telegraphRevealedTurns > 0 && (
+                  <span className="px-2 py-0.5 bg-amber-950/90 border border-amber-300 text-amber-200">
+                    🔮 Telegraph: {nextEnemyIntent === 'dodge' ? `Trọng kích (~${Math.round(effectiveEnemyAtk * 1.65)} ST)` : `Đánh thường (~${effectiveEnemyAtk} ST)`}
                   </span>
                 )}
               </div>
@@ -5917,6 +6477,30 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                   </span>
                 </button>
               )}
+              {!isTutorial && (
+                <button
+                  type="button"
+                  data-testid="battle-language-weapon-btn-mobile"
+                  disabled={weaponCooldown > 0}
+                  onClick={() => void handleOpenLanguageWeapon()}
+                  className={`battle-touch-btn col-span-2 min-h-[52px] text-left p-3 border-2 transition-colors flex items-center justify-between gap-2 ${
+                    weaponCooldown > 0
+                      ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                      : 'bg-gradient-to-r from-[#14202c] to-[#1e1930] border-emerald-400/75 text-emerald-200 cursor-pointer'
+                  }`}
+                >
+                  <span className="font-pixel text-xs">
+                    {isCjkWeaponMode
+                      ? t('battle.languageWeapon.radicalShort')
+                      : t('battle.languageWeapon.morphemeShort')}
+                  </span>
+                  <span className="text-[11px] font-mono-num">
+                    {weaponCooldown > 0
+                      ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
+                      : '[C] +25%/30%'}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Desktop Detailed Skill Cards (md+) */}
@@ -6039,6 +6623,305 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Desktop Intrinsic Language Weapon Card (Wave 37) */}
+            {!isTutorial && (
+              <button
+                type="button"
+                data-testid="battle-language-weapon-btn"
+                disabled={weaponCooldown > 0}
+                onClick={() => void handleOpenLanguageWeapon()}
+                className={`hidden md:flex battle-touch-btn w-full text-left p-4 border-2 transition-colors items-center justify-between gap-3 ${
+                  weaponCooldown > 0
+                    ? 'bg-[#121624]/70 border-[#2c3654] opacity-55 cursor-not-allowed'
+                    : isCjkWeaponMode
+                      ? 'bg-gradient-to-r from-[#241621] via-[#1c1a30] to-[#121624] border-rose-400/80 hover:border-rose-300 cursor-pointer'
+                      : 'bg-gradient-to-r from-[#132422] via-[#162230] to-[#121624] border-emerald-400/80 hover:border-emerald-300 cursor-pointer'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 font-pixel text-sm text-emerald-300">
+                    <span>
+                      {isCjkWeaponMode
+                        ? `🀄 ${t('battle.languageWeapon.radicalTitle')}`
+                        : `⚗️ ${t('battle.languageWeapon.morphemeTitle')}`}
+                    </span>
+                    {renderHotkeyBadge('C', 'bg-[#181e30] border-emerald-400/70 text-emerald-200')}
+                  </div>
+                  <p className="text-xs text-slate-300">
+                    {isCjkWeaponMode
+                      ? t('battle.languageWeapon.radicalDesc')
+                      : t('battle.languageWeapon.morphemeDesc')}
+                  </p>
+                </div>
+                <span className="text-xs font-mono-num font-bold text-amber-300 shrink-0">
+                  {weaponCooldown > 0
+                    ? t('battle.languageWeapon.cooldown', { count: weaponCooldown })
+                    : 'READY'}
+                </span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* === PHASE LANGUAGE WEAPON (Wave 37: Morpheme Forge / Collocation / Radical Fusion) === */}
+        {bossIntroDone && phase === 'LANGUAGE_WEAPON' && !outcome && (
+          <div
+            data-testid="battle-language-weapon-panel"
+            className="pixel-panel bg-[#121624] border-2 border-emerald-400/80 p-4 sm:p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#343e5c] pb-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-pixel text-xs sm:text-sm text-emerald-300">
+                  {isCjkWeaponMode
+                    ? `🀄 ${t('battle.languageWeapon.radicalTitle')}`
+                    : `⚗️ ${t('battle.languageWeapon.morphemeTitle')}`}
+                </span>
+                {!isCjkWeaponMode ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setWeaponModeTab('morpheme')}
+                      className={`px-2 py-1 text-[11px] font-bold border cursor-pointer ${weaponModeTab === 'morpheme' ? 'bg-emerald-500 text-[#121624] border-emerald-200' : 'bg-[#181e30] text-slate-300 border-[#343e5c]'}`}
+                    >
+                      ⚗️ Morpheme
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWeaponModeTab('collocation')}
+                      className={`px-2 py-1 text-[11px] font-bold border cursor-pointer ${weaponModeTab === 'collocation' ? 'bg-amber-500 text-[#121624] border-amber-200' : 'bg-[#181e30] text-slate-300 border-[#343e5c]'}`}
+                    >
+                      🔗 Collocation
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setWeaponModeTab('fusion')}
+                      className={`px-2 py-1 text-[11px] font-bold border cursor-pointer ${weaponModeTab === 'fusion' ? 'bg-rose-500 text-white border-rose-200' : 'bg-[#181e30] text-slate-300 border-[#343e5c]'}`}
+                    >
+                      🀄 Fusion
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setWeaponModeTab('deconstruct')}
+                      className={`px-2 py-1 text-[11px] font-bold border cursor-pointer ${weaponModeTab === 'deconstruct' ? 'bg-amber-500 text-[#121624] border-amber-200' : 'bg-[#181e30] text-slate-300 border-[#343e5c]'}`}
+                    >
+                      💥 Deconstruct
+                    </button>
+                  </>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhase('PLAYER_SELECT')}
+                className="text-xs text-slate-400 hover:text-white underline cursor-pointer"
+              >
+                {lang === 'en' ? 'Back' : 'Quay lại'}
+              </button>
+            </div>
+
+            {weaponLoading ? (
+              <div className="py-8 flex items-center justify-center gap-2 text-sm text-cyan-300">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>{lang === 'en' ? 'Loading forge...' : 'Đang nạp lò rèn...'}</span>
+              </div>
+            ) : !isCjkWeaponMode && weaponModeTab === 'morpheme' ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {weaponMorphHand.map((card, idx) => {
+                    const sel = weaponMorphSelected.includes(card.id);
+                    const focused = gamepadConnected && weaponFocusIdx === idx;
+                    return (
+                      <button
+                        key={card.id}
+                        type="button"
+                        onClick={() =>
+                          setWeaponMorphSelected((prev) =>
+                            prev.includes(card.id)
+                              ? prev.filter((x) => x !== card.id)
+                              : prev.length < 3
+                                ? [...prev, card.id]
+                                : prev
+                          )
+                        }
+                        className={`p-2.5 text-left border-2 cursor-pointer space-y-0.5 ${
+                          sel
+                            ? 'bg-emerald-950/75 border-emerald-300 text-white'
+                            : focused
+                              ? 'bg-[#25304d] border-amber-300 text-white'
+                              : 'bg-[#181e30] border-[#343e5c] text-slate-200 hover:border-emerald-400/70'
+                        }`}
+                      >
+                        <div className="text-[10px] uppercase text-sky-300 font-mono-num">
+                          {card.kind}
+                        </div>
+                        <div className="text-sm sm:text-base font-bold">{card.text}</div>
+                        <div className="text-[10px] text-slate-300">
+                          {lang === 'en' ? card.glossEn : card.glossVi}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWeaponMorphSelected([])}
+                    className="pixel-btn px-3 py-1.5 bg-[#1c2236] border-[#43507a] text-xs text-slate-200 font-bold cursor-pointer"
+                  >
+                    {t('weaponLab.clearSelection')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={weaponMorphSelected.length < 2}
+                    onClick={handleCraftMorphemeInBattle}
+                    className="pixel-btn px-5 py-2 bg-emerald-500 hover:bg-emerald-400 text-[#121624] text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45"
+                  >
+                    {t('weaponLab.craftBtn')} ({weaponMorphSelected.length}/3)
+                  </button>
+                </div>
+              </div>
+            ) : !isCjkWeaponMode && weaponModeTab === 'collocation' && morphemeData ? (
+              (() => {
+                const chain = morphemeData.chains[weaponChainIdx % morphemeData.chains.length];
+                const step = chain.steps[weaponChainStep];
+                return (
+                  <div className="space-y-3">
+                    <div className="text-center p-3 bg-[#181e30] border border-amber-400/60">
+                      <div className="text-[11px] font-mono-num text-amber-300">
+                        {lang === 'en' ? chain.titleEn : chain.titleVi} · Step {weaponChainStep + 1}/3 · Combo {(1 + weaponChainCombo * 0.25).toFixed(2)}×
+                      </div>
+                      <div className="text-lg font-bold text-white mt-1">
+                        {step.promptPrefix} {step.promptSuffix ?? ''}
+                      </div>
+                      <div className="text-xs text-slate-300 mt-0.5">
+                        {lang === 'en' ? step.meaningEn : step.meaningVi}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {step.options.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleCollocationPickInBattle(opt)}
+                          className="pixel-btn py-2.5 px-3 bg-[#1c2236] hover:bg-[#2a3658] border-[#4b5b87] text-white text-sm font-bold cursor-pointer"
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()
+            ) : isCjkWeaponMode && weaponModeTab === 'fusion' && radicalData ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {weaponRadHand.map((rad, idx) => {
+                    const sel = weaponRadSelected.includes(idx);
+                    const focused = gamepadConnected && weaponFocusIdx === idx;
+                    const meta = radicalData.meta[rad];
+                    return (
+                      <button
+                        key={`${rad}-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          setWeaponRadSelected((prev) =>
+                            prev.includes(idx)
+                              ? prev.filter((x) => x !== idx)
+                              : prev.length < 3
+                                ? [...prev, idx]
+                                : prev
+                          )
+                        }
+                        className={`p-2.5 border-2 text-center cursor-pointer ${
+                          sel
+                            ? 'bg-rose-950/75 border-rose-300 text-white'
+                            : focused
+                              ? 'bg-[#25304d] border-amber-300 text-white'
+                              : 'bg-[#181e30] border-[#343e5c] text-amber-200'
+                        }`}
+                        style={cjkFontStyle}
+                      >
+                        <div className="text-2xl font-bold">{rad}</div>
+                        <div className="text-[10px] text-slate-300 truncate">
+                          {lang === 'en' ? meta?.nameEn ?? rad : meta?.nameVi ?? rad}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setWeaponRadSelected([])}
+                    className="pixel-btn px-3 py-1.5 bg-[#1c2236] border-[#43507a] text-xs text-slate-200 font-bold cursor-pointer"
+                  >
+                    {t('weaponLab.clearSelection')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={weaponRadSelected.length < 2}
+                    onClick={handleFuseRadicalsInBattle}
+                    className="pixel-btn px-5 py-2 bg-rose-500 hover:bg-rose-400 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45"
+                  >
+                    {t('weaponLab.fuseBtn')} ({weaponRadSelected.length}/3)
+                  </button>
+                </div>
+              </div>
+            ) : isCjkWeaponMode && weaponModeTab === 'deconstruct' && radicalData && weaponDeconTarget ? (
+              <div className="space-y-3">
+                <div className="p-3 bg-[#181e30] border border-amber-400/70 text-center">
+                  <div className="text-4xl font-bold text-white" style={cjkFontStyle}>
+                    {weaponDeconTarget.recipe.resultChar}
+                  </div>
+                  <div className="text-xs text-amber-200">
+                    {lang === 'en'
+                      ? weaponDeconTarget.recipe.meaningEn
+                      : weaponDeconTarget.recipe.meaningVi}
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {weaponDeconTarget.poolRadicals.map((rad, idx) => {
+                    const sel = weaponDeconSelected.includes(idx);
+                    return (
+                      <button
+                        key={`${rad}-${idx}`}
+                        type="button"
+                        onClick={() =>
+                          setWeaponDeconSelected((prev) =>
+                            prev.includes(idx)
+                              ? prev.filter((x) => x !== idx)
+                              : prev.length < 3
+                                ? [...prev, idx]
+                                : prev
+                          )
+                        }
+                        className={`p-2.5 border-2 text-center cursor-pointer ${
+                          sel
+                            ? 'bg-amber-950/75 border-amber-300 text-white'
+                            : 'bg-[#181e30] border-[#343e5c] text-sky-200'
+                        }`}
+                        style={cjkFontStyle}
+                      >
+                        <div className="text-2xl font-bold">{rad}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={weaponDeconSelected.length === 0}
+                    onClick={handleDeconstructInBattle}
+                    className="pixel-btn px-5 py-2 bg-amber-500 hover:bg-amber-400 text-[#121624] text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-45"
+                  >
+                    {t('weaponLab.deconstructBtn')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </div>
         )}
 
@@ -6813,16 +7696,61 @@ export const BattleArena: React.FC<BattleArenaProps> = ({
                             : activeChallenge.nativeText || activeChallenge.passage}
                         </div>
 
-                        {showReadingHint &&
-                          !isInkReadingHidden &&
-                          activeChallenge.readingHint && (
+                        {(() => {
+                          const scaffold = resolveScaffoldingVisibility(
+                            normalizeConceptId(
+                              activeChallenge.nativeText || activeChallenge.focusWord || '',
+                              battleTargetLanguage === 'ja' ? 'ja' : battleTargetLanguage === 'zh' ? 'zh' : 'en'
+                            ),
+                            fsrsStore,
+                            isScaffoldingPeeking
+                          );
+                          if (!activeChallenge.readingHint || isInkReadingHidden) return null;
+                          if (!showReadingHint || scaffold.visibility === 'hidden') {
+                            return scaffold.canPeek ? (
+                              <button
+                                type="button"
+                                data-testid="battle-scaffolding-peek-btn"
+                                onClick={() => {
+                                  playClick();
+                                  setIsScaffoldingPeeking(true);
+                                  setShowReadingHint(true);
+                                  setTurnHintUsed(true);
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-bold bg-[#181e30] border border-amber-400/60 text-amber-200 cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>
+                                  [H / RB] {t('battle.scaffolding.peekBtn')} ({t('battle.scaffolding.hiddenBadge', { days: scaffold.stabilityDays })})
+                                </span>
+                              </button>
+                            ) : null;
+                          }
+                          return (
                             <div
-                              className="text-xs sm:text-sm text-amber-300 font-medium bg-[#181e30] border border-amber-400/40 px-3 py-2"
+                              className={`text-xs sm:text-sm text-amber-300 font-medium bg-[#181e30] border border-amber-400/40 px-3 py-2 flex flex-wrap items-center justify-between gap-2 transition-opacity ${
+                                scaffold.visibility === 'dimmed' ? 'opacity-45 hover:opacity-80' : ''
+                              }`}
                               style={cjkFontStyle}
                             >
-                              {activeChallenge.readingHint}
+                              <span>{activeChallenge.readingHint}</span>
+                              {scaffold.visibility === 'dimmed' && scaffold.canPeek && (
+                                <button
+                                  type="button"
+                                  data-testid="battle-scaffolding-peek-btn"
+                                  onClick={() => {
+                                    playClick();
+                                    setIsScaffoldingPeeking(true);
+                                    setTurnHintUsed(true);
+                                  }}
+                                  className="px-2 py-0.5 text-[10px] font-bold bg-[#121624] border border-amber-400/70 text-amber-200 cursor-pointer"
+                                >
+                                  [H / RB] {t('battle.scaffolding.dimmedBadge', { days: scaffold.stabilityDays })}
+                                </button>
+                              )}
                             </div>
-                          )}
+                          );
+                        })()}
                       </div>
                     ) : (
                     <div className="bg-[#121624] border border-[#343e5c] p-4 sm:p-5 space-y-2.5">

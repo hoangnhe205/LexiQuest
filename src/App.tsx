@@ -141,6 +141,16 @@ const MemoryHubModal = lazy(() =>
 const FluencyBlitzModal = lazy(() =>
   import('./components/FluencyBlitzModal').then((m) => ({ default: m.FluencyBlitzModal }))
 );
+const ClozeDeductionModal = lazy(() =>
+  import('./components/ClozeDeductionModal').then((m) => ({
+    default: m.ClozeDeductionModal,
+  }))
+);
+const LanguageWeaponLabModal = lazy(() =>
+  import('./components/LanguageWeaponLabModal').then((m) => ({
+    default: m.LanguageWeaponLabModal,
+  }))
+);
 const MasteryConstellationModal = lazy(() =>
   import('./components/MasteryConstellationModal').then((m) => ({
     default: m.MasteryConstellationModal,
@@ -271,6 +281,7 @@ import {
   type AffixOverrideStore,
 } from './utils/mechanicalAffixes';
 import {
+  addBonusDailyLoopPoints,
   claimDailyLoopMilestone,
   loadDailyLoopState,
   recordDailyLoopActivity,
@@ -1086,6 +1097,22 @@ export default function App() {
   const [memoryLibraryOpen, setMemoryLibraryOpen] = useState(false);
   const [memoryHubOpen, setMemoryHubOpen] = useState(false);
   const [fluencyBlitzOpen, setFluencyBlitzOpen] = useState(false);
+  const [clozeDeductionOpen, setClozeDeductionOpen] = useState(false);
+  const [languageWeaponLabOpen, setLanguageWeaponLabOpen] = useState(false);
+  const [labyrinthClozeContext, setLabyrinthClozeContext] = useState<{
+    encounterId: string;
+    onSolved: () => void;
+  } | null>(null);
+  const [clozeClearedIds, setClozeClearedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('lexiquest_cloze_cleared_v1');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [fsrsStore, setFsrsStore] = useState<FsrsMemoryStore>(() =>
     loadFsrsMemoryStore()
   );
@@ -3830,6 +3857,16 @@ export default function App() {
                 playClick();
                 setFluencyBlitzOpen(true);
               }}
+              clozeClearedCount={clozeClearedIds.length}
+              onOpenClozeDeduction={() => {
+                playClick();
+                setLabyrinthClozeContext(null);
+                setClozeDeductionOpen(true);
+              }}
+              onOpenLanguageWeaponLab={() => {
+                playClick();
+                setLanguageWeaponLabOpen(true);
+              }}
             />
           </Suspense>
         )}
@@ -4072,6 +4109,36 @@ export default function App() {
               (c) => c.word
             )}
             affixOverrides={affixOverrides}
+            fsrsStore={fsrsStore}
+            onRecordLanguageWeaponReview={(payload) => {
+              const res = recordConceptReview(
+                fsrsStore,
+                {
+                  word: payload.word,
+                  meaningVi: payload.meaningVi,
+                  meaningEn: payload.meaningEn,
+                  exampleEn: payload.exampleEn,
+                  phonetic: payload.phonetic,
+                  language: payload.language,
+                  source: payload.source,
+                },
+                {
+                  isCorrect: payload.isCorrect,
+                  responseMs: payload.responseMs ?? 4000,
+                  skillType: payload.source,
+                  usedHint: payload.usedHint ?? false,
+                }
+              );
+              setFsrsStore(res.nextStore);
+              saveFsrsMemoryStore(res.nextStore);
+              if (payload.isCorrect) {
+                setDailyLoopState((prev) => {
+                  const tick = recordFsrsReviewTick(prev, 1);
+                  saveDailyLoopState(tick.nextState);
+                  return tick.nextState;
+                });
+              }
+            }}
           />
         )}
 
@@ -4323,6 +4390,24 @@ export default function App() {
             onEnterCombatNode={handleEnterLabyrinthCombat}
             onAbandonRun={handleAbandonLabyrinthRun}
             onClearSummary={() => setLabyrinthSummary(null)}
+            onOpenLabyrinthCloze={(seed, onSolvedCallback) => {
+              const ids = [
+                'cloze-en-01',
+                'cloze-en-02',
+                'cloze-en-03',
+                'cloze-en-04',
+                'cloze-en-05',
+                'cloze-en-06',
+                'cloze-en-07',
+                'cloze-en-08',
+              ];
+              const pickedId = ids[Math.abs(Math.floor(seed)) % ids.length];
+              setLabyrinthClozeContext({
+                encounterId: pickedId,
+                onSolved: onSolvedCallback,
+              });
+              setClozeDeductionOpen(true);
+            }}
             onClose={() => {
               setLabyrinthModalOpen(false);
               setLabyrinthSummary(null);
@@ -5050,6 +5135,113 @@ export default function App() {
               }));
             }}
             onClose={() => setFluencyBlitzOpen(false)}
+          />
+        )}
+
+        {clozeDeductionOpen && (
+          <ClozeDeductionModal
+            equippedItems={Object.values(computeHeroStats(hero).equippedItems)}
+            affixOverrides={affixOverrides}
+            clearedIds={clozeClearedIds}
+            initialEncounterId={labyrinthClozeContext?.encounterId}
+            singleEncounterMode={Boolean(labyrinthClozeContext)}
+            isLabyrinthEvent={Boolean(labyrinthClozeContext)}
+            onSolved={(payload) => {
+              setHero((prev) => ({
+                ...prev,
+                gold: prev.gold + payload.goldEarned,
+                xp: prev.xp + payload.xpEarned,
+              }));
+              setClozeClearedIds((prev) => {
+                if (prev.includes(payload.encounter.id)) return prev;
+                const next = [...prev, payload.encounter.id];
+                try {
+                  localStorage.setItem(
+                    'lexiquest_cloze_cleared_v1',
+                    JSON.stringify(next)
+                  );
+                } catch {
+                  // Ignore storage errors
+                }
+                return next;
+              });
+              let nextStore = fsrsStore;
+              for (const slot of payload.encounter.slots) {
+                const res = recordConceptReview(
+                  nextStore,
+                  {
+                    conceptId: slot.conceptId,
+                    word: slot.answer,
+                    meaningVi: slot.meaningVi,
+                    meaningEn: slot.meaningEn,
+                    phonetic: slot.readingHint,
+                    language: payload.encounter.language,
+                    source: 'cloze_deduction',
+                  },
+                  {
+                    isCorrect: true,
+                    responseMs: payload.firstTry ? 3800 : 7500,
+                    skillType: 'cloze_deduction',
+                    usedHint: !payload.firstTry,
+                  }
+                );
+                nextStore = res.nextStore;
+              }
+              setFsrsStore(nextStore);
+              saveFsrsMemoryStore(nextStore);
+              setDailyLoopState((prev) => {
+                const ticked = recordFsrsReviewTick(prev, 3).nextState;
+                const boosted =
+                  payload.bonusDailyPoints > 0
+                    ? addBonusDailyLoopPoints(ticked, payload.bonusDailyPoints)
+                        .nextState
+                    : ticked;
+                saveDailyLoopState(boosted);
+                return boosted;
+              });
+              if (labyrinthClozeContext) {
+                labyrinthClozeContext.onSolved();
+              }
+            }}
+            onClose={() => {
+              setClozeDeductionOpen(false);
+              setLabyrinthClozeContext(null);
+            }}
+          />
+        )}
+
+        {languageWeaponLabOpen && (
+          <LanguageWeaponLabModal
+            onRecordPracticeReview={(payload) => {
+              const res = recordConceptReview(
+                fsrsStore,
+                {
+                  word: payload.word,
+                  meaningVi: payload.meaningVi,
+                  meaningEn: payload.meaningEn,
+                  exampleEn: payload.exampleEn,
+                  phonetic: payload.phonetic,
+                  language: payload.language,
+                  source: payload.source,
+                },
+                {
+                  isCorrect: payload.isCorrect,
+                  responseMs: payload.responseMs ?? 4000,
+                  skillType: payload.source,
+                  usedHint: payload.usedHint ?? false,
+                }
+              );
+              setFsrsStore(res.nextStore);
+              saveFsrsMemoryStore(res.nextStore);
+              if (payload.isCorrect) {
+                setDailyLoopState((prev) => {
+                  const tick = recordFsrsReviewTick(prev, 1);
+                  saveDailyLoopState(tick.nextState);
+                  return tick.nextState;
+                });
+              }
+            }}
+            onClose={() => setLanguageWeaponLabOpen(false)}
           />
         )}
 

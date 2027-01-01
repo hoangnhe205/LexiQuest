@@ -108,8 +108,8 @@ describe('Wave 36 — Parallel Elo', () => {
 });
 
 describe('Wave 36 — Mechanical Affixes & Hard Gold Sink', () => {
-  it('6. defines all 10 required Mechanical Affixes', () => {
-    expect(MECHANICAL_AFFIX_IDS).toHaveLength(10);
+  it('6. defines all 13 Mechanical Affixes (10 Wave 36 + 3 Wave 37)', () => {
+    expect(MECHANICAL_AFFIX_IDS).toHaveLength(13);
     const expected: MechanicalAffixId[] = [
       'focus_shield',
       'lock_mana',
@@ -121,10 +121,49 @@ describe('Wave 36 — Mechanical Affixes & Hard Gold Sink', () => {
       'purify_ward',
       'live_mana_amp',
       'elo_scholar',
+      'morpheme_alchemist',
+      'radical_pyromancer',
+      'deduction_savant',
     ];
     for (const id of expected) {
       expect(MECHANICAL_AFFIX_CATALOG[id]).toBeDefined();
     }
+
+    const wave37Overrides: AffixOverrideStore = {
+      overrides: {
+        w37_morph: 'morpheme_alchemist',
+        w37_rad: 'radical_pyromancer',
+        w37_cloze: 'deduction_savant',
+      },
+      rerollCounts: {},
+    };
+    const w37Items = [
+      { id: 'w37_morph', rarity: 'epic' as const },
+      { id: 'w37_rad', rarity: 'epic' as const },
+      { id: 'w37_cloze', rarity: 'legendary' as const },
+    ];
+    const morphRes = computeActiveAffixBonuses(
+      w37Items,
+      { type: 'morpheme_craft', partCount: 3 },
+      wave37Overrides
+    );
+    expect(morphRes.extraLiveMana).toBe(1);
+    expect(morphRes.damageMultiplier).toBe(1.15);
+
+    const radRes = computeActiveAffixBonuses(
+      w37Items,
+      { type: 'radical_fusion', partCount: 3 },
+      wave37Overrides
+    );
+    expect(radRes.burnTurns).toBe(2);
+
+    const clozeRes = computeActiveAffixBonuses(
+      w37Items,
+      { type: 'cloze_solved', firstTry: true },
+      wave37Overrides
+    );
+    expect(clozeRes.extraGoldPct).toBe(0.25);
+    expect(clozeRes.extraDailyPoints).toBe(15);
   });
 
   it('7. returns null for basic/intermediate gear and deterministic affix for Tier 3-5 gear', () => {

@@ -181,6 +181,9 @@ interface TownHubViewProps {
   fsrsSummary?: FsrsMemorySummary;
   onOpenMemoryHub?: () => void;
   onOpenFluencyBlitz?: () => void;
+  onOpenClozeDeduction?: () => void;
+  onOpenLanguageWeaponLab?: () => void;
+  clozeClearedCount?: number;
 }
 
 function getLocalArenaRating(): number {
@@ -252,6 +255,9 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
   fsrsSummary,
   onOpenMemoryHub,
   onOpenFluencyBlitz,
+  onOpenClozeDeduction,
+  onOpenLanguageWeaponLab,
+  clozeClearedCount = 0,
 }) => {
   const { lang, t } = useI18n();
   const [classTempleOpen, setClassTempleOpen] = useState(false);
@@ -1035,6 +1041,60 @@ export const TownHubView: React.FC<TownHubViewProps> = ({
         <span className="font-pixel text-xs sm:text-sm text-cyan-300">{t('town.group.skills')}</span>
         <span className="text-[11px] text-slate-400">{t('town.group.skillsDesc')}</span>
       </div>
+      {(onOpenClozeDeduction || onOpenLanguageWeaponLab) && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {onOpenClozeDeduction && (
+            <button
+              type="button"
+              data-testid="town-open-cloze-deduction"
+              onClick={onOpenClozeDeduction}
+              className="pixel-panel p-5 text-left flex flex-col justify-between gap-3 border-2 border-amber-400/80 bg-gradient-to-r from-[#221c14] via-[#2b2218] to-[#161a2b] hover:border-amber-300 cursor-pointer"
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-pixel text-sm sm:text-base text-amber-300">
+                    🔍 {t('town.clozeDeduction.title')}
+                  </h2>
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-amber-400/60 text-amber-200">
+                    {clozeClearedCount}/12
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {t('town.clozeDeduction.desc')}
+                </p>
+              </div>
+              <div className="text-xs font-mono-num font-bold text-amber-300 border-t border-[#3b3324] pt-2.5">
+                {t('town.clozeDeduction.cta')}
+              </div>
+            </button>
+          )}
+          {onOpenLanguageWeaponLab && (
+            <button
+              type="button"
+              data-testid="town-open-language-weapon-lab"
+              onClick={onOpenLanguageWeaponLab}
+              className="pixel-panel p-5 text-left flex flex-col justify-between gap-3 border-2 border-emerald-400/80 bg-gradient-to-r from-[#132422] via-[#172830] to-[#161a2b] hover:border-emerald-300 cursor-pointer"
+            >
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-pixel text-sm sm:text-base text-emerald-300">
+                    ⚗️ {t('town.weaponLab.title')}
+                  </h2>
+                  <span className="px-2 py-0.5 text-[10px] font-mono-num font-bold bg-[#121624] border border-emerald-400/60 text-emerald-200">
+                    24 EN · 12 🔗 · 24 🀄
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {t('town.weaponLab.desc')}
+                </p>
+              </div>
+              <div className="text-xs font-mono-num font-bold text-emerald-300 border-t border-[#26423d] pt-2.5">
+                {t('town.weaponLab.cta')}
+              </div>
+            </button>
+          )}
+        </div>
+      )}
       {(onOpenShadowingCoach || onOpenScrollDebugger) && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {onOpenShadowingCoach && (

@@ -189,13 +189,18 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
     },
     {
       gamepad: 'RB / R1',
-      keyboard: '—',
-      action: t('controls.actionToggleReading'),
+      keyboard: 'H',
+      action: t('controls.actionPeekScaffolding'),
     },
     {
       gamepad: 'LT / L2',
       keyboard: 'F',
       action: t('controls.actionLiveMana'),
+    },
+    {
+      gamepad: '—',
+      keyboard: 'C',
+      action: t('controls.actionLanguageWeapon'),
     },
     {
       gamepad: 'Select / Back',
@@ -541,7 +546,7 @@ export const AudioControlsModal: React.FC<AudioControlsModalProps> = ({
               </thead>
               <tbody className="divide-y divide-[#252e47]">
                 {controlsRows.map((row) => (
-                  <tr key={row.gamepad} className="hover:bg-[#1c2236]/60">
+                  <tr key={`${row.gamepad}-${row.keyboard}`} className="hover:bg-[#1c2236]/60">
                     <td className="px-3 py-1.5 font-mono-num font-bold text-amber-300 whitespace-nowrap">
                       [{row.gamepad}]
                     </td>

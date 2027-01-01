@@ -208,6 +208,40 @@ export function recordDailyLoopActivity(
 }
 
 /**
+ * Adds arbitrary bonus points (e.g. from Deduction Savant affix) clamped strictly to [0, 100].
+ */
+export function addBonusDailyLoopPoints(
+  state: DailyLoopState,
+  bonusPoints: number,
+  todayKey: string = getDailyLoopDateKey()
+): {
+  nextState: DailyLoopState;
+  pointsAdded: number;
+  reachedMilestones: number[];
+} {
+  const base = normalizeDailyLoopState(state, todayKey);
+  const safeBonus =
+    typeof bonusPoints === 'number' && Number.isFinite(bonusPoints) && bonusPoints > 0
+      ? Math.round(bonusPoints)
+      : 0;
+  const nextPoints = Math.min(DAILY_LOOP_MAX_POINTS, base.points + safeBonus);
+  const pointsAdded = nextPoints - base.points;
+
+  const reachedMilestones = DAILY_LOOP_MILESTONES.filter(
+    (m) => base.points < m.threshold && nextPoints >= m.threshold
+  ).map((m) => m.threshold);
+
+  return {
+    nextState: {
+      ...base,
+      points: nextPoints,
+    },
+    pointsAdded,
+    reachedMilestones,
+  };
+}
+
+/**
  * Accumulates individual FSRS reviews/purifications and awards `fsrs_purify` (+20) every 3 cards.
  */
 export function recordFsrsReviewTick(

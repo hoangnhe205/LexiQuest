@@ -7,7 +7,8 @@ export type BattleHotkeyAction =
   | { type: 'COMPANION_ULTIMATE' }
   | { type: 'USE_HINT' }
   | { type: 'TOGGLE_LIVE_MANA' }
-  | { type: 'CYCLE_STANCE' };
+  | { type: 'CYCLE_STANCE' }
+  | { type: 'LANGUAGE_WEAPON' };
 
 export interface BattleHotkeyContext {
   isTyping: boolean;
@@ -58,6 +59,8 @@ export function resolveBattleHotkeyAction(
       return { type: 'USE_HINT' };
     case 'f':
       return { type: 'TOGGLE_LIVE_MANA' };
+    case 'c':
+      return { type: 'LANGUAGE_WEAPON' };
     default:
       return null;
   }

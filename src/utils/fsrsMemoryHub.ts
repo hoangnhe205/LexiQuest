@@ -25,7 +25,10 @@ export type ConceptSource =
   | 'maze'
   | 'extension'
   | 'classroom'
-  | 'language_pack';
+  | 'language_pack'
+  | 'morpheme_forge'
+  | 'cloze_deduction'
+  | 'radical_fusion';
 
 export type MonsterFsrsTier = 'bounty' | 'cursed' | 'fluency' | 'stable';
 
@@ -199,7 +202,10 @@ function isValidConceptSource(value: unknown): value is ConceptSource {
     value === 'maze' ||
     value === 'extension' ||
     value === 'classroom' ||
-    value === 'language_pack'
+    value === 'language_pack' ||
+    value === 'morpheme_forge' ||
+    value === 'cloze_deduction' ||
+    value === 'radical_fusion'
   );
 }
 

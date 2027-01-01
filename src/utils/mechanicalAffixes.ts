@@ -15,7 +15,10 @@ export type MechanicalAffixId =
   | 'fluency_crit'
   | 'purify_ward'
   | 'live_mana_amp'
-  | 'elo_scholar';
+  | 'elo_scholar'
+  | 'morpheme_alchemist'
+  | 'radical_pyromancer'
+  | 'deduction_savant';
 
 export type MechanicalAffixGroup = 'focus' | 'locks' | 'stance' | 'meta';
 
@@ -41,6 +44,9 @@ export const MECHANICAL_AFFIX_IDS: readonly MechanicalAffixId[] = [
   'purify_ward',
   'live_mana_amp',
   'elo_scholar',
+  'morpheme_alchemist',
+  'radical_pyromancer',
+  'deduction_savant',
 ];
 
 export const MECHANICAL_AFFIX_CATALOG: Record<
@@ -147,6 +153,36 @@ export const MECHANICAL_AFFIX_CATALOG: Record<
     accentColor: '#c084fc',
     icon: '🎓',
   },
+  morpheme_alchemist: {
+    id: 'morpheme_alchemist',
+    group: 'locks',
+    nameVi: 'Ấn Giả Kim Hình Vị',
+    nameEn: 'Morpheme Alchemist',
+    shortDescVi: 'Đúc thành công công thức Hình Vị 3 mảnh nhận +1 Live Mana & +15% hiệu lực.',
+    shortDescEn: '3-part Morpheme Forge crafts grant +1 Live Mana & +15% potency.',
+    accentColor: '#34d399',
+    icon: '⚗️',
+  },
+  radical_pyromancer: {
+    id: 'radical_pyromancer',
+    group: 'focus',
+    nameVi: 'Ấn Hỏa Bộ Thủ',
+    nameEn: 'Radical Pyromancer',
+    shortDescVi: 'Hợp thành Bộ Thủ 3 mảnh hoặc Tách Giáp thành công gây thêm Đốt 2 lượt.',
+    shortDescEn: '3-radical fusion or armor deconstruction inflicts Burn for 2 turns.',
+    accentColor: '#fb7185',
+    icon: '🀄',
+  },
+  deduction_savant: {
+    id: 'deduction_savant',
+    group: 'meta',
+    nameVi: 'Ấn Thám Tử Cổ Ngữ',
+    nameEn: 'Deduction Savant',
+    shortDescVi: 'Giải mã Cloze Khóa Bộ Ba ngay lượt thử đầu thưởng +25% Vàng & +15 điểm ngày.',
+    shortDescEn: 'First-try Rule-of-Three Cloze solve grants +25% Gold & +15 Daily pts.',
+    accentColor: '#fbbf24',
+    icon: '🔍',
+  },
 };
 
 export interface AffixOverrideStore {
@@ -171,7 +207,10 @@ export type CombatAffixEvent =
       type: 'battle_reward';
       isBountyMonster: boolean;
       challengeTier: ChallengeTierId;
-    };
+    }
+  | { type: 'morpheme_craft'; partCount: number }
+  | { type: 'radical_fusion'; partCount: number; isDeconstruction?: boolean }
+  | { type: 'cloze_solved'; firstTry: boolean };
 
 export interface ComputedAffixBonuses {
   shieldHp: number;
@@ -185,6 +224,7 @@ export interface ComputedAffixBonuses {
   extraGoldPct: number;
   extraShardsPct: number;
   extraXpPct: number;
+  extraDailyPoints: number;
   triggeredAffixIds: MechanicalAffixId[];
   triggeredLogs: string[];
 }
@@ -399,6 +439,7 @@ export function computeActiveAffixBonuses(
     extraGoldPct: 0,
     extraShardsPct: 0,
     extraXpPct: 0,
+    extraDailyPoints: 0,
     triggeredAffixIds: [],
     triggeredLogs: [],
   };
@@ -485,6 +526,41 @@ export function computeActiveAffixBonuses(
       ) {
         result.extraXpPct += 0.2;
         trigger('elo_scholar', '✨ Ấn Học Giả Tinh Anh: +20% EXP');
+      }
+      break;
+    }
+    case 'morpheme_craft': {
+      if (activeSet.has('morpheme_alchemist') && combatEvent.partCount >= 3) {
+        result.extraLiveMana += 1;
+        result.damageMultiplier = Number((result.damageMultiplier + 0.15).toFixed(4));
+        trigger(
+          'morpheme_alchemist',
+          '⚗️ Ấn Giả Kim Hình Vị: +1 Live Mana & +15% hiệu lực'
+        );
+      }
+      break;
+    }
+    case 'radical_fusion': {
+      if (
+        activeSet.has('radical_pyromancer') &&
+        (combatEvent.partCount >= 3 || Boolean(combatEvent.isDeconstruction))
+      ) {
+        result.burnTurns = Math.max(result.burnTurns, 2);
+        trigger(
+          'radical_pyromancer',
+          '🀄 Ấn Hỏa Bộ Thủ: Gây thêm Đốt 2 lượt'
+        );
+      }
+      break;
+    }
+    case 'cloze_solved': {
+      if (activeSet.has('deduction_savant') && combatEvent.firstTry) {
+        result.extraGoldPct += 0.25;
+        result.extraDailyPoints += 15;
+        trigger(
+          'deduction_savant',
+          '🔍 Ấn Thám Tử Cổ Ngữ: +25% Vàng & +15 điểm ngày'
+        );
       }
       break;
     }
